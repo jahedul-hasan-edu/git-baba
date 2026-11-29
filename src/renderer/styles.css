@@ -7450,3 +7450,5 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .content:has(> .content.code-page), .content:has(> .code-page) { padding: 0 !important; }
 .content.code-page { padding: 6px 8px !important; }
 .content.code-page.code-skel { display: block; overflow: hidden; }
+/* Non-History pages: the Changes panel's top line sits on the header line (no 1px sliver above it). */
+.rn-changes::after { top: calc(var(--repo-bar-h, 0px) - 1px); }

@@ -110,7 +110,7 @@ export function RepoView() {
   useLayoutEffect(() => {
     const bar = document.querySelector<HTMLElement>('.app-header');
     if (!bar) return;
-    const set = () => document.documentElement.style.setProperty('--repo-bar-h', `${bar.offsetHeight}px`);
+    const set = () => document.documentElement.style.setProperty('--repo-bar-h', `${bar.getBoundingClientRect().height}px`);
     const ro = new ResizeObserver(set);
     ro.observe(bar);
     set();
