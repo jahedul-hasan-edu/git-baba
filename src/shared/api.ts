@@ -648,7 +648,15 @@ export interface ApiMap {
   'shell:openExternal': { req: { url: string }; res: void };
   /** Opens the repository folder in VS Code. */
   'repo:openInEditor': { req: R; res: void };
+  /** Integrated terminal: a shell in the repository folder. */
+  'term:create': { req: R & { cols: number; rows: number }; res: { id: string; cwd: string; shell: string } };
+  'term:write': { req: { id: string; data: string }; res: void };
+  'term:resize': { req: { id: string; cols: number; rows: number }; res: void };
+  'term:kill': { req: { id: string }; res: void };
+  'term:busy': { req: void; res: Record<string, boolean> };
 }
+
+export type TermEvent = { type: 'data'; id: string; data: string } | { type: 'exit'; id: string; code: number } | { type: 'busy'; id: string; busy: boolean };
 
 export type AppMenuId = 'file' | 'view' | 'help';
 
@@ -666,4 +674,4 @@ export interface UpdateCheck {
 
 export type Channel = keyof ApiMap;
 
-export const CHANNEL_PATTERN = /^(app|dialog|repo|git|commit|push|pull|conflict|pr|github|ssh|history|shell|accounts|create|clone|graph|session|gh|code|notify|providers):[A-Za-z]+$/;
+export const CHANNEL_PATTERN = /^(app|dialog|repo|git|commit|push|pull|conflict|pr|github|ssh|history|shell|accounts|create|clone|graph|session|gh|code|notify|providers|term):[A-Za-z]+$/;

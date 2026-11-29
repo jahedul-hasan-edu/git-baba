@@ -470,7 +470,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
         const shut = foldedDirs.has(key);
         out.push(
           <div key={`d:${key}`} className={`chg-dir-row ${depth ? 'tn' : ''}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleDir(key)} title={d.path}>
-            <span className={`chg-caret ${shut ? 'shut' : ''}`}>▾</span>
+            <span className={`rn-caret ${shut ? '' : 'open'}`} aria-hidden>›</span>
             <span className="chg-folder" aria-hidden>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
                 <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />

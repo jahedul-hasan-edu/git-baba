@@ -7,6 +7,7 @@ declare global {
       invoke(channel: string, payload?: unknown): Promise<unknown>;
       onProgress(callback: (event: unknown) => void): () => void;
       onNotify(callback: (event: unknown) => void): () => void;
+      onTerm(callback: (event: unknown) => void): () => void;
       pathForFile?(file: File): string;
     };
   }

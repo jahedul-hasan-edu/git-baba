@@ -1,3 +1,4 @@
+import { SshKeysModal } from '../components/SshKeysModal';
 import { requestPrCreate, setPrState, usePrState, type PrState } from '../services/prNav';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorktreeInfo } from '../../shared/types';
@@ -76,6 +77,7 @@ const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ??
  */
 export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount, showConflicts, locked, branch, extra }: Props) {
   const { activeRepo, revision, selectRepo, refreshRepos, bump, toast, showError, setTokenOpen } = useApp();
+  const [sshOpen, setSshOpen] = useState(false);
   const repoId = activeRepo!.id;
   const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
   const [open, setOpen] = useState<Record<Section, boolean>>(() => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) }));
@@ -346,11 +348,15 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
             <button className="rn-subitem" onClick={() => setTokenOpen(true)} title="Create a short-lived GitHub App token · manage saved App keys">
               GitHub App tokens
             </button>
+            <button className="rn-subitem" onClick={() => setSshOpen(true)} title="SSH keys on this computer · create, copy, test, add to GitHub">
+              SSH keys
+            </button>
           </div>
         )}
       </div>
 
       {extra && <div className="rn-extra">{extra}</div>}
+      {sshOpen && <SshKeysModal onClose={() => setSshOpen(false)} />}
 
       {adding && branches.data && (
         <AddWorktreeDialog

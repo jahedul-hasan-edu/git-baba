@@ -34,6 +34,7 @@ import { runGit } from './git/runner';
 import { setSshKeygenBinary, sshKeygenBinary } from './git/sshKeys';
 import { setGitExecPathForGpg } from './git/gpg';
 import { registerIpc } from './ipc/register';
+import { disposeTerminals } from './ipc/terminalHandlers';
 import { HistoryStore } from './repositories/HistoryStore';
 import { RepoStore } from './repositories/RepoStore';
 import { NotificationCenter, type ProviderWatch, type WatchedRepo } from './notifications/NotificationCenter';
@@ -416,6 +417,7 @@ app.on('before-quit', () => {
   ctx?.notifications?.stop();
   ctx?.vault.clear();
   ctx?.sessions.endAll();
+  disposeTerminals();
 });
 
 app.on('window-all-closed', () => {

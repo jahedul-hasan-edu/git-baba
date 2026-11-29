@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Modal, Spinner } from './components/Modal';
 import { AppFooter } from './components/AppFooter';
 import { AppHeader } from './components/AppHeader';
+import { TerminalHost } from './components/terminal/TerminalHost';
 import { GlobalErrorDialog } from './components/ErrorPanel';
 import { RepoSwitcher } from './components/RepoSwitcher';
 import { AddAccountDialog } from './dialogs/AddAccountDialog';
@@ -41,6 +42,7 @@ function Main() {
 </Suspense>
         </main>
       </div>
+      <TerminalHost />
       <AppFooter />
       {tokenOpen && (
         <Suspense fallback={null}>
