@@ -701,6 +701,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
 
   const mainShort = mainRef?.replace(/^origin\//, '') ?? null;
   const onMain = (c: GraphCommit) => !!c.branch && (c.branch === mainRef || c.branch === mainShort);
+  /** Tags on loaded commits: a row then never repeats one as "in <tag>" — the tagged commit already shows it. */
+  const listTags = useMemo(() => new Set(commits.flatMap((c) => c.refs.filter((r) => r.startsWith('tag: ')).map((r) => r.slice(5)))), [commits]);
   const selectedCommit = selected ? commits.find((c) => c.hash === selected) ?? null : null;
 
   const countBy = (files: CommitStatFile[], s: CommitStatFile['status']) => files.filter((f) => f.status === s).length;
@@ -1205,7 +1207,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 {c.refs.length > 0 && (
                   <span className="ref-group">
                     <RefPills refs={c.refs} laneColor={color(rows[i].lane)} remotes={remoteNames} hide={runKey ? runShort : null} />
-                    <TagChips refs={c.refs} />
                   </span>
                 )}
                 <span className="cr-subject" title={c.subject}>
@@ -1217,7 +1218,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                       ✓
                     </span>
                   )}
-                  <ReleaseChip info={c.releasedIn} />
+                  <TagChips refs={c.refs} />
+                  {c.releasedIn && !listTags.has(c.releasedIn.tag) && commits[i - 1]?.releasedIn?.tag !== c.releasedIn.tag && <ReleaseChip info={c.releasedIn} />}
                   {c.parents.length > 1 && (
                     <span className="cr-merge" title="Merge commit">
                       ⑂

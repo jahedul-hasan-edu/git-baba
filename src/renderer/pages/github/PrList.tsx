@@ -1,8 +1,9 @@
+import { PR_STATE_QUERY, getPrState, setPrState, usePrState } from '../../services/prNav';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GhRepoContext, PrListItem, PrListSource, RepoMetadata } from '../../../shared/github';
-import { getQualifier, QUALIFIERS, setQualifier, setState, stateOf, tokenize } from '../../../shared/prQuery';
+import { getQualifier, QUALIFIERS, setQualifier, setState, stateOf } from '../../../shared/prQuery';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Avatar, relTime, Skeleton, useGh } from '../../components/github/common';
+import { relTime, Skeleton, useGh } from '../../components/github/common';
 import { call } from '../../services/api';
 
 const DEFAULT_QUERY = 'is:pr is:open';
@@ -17,33 +18,6 @@ const SORTS: [string, string][] = [
   ['reactions-+1-desc', 'Most 👍 reactions'],
 ];
 
-const REVIEW_STATUS: [string, string, string][] = [
-  ['review:none', 'No reviews', '○'],
-  ['review:required', 'Review required', '●'],
-  ['review:approved', 'Approved', '✓'],
-  ['review:changes_requested', 'Changes requested', '✕'],
-];
-
-/** One-click filters, each a qualifier that toggles in the query. */
-const QUICK: { label: string; key: string; value: string }[] = [
-  { label: '👤 Mine', key: 'author', value: '@me' },
-  { label: '👀 Needs my review', key: 'review-requested', value: '@me' },
-  { label: '✓ Approved', key: 'review', value: 'approved' },
-  { label: '✕ Failing checks', key: 'status', value: 'failure' },
-  { label: '✎ Drafts', key: 'draft', value: 'true' },
-];
-
-type View = 'lanes' | 'stream' | 'compact';
-function readView(): View {
-  try {
-    const v = localStorage.getItem('gg-pr-view');
-    // Default: one list, most recent first. Lanes (grouped by what each needs next) are a choice.
-    return v === 'lanes-v2' ? 'lanes' : v === 'compact' ? v : 'stream';
-  } catch {
-    return 'stream';
-  }
-}
-
 interface Props {
   repoId: string;
   ctx: GhRepoContext;
@@ -53,9 +27,10 @@ interface Props {
 }
 
 export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
-  const [query, setQuery] = useState(DEFAULT_QUERY);
-  const [input, setInput] = useState(`${DEFAULT_QUERY} `);
-  const [view, setView] = useState<View>(readView);
+  const [query, setQuery] = useState(() => PR_STATE_QUERY[getPrState()]);
+  const [input, setInput] = useState(() => `${PR_STATE_QUERY[getPrState()]} `);
+  const [progress, setProgress] = useState<Progress | null>('review');
+  const skipSync = useRef(false);
   const [sel, setSel] = useState(-1);
   const [extra, setExtra] = useState<PrListItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -73,6 +48,17 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
     setQuery(clean);
     setInput(`${clean} `);
   };
+
+  // The sidebar's All / Open / Merged / Closed sets the list's state filter.
+  const prState = usePrState();
+  const firstState = useRef(true);
+  useEffect(() => {
+    if (firstState.current) return void (firstState.current = false);
+    if (skipSync.current) return void (skipSync.current = false);
+    setProgress(prState === 'open' ? 'review' : null);
+    apply(PR_STATE_QUERY[prState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prState]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -118,16 +104,6 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
       setHasMore(r.hasNextPage);
     } finally {
       setLoadingMore(false);
-    }
-  };
-
-  const setV = (v: View) => {
-    setView(v);
-    try {
-      // 'lanes-v2': a lanes choice made since stream became the default (an old saved 'lanes' falls back to stream).
-      localStorage.setItem('gg-pr-view', v === 'lanes' ? 'lanes-v2' : v);
-    } catch {
-      // per-viewer convenience only
     }
   };
 
@@ -184,24 +160,8 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
     if (insert.endsWith(' ')) apply(next);
   };
 
-  // ---- filters (all stored as qualifiers in the query) ----
+  // ---- filters ----
   const state = stateOf(query);
-  const author = getQualifier(query, 'author');
-  const reviewQ = getQualifier(query, 'review');
-  const reviewedBy = getQualifier(query, 'reviewed-by');
-  const requested = getQualifier(query, 'review-requested');
-  const reviewLabel = reviewQ
-    ? REVIEW_STATUS.find(([v]) => v === `review:${reviewQ}`)?.[1] ?? reviewQ
-    : reviewedBy
-      ? `Reviewed by ${reviewedBy === '@me' ? 'you' : reviewedBy}`
-      : requested
-        ? `Waiting on ${requested === '@me' ? 'you' : requested}`
-        : null;
-  const setReview = (key: string | null, value?: string) => {
-    let q = setQualifier(setQualifier(setQualifier(query, 'review', null), 'reviewed-by', null), 'review-requested', null);
-    if (key && value) q = setQualifier(q, key, value);
-    apply(q);
-  };
   const sort = getQualifier(query, 'sort');
   // Always in the chosen order (default newest first), also across pages loaded with "more".
   const items = useMemo(() => {
@@ -213,93 +173,76 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
     return all.sort((a, b) => dir * (new Date(a[field]).getTime() - new Date(b[field]).getTime()));
   }, [list.data, extra, sort]);
   const counts = list.data?.counts ?? null;
-  const filtered = tokenize(query).some((t) => !(t.key === 'is' && ['pr', 'open', 'closed', 'merged'].includes(t.value.toLowerCase())));
-  const humans = people.filter(([, b]) => !b).map(([l]) => l);
 
-  const lanes = useMemo(() => {
-    const m = new Map<LaneKey, PrListItem[]>();
+  // Progress: where each open pull request stands (a filter over the loaded list).
+  const progressCounts = useMemo(() => {
+    const m = new Map<Progress, number>();
     for (const p of items) {
-      const k = laneOf(p, ctx.account);
-      m.set(k, [...(m.get(k) ?? []), p]);
+      const k = progressOf(p);
+      if (k) m.set(k, (m.get(k) ?? 0) + 1);
     }
-    return LANES.filter((l) => m.has(l.key)).map((l) => ({ ...l, items: m.get(l.key)! }));
-  }, [items, ctx.account]);
-  // Rows in the order they are drawn, for j/k navigation.
-  const ordered = view === 'lanes' ? lanes.flatMap((l) => l.items) : items;
-  const pulse = useMemo(() => {
-    const open = items.filter((p) => p.state === 'OPEN');
-    return {
-      yours: open.filter((p) => laneOf(p, ctx.account) === 'yours').length,
-      ready: open.filter((p) => laneOf(p, ctx.account) === 'ready').length,
-      blocked: open.filter((p) => laneOf(p, ctx.account) === 'blocked').length,
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.data, extra, ctx.account]);
+    return m;
+  }, [items]);
+  const shown = useMemo(() => {
+    // "Closed" means closed without merging (some searches still return merged ones).
+    const base = state === 'closed' ? items.filter((p) => p.state === 'CLOSED') : items;
+    return progress ? base.filter((p) => progressOf(p) === progress) : base;
+  }, [items, progress, state]);
+  const isDefault = query === DEFAULT_QUERY && progress === 'review';
+  const reset = () => {
+    setProgress('review');
+    skipSync.current = true;
+    setPrState('open');
+    apply(DEFAULT_QUERY);
+  };
+  // Status picked here also highlights it in the sidebar, keeping the other filters in the query.
+  const pickStatus = (s: 'open' | 'merged' | 'closed' | 'all') => {
+    skipSync.current = true;
+    setPrState(s);
+    apply(setState(query, s));
+  };
 
-  useEffect(() => setSel(-1), [query]);
+  useEffect(() => setSel(-1), [query, progress]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'j' || e.key === 'k') {
         e.preventDefault();
-        setSel((s) => Math.max(0, Math.min(ordered.length - 1, s + (e.key === 'j' ? 1 : -1))));
-      } else if (e.key === 'Enter' && sel >= 0 && ordered[sel]) onOpen(ordered[sel].number);
+        setSel((s) => Math.max(0, Math.min(shown.length - 1, s + (e.key === 'j' ? 1 : -1))));
+      } else if (e.key === 'Enter' && sel >= 0 && shown[sel]) onOpen(shown[sel].number);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ordered, sel, onOpen]);
+  }, [shown, sel, onOpen]);
   useEffect(() => {
     if (sel >= 0) document.querySelector(`[data-pr-idx="${sel}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
-  const idxOf = new Map(ordered.map((p, i) => [p.id, i]));
 
-  const card = (pr: PrListItem, i: number) => (
-    <PrCard
-      key={pr.id}
-      pr={pr}
-      idx={idxOf.get(pr.id) ?? i}
-      selected={idxOf.get(pr.id) === sel}
-      compact={view === 'compact'}
-      account={ctx.account}
-      delay={Math.min(i, 20) * 14}
-      onOpen={() => onOpen(pr.number)}
-      onAuthor={(l, bot) => apply(setQualifier(query, 'author', asAuthor(l, bot)))}
-    />
-  );
+  const total = list.data?.total ?? 0;
+  const STATUS: ['open' | 'merged' | 'closed' | 'all', string, number | undefined][] = [
+    ['open', 'Open', counts?.open],
+    ['merged', 'Merged', counts?.merged],
+    ['closed', 'Closed', counts?.closed],
+    ['all', 'All', counts ? counts.open + counts.closed + counts.merged : undefined],
+  ];
 
   return (
-    <div className="content pr-page prx">
-      <header className="prx-head">
-        <div className="prx-title">
+    <div className="content pr-page prd2">
+      <header className="prd2-head">
+        <div className="prd2-title">
           <h1>Pull requests</h1>
-          <div className="prx-pulse">
-            {counts && <span><strong>{counts.open}</strong> open</span>}
-            {pulse.yours > 0 && (
-              <button className="prx-pulse-chip you" onClick={() => apply(setQualifier(setState(DEFAULT_QUERY, 'open'), 'review-requested', '@me'))}>
-                <i /> {pulse.yours} waiting on you
-              </button>
-            )}
-            {pulse.ready > 0 && (
-              <span className="prx-pulse-chip ok">
-                <i /> {pulse.ready} ready to ship
-              </span>
-            )}
-            {pulse.blocked > 0 && (
-              <span className="prx-pulse-chip danger">
-                <i /> {pulse.blocked} blocked
-              </span>
-            )}
+          <div className="prd2-sub">
+            {ctx.name}
+            {list.data && <> · showing {shown.length} of {total.toLocaleString()}</>}
           </div>
         </div>
-        <button className="btn primary prx-new" onClick={onCreate} disabled={!ctx.permissions.canTriage && ctx.permissions.level === 'NONE'}>
-          ＋ New pull request
-        </button>
-      </header>
-
-      <div className="prx-command">
-        <div className="pr-search prx-search">
-          <span className="prx-search-ico">⌕</span>
+        <span className="spacer" />
+        <div className="prd2-search">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5 14 14" />
+          </svg>
           <input
             ref={box}
             value={input}
@@ -321,13 +264,9 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
               } else if (e.key === 'Enter') apply(input);
               else if (e.key === 'Escape') box.current?.blur();
             }}
-            placeholder="Search all pull requests — e.g. author:@me review:required fix"
+            placeholder="Search pull requests"
+            title="Same syntax as github.com, e.g. author:@me review:required fix"
           />
-          {query !== DEFAULT_QUERY && (
-            <button className="btn sm ghost" title="Reset to open pull requests" onClick={() => apply(DEFAULT_QUERY)}>
-              ✕
-            </button>
-          )}
           <kbd title="Press / to search">/</kbd>
           {suggestions.length > 0 && (
             <div className="qs-menu pop-in">
@@ -337,118 +276,54 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
                   {s.hint && <span className="small muted">{s.hint}</span>}
                 </div>
               ))}
-              <div className="qs-foot small muted">Tab or Enter to insert · same syntax as github.com</div>
             </div>
           )}
         </div>
-        <div className="prx-states" role="tablist">
-          {(
-            [
-              ['open', 'Open', counts?.open],
-              ['merged', 'Merged', counts?.merged],
-              ['closed', 'Closed', counts?.closed],
-              ['all', 'All', counts ? counts.open + counts.closed + counts.merged : undefined],
-            ] as const
-          ).map(([s, label, n]) => (
-            <button key={s} role="tab" className={`prx-state ${s} ${state === s ? 'on' : ''}`} onClick={() => apply(setState(query, s))}>
-              <i className="prx-dot" />
-              {label}
-              {n !== undefined && <span className="prx-count">{n}</span>}
-            </button>
-          ))}
-        </div>
-      </div>
+        <button className="prd2-new" onClick={onCreate} disabled={!ctx.permissions.canTriage && ctx.permissions.level === 'NONE'}>
+          + New
+        </button>
+      </header>
 
-      <div className="prx-bar">
-        <div className="prx-lenses">
-          {QUICK.map((f) => {
-            const on = getQualifier(query, f.key) === f.value;
-            return (
-              <button key={f.label} className={`quick-chip ${on ? "on" : ""}`} aria-pressed={on} onClick={() => apply(setQualifier(query, f.key, on ? null : f.value))}>
-                {on && "✓ "}{f.label}
-              </button>
-            );
-          })}
-          {filtered && (
-            <button className="quick-chip clear" onClick={() => apply(setState(DEFAULT_QUERY, state))}>
-              ✕ Clear
-            </button>
-          )}
-        </div>
-        <span className="spacer" />
-        <Menu label="Author" value={author ? (author === '@me' ? 'you' : author.replace(/^app\//, '')) : null} onClear={() => apply(setQualifier(query, 'author', null))} searchable>
-          {(filter, close) => (
-            <>
-              <MenuItem on={author === '@me'} onClick={() => (apply(setQualifier(query, 'author', '@me')), close())}>
-                <Avatar login={ctx.account} size={18} /> You <span className="muted small">@me</span>
-              </MenuItem>
-              {people
-                .filter(([l]) => l.toLowerCase().includes(filter))
-                .map(([l, bot]) => (
-                  <MenuItem key={l} on={author === asAuthor(l, bot)} onClick={() => (apply(setQualifier(query, 'author', asAuthor(l, bot))), close())}>
-                    <Avatar login={l} size={18} /> {l} {bot && <span className="bot-tag">bot</span>}
-                  </MenuItem>
-                ))}
-            </>
-          )}
-        </Menu>
-        <Menu label="Reviews" value={reviewLabel} onClear={() => setReview(null)} searchable>
-          {(filter, close) => (
-            <>
-              <MenuGroup>Status</MenuGroup>
-              {REVIEW_STATUS.filter(([, l]) => l.toLowerCase().includes(filter)).map(([v, l, icon]) => (
-                <MenuItem key={v} on={`review:${reviewQ}` === v} onClick={() => (setReview('review', v.split(':')[1]), close())}>
-                  <span className={`rv-icon ${v.split(':')[1]}`}>{icon}</span> {l}
-                </MenuItem>
-              ))}
-              <MenuGroup>You</MenuGroup>
-              <MenuItem on={requested === '@me'} onClick={() => (setReview('review-requested', '@me'), close())}>
-                👀 Awaiting review from you
-              </MenuItem>
-              <MenuItem on={reviewedBy === '@me'} onClick={() => (setReview('reviewed-by', '@me'), close())}>
-                ✍ Reviewed by you
-              </MenuItem>
-              {humans.filter((l) => l.toLowerCase().includes(filter)).length > 0 && <MenuGroup>Reviewed by</MenuGroup>}
-              {humans
-                .filter((l) => l.toLowerCase().includes(filter))
-                .map((l) => (
-                  <MenuItem key={`rb-${l}`} on={reviewedBy === l} onClick={() => (setReview('reviewed-by', l), close())}>
-                    <Avatar login={l} size={18} /> {l}
-                  </MenuItem>
-                ))}
-              {humans.filter((l) => l.toLowerCase().includes(filter)).length > 0 && <MenuGroup>Review requested from</MenuGroup>}
-              {humans
-                .filter((l) => l.toLowerCase().includes(filter))
-                .map((l) => (
-                  <MenuItem key={`rr-${l}`} on={requested === l} onClick={() => (setReview('review-requested', l), close())}>
-                    <Avatar login={l} size={18} /> {l}
-                  </MenuItem>
-                ))}
-            </>
-          )}
-        </Menu>
-        <Menu label="Sort" value={sort ? SORTS.find(([v]) => v === sort)?.[1] ?? sort : 'Newest'} onClear={sort ? () => apply(setQualifier(query, 'sort', null)) : undefined} alignRight>
-          {(_, close) =>
-            SORTS.map(([v, l]) => (
-              <MenuItem key={v} on={(sort ?? 'created-desc') === v} onClick={() => (apply(setQualifier(query, 'sort', v === 'created-desc' ? null : v)), close())}>
-                {l}
-              </MenuItem>
+      <div className="prd2-bar">
+        <Pill label="Status" value={STATUS.find(([s]) => s === state)?.[1] ?? 'Open'} tone={state}>
+          {(close) =>
+            STATUS.map(([s, label, n]) => (
+              <PillItem key={s} on={state === s} tone={s} count={n} onClick={() => (pickStatus(s), close())}>
+                {label}
+              </PillItem>
             ))
           }
-        </Menu>
-        <div className="segmented sm prx-views" title="Layout">
-          {(
-            [
-              ['lanes', '▦', 'Lanes — grouped by what each pull request needs next'],
-              ['stream', '▤', 'Stream — one list in sort order'],
-              ['compact', '☰', 'Compact — dense one-line rows'],
-            ] as [View, string, string][]
-          ).map(([v, icon, tip]) => (
-            <button key={v} className={view === v ? 'on' : ''} onClick={() => setV(v)} title={tip}>
-              {icon}
-            </button>
-          ))}
-        </div>
+        </Pill>
+        <Pill label="Progress" value={progress ? PROGRESS[progress] : null} tone={progress ?? undefined}>
+          {(close) => (
+            <>
+              {(Object.keys(PROGRESS) as Progress[]).map((k) => (
+                <PillItem key={k} on={progress === k} tone={k} count={progressCounts.get(k) ?? 0} onClick={() => (setProgress(k), close())}>
+                  {PROGRESS[k]}
+                </PillItem>
+              ))}
+              <div className="prd2-sep" />
+              <PillItem on={!progress} onClick={() => (setProgress(null), close())}>
+                Any progress
+              </PillItem>
+            </>
+          )}
+        </Pill>
+        {!isDefault && (
+          <button className="prd2-reset" onClick={reset}>
+            Reset
+          </button>
+        )}
+        <span className="spacer" />
+        <Pill label="Sort:" value={SORTS.find(([v]) => v === (sort ?? 'created-desc'))?.[1] ?? 'Newest'} plain alignRight>
+          {(close) =>
+            SORTS.map(([v, l]) => (
+              <PillItem key={v} on={(sort ?? 'created-desc') === v} onClick={() => (apply(setQualifier(query, 'sort', v === 'created-desc' ? null : v)), close())}>
+                {l}
+              </PillItem>
+            ))
+          }
+        </Pill>
       </div>
 
       {list.error && (
@@ -456,225 +331,147 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
           <ErrorPanel error={list.error} onAction={() => void list.reload()} available={['retry']} />
         </div>
       )}
-      {list.loading && <div className="pr-progress" />}
       {list.data?.notice && items.length > 0 && <div className="small muted prx-notice">{list.data.notice}</div>}
 
-      <div className={`prx-body ${view}`}>
+      <div className="prd2-list">
         {list.loading && !list.data && <Skeleton kind="pr" rows={6} label="Loading pull requests" />}
-        {!list.loading && list.data && items.length === 0 && (
+        {!list.loading && list.data && shown.length === 0 && (
           <div className="empty prx-empty">
             <div className="empty-art">⇄</div>
-            <h3>{filtered ? 'Nothing matches these filters' : `No ${state === 'all' ? '' : state} pull requests`}</h3>
-            {list.data.notice && <p className="small muted">{list.data.notice}</p>}
-            <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}>
-              {filtered && (
-                <button className="btn sm" onClick={() => apply(setState(DEFAULT_QUERY, state))}>
-                  Clear filters
-                </button>
-              )}
-              {counts &&
-                (['open', 'closed', 'merged'] as const)
-                  .filter((s) => s !== state && counts[s] > 0)
-                  .map((s) => (
-                    <button key={s} className="btn sm" onClick={() => apply(setState(query, s))}>
-                      Show {counts[s]} {s}
-                    </button>
-                  ))}
-            </div>
+            <h3>{isDefault ? 'No open pull requests' : 'Nothing matches these filters'}</h3>
+            {!isDefault && (
+              <button className="btn sm" onClick={reset}>
+                Reset filters
+              </button>
+            )}
           </div>
         )}
-        {view === 'lanes'
-          ? lanes.map((l) => (
-              <section key={l.key} className={`prx-lane ${l.key}`}>
-                <div className="prx-lane-head">
-                  <i className="prx-lane-dot" />
-                  <strong>{l.title}</strong>
-                  <span className="prx-count">{l.items.length}</span>
-                  <span className="small muted">{l.hint}</span>
-                </div>
-                <div className="prx-cards">{l.items.map(card)}</div>
-              </section>
-            ))
-          : <div className="prx-cards">{items.map(card)}</div>}
+        {shown.map((pr, i) => (
+          <PrRow
+            key={pr.id}
+            pr={pr}
+            idx={i}
+            selected={i === sel}
+            delay={Math.min(i, 20) * 14}
+            onOpen={() => onOpen(pr.number)}
+            onAuthor={(l, bot) => apply(setQualifier(query, 'author', asAuthor(l, bot)))}
+          />
+        ))}
         {hasMore && (
           <button className="btn block prx-more" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? 'Loading…' : `Load more · ${items.length} of ${list.data?.total.toLocaleString()}`}
+            {loadingMore ? 'Loading…' : `Load more · ${items.length} of ${total.toLocaleString()}`}
           </button>
         )}
       </div>
-      {list.data && items.length > 0 && (
-        <div className="small muted pr-foot">
-          Showing {items.length} of {list.data.total.toLocaleString()} · <span className="mono">{query}</span> · <kbd>j</kbd>/<kbd>k</kbd> to move, <kbd>Enter</kbd> to open
-        </div>
-      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Lanes and cards
+// Progress and rows
 // ---------------------------------------------------------------------------
 
-type LaneKey = 'yours' | 'blocked' | 'ready' | 'review' | 'draft' | 'merged' | 'closed';
-const LANES: { key: LaneKey; title: string; hint: string }[] = [
-  { key: 'yours', title: 'Your turn', hint: 'your review was requested' },
-  { key: 'blocked', title: 'Needs attention', hint: 'failing checks, conflicts or requested changes' },
-  { key: 'ready', title: 'Ready to ship', hint: 'approved and green' },
-  { key: 'review', title: 'In review', hint: 'waiting on reviewers or checks' },
-  { key: 'draft', title: 'Drafts', hint: 'still being written' },
-  { key: 'merged', title: 'Merged', hint: '' },
-  { key: 'closed', title: 'Closed', hint: 'closed without merging' },
-];
+type Progress = 'review' | 'blocked' | 'approved' | 'changes';
+const PROGRESS: Record<Progress, string> = {
+  review: 'Needs review',
+  blocked: 'Blocked',
+  approved: 'Approved',
+  changes: 'Changes requested',
+};
 
 const failing = (c: string | null | undefined) => c === 'FAILURE' || c === 'ERROR';
 
-function laneOf(p: PrListItem, me: string | null | undefined): LaneKey {
-  if (p.state === 'MERGED') return 'merged';
-  if (p.state === 'CLOSED') return 'closed';
-  if (p.isDraft) return 'draft';
-  if (me && p.reviewers.some((r) => r.login === me && r.state === 'REQUESTED')) return 'yours';
-  if (p.mergeable === 'CONFLICTING' || failing(p.checks) || p.reviewDecision === 'CHANGES_REQUESTED') return 'blocked';
-  if (p.reviewDecision === 'APPROVED' && !p.checks?.match(/PENDING|EXPECTED/)) return 'ready';
+/** Where an open pull request stands; merged and closed ones have no progress. */
+function progressOf(p: PrListItem): Progress | null {
+  if (p.state !== 'OPEN') return null;
+  if (p.reviewDecision === 'CHANGES_REQUESTED') return 'changes';
+  if (p.mergeable === 'CONFLICTING' || failing(p.checks)) return 'blocked';
+  if (p.reviewDecision === 'APPROVED') return 'approved';
   return 'review';
 }
 
-/** Three signals (checks, review, merge) drawn as a segmented strip. */
-function signals(pr: PrListItem): { key: string; tone: string; label: string }[] {
-  const checks = !pr.checks ? ['idle', 'No checks'] : failing(pr.checks) ? ['danger', 'Checks failing'] : pr.checks === 'SUCCESS' ? ['ok', 'Checks passed'] : ['warn', 'Checks running'];
-  const review =
-    pr.reviewDecision === 'APPROVED' ? ['ok', 'Approved'] : pr.reviewDecision === 'CHANGES_REQUESTED' ? ['danger', 'Changes requested'] : pr.reviewDecision === 'REVIEW_REQUIRED' ? ['warn', 'Review required'] : ['idle', 'No review rule'];
-  const merge =
-    pr.state === 'MERGED' ? ['merged', 'Merged'] : pr.state === 'CLOSED' ? ['idle', 'Closed'] : pr.mergeable === 'CONFLICTING' ? ['danger', 'Conflicts'] : pr.mergeable === 'MERGEABLE' ? ['ok', 'No conflicts'] : ['idle', 'Mergeability unknown'];
-  return [
-    { key: 'checks', tone: checks[0], label: checks[1] },
-    { key: 'review', tone: review[0], label: review[1] },
-    { key: 'merge', tone: merge[0], label: merge[1] },
-  ];
-}
-
-/** Older open pull requests warm up: fresh → aging → stale. */
-function ageTone(pr: PrListItem): string {
-  if (pr.state !== 'OPEN') return '';
-  const days = (Date.now() - new Date(pr.updatedAt).getTime()) / 864e5;
-  return days > 30 ? 'stale' : days > 7 ? 'aging' : 'fresh';
-}
-
-function PrCard({
-  pr,
-  idx,
-  selected,
-  compact,
-  account,
-  delay,
-  onOpen,
-  onAuthor,
-}: {
-  pr: PrListItem;
-  idx: number;
-  selected: boolean;
-  compact: boolean;
-  account: string | null | undefined;
-  delay: number;
-  onOpen: () => void;
-  onAuthor: (login: string, bot: boolean) => void;
-}) {
+function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem; idx: number; selected: boolean; delay: number; onOpen: () => void; onAuthor: (login: string, bot: boolean) => void }) {
   const who = pr.author?.login ?? 'ghost';
   const kind = pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : pr.isDraft ? 'draft' : 'open';
-  const sig = signals(pr);
-  const mine = account && who === account;
-  const authorBtn = (
-    <a
-      className="pr-author"
-      onClick={(e) => {
-        e.stopPropagation();
-        onAuthor(who, !!pr.authorIsBot);
-      }}
-      title={`Show pull requests by ${who}`}
-    >
-      {who}
-    </a>
-  );
-  const strip = (
-    <span className="prx-signal" title={sig.map((s) => s.label).join(' · ')}>
-      {sig.map((s) => (
-        <i key={s.key} className={s.tone} />
-      ))}
-    </span>
-  );
-  const faces = pr.reviewers.length > 0 && (
-    <span className="prx-faces" title={pr.reviewers.map((r) => `${r.login}: ${r.state.toLowerCase().replace('_', ' ')}`).join('\n')}>
-      {pr.reviewers.slice(0, 4).map((r) => (
-        <span key={r.login} className={`prx-face ${r.state.toLowerCase()}`}>
-          <Avatar login={r.login} size={20} />
-        </span>
-      ))}
-      {pr.reviewers.length > 4 && <span className="prx-face more">+{pr.reviewers.length - 4}</span>}
-    </span>
-  );
-
-  if (compact) {
-    return (
-      <div className={`prx-card compact ${kind} ${selected ? 'sel' : ''}`} data-pr-idx={idx} style={{ animationDelay: `${delay}ms` }} onClick={onOpen}>
-        <i className="prx-kind" title={kind} />
-        <span className="prx-num mono">#{pr.number}</span>
-        <span className="prx-t ellipsis">{pr.title}</span>
-        <span className="small muted ellipsis prx-who">
-          {authorBtn}
-          {pr.authorIsBot && <span className="bot-tag">bot</span>}
-        </span>
-        {strip}
-        <span className="small muted prx-cm">{pr.comments > 0 ? `💬 ${pr.comments}` : ''}</span>
-        <span className={`small muted prx-age ${ageTone(pr)}`}>{relTime(pr.updatedAt)}</span>
-      </div>
-    );
-  }
-
+  const prog = progressOf(pr);
+  const tone = prog ?? kind;
+  const badge = prog ? PROGRESS[prog] : kind === 'merged' ? 'Merged' : 'Closed';
+  const reviewers = pr.reviewers.filter((r) => r.login !== who);
+  const approved = reviewers.filter((r) => r.state === 'APPROVED').length;
   return (
-    <div className={`prx-card ${kind} ${selected ? 'sel' : ''} ${mine ? 'mine' : ''}`} data-pr-idx={idx} style={{ animationDelay: `${delay}ms` }} onClick={onOpen}>
-      <i className="prx-kind" title={kind} />
-      <div className="prx-avatar">
-        <Avatar login={who} size={32} />
+    <div className={`prd2-row t-${tone} ${selected ? 'sel' : ''}`} data-pr-idx={idx} style={{ animationDelay: `${delay}ms` }} onClick={onOpen}>
+      <span className={`prd2-ico ${kind}`} aria-hidden>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="4" cy="3.5" r="1.6" />
+          <circle cx="4" cy="12.5" r="1.6" />
+          <circle cx="12" cy="12.5" r="1.6" />
+          <path d="M4 5.1v5.8M12 10.9V6.5a2 2 0 0 0-2-2H7.5M9 3 7.5 4.5 9 6" />
+        </svg>
+      </span>
+      <div className="prd2-main">
+        <div className="prd2-t">
+          <span className="prd2-title-text">{pr.title}</span>
+          <span className="prd2-num">#{pr.number}</span>
+          {kind === 'draft' && <span className="prd2-tag">draft</span>}
+        </div>
+        <div className="prd2-meta">
+          <span className="prd2-ref" title={pr.headRefName}>
+            {pr.headRefName}
+          </span>
+          <span className="prd2-arrow">→</span>
+          <span className="prd2-ref base">{pr.baseRefName}</span>
+          <a
+            className="prd2-who"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAuthor(who, !!pr.authorIsBot);
+            }}
+            title={`Show pull requests by ${who}`}
+          >
+            <Face login={who} size={18} />
+            {who}
+          </a>
+          <span className="prd2-dot">·</span>
+          <span title={`Updated ${new Date(pr.updatedAt).toLocaleString()}`}>{relTime(pr.updatedAt)}</span>
+          {pr.comments > 0 && (
+            <>
+              <span className="prd2-dot">·</span>
+              <span>💬 {pr.comments}</span>
+            </>
+          )}
+        </div>
       </div>
-      <div className="prx-main">
-        <div className="prx-t">
-          {pr.title}
-          {kind === 'draft' && <span className="prx-tag draft">draft</span>}
-          {pr.state === 'OPEN' && pr.mergeable === 'CONFLICTING' && <span className="prx-tag danger">conflicts</span>}
-        </div>
-        <div className="prx-meta small muted">
-          <span className="mono">#{pr.number}</span>
-          <span>
-            {authorBtn}
-            {pr.authorIsBot && <span className="bot-tag">bot</span>} · opened {relTime(pr.createdAt)}
+      <div className="prd2-side">
+        <span className={`prd2-badge t-${tone}`}>
+          <i />
+          {badge}
+        </span>
+        {reviewers.length > 0 && (
+          <span className="prd2-approvals">
+            <span>
+              {approved} of {reviewers.length} approved
+            </span>
+            <span className="prd2-faces" title={reviewers.map((r) => `${r.login}: ${r.state.toLowerCase().replace('_', ' ')}`).join('\n')}>
+              {reviewers.slice(0, 3).map((r) => (
+                <span key={r.login} className={`prd2-face ${r.state.toLowerCase()}`}>
+                  <Face login={r.login} size={20} />
+                </span>
+              ))}
+              {reviewers.length > 3 && <span className="prd2-face more">+{reviewers.length - 3}</span>}
+            </span>
           </span>
-          <span className="prx-flow" title={`${pr.headRefName} → ${pr.baseRefName}`}>
-            <span className="prx-ref">{pr.headRefName}</span>
-            <span className="prx-arrow">➜</span>
-            <span className="prx-ref base">{pr.baseRefName}</span>
-          </span>
-        </div>
-      </div>
-      <div className="prx-side">
-        {strip}
-        <div className="prx-side-row small muted">
-          {faces}
-          {pr.comments > 0 && <span>💬 {pr.comments}</span>}
-          <span className={`prx-age ${ageTone(pr)}`} title={`Updated ${new Date(pr.updatedAt).toLocaleString()}`}>
-            {relTime(pr.updatedAt)}
-          </span>
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Filter menus
+// Dropdown pills
 // ---------------------------------------------------------------------------
 
-function Menu({ label, value, onClear, children, searchable, alignRight }: { label: string; value: string | null; onClear?: () => void; children: (filter: string, close: () => void) => ReactNode; searchable?: boolean; alignRight?: boolean }) {
+function Pill({ label, value, tone, plain, alignRight, children }: { label: string; value: string | null; tone?: string; plain?: boolean; alignRight?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -687,49 +484,52 @@ function Menu({ label, value, onClear, children, searchable, alignRight }: { lab
       window.removeEventListener('keydown', key);
     };
   }, [open]);
-  const close = () => {
-    setOpen(false);
-    setFilter('');
-  };
   return (
-    <div className="fmenu" ref={ref}>
-      <button className={`fmenu-btn ${value ? 'set' : ''} ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)}>
-        <span className="muted">{label}</span>
-        {value && <strong className="ellipsis">{value}</strong>}
-        <span className="caret">▾</span>
+    <div className="prd2-pill-wrap" ref={ref}>
+      <button className={`prd2-pill ${plain ? 'plain' : ''} ${value ? 'set' : ''} ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+        <span className="prd2-pill-k">{label}</span>
+        {value ? (
+          <>
+            {!plain && <i className={`prd2-tone t-${tone ?? ''}`} />}
+            <strong>{value}</strong>
+          </>
+        ) : (
+          <span className="prd2-pill-any">Any</span>
+        )}
+        {!plain && (
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M2.5 3.8 5 6.3l2.5-2.5" />
+          </svg>
+        )}
       </button>
       {open && (
-        <div className={`fmenu-pop pop-in ${alignRight ? 'right' : ''}`}>
-          <div className="fmenu-title">
-            Filter by {label.toLowerCase()}
-            {value && onClear && (
-              <a
-                onClick={() => {
-                  onClear();
-                  close();
-                }}
-              >
-                Clear
-              </a>
-            )}
-          </div>
-          {searchable && <input autoFocus className="fmenu-search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Filter ${label.toLowerCase()}…`} />}
-          <div className="fmenu-list">{children(filter.trim().toLowerCase(), close)}</div>
+        <div className={`prd2-pop pop-in ${alignRight ? 'right' : ''}`} role="menu">
+          {children(() => setOpen(false))}
         </div>
       )}
     </div>
   );
 }
 
-function MenuItem({ on, onClick, children }: { on?: boolean; onClick: () => void; children: ReactNode }) {
+function PillItem({ on, tone, count, onClick, children }: { on?: boolean; tone?: string; count?: number; onClick: () => void; children: ReactNode }) {
   return (
-    <div className={`fmenu-item ${on ? 'on' : ''}`} onClick={onClick}>
-      <span className="fmenu-check">{on ? '✓' : ''}</span>
-      {children}
-    </div>
+    <button className={`prd2-item ${on ? 'on' : ''}`} role="menuitemradio" aria-checked={!!on} onClick={onClick}>
+      <span className="prd2-check">{on ? '✓' : ''}</span>
+      {tone && <i className={`prd2-tone t-${tone}`} />}
+      <span className="prd2-item-l">{children}</span>
+      {count !== undefined && <span className="prd2-item-n">{count}</span>}
+    </button>
   );
 }
 
-function MenuGroup({ children }: { children: ReactNode }) {
-  return <div className="fmenu-group">{children}</div>;
+/** A small, calm avatar: one initial on a soft tint of the person's colour. */
+function Face({ login, size = 20 }: { login: string; size?: number }) {
+  const name = login.replace(/\[bot\]$/, '');
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return (
+    <span className="prd2-av" style={{ width: size, height: size, fontSize: Math.round(size * 0.5), color: `hsl(${h} 70% 78%)`, background: `hsl(${h} 35% 26%)` }} title={login}>
+      {(name[0] ?? '?').toUpperCase()}
+    </span>
+  );
 }

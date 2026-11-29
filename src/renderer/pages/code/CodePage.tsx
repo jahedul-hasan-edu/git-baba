@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { providerInfo, providerLinks } from '../../../shared/providers';
+import { providerInfo } from '../../../shared/providers';
 import { FilePeople } from './FilePeople';
 import { isViewablePath } from './BinaryView';
 import { CodeTree } from './CodeTree';
 import type { CodeEntry, CodeInfo, CodeLastCommit, CodeSearchHit, FileAtCommit, FriendlyError, RepoStatus } from '../../../shared/types';
-import { isPublished } from '../../../shared/publish';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
 import { Avatar, Skeleton } from '../../components/github/common';
@@ -55,7 +54,7 @@ function entryIcon(e: Pick<CodeEntry, 'type' | 'name'>): string {
 }
 
 export function CodePage() {
-  const { activeRepo, revision, bump, toast, showError, setRepoTab, setPrDraft, refreshRepos } = useApp();
+  const { activeRepo, revision, bump, toast, showError, setRepoTab, refreshRepos } = useApp();
   const repoId = activeRepo!.id;
   const [ref, setRef] = useState<string | null>(null);
   const [info, setInfo] = useState<CodeInfo | null>(null);
@@ -75,6 +74,12 @@ export function CodePage() {
   const [pickerTab, setPickerTab] = useState<'branches' | 'tags' | null>(null);
   // On narrow windows the About column becomes a drawer.
   const [aboutOpen, setAboutOpen] = useState(false);
+  useEffect(() => {
+    if (!aboutOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAboutOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [aboutOpen]);
   /** File whose people (who changed it) are shown. */
   const [people, setPeople] = useState<{ path: string; ref: string | null } | null>(null);
   const [dialog, setDialog] = useState<null | { kind: 'commit'; message: string } | { kind: 'push' } | { kind: 'switch'; target: string; remote: boolean } | { kind: 'delete'; path: string }>(null);
@@ -101,7 +106,6 @@ export function CodePage() {
   const isCurrent = !!viewRef && viewRef === info?.current;
   const isGitHub = !!activeRepo?.github;
   const otherProvider = activeRepo?.provider && activeRepo.provider.id !== 'github' ? activeRepo.provider : null;
-  const otherNewPull = otherProvider && providerInfo(otherProvider.id).features.pullRequests && providerLinks(otherProvider).pulls ? providerLinks(otherProvider).newPull : null;
 
   // ---- data loading ----
   useEffect(() => {
@@ -159,7 +163,6 @@ export function CodePage() {
     }
     return m;
   }, [status, isCurrent]);
-  const pendingCount = status ? new Set([...status.staged, ...status.unstaged, ...status.untracked].map((f) => f.path)).size : 0;
 
   // New files in this folder that are not committed yet are listed too, marked "new".
   const shownEntries = useMemo(() => {
@@ -378,11 +381,6 @@ export function CodePage() {
     else setView({ kind: 'tree' });
   };
 
-  const openPr = () => {
-    if (!info?.current) return;
-    setPrDraft({ base: info.defaultBranch ?? 'main', head: info.current });
-    setRepoTab('pulls');
-  };
 
   // ---- rendering helpers ----
   const crumbs = (path: string, isFile: boolean) => {
@@ -438,9 +436,6 @@ export function CodePage() {
   const empty = !info.lastCommit;
   const isLocalBranch = !!viewRef && info.branches.includes(viewRef);
   const isRemoteBranch = !!viewRef && info.remoteBranches.includes(viewRef);
-  const published = isPublished(status);
-  const canPush = isCurrent && !!status && !status.operation && (status.ahead > 0 || (!published && !!status.headOid));
-  const isDefault = info.current === info.defaultBranch;
 
   return (
     <div className={`content code-page ${aboutOpen ? 'about-open' : ''}`}>
@@ -454,7 +449,17 @@ export function CodePage() {
           <button className="btn ghost sm" onClick={() => setPickerTab('tags')} title="Browse tags">
             🏷 <strong>{info.tags.length}</strong> {info.tags.length === 1 ? 'tag' : 'tags'}
           </button>
-          <span className="spacer" />
+        </div>
+        {/* explorer toggle · search · Add file · ⋮ (repository details) — as wide as the file table below */}
+        <div className="code-actions">
+          {!treeOpen && viewRef && (
+            <button className="ct-show" onClick={() => showTree(true)} title="Show the explorer">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" />
+                <line x1="6" y1="2.5" x2="6" y2="13.5" />
+              </svg>
+            </button>
+          )}
           <div className="code-search">
             <span className="muted">⌕</span>
             <input
@@ -473,64 +478,23 @@ export function CodePage() {
               <kbd title="Press t or / to search">t</kbd>
             )}
           </div>
-          <button className={`btn ghost sm about-toggle ${aboutOpen ? 'on' : ''}`} onClick={() => setAboutOpen((o) => !o)} title="Repository details">
-            ⓘ About
-          </button>
           <button className="btn primary" disabled={!isCurrent} onClick={startCreate} title={isCurrent ? 'Create a new file in this folder' : `Switch to ${viewRef} to add files`}>
             ＋ Add file
           </button>
+          <div className="code-more-anchor">
+          <button className={`code-more ${aboutOpen ? 'on' : ''}`} onClick={() => setAboutOpen((o) => !o)} title="About, releases, environments, people" aria-label="Repository details" aria-expanded={aboutOpen}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+              <circle cx="8" cy="3.2" r="1.4" />
+              <circle cx="8" cy="8" r="1.4" />
+              <circle cx="8" cy="12.8" r="1.4" />
+            </svg>
+          </button>
+            <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
+          </div>
         </div>
 
-        {/* branch state */}
-        {isCurrent ? (
-          (pendingCount > 0 || canPush || !isDefault) && (
-            <div className={`branch-bar ${pendingCount ? 'pending' : ''} slide-down`}>
-              <span className="branch-bar-text">
-                {pendingCount > 0 ? (
-                  <>
-                    <span className="pulse-dot" /> <strong>{pendingCount}</strong> uncommitted change{pendingCount === 1 ? '' : 's'} on <span className="branch-pill">{info.current}</span>
-                  </>
-                ) : canPush ? (
-                  <>
-                    <strong>{published ? `${status!.ahead} commit${status!.ahead === 1 ? '' : 's'}` : 'This branch'}</strong> {published ? 'not pushed yet' : 'is not on the remote yet'}
-                  </>
-                ) : (
-                  <>
-                    <span className="branch-pill">{info.current}</span> is up to date with the remote
-                  </>
-                )}
-              </span>
-              <span className="spacer" />
-              {pendingCount > 0 && (
-                <>
-                  <button className="btn sm ghost" onClick={() => setRepoTab('changes')}>
-                    Review
-                  </button>
-                  <button className="btn sm primary" onClick={() => void startCommit('')}>
-                    ✓ Commit…
-                  </button>
-                </>
-              )}
-              <button className={`btn sm ${canPush && !pendingCount ? 'primary' : ''}`} disabled={!canPush} onClick={() => setDialog({ kind: 'push' })}>
-                ⬆ Push{status?.ahead ? ` ↑${status.ahead}` : ''}…
-              </button>
-              {!isDefault && isGitHub && (
-                <button className="btn sm" onClick={openPr} title={`Open a pull request from ${info.current} into ${info.defaultBranch}`}>
-                  ⇄ Pull request
-                </button>
-              )}
-              {!isDefault && !isGitHub && otherNewPull && info.current && info.defaultBranch && (
-                <button
-                  className="btn sm"
-                  onClick={() => void call('shell:openExternal', { url: otherNewPull(info.current!, info.defaultBranch!)! }).catch(showError)}
-                  title={`Open a ${otherProvider!.id === 'gitlab' ? 'merge' : 'pull'} request from ${info.current} into ${info.defaultBranch} on ${providerInfo(otherProvider!.id).name}`}
-                >
-                  ⇄ {otherProvider!.id === 'gitlab' ? 'Merge request' : 'Pull request'} ↗
-                </button>
-              )}
-            </div>
-          )
-        ) : (
+        {/* Commit / push live in the Changes panel; here only the read-only browsing notice remains. */}
+        {!isCurrent && (
           <div className="branch-bar readonly slide-down">
             <span className="branch-bar-text">
               👁 Browsing <span className="branch-pill">{viewRef}</span> read-only. Your working copy is on <span className="branch-pill">{info.current ?? 'detached HEAD'}</span>.
@@ -561,14 +525,6 @@ export function CodePage() {
             onDir={(d) => view.kind === 'tree' && goDir(d)}
             onHide={() => showTree(false)}
           />
-        )}
-        {!treeOpen && viewRef && (
-          <button className="ct-show" onClick={() => showTree(true)} title="Show the explorer">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" />
-              <line x1="6" y1="2.5" x2="6" y2="13.5" />
-            </svg>
-          </button>
         )}
         <div className="code-body">
         {view.kind === 'search' ? (
@@ -797,7 +753,6 @@ export function CodePage() {
       </div>
 
       {aboutOpen && <div className="about-scrim" onClick={() => setAboutOpen(false)} />}
-      <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
 
       {dialog?.kind === 'commit' && (
         <CommitDialog

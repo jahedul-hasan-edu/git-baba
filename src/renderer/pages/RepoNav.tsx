@@ -1,3 +1,4 @@
+import { requestPrCreate, setPrState, usePrState, type PrState } from '../services/prNav';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { WorktreeInfo } from '../../shared/types';
 import { useAsync } from '../hooks/useAsync';
@@ -14,7 +15,7 @@ import { AddWorktreeDialog } from './workspace/WorktreePanel';
 const COLLAPSE_KEY = 'gb.repoNav.collapsed';
 const OPEN_KEY = 'gb.repoNav.open';
 
-type Section = 'history' | 'worktrees' | 'settings';
+type Section = 'history' | 'worktrees' | 'settings' | 'pulls';
 
 interface Props {
   tab: RepoTab;
@@ -77,7 +78,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const { activeRepo, revision, selectRepo, refreshRepos, bump, toast, showError } = useApp();
   const repoId = activeRepo!.id;
   const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
-  const [open, setOpen] = useState<Record<Section, boolean>>(() => ({ history: true, worktrees: false, settings: false, ...read<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) }));
+  const [open, setOpen] = useState<Record<Section, boolean>>(() => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) }));
   useEffect(() => write(COLLAPSE_KEY, collapsed), [collapsed]);
   useEffect(() => write(OPEN_KEY, open), [open]);
   // Settings pages: Secrets is offered only to a repository admin on GitHub.
@@ -94,6 +95,12 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   useEffect(() => {
     if (tab === 'settings') setOpen((o) => (o.settings ? o : { ...o, settings: true }));
   }, [tab]);
+  const prState = usePrState();
+  const pickPrs = (st: PrState) => {
+    if (locked) return;
+    setPrState(st);
+    onPick('pulls');
+  };
   const toggle = (s: Section) => setOpen((o) => ({ ...o, [s]: !o[s] }));
 
   const worktrees = useAsync(() => call('git:worktrees', { repoId }), [repoId, revision]);
@@ -172,7 +179,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
           <Ico d={I.pane} size={16} />
         </button>
         <span className="rn-rail-sep" />
-        {rail('changes', 'Branches & History', I.history, () => go('changes'), tab === 'changes')}
+        {rail('changes', 'Branch & Histories', I.history, () => go('changes'), tab === 'changes')}
         {showConflicts && rail('conflicts', 'Conflicts', I.warn, () => go('conflicts'), tab === 'conflicts')}
         {rail('worktrees', 'Worktrees', I.worktree, () => (setCollapsed(false), setOpen((o) => ({ ...o, worktrees: true }))), false)}
         {rail('code', 'Code explorer', I.code, () => go('code'), tab === 'code')}
@@ -201,7 +208,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
           <span className="rn-ico">
             <Ico d={I.history} />
           </span>
-          <span className="rn-label">Branches &amp; History</span>
+          <span className="rn-label">Branch &amp; Histories</span>
           <span className={`rn-caret ${open.history ? 'open' : ''}`}>›</span>
         </button>
         {open.history && (
@@ -281,7 +288,41 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
         )}
 
         {navItem('code', 'Code explorer', I.code)}
-        {pullsLabel && navItem('pulls', pullsLabel, I.pr, { chevron: true })}
+        {/* Pull requests: All / Open / Merged / Closed */}
+        {pullsLabel && (
+          <button className={`rn-item rn-group ${tab === 'pulls' ? 'here' : ''}`} disabled={locked} onClick={() => {
+            // Opening the group lands on Open with Needs review; closing just folds it.
+            if (!open.pulls) pickPrs('open');
+            toggle('pulls');
+          }} aria-expanded={open.pulls} title={locked ? `Switch account to use ${pullsLabel}` : pullsLabel}>
+            <span className="rn-ico">
+              <Ico d={I.pr} />
+            </span>
+            <span className="rn-label">{pullsLabel}</span>
+            <span className={`rn-caret ${open.pulls ? 'open' : ''}`}>›</span>
+          </button>
+        )}
+        {pullsLabel && open.pulls && (
+          <div className="rn-sub">
+            <button className="rn-subitem rn-add" disabled={locked} onClick={() => {
+              if (locked) return;
+              requestPrCreate();
+              onPick('pulls');
+            }}>
+              <Ico d={I.plus} size={13} /> Create
+            </button>
+            {([
+              ['open', 'Open'],
+              ['merged', 'Merged'],
+              ['closed', 'Closed'],
+              ['all', 'All'],
+            ] as [PrState, string][]).map(([id, label]) => (
+              <button key={id} className={`rn-subitem ${tab === 'pulls' && prState === id ? 'on' : ''}`} disabled={locked} onClick={() => pickPrs(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {pipelinesLabel && navItem('actions', pipelinesLabel, I.actions)}
         {/* Settings */}
         <button className={`rn-item rn-group ${tab === 'settings' ? 'here' : ''}`} onClick={() => toggle('settings')} aria-expanded={open.settings}>
