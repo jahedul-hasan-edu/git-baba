@@ -7043,3 +7043,117 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .prd2-av { flex: none; display: inline-grid; place-items: center; border-radius: 50%; font-weight: var(--fw-semibold); line-height: 1; letter-spacing: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .prd2-face { margin-left: -6px; }
 .prd2-face.more { width: 20px; height: 20px; }
+
+/* ---------- New pull request (NP1): crumbs, one branch row, title, description, collapsible details ---------- */
+.prc .prc-scroll { display: flex; flex-direction: column; gap: 10px; }
+.np-top { margin-bottom: 2px; }
+.np-crumbs { display: flex; align-items: center; gap: 0; }
+.np-crumb { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 14px 0 12px; margin-right: -2px; border: 0; background: var(--bg-3); color: var(--text-2); font: inherit; font-size: var(--fs-xs); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%); }
+.np-crumb:first-child { border-radius: 7px 0 0 7px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); padding-left: 10px; }
+.np-crumb + .np-crumb { padding-left: 18px; }
+button.np-crumb { cursor: pointer; }
+button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
+.np-crumb.here { background: var(--violet); color: #fff; font-weight: var(--fw-semibold); }
+
+.np-card { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); }
+.np-branches { display: flex; align-items: center; gap: 8px; padding: 8px 12px; flex-wrap: wrap; }
+.np-k { font-size: 10.5px; font-weight: var(--fw-bold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.np-bp { min-width: 0; max-width: 280px; }
+.np-bp .bp-trigger, .np-bp button { height: 28px; min-height: 28px; font-size: var(--fs-xs); }
+.np-swap { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+.np-swap:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
+.np-sync { display: inline-flex; align-items: center; gap: 10px; font-size: var(--fs-xs); white-space: nowrap; }
+.np-ahead { color: var(--ok); }
+.np-behind { color: var(--text-3); }
+.np-behind.warn { color: var(--warn); }
+.np-clean { padding: 2px 8px; border-radius: 999px; color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 30%, transparent); }
+
+.np-title { position: relative; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.np-title .prc-typepick { flex: none; }
+.np-title-input { flex: 1; min-width: 0; height: 32px; padding: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none; color: var(--text); font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.np-count { flex: none; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.np-count.warn { color: var(--warn); }
+
+.np-desc { display: flex; flex-direction: column; min-height: 260px; overflow: hidden; }
+.np-desc textarea { flex: 1; min-height: 220px; padding: 12px 14px; border: 0 !important; border-radius: 0; background: transparent !important; box-shadow: none !important; resize: vertical; color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: 1.55; outline: none; }
+.np-preview { flex: 1; min-height: 220px; padding: 12px 14px; overflow: auto; }
+.np-desc-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); }
+.np-desc-bar button { height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.np-desc-bar button:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
+.np-desc-bar .np-ghost.on { color: var(--text); background: var(--bg-3); }
+.np-desc-bar .np-ai { color: var(--violet-text, #c4b5fd); border: 1px solid color-mix(in srgb, var(--violet) 45%, transparent); background: color-mix(in srgb, var(--violet) 14%, transparent); }
+.np-desc-bar .np-ai:hover:not(:disabled) { background: color-mix(in srgb, var(--violet) 24%, transparent); color: #fff; }
+.np-desc-bar button:disabled { opacity: .45; cursor: not-allowed; }
+
+.np-view { display: flex; flex-direction: column; min-height: 320px; overflow: hidden; }
+.np-view-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.np-back { height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.np-back:hover { background: var(--bg-3); color: var(--text); }
+.np-view .prc-files, .np-view .prc-commit-list { flex: 1; min-height: 0; border: 0; border-radius: 0; }
+
+.np-details { overflow: visible; }
+.np-details-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; border-radius: 10px; }
+.np-details-head:hover { background: var(--bg-3); }
+.np-chev { display: inline-block; width: 12px; color: var(--text-3); transition: transform .15s; }
+.np-details.open .np-chev { transform: rotate(90deg); }
+.np-details-head strong { font-weight: var(--fw-semibold); }
+.np-details-sum { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-faces { display: inline-flex; }
+.np-faces .avatar { margin-left: -5px; box-shadow: 0 0 0 2px var(--bg-2); }
+.np-faces .avatar:first-child { margin-left: 0; }
+.np-props { border-top: 1px solid var(--border); }
+.np-prop { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 12px; font-size: var(--fs-sm); }
+.np-prop + .np-prop { border-top: 1px solid var(--border); }
+.np-prop-k { flex: none; width: 92px; color: var(--text-3); font-size: var(--fs-xs); }
+.np-prop-v { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-xs); }
+.np-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 4px 0 6px; border-radius: 999px; background: var(--bg-3); color: var(--text); }
+.np-chip button { width: 16px; height: 16px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; font-size: 12px; line-height: 1; }
+.np-chip button:hover { background: var(--bg-4); color: var(--text); }
+.np-label { padding: 0 7px; border: 1px solid; border-radius: 999px; font-size: 11px; line-height: 18px; }
+.np-prop-edit { flex: none; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-xs); cursor: pointer; opacity: 0; transition: opacity .12s; }
+.np-prop:hover .np-prop-edit, .np-prop-edit:focus-visible { opacity: 1; }
+.np-prop-edit:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
+.np-pick { position: absolute; top: calc(100% - 2px); right: 12px; z-index: 40; width: 260px; padding: 6px; border: 1px solid var(--border-2); border-radius: 10px; background: var(--bg-2); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+.np-pick input { width: 100%; height: 28px; margin-bottom: 4px; box-sizing: border-box; font-size: var(--fs-xs); }
+.np-pick-list { max-height: 220px; overflow: auto; display: flex; flex-direction: column; }
+.np-pick-list button { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+.np-pick-list button:hover { background: var(--bg-3); }
+.np-pick-list button.on { background: color-mix(in srgb, var(--violet) 14%, transparent); }
+.np-pick-check { width: 12px; color: var(--violet-text, var(--violet)); }
+
+.np-summary { display: flex; align-items: center; gap: 12px; padding: 2px 4px; font-size: var(--fs-xs); color: var(--text-3); }
+.np-summary strong { color: var(--text); font-weight: var(--fw-semibold); }
+.np-summary button { height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--violet-text, #a5b4fc); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.np-summary button:hover, .np-summary button.on { background: color-mix(in srgb, var(--violet) 14%, transparent); }
+
+.np-ready { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+.np-ready.ok { color: var(--ok); }
+/* NP1 tweaks: tight, evenly spaced crumbs; one short merge status by Create. */
+.np-crumbs { gap: 4px; }
+.np-crumb, .np-crumb + .np-crumb { margin-right: 0; padding-left: 16px; }
+.np-crumb:first-child { padding-left: 10px; }
+.np-merge { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap; color: var(--text-3); background: var(--bg-3); }
+.np-merge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.np-merge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.np-merge.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.prc-dock { flex-wrap: nowrap; }
+.prc-dock-actions { margin-left: auto; }
+.np-crumbs { gap: 2px; }
+.np-crumb, .np-crumb + .np-crumb { padding: 0 18px 0 17px; margin: 0; }
+.np-crumb:first-child { padding-left: 10px; }
+/* Chevron crumbs nest: each one tucks 7px under the previous arrow, leaving an even 2px seam. */
+.np-crumbs { gap: 0; }
+.np-crumb + .np-crumb { margin-left: -7px; padding-left: 19px; }
+/* Create split button reads as one control: same fill, no lift or glow on either half, and the caret dims with the main button. */
+.prc-split { border-radius: 10px; isolation: isolate; }
+.prc-split > .btn { margin: 0; transform: none !important; box-shadow: none !important; filter: none !important; }
+.prc-split > .btn:hover:not(:disabled) { transform: none !important; box-shadow: none !important; filter: brightness(1.08) !important; }
+.prc-split > .btn:first-child { border-right: 0 !important; }
+.prc-split-caret { margin-left: 0 !important; border-left: 1px solid rgba(255, 255, 255, 0.22) !important; }
+.prc-split:has(> .btn:first-child:disabled) > .prc-split-caret { opacity: .55; }
+.prc-split:has(> .btn:first-child:disabled) > .prc-split-caret:hover { opacity: .8; filter: none !important; }
+/* New PR: banners use the page gap only; the type menu is compact, one line per type, and scrolls instead of being cut off. */
+.prc-scroll > .banner, .prc-scroll > .error-panel { margin: 0; }
+.np-title .prc-type-menu { width: 340px; max-height: min(300px, calc(100vh - 360px)); overflow-y: auto; padding: 4px; gap: 0; }
+.np-title .prc-type-menu .prc-type { padding: 5px 8px; min-height: 30px; }
+.np-title .prc-type-menu .prc-type .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

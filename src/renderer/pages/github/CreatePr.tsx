@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GhRepoContext, RepoMetadata } from '../../../shared/github';
 import type { BranchChanges, BranchInfo, FriendlyError } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime } from '../../components/github/common';
+import { Avatar, relTime } from '../../components/github/common';
 import { BranchPicker, type PickerItem } from '../../components/BranchPicker';
 import { Markdown } from '../../components/Markdown';
 import { call, toFriendly } from '../../services/api';
@@ -45,6 +45,11 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   const [busy, setBusy] = useState(false);
   const [legacy, setLegacy] = useState(false);
   const [fixing, setFixing] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [reviewers, setReviewers] = useState<string[]>([]);
+  const [assignees, setAssignees] = useState<string[]>(() => (ctx.account ? [ctx.account] : []));
+  const [labels, setLabels] = useState<string[]>([]);
+  const people = useMemo(() => [...new Set([...(ctx.account ? [ctx.account] : []), ...(metadata?.assignableUsers ?? []).map((u) => u.login)])], [metadata, ctx.account]);
 
   // Default the compare branch to the checked-out branch when it exists on GitHub.
   useEffect(() => {
@@ -209,7 +214,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
     setBusy(true);
     setError(null);
     try {
-      const r = await call('gh:prCreate', { repoId, title: title.trim(), body, base, head, draft, reviewers: [], assignees: [], labels: [], milestone: null });
+      const r = await call('gh:prCreate', { repoId, title: title.trim(), body, base, head, draft, reviewers, assignees, labels, milestone: null });
       if (r.warnings.length) toast(`Pull request #${r.number} created, but: ${r.warnings.join('; ')}`, 'warning');
       else toast(`Pull request #${r.number} created`);
       onCreated(r.number);
@@ -229,7 +234,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   const createWithCli = async (): Promise<boolean> => {
     setBusy(true);
     try {
-      const r = await call('gh:prCreateCli', { repoId, title: title.trim(), body, base, head, draft, reviewers: [], assignees: [], labels: [] });
+      const r = await call('gh:prCreateCli', { repoId, title: title.trim(), body, base, head, draft, reviewers, assignees, labels });
       setError(null);
       toast(`Pull request #${r.number} created with GitHub CLI`);
       onCreated(r.number);
@@ -252,7 +257,22 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
     { label: 'Histories line up', state: comparing ? 'wait' : compare?.problem || problemCode ? 'bad' : compare ? 'ok' : 'bad' },
     { label: 'Title', state: title.trim() ? 'ok' : 'bad' },
   ];
-  const ready = checks.filter((c) => c.state === 'ok').length;
+  /** One short line by the Create button: can it merge cleanly, or what stands in the way. */
+  const mergeState: { tone: 'ok' | 'warn' | 'bad' | 'wait'; label: string } = comparing
+    ? { tone: 'wait', label: 'Checking…' }
+    : problemCode === 'unrelated'
+      ? { tone: 'bad', label: '✕ Unrelated histories' }
+      : compare?.problem || problemCode
+        ? { tone: 'bad', label: '✕ Can’t compare' }
+        : compare?.existingPr
+          ? { tone: 'warn', label: `Already open: #${compare.existingPr.number}` }
+          : compare && compare.totalCommits === 0
+            ? { tone: 'warn', label: 'Nothing to merge' }
+            : compare && compare.behindBy > 0
+              ? { tone: 'warn', label: `⚠ May conflict · ${compare.behindBy} behind ${base}` }
+              : compare
+                ? { tone: 'ok', label: '✓ Can merge cleanly' }
+                : { tone: 'wait', label: head ? 'Checking…' : 'Pick a branch' };
   const insert = (snippet: string) => {
     setBody((b) => `${b}${b && !b.endsWith('\n') ? '\n\n' : ''}${snippet}`);
     setTab('write');
@@ -260,6 +280,16 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   };
   const typeMatch = /^(\w+)(\([^)]*\))?!?:\s*/.exec(title);
   const titleType = typeMatch && TITLE_TYPES.some((t) => t.key === typeMatch[1]) ? typeMatch[1] : null;
+  const titleText = titleType ? title.replace(/^(\w+)(\([^)]*\))?!?:\s*/, '') : title;
+  /** A description drafted from the commits and the areas touched (written here; nothing is sent anywhere). */
+  const draftBody = () => {
+    if (!compare || compare.commits.length === 0) return;
+    const lines = [...new Set(compare.commits.map((c) => c.message.split('\n')[0]).filter(Boolean))];
+    const where = areas.map(([dir, n]) => `\`${dir}\` (${n} file${n === 1 ? '' : 's'})`).join(', ');
+    const text = ['## Summary', ...lines.map((l) => `- ${l}`), ...(where ? ['', '## Areas touched', where] : []), '', '## Testing', '- [ ] '].join('\n');
+    setBody((b) => (b.trim() ? `${b.trimEnd()}\n\n${text}` : text));
+    setPreview(false);
+  };
   const setType = (t: string) => setTitle((cur) => (titleType === t ? cur.replace(/^(\w+)(\([^)]*\))?!?:\s*/, '') : `${t}: ${cur.replace(/^(\w+)(\([^)]*\))?!?:\s*/, '')}`));
   const suggestions = [...new Set((compare?.commits ?? []).map((c) => c.message.split('\n')[0]).filter((m) => m && m !== title))].slice(0, 3);
   const nFiles = changes?.files.length ?? compare?.files ?? 0;
@@ -267,63 +297,45 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   return (
     <div className="content prc">
       <div className="prc-scroll">
-      <header className="prc-top">
-        <nav className="prc-crumbs" aria-label="Breadcrumb">
-          <button className="prc-crumb back" onClick={onCancel} title="Back to pull requests">
-            <span className="prc-crumb-ico">⇄</span> Pull requests
+      <header className="prc-top np-top">
+        <nav className="np-crumbs" aria-label="Breadcrumb">
+          <button className="np-crumb" onClick={onCancel} title="Back to pull requests">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+              <circle cx="4" cy="3.5" r="1.5" />
+              <circle cx="4" cy="12.5" r="1.5" />
+              <circle cx="12" cy="12.5" r="1.5" />
+              <path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H7.5" />
+            </svg>
+            Pull requests
           </button>
-          <span className="prc-crumb here" aria-current="page">
-            <span className="prc-crumb-ico">＋</span> New pull request
+          <span className="np-crumb here" aria-current="page">
+            + New pull request
           </span>
-          {head && (
-            <span className="prc-crumb tail ellipsis" title={`${head} → ${base}`}>
-              {head} → {base}
-            </span>
-          )}
         </nav>
-        <span className="spacer" />
-        <a className="prc-alt small" onClick={() => setLegacy(true)} title="The original create flow with GitHub App / PAT authentication">
-          Use GitHub App or token instead
-        </a>
       </header>
 
-      <section className="prc-rail">
-        <div className="prc-end from">
-          <span className="prc-end-k">Merge</span>
-          <div className="prc-bp head">
-            <BranchPicker value={head} onChange={setHead} items={pickerItems} placeholder="Choose the branch with your changes…" recentKey="pr-head" title="Merge from" />
-          </div>
+      <section className="np-card np-branches">
+        <span className="np-k">From</span>
+        <div className="np-bp">
+          <BranchPicker value={head} onChange={setHead} items={pickerItems} placeholder="Choose the branch with your changes…" recentKey="pr-head" title="Merge from" />
         </div>
-        <div className="prc-wire">
-          <span className={`prc-wire-line ${compare && compare.totalCommits > 0 ? 'live' : ''}`} />
-          <div className="prc-wire-chips">
-            {comparing && <span className="prc-chip">Comparing…</span>}
-            {compare && (
-              <>
-                <span className="prc-chip ok" title={`${compare.aheadBy} commit(s) on ${head} not in ${base}`}>
-                  ↑ {compare.aheadBy}
-                </span>
-                <button className="prc-swap" onClick={() => head && (setBase(head), setHead(base))} title="Swap base and compare">
-                  ⇄
-                </button>
-                <span className={`prc-chip ${compare.behindBy ? 'warn' : ''}`} title={`${compare.behindBy} commit(s) on ${base} not in ${head}`}>
-                  ↓ {compare.behindBy}
-                </span>
-              </>
-            )}
-            {!comparing && !compare && (
-              <button className="prc-swap" onClick={() => head && (setBase(head), setHead(base))} disabled={!head} title="Swap base and compare">
-                ⇄
-              </button>
-            )}
-          </div>
+        <button className="np-swap" onClick={() => head && (setBase(head), setHead(base))} disabled={!head} title="Swap from and into">
+          ⇄
+        </button>
+        <span className="np-k">Into</span>
+        <div className="np-bp">
+          <BranchPicker value={base} onChange={(v) => v && setBase(v)} items={pickerItems.filter((i) => branches.includes(i.name))} placeholder="Choose a base branch…" recentKey="pr-base" title="Merge into" />
         </div>
-        <div className="prc-end into">
-          <span className="prc-end-k">into</span>
-          <div className="prc-bp base">
-            <BranchPicker value={base} onChange={(v) => v && setBase(v)} items={pickerItems.filter((i) => branches.includes(i.name))} placeholder="Choose a base branch…" recentKey="pr-base" title="Merge into" />
-          </div>
-        </div>
+        <span className="spacer" />
+        <span className="np-sync">
+          {comparing && <span className="muted">Comparing…</span>}
+          {compare && (
+            <>
+              <span className="np-ahead" title={`${compare.aheadBy} commit(s) on ${head} not in ${base}`}>↑ {compare.aheadBy} ahead</span>
+              <span className={compare.behindBy ? 'np-behind warn' : 'np-behind'} title={`${compare.behindBy} commit(s) on ${base} not in ${head}`}>↓ {compare.behindBy} behind</span>
+            </>
+          )}
+        </span>
       </section>
 
         {branches.length === 0 && <div className="banner warn small">No branches were found on GitHub. Push your branch first.</div>}
@@ -428,257 +440,263 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           />
         )}
 
-      <section className="prc-headline">
-        <div className={`prc-title-wrap ${title.trim() ? '' : 'is-blank'}`}>
-          <div className="prc-typepick">
-            <button
-              className={`prc-type-pill ${titleType ? 'on' : ''}`}
-              style={{ ['--tc' as string]: TITLE_TYPES.find((t) => t.key === titleType)?.color ?? 'var(--text-3)' }}
-              onClick={() => setTypeOpen((o) => !o)}
-              onBlur={() => setTimeout(() => setTypeOpen(false), 120)}
-              title="Kind of change — adds a prefix such as “feat:” to the title"
-              aria-haspopup="menu"
-              aria-expanded={typeOpen}
-            >
-              {titleType ?? 'type'} <span className="prc-caret">▾</span>
-            </button>
-            {typeOpen && (
-              <div className="prc-type-menu pop-in" role="menu">
-                {TITLE_TYPES.map((t) => (
-                  <button
-                    key={t.key}
-                    role="menuitemradio"
-                    aria-checked={titleType === t.key}
-                    className={`prc-type ${titleType === t.key ? 'on' : ''}`}
-                    style={{ ['--tc' as string]: t.color }}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setType(t.key);
-                      setTypeOpen(false);
-                    }}
-                  >
-                    <span className="mono">{t.key}</span>
-                    <span className="small muted">{t.hint}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <input className="prc-title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name this pull request" maxLength={256} spellCheck />
-          <span className={`prc-count ${title.length > 72 ? 'warn' : ''}`} title="Short titles read best in lists and notifications">
-            {title.length}/72
-          </span>
+      <section className={`np-card np-title ${title.trim() ? '' : 'is-blank'}`}>
+        <div className="prc-typepick">
+          <button
+            className={`prc-type-pill ${titleType ? 'on' : ''}`}
+            style={{ ['--tc' as string]: TITLE_TYPES.find((t) => t.key === titleType)?.color ?? 'var(--text-3)' }}
+            onClick={() => setTypeOpen((o) => !o)}
+            onBlur={() => setTimeout(() => setTypeOpen(false), 120)}
+            title="Kind of change — adds a prefix such as “feat:” to the title"
+            aria-haspopup="menu"
+            aria-expanded={typeOpen}
+          >
+            {titleType ?? 'type'} <span className="prc-caret">▾</span>
+          </button>
+          {typeOpen && (
+            <div className="prc-type-menu pop-in" role="menu">
+              {TITLE_TYPES.map((t) => (
+                <button
+                  key={t.key}
+                  role="menuitemradio"
+                  aria-checked={titleType === t.key}
+                  className={`prc-type ${titleType === t.key ? 'on' : ''}`}
+                  style={{ ['--tc' as string]: t.color }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setType(t.key);
+                    setTypeOpen(false);
+                  }}
+                >
+                  <span className="mono">{t.key}</span>
+                  <span className="small muted">{t.hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        {suggestions.length > 0 && (
-          <div className="prc-suggest small">
-            <span className="muted">From commits</span>
-            {suggestions.map((s) => (
-              <button key={s} onClick={() => setTitle(s)} title={`Use as the title: ${s}`}>
-                {s}
-              </button>
-            ))}
+        <input className="np-title-input" value={titleText} onChange={(e) => setTitle(titleType ? `${titleType}: ${e.target.value}` : e.target.value)} placeholder="Name this pull request" maxLength={256} spellCheck />
+        <span className={`np-count ${title.length > 72 ? 'warn' : ''}`} title="Short titles read best in lists and notifications">
+          {title.length}/72
+        </span>
+      </section>
+      {suggestions.length > 0 && !title.trim() && (
+        <div className="prc-suggest small">
+          <span className="muted">From commits</span>
+          {suggestions.map((s) => (
+            <button key={s} onClick={() => setTitle(s)} title={`Use as the title: ${s}`}>
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'write' ? (
+        <section className="np-card np-desc">
+          {preview ? (
+            <div className="np-preview">{body.trim() ? <Markdown source={body} onLink={(href) => /^https?:\/\//i.test(href) && void call('shell:openExternal', { url: href }).catch(() => undefined)} /> : <span className="muted small">Nothing to preview.</span>}</div>
+          ) : (
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="What changed and why? Markdown supported." />
+          )}
+          <div className="np-desc-bar">
+            <button onClick={() => insert('## Summary\n- ')}>+ Summary</button>
+            <button onClick={() => insert('## Testing\n- [ ] ')}>+ Testing</button>
+            {compare && compare.commits.length > 0 && <button onClick={() => insert(compare.commits.map((c) => `- ${c.message.split('\n')[0]}`).join('\n'))}>+ Commit list</button>}
+            <span className="spacer" />
+            <button className={`np-ghost ${preview ? 'on' : ''}`} onClick={() => setPreview((p) => !p)} title="Show how the description will look">
+              {preview ? 'Edit' : 'Preview'}
+            </button>
+            <button className="np-ai" onClick={draftBody} disabled={!compare || compare.commits.length === 0} title="Draft a description from the commits and the changed areas (written locally, nothing is sent anywhere)">
+              ✦ Write it for me
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="np-card np-view">
+          <div className="np-view-head">
+            <button className="np-back" onClick={() => setTab('write')}>
+              ‹ Description
+            </button>
+            <strong>{tab === 'files' ? `Files changed · ${nFiles}` : `Commits · ${compare?.totalCommits ?? 0}`}</strong>
+          </div>
+          {tab === 'files' && (
+            <div className="prc-files">
+              {!changes ? (
+                <div className="prc-files-empty muted small">{changesNote ?? (head ? 'Reading the changes…' : 'Pick a branch to see its changes.')}</div>
+              ) : (
+                <>
+                  <div className="prc-tree">
+                    <input className="prc-tree-filter" value={fileFilter} onChange={(e) => setFileFilter(e.target.value)} placeholder="Filter files…" spellCheck={false} />
+                    <div className="prc-tree-list">
+                      {shownFiles.map((f) => (
+                        <button key={f.path} className={`prc-file ${f.path === selFile ? 'on' : ''}`} onClick={() => setSelFile(f.path)} title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}>
+                          <span className={`prc-fstat ${f.status}`}>{STATUS_MARK[f.status] ?? 'M'}</span>
+                          <span className="prc-fname">
+                            <span className="ellipsis">{f.path.split('/').pop()}</span>
+                            <span className="ellipsis small muted">{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''}</span>
+                          </span>
+                          <span className="prc-fdelta">
+                            {f.binary ? (
+                              <span className="small muted">bin</span>
+                            ) : (
+                              <>
+                                <i className="add" style={{ width: Math.min(28, Math.ceil((f.additions / maxDelta) * 28)) }} />
+                                <i className="del" style={{ width: Math.min(28, Math.ceil((f.deletions / maxDelta) * 28)) }} />
+                              </>
+                            )}
+                          </span>
+                        </button>
+                      ))}
+                      {shownFiles.length === 0 && <div className="small muted" style={{ padding: 10 }}>No files match.</div>}
+                    </div>
+                  </div>
+                  <div className="prc-diff">
+                    {selDiff ? (
+                      <>
+                        <div className="prc-diff-head">
+                          <span className={`prc-fstat ${selDiff.status}`}>{STATUS_MARK[selDiff.status] ?? 'M'}</span>
+                          <span className="mono ellipsis">{selDiff.newPath || selDiff.oldPath}</span>
+                          <span className="spacer" />
+                          <span className="small">
+                            <span className="text-ok">+{selDiff.additions}</span> <span className="text-danger">−{selDiff.deletions}</span>
+                          </span>
+                          <button className="btn sm ghost" disabled={shownIdx <= 0} onClick={() => setSelFile(shownFiles[shownIdx - 1].path)} title="Previous file (k)">
+                            ↑
+                          </button>
+                          <button className="btn sm ghost" disabled={shownIdx >= shownFiles.length - 1} onClick={() => setSelFile(shownFiles[shownIdx + 1].path)} title="Next file (j)">
+                            ↓
+                          </button>
+                        </div>
+                        <DiffViewer diff={selDiff} hideHeader />
+                      </>
+                    ) : (
+                      <div className="prc-files-empty muted small">Select a file to see its changes.</div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {tab === 'commits' && (
+            <div className="prc-commit-list">
+              {!compare || compare.commits.length === 0 ? (
+                <div className="prc-files-empty muted small">{comparing ? 'Comparing branches…' : 'No commits to show yet.'}</div>
+              ) : (
+                <ol className="prc-commits">
+                  {compare.commits.map((c) => (
+                    <li key={c.sha}>
+                      <i />
+                      <div className="prc-commit">
+                        <span>{c.message.split('\n')[0]}</span>
+                        <span className="small muted">
+                          <span className="mono">{c.sha.slice(0, 7)}</span> · {c.author} · {relTime(c.date)}
+                        </span>
+                      </div>
+                      <button className="btn sm ghost" onClick={() => setTitle(c.message.split('\n')[0])} title="Use as the pull request title">
+                        Use as title
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Reviewers & details: one summary row (NP1-D); open, it shows editable property rows (NP1-C). */}
+      <section className={`np-card np-details ${detailsOpen ? 'open' : ''}`}>
+        <button className="np-details-head" onClick={() => setDetailsOpen((o) => !o)} aria-expanded={detailsOpen}>
+          <span className="np-chev">›</span>
+          <strong>Reviewers &amp; details</strong>
+          <span className="np-details-sum">
+            {reviewers.length ? `${reviewers.length} reviewer${reviewers.length === 1 ? '' : 's'}` : 'no reviewers'} ·{' '}
+            {assignees.length === 0 ? 'unassigned' : assignees.length === 1 && assignees[0] === ctx.account ? 'assigned to you' : `${assignees.length} assignee${assignees.length === 1 ? '' : 's'}`} ·{' '}
+            {labels.length ? `${labels.length} label${labels.length === 1 ? '' : 's'}` : 'no labels'}
+          </span>
+          <span className="spacer" />
+          {!detailsOpen && reviewers.length > 0 && (
+            <span className="np-faces">
+              {reviewers.slice(0, 4).map((r) => (
+                <Avatar key={r} login={r} size={18} />
+              ))}
+            </span>
+          )}
+        </button>
+        {detailsOpen && (
+          <div className="np-props">
+            <PropRow
+              label="Reviewers"
+              values={reviewers}
+              options={people.filter((p) => p !== ctx.account)}
+              onChange={setReviewers}
+              render={(v) => (
+                <>
+                  <Avatar login={v} size={16} /> {v}
+                </>
+              )}
+              empty="None — branch rules and CODEOWNERS may still add some"
+            />
+            <PropRow
+              label="Assignee"
+              values={assignees}
+              options={people}
+              onChange={setAssignees}
+              render={(v) => (
+                <>
+                  <Avatar login={v} size={16} /> {v === ctx.account ? 'You' : v}
+                </>
+              )}
+              empty="None"
+            />
+            <PropRow
+              label="Labels"
+              values={labels}
+              options={(metadata?.labels ?? []).map((l) => l.name)}
+              onChange={setLabels}
+              render={(v) => {
+                const c = `#${metadata?.labels.find((l) => l.name === v)?.color || '888888'}`;
+                return (
+                  <span className="np-label" style={{ color: c, borderColor: `${c}88`, background: `${c}22` }}>
+                    {v}
+                  </span>
+                );
+              }}
+              empty="None"
+            />
           </div>
         )}
       </section>
 
-      <div className="prc-work">
-        <nav className="prd-tabs prc-tabs" role="tablist">
-          {(
-            [
-              ['write', '✎', 'Description', null],
-              ['files', '▤', 'Files changed', nFiles],
-              ['commits', '◉', 'Commits', compare?.totalCommits ?? 0],
-            ] as [CreateTab, string, string, number | null][]
-          ).map(([id, icon, label, n]) => (
-            <button key={id} role="tab" className={`prd-tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
-              <span className="prd-tab-ico">{icon}</span>
-              {label}
-              {n !== null && <span className="prd-tab-n">{n}</span>}
-            </button>
-          ))}
-          {changes && (
-            <span className="prc-churn small">
-              <span className="text-ok">+{changes.additions.toLocaleString()}</span> <span className="text-danger">−{changes.deletions.toLocaleString()}</span>
-            </span>
-          )}
-        </nav>
-
-        {tab === 'write' && (
-          <div className="prc-write">
-            <div className="prc-editor">
-              <div className="prc-editor-bar">
-                <div className="segmented sm">
-                  <button className={!preview ? 'on' : ''} onClick={() => setPreview(false)}>
-                    Write
-                  </button>
-                  <button className={preview ? 'on' : ''} onClick={() => setPreview(true)}>
-                    Preview
-                  </button>
-                </div>
-                <span className="spacer" />
-                <div className="prc-snips">
-                  <button onClick={() => insert('## Summary\n- ')}>＋ Summary</button>
-                  <button onClick={() => insert('## Testing\n- [ ] ')}>＋ Testing</button>
-                  <button onClick={() => insert('## Notes for reviewers\n')}>＋ Reviewer notes</button>
-                  {compare && compare.commits.length > 0 && <button onClick={() => insert(compare.commits.map((c) => `- ${c.message.split('\n')[0]}`).join('\n'))}>＋ Commit list</button>}
-                </div>
-              </div>
-              {preview ? (
-                <div className="prc-preview">{body.trim() ? <Markdown source={body} onLink={(href) => /^https?:\/\//i.test(href) && void call('shell:openExternal', { url: href }).catch(() => undefined)} /> : <span className="muted small">Nothing to preview.</span>}</div>
-              ) : (
-                <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="What changes, and why? Markdown supported — use the buttons above for a quick structure." />
-              )}
-            </div>
-            <aside className="prc-side">
-              <section className="prd-card">
-                <div className="prd-card-head">
-                  <strong>Impact</strong>
-                  {changes && <span className="small muted">{changes.files.length} files</span>}
-                </div>
-                {!changes && <div className="small muted">{changesNote ?? (head ? 'Reading the changes…' : 'Pick a branch to see what it brings.')}</div>}
-                {changes && (
-                  <>
-                    <div className="prd-churn">
-                      <span className="text-ok">+{changes.additions.toLocaleString()}</span>
-                      <span className="prd-churn-bar">
-                        <i className="add" style={{ flex: changes.additions }} />
-                        <i className="del" style={{ flex: changes.deletions }} />
-                      </span>
-                      <span className="text-danger">−{changes.deletions.toLocaleString()}</span>
-                    </div>
-                    <ul className="prc-areas">
-                      {areas.map(([dir, n]) => (
-                        <li key={dir}>
-                          <button onClick={() => (setFileFilter(dir === '(root)' ? '' : `${dir}/`), setTab('files'))}>
-                            <span className="ellipsis mono">{dir}</span>
-                            <span className="prc-area-bar">
-                              <i style={{ width: `${(n / areas[0][1]) * 100}%` }} />
-                            </span>
-                            <span className="small muted">{n}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
-              <section className="prd-card">
-                <div className="prd-card-head">
-                  <strong>Reviewers</strong>
-                  <span className="small muted">read-only</span>
-                </div>
-                <p className="small muted" style={{ margin: 0 }}>
-                  GitHub requests reviewers from your branch rules and CODEOWNERS when the pull request opens. They appear on the pull request.
-                </p>
-              </section>
-            </aside>
-          </div>
+      <div className="np-summary">
+        <span>
+          <strong>{compare?.totalCommits ?? 0}</strong> commits
+        </span>
+        <span>
+          <strong>{nFiles}</strong> files
+        </span>
+        {changes && (
+          <>
+            <span className="text-ok">+{changes.additions.toLocaleString()}</span>
+            <span className="text-danger">−{changes.deletions.toLocaleString()}</span>
+          </>
         )}
-
-        {tab === 'files' && (
-          <div className="prc-files">
-            {!changes ? (
-              <div className="prc-files-empty muted small">{changesNote ?? (head ? 'Reading the changes…' : 'Pick a branch to see its changes.')}</div>
-            ) : (
-              <>
-                <div className="prc-tree">
-                  <input className="prc-tree-filter" value={fileFilter} onChange={(e) => setFileFilter(e.target.value)} placeholder="Filter files…" spellCheck={false} />
-                  <div className="prc-tree-list">
-                    {shownFiles.map((f) => (
-                      <button key={f.path} className={`prc-file ${f.path === selFile ? 'on' : ''}`} onClick={() => setSelFile(f.path)} title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}>
-                        <span className={`prc-fstat ${f.status}`}>{STATUS_MARK[f.status] ?? 'M'}</span>
-                        <span className="prc-fname">
-                          <span className="ellipsis">{f.path.split('/').pop()}</span>
-                          <span className="ellipsis small muted">{f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''}</span>
-                        </span>
-                        <span className="prc-fdelta">
-                          {f.binary ? (
-                            <span className="small muted">bin</span>
-                          ) : (
-                            <>
-                              <i className="add" style={{ width: Math.min(28, Math.ceil(f.additions / maxDelta * 28)) }} />
-                              <i className="del" style={{ width: Math.min(28, Math.ceil(f.deletions / maxDelta * 28)) }} />
-                            </>
-                          )}
-                        </span>
-                      </button>
-                    ))}
-                    {shownFiles.length === 0 && <div className="small muted" style={{ padding: 10 }}>No files match.</div>}
-                  </div>
-                </div>
-                <div className="prc-diff">
-                  {selDiff ? (
-                    <>
-                      <div className="prc-diff-head">
-                        <span className={`prc-fstat ${selDiff.status}`}>{STATUS_MARK[selDiff.status] ?? 'M'}</span>
-                        <span className="mono ellipsis">{selDiff.newPath || selDiff.oldPath}</span>
-                        <span className="spacer" />
-                        <span className="small">
-                          <span className="text-ok">+{selDiff.additions}</span> <span className="text-danger">−{selDiff.deletions}</span>
-                        </span>
-                        <button className="btn sm ghost" disabled={shownIdx <= 0} onClick={() => setSelFile(shownFiles[shownIdx - 1].path)} title="Previous file (k)">
-                          ↑
-                        </button>
-                        <button className="btn sm ghost" disabled={shownIdx >= shownFiles.length - 1} onClick={() => setSelFile(shownFiles[shownIdx + 1].path)} title="Next file (j)">
-                          ↓
-                        </button>
-                      </div>
-                      <DiffViewer diff={selDiff} hideHeader />
-                    </>
-                  ) : (
-                    <div className="prc-files-empty muted small">Select a file to see its changes.</div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {tab === 'commits' && (
-          <div className="prc-commit-list">
-            {!compare || compare.commits.length === 0 ? (
-              <div className="prc-files-empty muted small">{comparing ? 'Comparing branches…' : 'No commits to show yet.'}</div>
-            ) : (
-              <ol className="prc-commits">
-                {compare.commits.map((c) => (
-                  <li key={c.sha}>
-                    <i />
-                    <div className="prc-commit">
-                      <span>{c.message.split('\n')[0]}</span>
-                      <span className="small muted">
-                        <span className="mono">{c.sha.slice(0, 7)}</span> · {c.author} · {relTime(c.date)}
-                      </span>
-                    </div>
-                    <button className="btn sm ghost" onClick={() => setTitle(c.message.split('\n')[0])} title="Use as the pull request title">
-                      Use as title
-                    </button>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
+        <span className="spacer" />
+        <button className={tab === 'files' ? 'on' : ''} onClick={() => setTab(tab === 'files' ? 'write' : 'files')}>
+          View files
+        </button>
+        <button className={tab === 'commits' ? 'on' : ''} onClick={() => setTab(tab === 'commits' ? 'write' : 'commits')}>
+          View commits
+        </button>
       </div>
 
       </div>
 
       <div className="prc-dock">
-        <div className="prc-ready">
-          <span className="prc-ready-ring" style={{ ['--p' as string]: `${(ready / checks.length) * 100}%` }}>
-            {ready}/{checks.length}
-          </span>
-          <ul>
-            {checks.map((c) => (
-              <li key={c.label} className={c.state}>
-                {c.state === 'ok' ? '✓' : c.state === 'wait' ? '…' : '○'} {c.label}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <span className={`np-merge ${mergeState.tone}`} title={checks.map((c) => `${c.state === 'ok' ? '✓' : c.state === 'wait' ? '…' : '○'} ${c.label}`).join('\n')}>
+          {mergeState.label}
+        </span>
         <div className="prc-dock-actions">
-          <span className="small muted prc-dock-note">
-            Opens in <strong>{ctx.owner}/{ctx.name}</strong> as <strong>{ctx.account}</strong> · nothing is merged or pushed
-          </span>
           <button className="btn cancel" onClick={onCancel}>
             Cancel
           </button>
@@ -736,3 +754,56 @@ const TITLE_TYPES: { key: string; hint: string; color: string }[] = [
 ];
 
 const STATUS_MARK: Record<string, string> = { added: 'A', deleted: 'D', modified: 'M', renamed: 'R', copied: 'C', typechange: 'T' };
+
+/** One editable property row: chips for the chosen values and a "+" picker of the options. */
+function PropRow({ label, values, options, onChange, render, empty }: { label: string; values: string[]; options: string[]; onChange: (v: string[]) => void; render: (v: string) => ReactNode; empty: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('mousedown', down);
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('mousedown', down);
+      window.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
+  const shown = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="np-prop" ref={ref}>
+      <span className="np-prop-k">{label}</span>
+      <div className="np-prop-v">
+        {values.length === 0 && <span className="muted">{empty}</span>}
+        {values.map((v) => (
+          <span key={v} className="np-chip">
+            {render(v)}
+            <button onClick={() => toggle(v)} title={`Remove ${v}`} aria-label={`Remove ${v}`}>
+              ×
+            </button>
+          </span>
+        ))}
+      </div>
+      <button className="np-prop-edit" onClick={() => setOpen((o) => !o)} disabled={options.length === 0} title={options.length ? `Edit ${label.toLowerCase()}` : `No ${label.toLowerCase()} available`}>
+        Edit
+      </button>
+      {open && (
+        <div className="np-pick pop-in">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find ${label.toLowerCase()}…`} spellCheck={false} />
+          <div className="np-pick-list">
+            {shown.length === 0 && <div className="small muted" style={{ padding: 8 }}>No matches</div>}
+            {shown.map((o) => (
+              <button key={o} className={values.includes(o) ? 'on' : ''} onClick={() => toggle(o)}>
+                <span className="np-pick-check">{values.includes(o) ? '✓' : ''}</span>
+                {render(o)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
