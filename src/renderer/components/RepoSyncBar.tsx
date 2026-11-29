@@ -23,6 +23,24 @@ function DownIcon() {
   );
 }
 
+function ShieldIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z" />
+    </svg>
+  );
+}
+
+type PullMode = 'direct' | 'review';
+const PULL_MODE_KEY = 'gb.pullMode';
+const readPullMode = (): PullMode => {
+  try {
+    return localStorage.getItem(PULL_MODE_KEY) === 'review' ? 'review' : 'direct';
+  } catch {
+    return 'direct';
+  }
+};
+
 const REMOTE_CHECK_MS = 3 * 60 * 1000;
 
 interface Props {
@@ -73,6 +91,15 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const [lastCheck, setLastCheck] = useState<Date | null>(null);
   const [branchOpen, setBranchOpen] = useState(false);
   const [syncMenu, setSyncMenu] = useState(false);
+  const [, setPullMode] = useState<PullMode>(readPullMode);
+  const choosePull = (m: PullMode) => {
+    setPullMode(m);
+    try {
+      localStorage.setItem(PULL_MODE_KEY, m);
+    } catch {
+      /* not remembered */
+    }
+  };
   const [branches, setBranches] = useState<BranchInfo[] | null>(null);
   /** The dropdown shows branches, or the stash list behind the Stash button. */
   const [view, setView] = useState<'branches' | 'stashes'>('branches');
@@ -201,8 +228,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
         /
       </span>
 
-      {/* One bordered pill: branch · Fetch · Pull · Push */}
-      <div className="ab-group">
+      <div className="ab-branch-wrap">
       {/* Branch capsule: icon tile · namespace over branch name · ahead/behind · chevron */}
       <div className="pop-anchor" ref={branchRef}>
         <button className={`ab-cap ab-branch ${branchOpen ? 'on' : ''}`} onClick={() => setBranchOpen((o) => !o)} disabled={disabled} title={`${branch}\n${syncTitle}\nSwitch branch`}>
@@ -289,58 +315,76 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
         )}
       </div>
 
-      {/* Fetch: download new commits; files are not changed */}
-      <button className="ab-btn" onClick={onFetch} disabled={disabled || !hasRemote} title={!hasRemote ? 'No remote to fetch from yet' : `Fetch from the remote (your files are not changed)
+      </div>
+
+      {/* Fetch · Pull · Push: floating round icon buttons, centred */}
+      <div className="ab-orbs">
+      <button className="ab-orb" onClick={onFetch} disabled={disabled || !hasRemote} title={!hasRemote ? 'No remote to fetch from yet' : `Fetch from the remote (your files are not changed)
 ${fetchedText}`}>
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
-        </svg>
-        Fetch
+        <span className="ab-orb-c">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+          </svg>
+        </span>
+        <span className="ab-orb-l">Fetch</span>
       </button>
 
-      {/* Pull: the whole button opens a small choice — a direct pull, or a pull with review */}
-      <div className="pop-anchor" ref={syncRef}>
+      {/* Pull: the circle runs the default; its caret picks Pull / Pull with review (the pick becomes the default) */}
+      <div className="ab-orb-anchor" ref={syncRef}>
         <button
-          className={`ab-btn ${behind > 0 ? 'attention' : ''} ${syncMenu ? 'on' : ''}`}
+          className={`ab-orb ${syncMenu ? 'on' : ''} ${behind > 0 ? 'attention' : ''}`}
           onClick={() => setSyncMenu((o) => !o)}
-          disabled={!canSync || !hasRemote}
           aria-haspopup="menu"
           aria-expanded={syncMenu}
-          title={!hasRemote ? 'No remote to pull from yet' : `${syncTitle}
+          disabled={!canSync || !hasRemote}
+          title={!hasRemote ? 'No remote to pull from yet' : `Pull or pull with review
+${syncTitle}
 ${fetchedText}`}
         >
-          <DownIcon /> Pull
-          {behind > 0 && <span className="ab-badge">{behind}</span>}
-          {incoming ? <span className="pulse-dot" title="New commits on the remote" /> : null}
+          <span className="ab-orb-c">
+            <DownIcon />
+            {behind > 0 && <span className="ab-orb-n">{behind}</span>}
+            {incoming ? <span className="pulse-dot" title="New commits on the remote" /> : null}
+          </span>
+          <span className="ab-orb-l">Pull</span>
         </button>
         {syncMenu && (
           <div className="dropdown pop-in ab-pull-menu" role="menu" onClick={() => setSyncMenu(false)}>
-            <div className="dropdown-item" role="menuitem" onClick={onPull}>
-              <span className="ctx-ico">⤓</span>
-              <div>
-                <div>Pull</div>
-                <div className="small muted">Update your branch now</div>
+            {(
+              [
+                ['direct', 'Pull', 'Update your branch now', <DownIcon key="d" />, onPull],
+                ['review', 'Pull with review', 'Review incoming changes first', <ShieldIcon key="r" />, onPullReview],
+              ] as const
+            ).map(([mode, t, sub, ico, run]) => (
+              <div
+                key={mode}
+                className="dropdown-item ab-pm"
+                role="menuitem"
+                onClick={() => {
+                  choosePull(mode);
+                  run();
+                }}
+              >
+                <span className="ab-pm-ico">{ico}</span>
+                <div className="grow">
+                  <div className="ab-pm-t">{t}</div>
+                  <div className="small muted">{sub}</div>
+                </div>
               </div>
-            </div>
-            <div className="dropdown-item" role="menuitem" onClick={onPullReview}>
-              <span className="ctx-ico">🛡</span>
-              <div>
-                <div>Pull with review</div>
-                <div className="small muted">Review incoming changes first</div>
-              </div>
-            </div>
+            ))}
           </div>
         )}
       </div>
 
-      {/* Push: blue with the count when there is something to push; quiet otherwise */}
+      {/* Push: violet with the count when there is something to push; quiet otherwise */}
       {!hasRemote ? (
-        <button className="ab-btn" onClick={() => (setSettingsSection('general'), setRepoTab('settings'))} disabled={disabled} title="Add a remote in Settings, then publish this branch to it">
-          ＋ Add remote
+        <button className="ab-orb" onClick={() => (setSettingsSection('general'), setRepoTab('settings'))} disabled={disabled} title="Add a remote in Settings, then publish this branch to it">
+          <span className="ab-orb-c">＋</span>
+          <span className="ab-orb-l">Remote</span>
         </button>
       ) : (
         <button
-          className={`ab-btn push ${canPush ? 'primary' : ''}`}
+          className={`ab-orb ${canPush ? 'primary' : ''}`}
           onClick={onPush}
           disabled={!canPush}
           title={
@@ -355,14 +399,15 @@ ${fetchedText}`}
               : 'Nothing to push — everything is on the remote'
           }
         >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M12 19V7M6.5 12.5 12 7l5.5 5.5M5 4h14" />
-          </svg>
-          {hasUpstream ? 'Push' : 'Publish'}
-          {ahead > 0 && <span className="ab-badge">{ahead}</span>}
+          <span className="ab-orb-c">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 19V7M6.5 12.5 12 7l5.5 5.5M5 4h14" />
+            </svg>
+            {ahead > 0 && <span className="ab-orb-n">{ahead}</span>}
+          </span>
+          <span className="ab-orb-l">{hasUpstream ? 'Push' : 'Publish'}</span>
         </button>
       )}
-
       </div>
 
       {switching && (

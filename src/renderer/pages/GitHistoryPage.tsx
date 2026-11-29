@@ -958,7 +958,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     <RefActionsContext.Provider value={refActions}>
     <div className="content flush" style={{ flexDirection: 'column' }}>
       {/* Search commits and Lanes / Explorer sit above the history; hidden while a changed file is open. */}
-      <div className={`history-toolbar ${ws ? 'ws-toolbar' : ''}`} ref={toolbarRef} hidden={diffOpen} style={diffOpen ? { display: 'none' } : lift ? { width: `${100 - paneW}%`, boxSizing: 'border-box' } : undefined}>
+      <div className={`history-toolbar ${ws ? 'ws-toolbar' : ''}`} ref={toolbarRef} hidden={diffOpen} style={diffOpen ? { display: 'none' } : lift ? { width: `max(360px, min(${100 - paneW}%, calc(100% - 340px)))`, boxSizing: 'border-box' } : undefined}>
         {ws?.railToggle}
         <HistoryQueryBar
           scope={scope}

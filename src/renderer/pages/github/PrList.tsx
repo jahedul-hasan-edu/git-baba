@@ -1,5 +1,7 @@
+import { Face } from '../../components/github/Face';
+import { Pill, PillItem } from '../../components/github/Pill';
 import { PR_STATE_QUERY, getPrState, setPrState, usePrState } from '../../services/prNav';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GhRepoContext, PrListItem, PrListSource, RepoMetadata } from '../../../shared/github';
 import { getQualifier, QUALIFIERS, setQualifier, setState, stateOf } from '../../../shared/prQuery';
 import { ErrorPanel } from '../../components/ErrorPanel';
@@ -333,7 +335,7 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
       )}
       {list.data?.notice && items.length > 0 && <div className="small muted prx-notice">{list.data.notice}</div>}
 
-      <div className="prd2-list">
+      <div className="prd2-list" style={list.loading && !list.data ? { overflow: 'hidden' } : undefined}>
         {list.loading && !list.data && <Skeleton kind="pr" rows={6} label="Loading pull requests" />}
         {!list.loading && list.data && shown.length === 0 && (
           <div className="empty prx-empty">
@@ -357,7 +359,7 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
             onAuthor={(l, bot) => apply(setQualifier(query, 'author', asAuthor(l, bot)))}
           />
         ))}
-        {hasMore && (
+        {hasMore && shown.length > 0 && (
           <button className="btn block prx-more" onClick={loadMore} disabled={loadingMore}>
             {loadingMore ? 'Loading…' : `Load more · ${items.length} of ${total.toLocaleString()}`}
           </button>
@@ -463,73 +465,5 @@ function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem;
         )}
       </div>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Dropdown pills
-// ---------------------------------------------------------------------------
-
-function Pill({ label, value, tone, plain, alignRight, children }: { label: string; value: string | null; tone?: string; plain?: boolean; alignRight?: boolean; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  return (
-    <div className="prd2-pill-wrap" ref={ref}>
-      <button className={`prd2-pill ${plain ? 'plain' : ''} ${value ? 'set' : ''} ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
-        <span className="prd2-pill-k">{label}</span>
-        {value ? (
-          <>
-            {!plain && <i className={`prd2-tone t-${tone ?? ''}`} />}
-            <strong>{value}</strong>
-          </>
-        ) : (
-          <span className="prd2-pill-any">Any</span>
-        )}
-        {!plain && (
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M2.5 3.8 5 6.3l2.5-2.5" />
-          </svg>
-        )}
-      </button>
-      {open && (
-        <div className={`prd2-pop pop-in ${alignRight ? 'right' : ''}`} role="menu">
-          {children(() => setOpen(false))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PillItem({ on, tone, count, onClick, children }: { on?: boolean; tone?: string; count?: number; onClick: () => void; children: ReactNode }) {
-  return (
-    <button className={`prd2-item ${on ? 'on' : ''}`} role="menuitemradio" aria-checked={!!on} onClick={onClick}>
-      <span className="prd2-check">{on ? '✓' : ''}</span>
-      {tone && <i className={`prd2-tone t-${tone}`} />}
-      <span className="prd2-item-l">{children}</span>
-      {count !== undefined && <span className="prd2-item-n">{count}</span>}
-    </button>
-  );
-}
-
-/** A small, calm avatar: one initial on a soft tint of the person's colour. */
-function Face({ login, size = 20 }: { login: string; size?: number }) {
-  const name = login.replace(/\[bot\]$/, '');
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return (
-    <span className="prd2-av" style={{ width: size, height: size, fontSize: Math.round(size * 0.5), color: `hsl(${h} 70% 78%)`, background: `hsl(${h} 35% 26%)` }} title={login}>
-      {(name[0] ?? '?').toUpperCase()}
-    </span>
   );
 }
