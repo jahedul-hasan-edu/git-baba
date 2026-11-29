@@ -43,13 +43,9 @@ function Main() {
       </div>
       <AppFooter />
       {tokenOpen && (
-        <Modal title="Create GitHub App token" icon="🧩" size="wide" onClose={() => setTokenOpen(false)}>
-          <div className="token-modal">
-            <Suspense fallback={<Spinner label="Loading…" />}>
-              <TokenPage />
-            </Suspense>
-          </div>
-        </Modal>
+        <Suspense fallback={null}>
+          <TokenPage onClose={() => setTokenOpen(false)} />
+        </Suspense>
       )}
       {accountsOpen && !signedIn && <AddAccountDialog account={activeAccount ?? undefined} onClose={() => setAccountsOpen(false)} />}
       {accountsOpen && signedIn && (

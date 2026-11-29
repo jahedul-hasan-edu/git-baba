@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { CommitDetails } from '../../../shared/types';
 import type { CommitAction } from './CommitActions';
 import { relative } from '../../components/FileDiffList';
-import { authorColor, initials } from './graphStyle';
+import { faceColors, faceInitial } from '../../components/github/Face';
 
 const I = ({ d, size = 14 }: { d: string; size?: number }) => (
   <svg className="cdv-svg" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -73,7 +73,7 @@ export function CommitDetailHeader({ details, branch, index, total, onStep, onBa
         </h2>
         {details.body && <p className="cdv-body">{details.body}</p>}
         <div className="cdv-author">
-          <span className="cdv-avatar" style={{ background: authorColor(details.email || details.author) }}>{initials(details.author)}</span>
+          <span className="cdv-avatar" style={faceColors(details.author)}>{faceInitial(details.author)}</span>
           <span className="cdv-who">
             <span className="cdv-name" title={details.email}>
               {details.author}

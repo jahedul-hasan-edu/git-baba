@@ -16,7 +16,7 @@ import { useCommitActions, type CommitAction } from './history/CommitActions';
 import { CommitDetailHeader } from './history/CommitDetailHeader';
 import { CommitFilesExplorer } from './history/CommitFilesExplorer';
 import { CommitMenu, type CompareKind } from './history/CommitMenu';
-import { authorColor, initials } from './history/graphStyle';
+import { Face, faceColors, faceInitial } from '../components/github/Face';
 import { CLOSE_DOCK_EVENT } from '../services/dock';
 import { HistoryQueryBar } from './history/HistoryQueryBar';
 import { BranchExplorer } from './history/BranchExplorer';
@@ -822,14 +822,14 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                           <button
                             key={c.hash}
                             className="range-dot"
-                            style={{ background: authorColor(c.email || c.author) }}
+                            style={faceColors(c.author)}
                             title={`${c.shortHash} · ${c.subject}\n${c.author} · ${relative(c.date)}`}
                             onClick={() => {
                               exitCompare();
                               setSelected(c.hash);
                             }}
                           >
-                            {initials(c.author)}
+                            {faceInitial(c.author)}
                           </button>
                         ))}
                       {range.hi - range.lo + 1 > 40 && <span className="small muted">+{range.hi - range.lo + 1 - 40}</span>}
@@ -1225,9 +1225,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                       ⑂
                     </span>
                   )}
-                  <span className="cr-av" style={{ background: authorColor(c.email || c.author) }} title={`${c.author} <${c.email}>`}>
-                    {initials(c.author)}
-                  </span>
+                  <Face login={c.author} size={22} title={`${c.author} <${c.email}>`} />
                   <span className="cr-time" title={new Date(c.date).toLocaleString()}>
                     {shortAgo(c.date)}
                   </span>

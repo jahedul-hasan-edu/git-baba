@@ -420,6 +420,8 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
         return { contents: 'write' };
       case 'pull-requests-write':
         return { pull_requests: 'write', contents: 'read' };
+      case 'push-and-pull-requests':
+        return { pull_requests: 'write', contents: 'write' };
     }
   }
 
@@ -1710,7 +1712,61 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
       const key = parsePrivateKey(pem);
       const { handle } = ctx.vault.put('private-key', pem, 15 * 60_000);
       pem = '';
-      return { handle, fingerprint: privateKeyFingerprint(key), fileName: path.basename(file) };
+      return { handle, fingerprint: privateKeyFingerprint(key), fileName: path.basename(file), folder: path.dirname(file) };
+    },
+
+    'github:loadKeyPath': async (payload) => {
+      const file = path.resolve(asString(asObject(payload).path, 'path', { max: 1024 }));
+      if (!/\.(pem|key)$/i.test(file)) throw new AppError({ code: 'invalid-private-key', title: 'Not a Private Key', message: 'Drop the App’s private key file (.pem).' });
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.size > 16_384) throw new AppError({ code: 'invalid-private-key', title: 'Invalid Private Key', message: 'That file is not a GitHub App private key.' });
+      let pem = fs.readFileSync(file, 'utf8');
+      const key = parsePrivateKey(pem);
+      const { handle } = ctx.vault.put('private-key', pem, 15 * 60_000);
+      pem = '';
+      return { handle, fingerprint: privateKeyFingerprint(key), fileName: path.basename(file), folder: path.dirname(file) };
+    },
+
+    'github:putKey': async (payload) => {
+      let pem = asString(asObject(payload).privateKey, 'Private key', { max: 16_384, trim: false });
+      const key = parsePrivateKey(pem);
+      const { handle } = ctx.vault.put('private-key', pem, 15 * 60_000);
+      pem = '';
+      return { handle, fingerprint: privateKeyFingerprint(key), fileName: 'Pasted key' };
+    },
+
+    'github:detectApp': async (payload) => {
+      const p = asObject(payload);
+      const { key } = loadKey({ keyHandle: p.keyHandle });
+      const apiBase = apiBaseFrom(p);
+      const gh = ctx.githubFor(apiBase);
+      let appId = p.appId ? asNumericId(p.appId, 'App ID') : null;
+      let source: 'file-name' | 'app-id' = 'app-id';
+      if (!appId) {
+        // GitHub names downloaded keys "<app-slug>.<yyyy-mm-dd>.private-key.pem"; the App's public page gives its ID.
+        const fileName = asOptionalString(p.fileName, 'fileName', { max: 255 }) ?? '';
+        const slug = fileName.replace(/\.\d{4}-\d{2}-\d{2}\.private-key\.(pem|key)$/i, '').replace(/\.(pem|key)$/i, '').toLowerCase();
+        if (/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug)) {
+          const res = await fetch(`${apiBase}/apps/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'git-baba' } }).catch(() => null);
+          if (res?.ok) {
+            const data = (await res.json()) as { id?: number };
+            if (data.id) {
+              appId = String(data.id);
+              source = 'file-name';
+            }
+          }
+        }
+      }
+      if (!appId) throw new AppError({ code: 'app-id-needed', title: 'App ID Needed', message: 'The App could not be recognised from the file name. Enter its App ID.' });
+      // Proves the key belongs to that App.
+      const app = await gh.authenticate(appId, key);
+      const owner = p.owner ? asGitHubName(p.owner, 'Owner') : undefined;
+      const repoName = p.repo ? asGitHubName(p.repo, 'Repository') : undefined;
+      if (owner && repoName) {
+        const inst = await gh.getRepoInstallation(appId, key, owner, repoName).catch(() => null);
+        if (inst) return { appId, appName: app.name, appSlug: app.slug, source, installationId: String(inst.id), installationAccount: inst.account };
+      }
+      return { appId, appName: app.name, appSlug: app.slug, source };
     },
 
     'github:discardKey': async (payload) => {
@@ -1738,7 +1794,7 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
       const owner = asGitHubName(p.owner, 'Owner');
       const repoName = asGitHubName(p.repo, 'Repository');
       const installationId = asOptionalNumericId(p.installationId, 'Installation ID');
-      const preset = asEnum(p.preset, 'permissions', ['contents-read', 'contents-write', 'pull-requests-write'] as const);
+      const preset = asEnum(p.preset, 'permissions', ['contents-read', 'contents-write', 'pull-requests-write', 'push-and-pull-requests'] as const);
       const clearAfter = asInt(p.clearAfterSeconds, 'clearAfterSeconds', 15, 3600);
       const { key } = loadKey(p);
       const gh = ctx.githubFor(apiBaseFrom(p));

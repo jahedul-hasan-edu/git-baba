@@ -226,8 +226,6 @@ function appMenus(theme?: string): Record<AppMenuId, Electron.MenuItemConstructo
       },
       { label: 'Accounts…', accelerator: 'CmdOrCtrl+Shift+A', click: send('accounts-hub') },
       { type: 'separator' },
-      { label: 'Create GitHub App Token', click: send('token') },
-      { type: 'separator' },
       { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/', registerAccelerator: false, click: send('shortcuts') },
       { label: 'Git Cheat Sheet', click: send('cheatsheet') },
       { label: 'Git Best Practices', click: send('practices') },

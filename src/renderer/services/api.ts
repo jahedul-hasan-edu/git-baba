@@ -7,6 +7,7 @@ declare global {
       invoke(channel: string, payload?: unknown): Promise<unknown>;
       onProgress(callback: (event: unknown) => void): () => void;
       onNotify(callback: (event: unknown) => void): () => void;
+      pathForFile?(file: File): string;
     };
   }
 }
@@ -49,3 +50,6 @@ export function toFriendly(err: unknown): FriendlyError {
   if (err instanceof ApiError) return err.friendly;
   return { code: 'unexpected', title: 'Something Went Wrong', message: 'An unexpected error occurred.', reasons: [], actions: ['retry'], technical: err instanceof Error ? err.message : String(err) };
 }
+
+/** Path of a dropped file ('' when unknown). */
+export const pathForFile = (file: File): string => window.gitGuardian.pathForFile?.(file) ?? '';

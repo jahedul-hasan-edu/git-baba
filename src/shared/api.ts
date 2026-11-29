@@ -33,6 +33,7 @@ import type {
   GitIdentity,
   HistoryEntry,
   KeyHandleInfo,
+  DetectedApp,
   PrPreview,
   PrResult,
   PullPreview,
@@ -169,7 +170,7 @@ export type RepoSettingsPatch = Partial<Omit<RepoSettings, 'githubApp' | 'apiBas
   sshKeyPath?: null;
 };
 
-export type TokenPermissionPreset = 'contents-read' | 'contents-write' | 'pull-requests-write';
+export type TokenPermissionPreset = 'contents-read' | 'contents-write' | 'pull-requests-write' | 'push-and-pull-requests';
 
 export interface GitHubAppCredentialInput {
   appId: string;
@@ -316,6 +317,12 @@ export interface ApiMap {
 
   'github:loadKeyFile': { req: void; res: KeyHandleInfo | null };
   'github:discardKey': { req: { handle: string }; res: void };
+  /** Read a private key the user dropped onto the window (by its file path). */
+  /** Hold a pasted private key in memory and get a handle for it. */
+  'github:putKey': { req: { privateKey: string }; res: KeyHandleInfo };
+  'github:loadKeyPath': { req: { path: string }; res: KeyHandleInfo };
+  /** Work out which App a loaded key belongs to (from the GitHub file name, or a typed App ID) and where it is installed. */
+  'github:detectApp': { req: { keyHandle: string; fileName?: string; appId?: string; owner?: string; repo?: string; apiBaseUrl?: string }; res: DetectedApp };
   'github:validateApp': {
     req: GitHubAppCredentialInput & { owner?: string; repo?: string };
     res: { appName: string; appSlug: string; installationId?: string; installationAccount?: string; permissions?: Record<string, string> };

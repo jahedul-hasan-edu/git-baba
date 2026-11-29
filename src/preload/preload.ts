@@ -2,7 +2,7 @@
 // ipcRenderer are available, and only a single, narrow function is exposed.
 // The renderer gets no Node.js APIs, no ipcRenderer object and no way to
 // listen on arbitrary channels.
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
 // Kept in sync with CHANNEL_PATTERN in src/shared/api.ts (a sandboxed preload cannot import local modules).
 const CHANNEL_PATTERN = /^(app|dialog|repo|git|commit|push|pull|conflict|pr|github|ssh|history|shell|accounts|create|clone|graph|session|gh|code|notify|providers):[A-Za-z]+$/;
@@ -23,6 +23,14 @@ contextBridge.exposeInMainWorld('gitGuardian', {
     const handler = (_e: unknown, payload: unknown) => callback(payload);
     ipcRenderer.on('gg:progress', handler);
     return () => ipcRenderer.removeListener('gg:progress', handler);
+  },
+  /** Path of a file the user dropped onto the window (only for File objects from a drop or file input). */
+  pathForFile(file: unknown): string {
+    try {
+      return file instanceof File ? webUtils.getPathForFile(file) : '';
+    } catch {
+      return '';
+    }
   },
   /** Subscribe to notification feed updates (one fixed channel, payload only). */
   onNotify(callback: (event: unknown) => void): () => void {

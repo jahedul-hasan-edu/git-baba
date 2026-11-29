@@ -825,6 +825,19 @@ export interface KeyHandleInfo {
   handle: string;
   fingerprint: string;
   fileName: string;
+  /** Folder the key file was read from (shown so the user can recognise it). */
+  folder?: string;
+}
+
+/** What a GitHub App private key turned out to belong to. */
+export interface DetectedApp {
+  appId: string;
+  appName: string;
+  appSlug: string;
+  /** How the App was found: from the key's file name, or from the App ID the user typed. */
+  source: 'file-name' | 'app-id';
+  installationId?: string;
+  installationAccount?: string;
 }
 
 // ---- Conflicts ----

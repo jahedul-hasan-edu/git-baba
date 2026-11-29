@@ -75,7 +75,7 @@ const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ??
  * actions, the worktrees, Code explorer, Pull requests, Actions and Settings. Collapses to an icon rail.
  */
 export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount, showConflicts, locked, branch, extra }: Props) {
-  const { activeRepo, revision, selectRepo, refreshRepos, bump, toast, showError } = useApp();
+  const { activeRepo, revision, selectRepo, refreshRepos, bump, toast, showError, setTokenOpen } = useApp();
   const repoId = activeRepo!.id;
   const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
   const [open, setOpen] = useState<Record<Section, boolean>>(() => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) }));
@@ -343,6 +343,9 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
                 {label}
               </button>
             ))}
+            <button className="rn-subitem" onClick={() => setTokenOpen(true)} title="Create a short-lived GitHub App token · manage saved App keys">
+              GitHub App tokens
+            </button>
           </div>
         )}
       </div>
