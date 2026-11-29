@@ -427,7 +427,7 @@ export function CodePage() {
   }
   if (!info) {
     return (
-      <div className="content">
+      <div className="content code-page code-skel">
         <Skeleton kind="code" rows={8} label="Reading the repository" />
       </div>
     );

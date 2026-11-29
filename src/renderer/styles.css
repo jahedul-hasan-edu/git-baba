@@ -6937,7 +6937,7 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
    the left divider starts exactly on it, and a stronger soft shadow falls below — the same lift as the repository bar. */
 .hist-split > .right.rise, .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--bg-2), var(--bg-2)) top / 100% calc(var(--repo-bar-h, 0px) - 1px) no-repeat, var(--bg) !important; }
 :root[data-theme='light'] .hist-split > .right.rise, :root[data-theme='light'] .rn-split > .rn-changes.rn-changes { background: var(--bg) !important; }
-.rise::before, .rn-changes::before { content: ''; position: absolute; z-index: 5; left: 0; top: var(--repo-bar-h, 0px); bottom: 0; width: 1px; background: var(--border); pointer-events: none; }
+.rise::before, .rn-changes::before { content: ''; position: absolute; z-index: 5; left: 0; top: 0; bottom: 0; width: 1px; background: var(--border); pointer-events: none; }
 .rise::after, .rn-changes::after { content: ''; position: absolute; z-index: 5; left: 0; right: 0; top: var(--repo-bar-h, 0px); height: 12px; border-top: 1px solid var(--border); background: linear-gradient(rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0)); pointer-events: none; }
 .app-header, :root[data-theme='light'] .app-header { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32) !important; }
 :root[data-theme='light'] .app-header { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.10) !important; }
@@ -7445,3 +7445,8 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .term-confirm { width: 340px; padding: 16px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--bg-2); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5); font-size: var(--fs-sm); }
 .term-confirm p { margin: 0 0 14px; color: var(--text); }
 .term-confirm-row { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Code explorer: tight frame — one small gutter, no stacked page padding. */
+.content:has(> .content.code-page), .content:has(> .code-page) { padding: 0 !important; }
+.content.code-page { padding: 6px 8px !important; }
+.content.code-page.code-skel { display: block; overflow: hidden; }
