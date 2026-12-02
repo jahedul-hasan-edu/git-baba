@@ -7462,3 +7462,25 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 
 /* Push dialog: the route, then who pushes. The credential menu is drawn in a portal (see AuthMethodPicker). */
 .pu-as { padding: 2px 2px 4px; }
+
+/* ---------- Logs: footer button and window ---------- */
+.ft-logs { position: relative; }
+.ft-logs.has { color: var(--warn); }
+.ft-logs-n { margin-left: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--warn); color: #1a1205; font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1; }
+.lg-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 0; text-align: center; }
+.lg-empty > span { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.lg-list { display: flex; flex-direction: column; gap: 6px; }
+.lg-item { border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
+.lg-item.open { border-color: var(--border-2); }
+.lg-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.lg-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.lg-src { flex: none; padding: 0 6px; border-radius: 4px; background: var(--bg-3); color: var(--text-2); font-size: var(--fs-xs); }
+.lg-title { flex: 1; min-width: 0; font-weight: var(--fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-time { flex: none; color: var(--text-3); font-size: var(--fs-xs); }
+.lg-body { padding: 0 12px 12px 30px; font-size: var(--fs-sm); line-height: var(--lh-body); }
+.lg-body p { margin: 0 0 8px; color: var(--text-2); }
+.lg-body ul { margin: 2px 0 10px; padding-left: 18px; }
+.lg-k { font-size: var(--fs-xs); font-weight: var(--fw-semibold); text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); }
+.lg-tech { margin: 0 0 10px; }
+.lg-tech summary { cursor: pointer; color: var(--text-3); font-size: var(--fs-xs); }
+.lg-tech pre { margin-top: 6px; padding: 8px 10px; max-height: 200px; overflow: auto; border-radius: 6px; background: var(--bg-2); font-size: var(--fs-xs); }
