@@ -7512,3 +7512,9 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .skc.box { width: 15px; height: 15px; border-radius: 4px; }
 .skchg .skcol { gap: 0; }
 .chg-list-skel .sk-wrap { padding: 4px 0; }
+
+/* Repository and branch pickers: one fixed width, so the bar never shifts with long or short names. */
+:root { --pick-w: 180px; }
+.rs-trigger, .ab-cap.ab-branch { box-sizing: border-box; flex: none; width: var(--pick-w); min-width: var(--pick-w); max-width: var(--pick-w); }
+.rs-text, .ab-text { flex: 1; }
+.ab-branch-wrap { flex: none; }
