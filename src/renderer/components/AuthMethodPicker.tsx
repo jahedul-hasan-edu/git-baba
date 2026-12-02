@@ -302,6 +302,12 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
     }
   };
 
+  /** From the menu: use the repository's GitHub App and choose its private key (.pem) file. */
+  const browseAppKey = async () => {
+    pick({ kind: 'app' });
+    await loadAppKey();
+  };
+
   const loadAppKey = async () => {
     try {
       const k = await call('github:loadKeyFile');
@@ -348,7 +354,14 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
   const Row = ({ c, ico, title, sub, mono }: { c: Choice; ico: React.ReactNode; title: string; sub: string; mono?: boolean }) => {
     const on = sameChoice(choice, c);
     return (
-      <button type="button" role="option" aria-selected={on} className={`sia-row ${on ? 'on' : ''}`} onClick={() => pick(c)}>
+      <button type="button" role="option" aria-selected={on} className={`sia-row ${on ? 'on' : ''}`}
+        onMouseDown={(e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          pick(c);
+        }}
+        onClick={() => pick(c)}
+      >
         <span className="sia-ico">{ico}</span>
         <span className="sia-text">
           <span className={`sia-t ${mono ? 'mono' : ''}`}>{title}</span>
@@ -392,12 +405,15 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
               {patSaved && <Row c={{ kind: 'saved-pat' }} ico={<KeyIcon />} title="Saved token" sub="Token · this repository" />}
             </>
           )}
-          {showSsh && sshKeys.length > 0 && (
+          {showSsh && (
             <>
               <div className="sia-h">SSH keys on this computer</div>
               {sshKeys.map((k) => (
                 <Row key={k.handle} c={{ kind: 'ssh', key: k }} ico={<KeyIcon />} title={k.fileName} sub={`${keyType(k)}${k.fingerprint ? ` · ${shortFp(k.fingerprint)}` : ''}${k.handle === 'saved' ? ' · remembered' : ''}`} mono />
               ))}
+              <button type="button" className="sia-link" onMouseDown={(e) => e.preventDefault()} onClick={() => void useKeyFile()}>
+                <FileIcon /> Browse SSH…
+              </button>
             </>
           )}
           {(showApp || regApps.length > 0) && (
@@ -409,14 +425,14 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
               {regApps.map((a) => (
                 <Row key={a.id} c={{ kind: 'reg', id: a.id }} ico={<BotIcon />} title={a.name || a.slug} sub={`App ${a.appId}`} />
               ))}
+              {showApp && (
+                <button type="button" className="sia-link" onMouseDown={(e) => e.preventDefault()} onClick={() => void browseAppKey()}>
+                  <FileIcon /> Browse GitHub App token…
+                </button>
+              )}
             </>
           )}
           {has('none') && <Row c={{ kind: 'none' }} ico={<span>○</span>} title="No sign-in" sub="Local remote" />}
-          {showSsh && (
-            <button type="button" className="sia-link" onClick={() => void useKeyFile()}>
-              <FileIcon /> Use a key file…
-            </button>
-          )}
         </div>,
         document.body,
       )}
