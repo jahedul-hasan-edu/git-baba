@@ -105,7 +105,7 @@ function createWindow(): void {
     // The app draws its own title bar (icon, name, File / Help menus); the OS keeps the window buttons.
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset' as const }
-      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#0f1115', symbolColor: '#a8afc0', height: TITLE_BAR_HEIGHT } }),
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#0b0d10', symbolColor: '#a8afc0', height: TITLE_BAR_HEIGHT } }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),

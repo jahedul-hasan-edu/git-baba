@@ -7454,8 +7454,8 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .rn-changes::after { top: calc(var(--repo-bar-h, 0px) - 1px); }
 
 /* Changes panel: a 1px border along its very top edge (where it meets the tab strip), on every page. */
-.hist-split > .right.rise, .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat, linear-gradient(var(--bg-2), var(--bg-2)) top / 100% calc(var(--repo-bar-h, 0px) - 1px) no-repeat, var(--bg) !important; }
-:root[data-theme='light'] .hist-split > .right.rise, :root[data-theme='light'] .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat, var(--bg) !important; }
+.hist-split > .right.rise, .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--bg-2), var(--bg-2)) top / 100% calc(var(--repo-bar-h, 0px) - 1px) no-repeat, var(--bg) !important; }
+:root[data-theme='light'] .hist-split > .right.rise, :root[data-theme='light'] .rn-split > .rn-changes.rn-changes { background: var(--bg) !important; }
 
 /* Commit type chip: "feat(scope)" can be long — it truncates instead of pushing the summary out. */
 .cc2-type { max-width: 170px; white-space: nowrap; }
@@ -7484,3 +7484,25 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .lg-tech { margin: 0 0 10px; }
 .lg-tech summary { cursor: pointer; color: var(--text-3); font-size: var(--fs-xs); }
 .lg-tech pre { margin-top: 6px; padding: 8px 10px; max-height: 200px; overflow: auto; border-radius: 6px; background: var(--bg-2); font-size: var(--fs-xs); }
+
+
+/* Top-right: the tab strip's icons sit together in one rounded box in the selected tab's colour,
+   and the Changes panel's left divider starts below the repository bar (none beside Changes / Staged). */
+.rt-end { gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-2); }
+.rt-end .rt-icon, .rt-end .nb-btn { width: 30px; height: 30px; }
+.rt-end .rt-icon:hover, .rt-end .nb-btn:hover, .rt-end .nb-btn.on, .rt-end .rt-account:hover { background: var(--bg-3); }
+.rt-end .rt-account { height: 30px; }
+.rt-end .nb-count { border-color: var(--bg-2); }
+.rise::before, .rn-changes::before { top: var(--repo-bar-h, 0px); }
+/* Title bar and tab strip one step darker than the page (as in the reference: #0b0d10 on #0f1115). */
+:root { --bg-0: #0b0d10; }
+:root[data-theme='dark'] { --bg-0: color-mix(in srgb, var(--bg) 72%, #000); }
+:root[data-theme='light'] { --bg-0: var(--bg); }
+.titlebar, .rt-strip { background: var(--bg-0); }
+.rt-end .nb-count { border-color: var(--bg-2); }
+/* Icon group as a tab: square bottom, runs to the right edge and joins the header row below (like the selected tab). */
+.rt-end { align-self: flex-end; height: 40px; margin: 0 -12px 0 0; padding: 0 14px 0 16px; gap: 10px; border-radius: 12px 0 0 0; background: transparent; }
+/* Only with a repository open does the group join the header below in the selected tab's colour. */
+.shell:has(> .app-header) .rt-end { background: var(--bg-2); }
+.shell:not(:has(> .app-header)) .rt-end .nb-count { border-color: var(--bg-0); }
+.shell:not(:has(> .app-header)) .rt-end .nb-btn:hover, .shell:not(:has(> .app-header)) .rt-end .rt-icon:hover, .shell:not(:has(> .app-header)) .rt-end .rt-account:hover { background: var(--bg-2); }
