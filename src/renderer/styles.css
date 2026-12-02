@@ -7452,3 +7452,7 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .content.code-page.code-skel { display: block; overflow: hidden; }
 /* Non-History pages: the Changes panel's top line sits on the header line (no 1px sliver above it). */
 .rn-changes::after { top: calc(var(--repo-bar-h, 0px) - 1px); }
+
+/* Changes panel: a 1px border along its very top edge (where it meets the tab strip), on every page. */
+.hist-split > .right.rise, .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat, linear-gradient(var(--bg-2), var(--bg-2)) top / 100% calc(var(--repo-bar-h, 0px) - 1px) no-repeat, var(--bg) !important; }
+:root[data-theme='light'] .hist-split > .right.rise, :root[data-theme='light'] .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat, var(--bg) !important; }
