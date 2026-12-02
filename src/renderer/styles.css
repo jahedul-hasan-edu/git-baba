@@ -7456,3 +7456,9 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* Changes panel: a 1px border along its very top edge (where it meets the tab strip), on every page. */
 .hist-split > .right.rise, .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat, linear-gradient(var(--bg-2), var(--bg-2)) top / 100% calc(var(--repo-bar-h, 0px) - 1px) no-repeat, var(--bg) !important; }
 :root[data-theme='light'] .hist-split > .right.rise, :root[data-theme='light'] .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--border), var(--border)) top / 100% 1px no-repeat, var(--bg) !important; }
+
+/* Commit type chip: "feat(scope)" can be long — it truncates instead of pushing the summary out. */
+.cc2-type { max-width: 170px; white-space: nowrap; }
+
+/* Push dialog: the route, then who pushes. The credential menu is drawn in a portal (see AuthMethodPicker). */
+.pu-as { padding: 2px 2px 4px; }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AuthInput, AuthOption, GitHubAppConfig, KeyHandleInfo, ProviderConnection, SavedSshKey, SshKeyInfo, SshLocalKey } from '../../shared/types';
 import { providerInfo } from '../../shared/providers';
 import { call, toFriendly } from '../services/api';
@@ -166,6 +167,11 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
   const [passphrase, setPassphrase] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  // The menu is drawn in a portal at a fixed position under (or, with no room, above) the trigger, so no dialog card
+  // with overflow:hidden can clip it.
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
 
   // GitHub App private key when none is saved for the repository.
   const [appKey, setAppKey] = useState<KeyHandleInfo | null>(null);
@@ -210,14 +216,30 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
 
   useEffect(() => {
     if (!open) return;
-    const down = (e: MouseEvent) => rootRef.current && !rootRef.current.contains(e.target as Node) && setOpen(false);
+    const inside = (n: Node) => !!rootRef.current?.contains(n) || !!popRef.current?.contains(n);
+    const down = (e: MouseEvent) => !inside(e.target as Node) && setOpen(false);
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false));
+    // The menu is fixed to the window: scrolling or resizing underneath it closes it rather than leaving it adrift.
+    const away = (e: Event) => !(e.target instanceof Node && popRef.current?.contains(e.target)) && setOpen(false);
     window.addEventListener('mousedown', down);
     window.addEventListener('keydown', key, true);
+    window.addEventListener('scroll', away, true);
+    window.addEventListener('resize', away);
     return () => {
       window.removeEventListener('mousedown', down);
       window.removeEventListener('keydown', key, true);
+      window.removeEventListener('scroll', away, true);
+      window.removeEventListener('resize', away);
     };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return setPos(null);
+    const r = triggerRef.current.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom - 14;
+    const above = r.top - 14;
+    const up = below < 220 && above > below;
+    setPos(up ? { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 6, maxHeight: Math.min(360, above) } : { left: r.left, width: r.width, top: r.bottom + 6, maxHeight: Math.min(360, below) });
   }, [open]);
 
   // Report the selection.
@@ -344,7 +366,7 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
     <div className="sia" ref={rootRef}>
       <div className="sia-label">{asLabel ?? AS_VERB[purpose]}</div>
       <div className="sia-anchor">
-      <button type="button" className={`sia-trigger ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open}>
+      <button ref={triggerRef} type="button" className={`sia-trigger ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open}>
         <span className="sia-tile">{face?.ico ?? <KeyIcon />}</span>
         <span className="sia-text">
           <span className={`sia-t ${face?.mono ? 'mono' : ''}`}>{face?.title ?? 'Choose how to sign in'}</span>
@@ -356,8 +378,10 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
         </svg>
       </button>
 
-      {open && (
-        <div className="sia-pop pop-in" role="listbox">
+      {open &&
+        pos &&
+        createPortal(
+        <div ref={popRef} className="sia-pop pop-in" role="listbox" style={{ position: 'fixed', left: pos.left, width: pos.width, right: 'auto', top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }}>
           {(showAccount || connections.length > 0) && (
             <>
               <div className="sia-h">Account</div>
@@ -393,7 +417,8 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
               <FileIcon /> Use a key file…
             </button>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
       </div>
 

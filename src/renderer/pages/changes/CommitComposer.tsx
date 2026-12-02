@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ChangeKind } from '../../../shared/types';
+import type { ChangeKind, FileDiff } from '../../../shared/types';
 import { fitMenu } from '../../components/menuFit';
+import { call } from '../../services/api';
+import { buildDraft, type DraftFile } from '../../services/commitDraft';
+import { useApp } from '../../state/AppState';
 
 const TYPES: [string, string, string][] = [
   ['feat', '✨', 'A new feature'],
@@ -21,6 +24,8 @@ export interface StagedFile {
   kind: ChangeKind;
   add: number;
   del: number;
+  /** Where the diff is read from: staged files by default; unstaged / untracked when nothing is staged yet. */
+  area?: 'staged' | 'unstaged' | 'untracked';
 }
 
 interface Props {
@@ -36,42 +41,25 @@ interface Props {
   amendAllowed: boolean;
   amendHint: string;
   busy: boolean;
+  /** The checked-out branch: its name hints at the commit type and may carry an issue reference. */
+  branch: string | null;
   onCommit: (action: CommitAction) => void;
 }
 
-const base = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-const stem = (p: string) => base(p).replace(/\.[^.]+$/, '');
-
-/**
- * A draft message from the staged files alone (no AI, nothing leaves the computer): the conventional type from
- * what kind of files changed, a summary naming them, and a description listing each file with its line counts.
- */
-function draftMessage(files: StagedFile[]): { type: string; subject: string; body: string } {
-  const paths = files.map((f) => f.path.toLowerCase());
-  const all = (re: RegExp) => paths.length > 0 && paths.every((p) => re.test(p));
-  const type = all(/\.(md|mdx|txt|rst|adoc)$|(^|\/)docs?\//)
-    ? 'docs'
-    : all(/(\.|_|\/)(test|spec)s?[./]|__tests__\//)
-      ? 'test'
-      : all(/\.(css|scss|sass|less|styl)$/)
-        ? 'style'
-        : all(/(^|\/)(package(-lock)?\.json|yarn\.lock|pnpm-lock\.yaml|\.github\/|\.gitignore|tsconfig[^/]*\.json|\.eslintrc|vite\.config|webpack\.config|dockerfile)/)
-          ? 'chore'
-          : files.every((f) => f.kind === 'added' || f.kind === 'untracked')
-            ? 'feat'
-            : files.every((f) => f.kind === 'deleted')
-              ? 'chore'
-              : 'refactor';
-  const verb = files.every((f) => f.kind === 'added' || f.kind === 'untracked') ? 'add' : files.every((f) => f.kind === 'deleted') ? 'remove' : 'update';
-  const names = [...new Set(files.map((f) => stem(f.path)))];
-  const subject = names.length === 1 ? `${verb} ${names[0]}` : names.length === 2 ? `${verb} ${names[0]} and ${names[1]}` : `${verb} ${names[0]}, ${names[1]} and ${names.length - 2} more`;
-  const kindWord: Partial<Record<ChangeKind, string>> = { added: 'Add', untracked: 'Add', deleted: 'Remove', renamed: 'Rename', copied: 'Copy' };
-  const body = files.map((f) => `- ${kindWord[f.kind] ?? 'Update'} ${f.path}${f.add || f.del ? ` (+${f.add} −${f.del})` : ''}`).join('\n');
-  return { type, subject, body };
+/** Reads each file's diff (staged, or the working changes when nothing is staged yet) (the biggest first, a handful at a time) so the draft can say what actually changed. */
+async function readStagedDiffs(repoId: string, staged: StagedFile[]): Promise<DraftFile[]> {
+  const MAX_READ = 60;
+  const queue = [...staged].sort((x, y) => y.add + y.del - (x.add + x.del)).slice(0, MAX_READ);
+  const diffs = new Map<string, FileDiff | null>();
+  const worker = async () => {
+    for (let f = queue.shift(); f !== undefined; f = queue.shift()) diffs.set(f.path, await call('git:diffFile', { repoId, path: f.path, area: f.area ?? 'staged' }).catch(() => null));
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return staged.map((f) => ({ ...f, diff: diffs.get(f.path) ?? null }));
 }
 
 /** Commit composer: type chip, summary with a 72-character counter, optional description, Generate, and the commit split button. */
-export function CommitComposer({ repoId, message, setMessage, staged, canCommit, primaryLabel, blockedReason, amendAllowed, amendHint, busy, onCommit }: Props) {
+export function CommitComposer({ repoId, message, setMessage, staged, canCommit, primaryLabel, blockedReason, amendAllowed, amendHint, busy, branch, onCommit }: Props) {
   const [subject, ...rest] = message.split('\n');
   const body = rest.join('\n').replace(/^\n/, '');
   const [showBody, setShowBody] = useState(!!body);
@@ -119,14 +107,38 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
 
   const compose = (t: string | null, sc: string, tx: string, b: string) => {
     const head = t ? `${t}${sc ? `(${sc})` : ''}: ${tx}` : tx;
-    setMessage(b.trim() ? `${head}\n\n${b}` : head);
+    const msg = b.trim() ? `${head}\n\n${b}` : head;
+    setMessage(msg);
+    return msg;
   };
-  const generate = () => {
-    if (!staged.length) return;
-    const d = draftMessage(staged);
-    compose(d.type, scope, d.subject, d.body);
-    setShowBody(true);
-    setDrafted(staged.length);
+  const { toast } = useApp();
+  const [reading, setReading] = useState(false);
+  const lastDraft = useRef('');
+  /**
+   * Reads the changes (staged, or all working changes when nothing is staged) and drafts the type, summary and description (rules, not AI — nothing leaves the
+   * computer). Text you wrote yourself is never overwritten: only what is still empty, or an untouched draft, is filled.
+   */
+  const generate = async () => {
+    if (!staged.length || reading) return;
+    setReading(true);
+    try {
+      const files = await readStagedDiffs(repoId, staged);
+      const d = buildDraft(files, { branch });
+      const mine = message.trim() !== '' && message !== lastDraft.current;
+      const keepText = mine && text.trim() !== '';
+      const keepBody = mine && body.trim() !== '';
+      const keepType = mine && !!type;
+      if (keepText && keepBody && keepType) {
+        toast('Your summary and description are kept — clear one of them to draft it again', 'info');
+        return;
+      }
+      const msg = compose(keepType ? type : d.type, keepType ? scope : d.scope, keepText ? text : d.subject, keepBody ? body : d.body);
+      lastDraft.current = mine ? '' : msg;
+      setShowBody(true);
+      setDrafted(files.length);
+    } finally {
+      setReading(false);
+    }
   };
   const len = subject.length;
 
@@ -186,7 +198,7 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
       <div className={`cc2-box ${showBody ? 'open' : ''}`}>
         <div className="cc2-line">
           <button ref={typeBtn} className={`cc2-type ${type ? 'set' : ''}`} onClick={() => setTypeMenu((o) => !o)} title="Commit type (conventional commits)" aria-haspopup="menu" aria-expanded={typeMenu}>
-            {type ?? 'type'}
+            {type ? `${type}${scope ? `(${scope})` : ''}` : 'type'}
             <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M2.5 3.8 5 6.3l2.5-2.5" />
             </svg>
@@ -212,17 +224,22 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
           </button>
           <span className="grow" />
           {drafted !== null && (
-            <span className="cc2-drafted" title="Drafted from the staged file names and line counts — edit it freely">
-              ✦ Drafted from {drafted} staged file{drafted === 1 ? '' : 's'}
+            <span className="cc2-drafted" title="Drafted by reading the changes — edit it freely">
+              ✦ Drafted from {drafted} {staged.every((f) => (f.area ?? 'staged') === 'staged') ? 'staged' : 'changed'} file{drafted === 1 ? '' : 's'}
             </span>
           )}
           {drafted !== null ? (
-            <button className="cc2-icon" onClick={generate} disabled={!staged.length} title="Draft again">
-              ↻
+            <button className="cc2-icon" onClick={() => void generate()} disabled={!staged.length || reading} title="Draft again (your own edits are kept)">
+              {reading ? '…' : '↻'}
             </button>
           ) : (
-            <button className="cc2-gen" onClick={generate} disabled={!staged.length} title={staged.length ? 'Draft a type, summary and description from the staged files' : 'Stage files first'}>
-              ✦ Generate
+            <button
+              className="cc2-gen"
+              onClick={() => void generate()}
+              disabled={!staged.length || reading}
+              title={staged.length ? 'Read the changes and draft a type, summary and description — no AI, nothing leaves your computer' : 'No changes to describe'}
+            >
+              {reading ? '✦ Reading…' : '✦ Generate'}
             </button>
           )}
         </div>

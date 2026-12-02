@@ -372,7 +372,10 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
         ? 'Nothing to commit.'
         : null;
   const primaryLabel = status.staged.length === 0 ? `Stage all & commit (${unstagedAll.length})` : `Commit staged (${status.staged.length})`;
-  const stagedForComposer = status.staged.map((f) => ({ path: f.path, kind: f.kind, add: stats.staged[f.path]?.[0] ?? 0, del: stats.staged[f.path]?.[1] ?? 0 }));
+  // What Generate describes: the staged files, or — with nothing staged yet — every working change (what "Stage all & commit" would commit).
+  const stagedForComposer = status.staged.length
+    ? status.staged.map((f) => ({ path: f.path, kind: f.kind, add: stats.staged[f.path]?.[0] ?? 0, del: stats.staged[f.path]?.[1] ?? 0, area: 'staged' as const }))
+    : [...status.unstaged, ...status.untracked].map((f) => ({ path: f.path, kind: f.kind, add: stats.unstaged[f.path]?.[0] ?? 0, del: stats.unstaged[f.path]?.[1] ?? 0, area: (f.area === 'untracked' ? 'untracked' : 'unstaged') as 'untracked' | 'unstaged' }));
 
   // ------------------------------------------------------------------ rows
 
@@ -595,6 +598,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
             message={message}
             setMessage={setMessage}
             staged={stagedForComposer}
+            branch={status.branch}
             canCommit={!blockedReason}
             primaryLabel={primaryLabel}
             blockedReason={blockedReason}
