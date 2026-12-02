@@ -6,6 +6,7 @@ import type { ChangeKind, FileChange, FileDiff, FriendlyError, RepoStatus } from
 import { ErrorPanel } from '../components/ErrorPanel';
 import { fileKey } from '../components/FileList';
 import { Spinner } from '../components/Modal';
+import { Skeleton } from '../components/Skeleton';
 import { fitMenu } from '../components/menuFit';
 import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
@@ -237,7 +238,55 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
   }, [menu]);
 
   if (error) return <div className="content"><ErrorPanel error={error} /></div>;
-  if (!status) return <div className="content"><Spinner label="Reading repository status…" /></div>;
+  if (!status)
+    // Same frame as the loaded panel; only the file list is a skeleton.
+    return (
+      <div className={`content flush ${docked ? 'ws-dock-wrap' : ''}`}>
+        <div className={`split cb-split ${docked ? 'ws-dock' : ''}`}>
+          <div className="left cb-left chg" aria-busy="true">
+            <div className="chg-tabs" role="tablist">
+              <button role="tab" aria-selected className="on" disabled>
+                Changes <span className="chg-tab-n">–</span>
+              </button>
+              <button role="tab" aria-selected={false} disabled>
+                Staged <span className="chg-tab-n">–</span>
+              </button>
+            </div>
+            <div className="chg-filter">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m20 20-4.2-4.2" />
+              </svg>
+              <input value="" placeholder="Filter changed files" disabled aria-label="Filter changed files" readOnly />
+            </div>
+            <div className="chg-bar">
+              <label className="chg-all">
+                <input type="checkbox" disabled /> Select all
+              </label>
+              <span className="grow" />
+              <div className="chg-seg" role="group" aria-label="View">
+                <button disabled className="on" title="Paths">
+                  <span className="chg-seg-ico" aria-hidden>☰</span><span className="chg-seg-l">Path</span>
+                </button>
+                <button disabled title="Folder tree">
+                  <span className="chg-seg-ico" aria-hidden>⊞</span><span className="chg-seg-l">Tree</span>
+                </button>
+              </div>
+              <button className="chg-btn" disabled>
+                Stage all
+              </button>
+              <button className="chg-icon danger" disabled title="Discard all unstaged changes">
+                ↺
+              </button>
+            </div>
+            <div className="chg-list chg-list-skel">
+              <Skeleton kind="changes" rows={6} label="Reading repository status…" />
+            </div>
+            <CommitComposer repoId={repoId} message={message} setMessage={setMessage} staged={[]} branch={null} canCommit={false} primaryLabel="Commit" blockedReason="Reading repository status…" amendAllowed={false} amendHint="" busy={false} onCommit={() => undefined} />
+          </div>
+        </div>
+      </div>
+    );
 
   const unstagedAll = [...status.unstaged.map((f) => f.path), ...status.untracked.map((f) => f.path)];
   const total = status.staged.length + unstagedAll.length + status.conflicted.length;

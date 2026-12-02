@@ -11,6 +11,7 @@ export type SkeletonKind =
   | 'timeline' // dots on a vertical line
   | 'checks' // status icon + name + time
   | 'files' // file tree beside a diff
+  | 'changes' // changed-file rows: checkbox, badge, name, stat
   | 'source' // one file: line numbers and indented code
   | 'code' // file table: icon, name, message, date
   | 'detail' // title block, meta chips, body paragraphs
@@ -94,6 +95,16 @@ export function Skeleton({ kind = 'list', rows = 5, label }: Props) {
           <i className="skc ico" />
           {bar(w(i, 1), 'grow-bar')}
           {bar('40px', 'sm')}
+        </div>
+      ));
+      break;
+    case 'changes':
+      body = idx.map((i) => (
+        <div key={i} className="skr skchg">
+          <i className="skc box" />
+          <i className="skc ico sm" />
+          <div className="skcol grow">{bar(w(i, 2), 'h')}</div>
+          {bar('34px', 'sm')}
         </div>
       ));
       break;

@@ -7506,3 +7506,9 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .shell:has(> .app-header) .rt-end { background: var(--bg-2); }
 .shell:not(:has(> .app-header)) .rt-end .nb-count { border-color: var(--bg-0); }
 .shell:not(:has(> .app-header)) .rt-end .nb-btn:hover, .shell:not(:has(> .app-header)) .rt-end .rt-icon:hover, .shell:not(:has(> .app-header)) .rt-end .rt-account:hover { background: var(--bg-2); }
+/* Changed-file skeleton rows (Changes panel while the repository status loads) */
+.chg-list-skel { overflow: hidden; }
+.skchg { padding: 7px 12px; gap: 10px; border-bottom: 0; }
+.skc.box { width: 15px; height: 15px; border-radius: 4px; }
+.skchg .skcol { gap: 0; }
+.chg-list-skel .sk-wrap { padding: 4px 0; }
