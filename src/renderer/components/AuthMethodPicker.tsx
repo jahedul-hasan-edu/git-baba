@@ -85,7 +85,7 @@ function FileIcon() {
  * this component's state only and disappear when the dialog closes.
  */
 export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSshKey = null, repoId, purpose, onChange, asLabel, account: accountProp, action }: Props) {
-  const { activeAccount, session, repos } = useApp();
+  const { activeAccount, session, repos, requestAppSetup } = useApp();
   const repoRecord = repos.find((r) => r.id === repoId);
   const account = accountProp !== undefined ? accountProp : (repoRecord?.account?.login ?? null);
   const has = (m: AuthOption['method']) => options.some((o) => o.method === m);
@@ -425,8 +425,9 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
               {regApps.map((a) => (
                 <Row key={a.id} c={{ kind: 'reg', id: a.id }} ico={<BotIcon />} title={a.name || a.slug} sub={`App ${a.appId}`} />
               ))}
-              {showApp && (
-                <button type="button" className="sia-link" onMouseDown={(e) => e.preventDefault()} onClick={() => void browseAppKey()}>
+              {/* With the repository's own App: choose its key file. Otherwise: link an App to this repository first. */}
+              {(
+                <button type="button" className="sia-link" onMouseDown={(e) => e.preventDefault()} onClick={() => (showApp ? void browseAppKey() : (setOpen(false), repoId && requestAppSetup(repoId)))} title={showApp ? 'Choose the App private key (.pem)' : 'Link a GitHub App to this repository and add its key'}>
                   <FileIcon /> Browse GitHub App token…
                 </button>
               )}
