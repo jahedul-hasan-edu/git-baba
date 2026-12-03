@@ -12,6 +12,7 @@ import { RepoNav } from './RepoNav';
 import { ChangesPage } from './ChangesPage';
 import { requestOpenFile } from '../services/openFile';
 import { AddAccountDialog } from '../dialogs/AddAccountDialog';
+import { DirectPull } from '../dialogs/DirectPull';
 import { FetchDialog } from '../dialogs/FetchDialog';
 import { GitHubAppSetupDialog } from '../dialogs/GitHubAppSetupDialog';
 import { PullDialog } from '../dialogs/PullDialog';
@@ -54,7 +55,11 @@ export function RepoView() {
     void refreshRepos().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRepo?.id]);
-  const [dialog, setDialog] = useState<'fetch' | 'pull' | 'pull-review' | 'push' | null>(null);
+  const [dialog, setDialog] = useState<'fetch' | 'pull-review' | 'push' | null>(null);
+  // Pull has no window, so it is tracked apart from the dialogs (opening one must not drop it): the repository being pulled.
+  const [pulling, setPulling] = useState<string | null>(null);
+  const activeIdRef = useRef('');
+  activeIdRef.current = activeRepo?.id ?? '';
   const lockedRef = useRef(false);
   lockedRef.current = !!otherAccount;
   // Other screens (e.g. the clean Changes screen) can open the sync dialogs.
@@ -62,7 +67,8 @@ export function RepoView() {
     const on = (e: Event) => {
       const d = (e as CustomEvent<'fetch' | 'pull' | 'pull-review' | 'push'>).detail;
       if (lockedRef.current) return;
-      if (d === 'fetch' || d === 'pull' || d === 'pull-review' || d === 'push') setDialog(d);
+      if (d === 'pull') setPulling(activeIdRef.current);
+      else if (d === 'fetch' || d === 'pull-review' || d === 'push') setDialog(d);
     };
     window.addEventListener('gb:repo-dialog', on);
     return () => window.removeEventListener('gb:repo-dialog', on);
@@ -188,6 +194,11 @@ export function RepoView() {
     bump();
     if (r?.outcome === 'conflicts') setRepoTab('conflicts');
   };
+  const onDirectPullDone = (r: PullResult | null) => {
+    setPulling(null);
+    bump();
+    if (r?.outcome === 'conflicts' && pulling === activeIdRef.current) setRepoTab('conflicts');
+  };
 
   return (
     <>
@@ -206,7 +217,7 @@ export function RepoView() {
           disabled={!activeRepo.exists || locked}
           onRefresh={() => bump()}
           onFetch={() => setDialog('fetch')}
-          onPull={() => setDialog('pull')}
+          onPull={() => setPulling(repoId)}
           onPullReview={() => setDialog('pull-review')}
           onPush={() => setDialog('push')}
         />
@@ -369,7 +380,7 @@ export function RepoView() {
       )}
       {appSetupRepoId === activeRepo.id && <GitHubAppSetupDialog repo={activeRepo} onClose={() => requestAppSetup(null)} />}
       <QuickMergeHost repoId={repoId} />
-      {dialog === 'pull' && <PullDialog direct repoId={repoId} onClose={() => setDialog(null)} onDone={onPullDone} />}
+      {pulling && <DirectPull key={pulling} repoId={pulling} onClose={() => setPulling(null)} onDone={onDirectPullDone} />}
       {dialog === 'pull-review' && <PullDialog repoId={repoId} onClose={() => setDialog(null)} onDone={onPullDone} />}
       {dialog === 'push' && (
         <PushDialog
@@ -379,7 +390,10 @@ export function RepoView() {
             setDialog(null);
             bump();
           }}
-          onRequestPull={() => setDialog('pull')}
+          onRequestPull={() => {
+            setDialog(null);
+            setPulling(repoId);
+          }}
         />
       )}
       {signInMissing && missingAccount && (
