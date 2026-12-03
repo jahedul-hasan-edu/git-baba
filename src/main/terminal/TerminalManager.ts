@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import type { IPty } from '@homebridge/node-pty-prebuilt-multiarch';
+import { terminalEnv } from './env';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pty = require('@homebridge/node-pty-prebuilt-multiarch') as typeof import('@homebridge/node-pty-prebuilt-multiarch');
@@ -47,8 +48,7 @@ export class TerminalManager {
   create(repoId: string, cwd: string, cols: number, rows: number): { id: string; cwd: string; shell: string } {
     const sh = defaultShell();
     const id = `t${++this.seq}`;
-    const env = { ...process.env, TERM_PROGRAM: 'GitBaba' } as Record<string, string>;
-    delete env.ELECTRON_RUN_AS_NODE;
+    const env = terminalEnv(process.env);
     const proc = pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cols, rows, cwd, env });
     const term: Term = { id, repoId, proc, shellName: path.basename(sh.file), busy: false, integrated: sh.integrated };
     this.terms.set(id, term);

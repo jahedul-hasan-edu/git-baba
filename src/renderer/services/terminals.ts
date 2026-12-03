@@ -265,10 +265,10 @@ export function setMode(mode: TermMode) {
   set({ mode });
 }
 
-/** The tab-strip button: opens (expanded) and starts a first shell when the repo has none. */
+/** The tab-strip button: opens docked (or hides) and starts a first shell when the repo has none. */
 export function toggleTerminal(repoId: string) {
-  if (state.mode === 'modal') return set({ mode: 'closed' });
-  set({ mode: 'modal' });
+  if (state.mode !== 'closed') return set({ mode: 'closed' });
+  set({ mode: 'dock' });
   if (!repoOf(repoId).tabs.length) void newTab(repoId);
 }
 
