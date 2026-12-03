@@ -446,14 +446,41 @@ export function GitHistoryPage({ workspace }: Props = {}) {
 
   /** Bumped by every new query: answers to an older one are dropped instead of overwriting the list. */
   const loadSeq = useRef(0);
+  /** HEAD and ref positions the shown list was read at: a refresh with the same tips has nothing new. */
+  const shownTips = useRef<string | null>(null);
+  const shownCount = useRef(0);
+  shownCount.current = commits.length;
   const load = useCallback(
-    async (append: boolean) => {
+    async (append: boolean, quiet = false) => {
       const seq = append ? loadSeq.current : ++loadSeq.current;
+      if (quiet) {
+        // A refresh (window focus, an action elsewhere): the list stays as it is unless a branch or tag moved,
+        // and a changed list is swapped in whole, labels included, so nothing flickers.
+        try {
+          const tips = await call('graph:tips', { repoId });
+          if (seq !== loadSeq.current || tips === shownTips.current) return;
+          const r = await call('graph:log', { repoId, query: { ...query, limit: Math.min(2000, Math.max(120, shownCount.current)), skip: 0, decorate: false } });
+          const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }).catch(() => null) : {};
+          if (seq !== loadSeq.current) return;
+          const next = labels ? r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c)) : r.commits;
+          shownTips.current = tips;
+          setCommits((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+          setHasMore(r.hasMore);
+          setMainRef(r.mainRef);
+          setError(null);
+        } catch {
+          /* transient (repository mid-operation): the list stays; the next refresh retries */
+        }
+        return;
+      }
       setLoading(true);
       setError(null);
+      void call('graph:tips', { repoId })
+        .then((t) => seq === loadSeq.current && (shownTips.current = t))
+        .catch(() => undefined);
       try {
         // Fast path: the commits alone (a small first page so the graph appears at once), labels afterwards.
-        const r = await call('graph:log', { repoId, query: { ...query, limit: append ? 400 : 120, skip: append ? commits.length : 0, decorate: false } });
+        const r = await call('graph:log', { repoId, query: { ...query, limit: append ? 400 : 120, skip: append ? shownCount.current : 0, decorate: false } });
         if (seq !== loadSeq.current) return;
         setCommits((c) => (append ? [...c, ...r.commits] : r.commits));
         setHasMore(r.hasMore);
@@ -476,8 +503,12 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     [repoId, query],
   );
 
+  // A new query (repository, scope, filters) reads the history afresh; a refresh only updates it when it changed.
+  const loadedFor = useRef<typeof load | null>(null);
   useEffect(() => {
-    void load(false);
+    const fresh = loadedFor.current !== load;
+    loadedFor.current = load;
+    void load(false, !fresh);
   }, [load, revision]);
 
   useEffect(() => {

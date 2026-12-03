@@ -2220,6 +2220,16 @@ export class GitService {
     };
   }
 
+  /** Where HEAD and every branch, remote branch and tag point: changes exactly when the history graph would. */
+  async refTips(): Promise<string> {
+    if (!(await this.hasHead())) return '';
+    const [head, refs] = await Promise.all([
+      this.gitOut(['rev-parse', 'HEAD']),
+      this.gitOut(['for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes', 'refs/tags']),
+    ]);
+    return `${head.trim()}\n${refs}`;
+  }
+
   /** Most recently created tags (newest first) with the commit each one points at. */
   async recentTags(limit = 15): Promise<TagInfo[]> {
     const n = Math.min(Math.max(Math.floor(limit), 1), 100);

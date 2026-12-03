@@ -437,6 +437,8 @@ export interface ApiMap {
   'graph:branchChanges': { req: R & { branch: string; base?: string }; res: BranchChanges };
   'graph:recentTags': { req: R & { limit?: number }; res: TagInfo[] };
   'graph:refs': { req: R; res: { current: string | null; branches: string[]; remotes: string[]; tags: string[] } };
+  /** A fingerprint of HEAD and every ref: the history only needs reloading when it changes. */
+  'graph:tips': { req: R; res: string };
   'graph:authors': { req: R; res: { name: string; email: string; commits: number }[] };
   'graph:commit': { req: R & { hash: string }; res: CommitDetails };
   'graph:compare': { req: R & { from: string; to: string }; res: CompareResult };

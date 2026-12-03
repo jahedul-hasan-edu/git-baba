@@ -57,6 +57,7 @@ export type ExtraChannels =
   | 'graph:log'
   | 'graph:decorate'
   | 'graph:refs'
+  | 'graph:tips'
   | 'graph:recentTags'
   | 'graph:authors'
   | 'graph:commit'
@@ -327,6 +328,7 @@ export function createExtraHandlers(
       return graphGit(p).mergeForecast(asRef(p.branch, 'branch'), asRef(p.base, 'base branch'));
     },
     'graph:refs': async (payload) => graphGit(asObject(payload)).graphRefs(),
+    'graph:tips': async (payload) => graphGit(asObject(payload)).refTips(),
     'graph:recentTags': async (payload) => {
       const p = asObject(payload);
       return graphGit(p).recentTags(p.limit === undefined ? 15 : asInt(p.limit, 'limit', 1, 100));
