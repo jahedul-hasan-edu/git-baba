@@ -409,13 +409,16 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   }, [searchInput, graphView]);
 
   useEffect(() => {
+    // Kept as they are when nothing changed, so a refresh does not re-render the list for nothing.
+    const same = <T,>(next: T) => (cur: T | null): T => (cur !== null && JSON.stringify(cur) === JSON.stringify(next) ? cur : next);
     call('graph:refs', { repoId })
       .then((r) => {
-        setRefs(r);
-        setRemoteNames(new Set(r.remotes.map((x) => x.split('/')[0])));
+        setRefs(same(r));
+        const names = [...new Set(r.remotes.map((x) => x.split('/')[0]))].sort();
+        setRemoteNames((cur) => (names.length === cur.size && names.every((n) => cur.has(n)) ? cur : new Set(names)));
       })
-      .catch(() => setRefs(null));
-    call('graph:authors', { repoId }).then(setAuthors).catch(() => setAuthors([]));
+      .catch(() => undefined);
+    call('graph:authors', { repoId }).then((a) => setAuthors(same(a))).catch(() => undefined);
     if (ws) return;
     call('git:status', { repoId })
       .then((st) => setHead({ oid: st.headOid, dirty: st.staged.length + st.unstaged.length + st.untracked.length + st.conflicted.length, branch: st.branch, detached: st.detached }))
@@ -450,66 +453,94 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const shownTips = useRef<string | null>(null);
   const shownCount = useRef(0);
   shownCount.current = commits.length;
+  /** A first read or "load more" is running: a background refresh waits for the next turn. */
+  const reading = useRef(false);
+  const refreshing = useRef(false);
   const load = useCallback(
-    async (append: boolean, quiet = false) => {
+    async (append: boolean) => {
       const seq = append ? loadSeq.current : ++loadSeq.current;
-      if (quiet) {
-        // A refresh (window focus, an action elsewhere): the list stays as it is unless a branch or tag moved,
-        // and a changed list is swapped in whole, labels included, so nothing flickers.
-        try {
-          const tips = await call('graph:tips', { repoId });
-          if (seq !== loadSeq.current || tips === shownTips.current) return;
-          const r = await call('graph:log', { repoId, query: { ...query, limit: Math.min(2000, Math.max(120, shownCount.current)), skip: 0, decorate: false } });
-          const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }).catch(() => null) : {};
-          if (seq !== loadSeq.current) return;
-          const next = labels ? r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c)) : r.commits;
-          shownTips.current = tips;
-          setCommits((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
-          setHasMore(r.hasMore);
-          setMainRef(r.mainRef);
-          setError(null);
-        } catch {
-          /* transient (repository mid-operation): the list stays; the next refresh retries */
-        }
-        return;
-      }
+      reading.current = true;
       setLoading(true);
       setError(null);
-      void call('graph:tips', { repoId })
-        .then((t) => seq === loadSeq.current && (shownTips.current = t))
-        .catch(() => undefined);
+      // Read before the log, so a ref that moves meanwhile is seen as a change by the next refresh.
+      const tips = append ? null : call('graph:tips', { repoId }).catch(() => null);
       try {
         // Fast path: the commits alone (a small first page so the graph appears at once), labels afterwards.
         const r = await call('graph:log', { repoId, query: { ...query, limit: append ? 400 : 120, skip: append ? shownCount.current : 0, decorate: false } });
         if (seq !== loadSeq.current) return;
-        setCommits((c) => (append ? [...c, ...r.commits] : r.commits));
+        // The list is shown once, with its branch runs and labels: never a bare list that reshapes a moment later.
+        const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }).catch(() => ({}) as Record<string, never>) : {};
+        if (seq !== loadSeq.current) return;
+        const page = r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c));
+        setCommits((c) => (append ? [...c, ...page] : page));
         setHasMore(r.hasMore);
         setMainRef(r.mainRef);
-        if (r.commits.length) {
-          void call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) })
-            .then((labels) => {
-              if (seq !== loadSeq.current) return;
-              setCommits((list) => list.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c)));
-            })
-            .catch(() => undefined);
+        if (tips) {
+          const t = await tips;
+          if (seq === loadSeq.current) shownTips.current = t;
         }
       } catch (err) {
         if (seq === loadSeq.current) setError(toFriendly(err));
       } finally {
-        if (seq === loadSeq.current) setLoading(false);
+        if (seq === loadSeq.current) {
+          reading.current = false;
+          setLoading(false);
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [repoId, query],
   );
 
-  // A new query (repository, scope, filters) reads the history afresh; a refresh only updates it when it changed.
-  const loadedFor = useRef<typeof load | null>(null);
+  /**
+   * A refresh (window focus, push, merge, a merged pull request, a new commit): the list stays exactly as it is
+   * unless HEAD or a branch or tag moved. Then the new list is read in full, labels included, and swapped in at once:
+   * no placeholder, no labels dropping out, and nothing re-renders when the commits come back the same.
+   */
+  const refreshAgain = useRef(false);
+  const refresh = useCallback(async (): Promise<void> => {
+    if (reading.current) return;
+    if (refreshing.current) {
+      refreshAgain.current = true;
+      return;
+    }
+    const seq = loadSeq.current;
+    refreshing.current = true;
+    try {
+      const tips = await call('graph:tips', { repoId });
+      if (reading.current || seq !== loadSeq.current || tips === shownTips.current) return;
+      const r = await call('graph:log', { repoId, query: { ...query, limit: Math.min(2000, Math.max(120, shownCount.current)), skip: 0, decorate: false } });
+      const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }) : {};
+      if (reading.current || seq !== loadSeq.current) return;
+      const next = r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c));
+      shownTips.current = tips;
+      setCommits((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+      setHasMore(r.hasMore);
+      setMainRef(r.mainRef);
+      setError(null);
+    } catch {
+      /* transient (repository mid-operation): the list stays as it is; the next refresh tries again */
+    } finally {
+      refreshing.current = false;
+    }
+    if (refreshAgain.current) {
+      refreshAgain.current = false;
+      return refresh();
+    }
+  }, [repoId, query]);
+
+  // A new query (repository, scope, filters) reads the history afresh, with its placeholder.
   useEffect(() => {
-    const fresh = loadedFor.current !== load;
-    loadedFor.current = load;
-    void load(false, !fresh);
-  }, [load, revision]);
+    void load(false);
+  }, [load]);
+  // Everything else that bumps the revision only refreshes it quietly.
+  const seenRevision = useRef(revision);
+  useEffect(() => {
+    if (seenRevision.current === revision) return;
+    seenRevision.current = revision;
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
 
   useEffect(() => {
     if (!selected) return setDetails(null);
