@@ -11,6 +11,7 @@ export type SkeletonKind =
   | 'timeline' // dots on a vertical line
   | 'checks' // status icon + name + time
   | 'files' // file tree beside a diff
+  | 'tree' // file tree only: folders and files with stats
   | 'changes' // changed-file rows: checkbox, badge, name, stat
   | 'source' // one file: line numbers and indented code
   | 'code' // file table: icon, name, message, date
@@ -127,6 +128,21 @@ export function Skeleton({ kind = 'list', rows = 5, label }: Props) {
               </div>
             ))}
           </div>
+        </div>
+      );
+      break;
+    case 'tree':
+      body = (
+        <div className="sktree">
+          <div className="skrow">{many([bar('38%', 'h'), bar('60px', 'sm')])}</div>
+          {idx.map((i) => (
+            <div key={i} className="skrow" style={{ paddingLeft: 6 + ([0, 1, 2, 2, 1, 2, 0, 1][i % 8]) * 14 }}>
+              <i className="skc ico sm" />
+              {bar(`${W[(i + 4) % W.length] / 2 + 10}%`)}
+              <span className="grow" />
+              {bar('38px', 'sm')}
+            </div>
+          ))}
         </div>
       );
       break;
