@@ -77,7 +77,7 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
   };
 
   return (
-    <header className="pdv-head fade-in">
+    <header className="pdv-head">
       <div className="pdv-row">
         <button className="pdv-back" onClick={onBack} title="Back to pull requests" aria-label="Back">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

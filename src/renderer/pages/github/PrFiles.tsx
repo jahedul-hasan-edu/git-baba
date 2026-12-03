@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PrDetails, PrFilesResult, ReviewThread } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { Avatar, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
@@ -21,6 +21,17 @@ export function PrFiles({ repoId, pr, onFilesLoaded }: Props) {
   const [collapsedDirs, setCollapsedDirs] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
   const [active, setActive] = useState<string | null>(null);
+  // Folders start collapsed: every folder of every changed file.
+  const fileList = files.data?.files;
+  useEffect(() => {
+    if (!fileList) return;
+    const dirs = new Set<string>();
+    for (const f of fileList) {
+      const parts = f.path.split('/');
+      for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
+    }
+    setCollapsedDirs(dirs);
+  }, [fileList]);
   const threadCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const t of pr.reviewThreads) m.set(t.path, (m.get(t.path) ?? 0) + 1);
@@ -28,7 +39,7 @@ export function PrFiles({ repoId, pr, onFilesLoaded }: Props) {
   }, [pr.reviewThreads]);
 
   if (files.error) return <div className="content"><ErrorPanel error={files.error} /></div>;
-  if (!files.data) return <div className="content"><div className="pdv-files"><Skeleton kind="tree" rows={9} label="Loading changed files" /></div></div>;
+  if (!files.data) return <div className="pdv-files"><Skeleton kind="tree" rows={9} /></div>;
 
   return (
     <div className="pdv-files">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DraftReviewComment, GhRepoContext, MergeMethod, PrCommit, PrDetails, PrFilesResult, RepoMetadata, ReviewEvent, TimelineEvent } from '../../../shared/github';
 import type { CommitDetails, FriendlyError } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
@@ -14,7 +14,6 @@ import { MergeDialog } from './MergeDialog';
 import { PrFiles, ThreadView } from './PrFiles';
 import { ChecksSecurity } from './pr/ChecksSecurity';
 import { CommitsTimeline } from './pr/CommitsTimeline';
-import { isTokenProblem, useGhCli } from './pr/ghCli';
 import { MergeBar } from './pr/MergeStatusPanel';
 import { PrHero } from './pr/PrHero';
 
@@ -90,26 +89,13 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
 
   return (
     <div className="pdv">
-      <div className="pdv-scroll">
+      <div className="pdv-top">
         <PrHero
           repoId={repoId}
           pr={pr}
           ctx={ctx}
           onRefresh={refreshAll}
           onBack={onBack}
-          action={
-            pr.state === 'OPEN' && (
-              <button className={`btn primary pdv-review ${pending.length ? 'has' : ''}`} onClick={() => setReviewOpen(true)}>
-                {pending.length ? (
-                  <>
-                    Finish review <span className="pdv-chip">{pending.length}</span>
-                  </>
-                ) : (
-                  'Review changes'
-                )}
-              </button>
-            )
-          }
         />
 
         <nav className="pdv-tabs" role="tablist">
@@ -130,8 +116,21 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
               </span>
             </button>
           ))}
+          <span className="spacer" />
+          {pr.state === 'OPEN' && (
+              <button className={`pdv-review ${pending.length ? 'has' : ''}`} onClick={() => setReviewOpen(true)} title={pending.length ? `Finish review (${pending.length} pending)` : 'Review changes'} aria-label="Review changes">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+                  <path d="m9.5 12 1.8 1.8L15 10" />
+                </svg>
+                <span className="pdv-review-l">Review</span>
+                {pending.length > 0 && <span className="pdv-review-n">{pending.length}</span>}
+              </button>
+            )}
         </nav>
+      </div>
 
+      <OverlayScroll>
         <div className="pdv-body">
           {tab === 'files' && <PrFiles repoId={repoId} pr={pr} onFilesLoaded={setFiles} />}
           {tab === 'conversation' && (
@@ -159,19 +158,20 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
           )}
           {tab === 'checks' && <ChecksSecurity repoId={repoId} pr={pr} metadata={metadata} canWrite={perms.canWrite} initialCommit={checksCommit} onChanged={refresh} />}
         </div>
-      </div>
+      </OverlayScroll>
 
-      <MergeBar
-        repoId={repoId}
-        pr={pr}
-        ctx={ctx}
-        failing={failing.map((c) => c.name)}
-        rerunBusy={rerun.busy}
-        onRerun={rerunFailed}
-        onMerge={setMergeOpen}
-        onRefresh={refresh}
-        onShowChecks={() => setTab('checks')}
-      />
+        <MergeBar
+          repoId={repoId}
+          pr={pr}
+          ctx={ctx}
+          failing={failing.map((c) => c.name)}
+          rerunBusy={rerun.busy}
+          onRerun={rerunFailed}
+          onMerge={setMergeOpen}
+          onRefresh={refresh}
+          onShowChecks={() => setTab('checks')}
+        />
+
 
       {reviewOpen && (
         <ReviewSubmitDialog
@@ -560,16 +560,13 @@ function ReviewSubmitDialog({
   onClose: () => void;
   onSubmitted: () => void;
 }) {
+  const own = pr.viewerDidAuthor;
   const [event, setEvent] = useState<ReviewEvent>('COMMENT');
   const [body, setBody] = useState('');
-  const [sure, setSure] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tokenBlocked, setTokenBlocked] = useState(false);
-  const cli = useGhCli(repoId, pr.number, onSubmitted);
-  const own = pr.viewerDidAuthor;
-  const needsSure = event !== 'COMMENT';
   const empty = event !== 'APPROVE' && !body.trim() && pending.length === 0;
+  const s = pr.checksSummary;
 
   const submit = async () => {
     setBusy(true);
@@ -578,130 +575,151 @@ function ReviewSubmitDialog({
       await call('gh:prSubmitReview', { repoId, number: pr.number, commitId: files?.headOid ?? pr.headRefOid, event, body, comments: pending, confirmed: true });
       onSubmitted();
     } catch (err) {
-      const f = toFriendly(err);
-      setError(f);
-      if (isTokenProblem(f.code)) setTokenBlocked(true);
+      setError(toFriendly(err));
     } finally {
       setBusy(false);
     }
   };
-  // gh cannot attach line comments, so it is offered for summary-only reviews.
-  const submitWithCli = () =>
-    void cli.run(event === 'APPROVE' ? 'approve' : event === 'REQUEST_CHANGES' ? 'request-changes' : 'review-comment', { body }, event === 'APPROVE' ? 'Approved with GitHub CLI' : event === 'REQUEST_CHANGES' ? 'Changes requested with GitHub CLI' : 'Review posted with GitHub CLI');
+
+  const KINDS: [ReviewEvent, string, string, string][] = [
+    ['COMMENT', '💬', 'Comment', ''],
+    ['APPROVE', '✓', 'Approve', 'ok'],
+    ['REQUEST_CHANGES', '✕', 'Request changes', 'danger'],
+  ];
 
   return (
     <Modal
-      title="Finish your review"
-      size="wide"
+      title="Review"
       onClose={onClose}
       locked={busy}
       footer={
         <>
-          <span className="small muted grow">Nothing is posted until you click Submit review.</span>
+          <span className="grow" />
           <button className="btn" onClick={onClose} disabled={busy}>
-            Keep reviewing
+            Cancel
           </button>
-          <button
-            className="btn"
-            disabled={busy || !!cli.busy || empty || (needsSure && !sure) || pending.length > 0 || (event !== 'APPROVE' && !body.trim())}
-            onClick={submitWithCli}
-            title={pending.length ? 'The GitHub CLI cannot post line comments — remove them or submit normally' : 'Submit through your own gh login'}
-          >
-            {cli.busy ? 'Submitting…' : tokenBlocked ? '⌨ Submit with GitHub CLI (recommended)' : '⌨ Submit with gh'}
-          </button>
-          <button className={`btn ${event === 'REQUEST_CHANGES' ? 'danger solid' : 'primary'}`} disabled={busy || empty || (needsSure && !sure)} onClick={submit}>
-            {busy ? 'Submitting…' : 'Submit review'}
+          <button className={`btn ${event === 'REQUEST_CHANGES' ? 'danger solid' : 'primary'}`} disabled={busy || empty} onClick={submit}>
+            {busy ? 'Submitting…' : event === 'APPROVE' ? '✓ Approve' : event === 'REQUEST_CHANGES' ? 'Request changes' : 'Submit'}
           </button>
         </>
       }
     >
       {error && <ErrorPanel error={error} />}
-      <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
-        <div>
-          <h4>Review summary</h4>
-          <dl className="kv">
-            <dt>Pull request</dt>
-            <dd>
-              #{pr.number} {pr.title}
-            </dd>
-            <dt>Changed files</dt>
-            <dd>{pr.changedFiles}</dd>
-            <dt>Pending comments</dt>
-            <dd>{pending.length}</dd>
-            <dt>Existing comments</dt>
-            <dd>
-              {pr.reviewThreads.reduce((n, t) => n + t.comments.length, 0)} in {pr.reviewThreads.length} conversation(s)
-            </dd>
-            <dt>Checks</dt>
-            <dd>
-              {pr.checksSummary.total === 0 ? 'none' : `${pr.checksSummary.passed} passed · ${pr.checksSummary.failed} failed · ${pr.checksSummary.pending} pending`}
-            </dd>
-            <dt>Reviewed commit</dt>
-            <dd className="mono">{(files?.headOid ?? pr.headRefOid).slice(0, 7)}</dd>
-          </dl>
-          {pending.length > 0 && (
-            <div className="card mt" style={{ maxHeight: 220, overflow: 'auto' }}>
-              {pending.map((c, i) => (
-                <div key={i} className="row small" style={{ alignItems: 'flex-start', marginBottom: 6 }}>
-                  <span className="mono muted">
-                    {c.path}
-                    {c.line ? `:${c.line}` : ''}
-                  </span>
-                  <span className="grow ellipsis">{c.body}</span>
-                  <button className="btn sm ghost" onClick={() => onRemove(c)}>
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
+      <div className="rvw">
+        <div className="rvw-chips">
+          <span className="rvw-chip mono" title="Reviewed commit">⎇ {(files?.headOid ?? pr.headRefOid).slice(0, 7)}</span>
+          <span className="rvw-chip" title="Changed files">▤ {pr.changedFiles}</span>
+          {s.total > 0 && (
+            <span className={`rvw-chip ${s.failed ? 'danger' : s.pending ? 'warn' : 'ok'}`} title={`${s.passed} passed · ${s.failed} failed · ${s.pending} pending`}>
+              {s.failed ? `✕ ${s.failed}` : s.pending ? `◌ ${s.pending}` : `✓ ${s.passed}`}
+            </span>
           )}
+          {pending.length > 0 && <span className="rvw-chip info">✎ {pending.length}</span>}
         </div>
-        <div>
-          <div className="field">
-            <label>Summary</label>
-            <textarea rows={5} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Leave a summary comment (optional for approvals)" />
-          </div>
-          <div className="review-types">
-          {(
-            [
-              ['COMMENT', '💬', 'Comment', 'Submit general feedback without explicit approval.'],
-              ['APPROVE', '✓', 'Approve', 'Give your approval to merge these changes.'],
-              ['REQUEST_CHANGES', '✕', 'Request changes', 'Feedback that must be addressed before merging.'],
-            ] as [ReviewEvent, string, string, string][]
-          ).map(([v, icon, l, d]) => {
-            const disabled = own && v !== 'COMMENT';
+
+        <div className="rvw-kinds" role="radiogroup" aria-label="Review type">
+          {KINDS.map(([v, icon, label, tone]) => {
+            const off = own && v !== 'COMMENT';
             return (
-              <label key={v} className={`review-type ${v.toLowerCase()} ${event === v ? 'selected' : ''}`} style={disabled ? { opacity: 0.45 } : undefined}>
-                <span className="rt-icon">{icon}</span>
-                <input
-                  type="radio"
-                  checked={event === v}
-                  disabled={disabled}
-                  onChange={() => {
-                    setEvent(v);
-                    setSure(false);
-                  }}
-                />
-                <div>
-                  <strong>{l}</strong>
-                  <div className="small muted">{disabled ? 'GitHub does not allow this on your own pull request.' : d}</div>
-                </div>
-              </label>
+              <button key={v} role="radio" aria-checked={event === v} className={`rvw-kind ${tone} ${event === v ? 'on' : ''}`} disabled={off} title={off ? 'Not allowed on your own pull request' : label} onClick={() => setEvent(v)}>
+                <span className="rvw-ico">{icon}</span>
+                {label}
+              </button>
             );
           })}
-          </div>
-          {needsSure && (
-            <label className="check">
-              <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />
-              <span>
-                I want to <strong>{event === 'APPROVE' ? 'approve' : 'request changes on'}</strong> #{pr.number}
-                {pending.length ? ` with ${pending.length} comment(s)` : ''}.
-              </span>
-            </label>
-          )}
-          {empty && <div className="small text-warn">Add a summary or at least one comment.</div>}
         </div>
+
+        <textarea className="rvw-text" rows={5} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && !empty && !busy && void submit()} placeholder={event === 'APPROVE' ? 'Optional note' : 'Write your review…'} autoFocus />
+
+        {pending.length > 0 && (
+          <div className="rvw-pending">
+            {pending.map((c, i) => (
+              <div key={i} className="rvw-p">
+                <span className="mono muted ellipsis">
+                  {c.path.split('/').pop()}
+                  {c.line ? `:${c.line}` : ''}
+                </span>
+                <span className="grow ellipsis">{c.body}</span>
+                <button className="pdv-icon" onClick={() => onRemove(c)} aria-label="Remove">
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * The page's scroller with an overlay thumb instead of the native scrollbar: no gutter, no gap. The thumb fades
+ * in while scrolling or hovering the right edge, and can be dragged.
+ */
+function OverlayScroll({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const th = thumb.current;
+    if (!el || !th) return;
+    let hide = 0;
+    const place = (show: boolean) => {
+      const { scrollHeight: sh, clientHeight: ch, scrollTop: st } = el;
+      if (sh <= ch + 1) return void (th.style.opacity = '0');
+      const h = Math.max(32, (ch / sh) * ch);
+      th.style.height = `${h}px`;
+      th.style.transform = `translate3d(0, ${(st / (sh - ch)) * (ch - h)}px, 0)`;
+      if (show) {
+        th.style.opacity = '1';
+        window.clearTimeout(hide);
+        hide = window.setTimeout(() => !th.matches(':hover, .drag') && (th.style.opacity = '0'), 900);
+      }
+    };
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        place(true);
+      });
+    };
+    const ro = new ResizeObserver(() => place(false));
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    const down = (e: PointerEvent) => {
+      e.preventDefault();
+      const y0 = e.clientY;
+      const t0 = el.scrollTop;
+      const ratio = el.scrollHeight / el.clientHeight;
+      th.classList.add('drag');
+      const move = (ev: PointerEvent) => (el.scrollTop = t0 + (ev.clientY - y0) * ratio);
+      const up = () => {
+        th.classList.remove('drag');
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        place(true);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    };
+    th.addEventListener('pointerdown', down);
+    place(false);
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('scroll', onScroll);
+      th.removeEventListener('pointerdown', down);
+      window.clearTimeout(hide);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <div className="pdv-scrollwrap">
+      <div className="pdv-scroll" ref={box}>
+        {children}
+      </div>
+      <div ref={thumb} className="pdv-thumb" aria-hidden />
+    </div>
   );
 }

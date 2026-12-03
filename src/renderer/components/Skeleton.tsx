@@ -158,17 +158,30 @@ export function Skeleton({ kind = 'list', rows = 5, label }: Props) {
       );
       break;
     case 'tree':
+      // Mirrors FilesTree: filter box, "N files +a −d" with expand/collapse, then collapsed folders and files.
       body = (
         <div className="sktree">
-          <div className="skrow">{many([bar('38%', 'h'), bar('60px', 'sm')])}</div>
-          {idx.map((i) => (
-            <div key={i} className="skrow" style={{ paddingLeft: 6 + ([0, 1, 2, 2, 1, 2, 0, 1][i % 8]) * 14 }}>
-              <i className="skc ico sm" />
-              {bar(`${W[(i + 4) % W.length] / 2 + 10}%`)}
-              <span className="grow" />
-              {bar('38px', 'sm')}
-            </div>
-          ))}
+          <i className="skb sktree-search" />
+          <div className="sktree-sum">
+            {bar('56px', 'h')}
+            {bar('90px', 'sm')}
+            <span className="grow" />
+            <i className="skc ico sm" />
+            <i className="skc ico sm" />
+          </div>
+          <div className="sktree-list">
+            {idx.map((i) => {
+              const dir = i < Math.ceil(n / 2);
+              return (
+                <div key={i} className="sktree-row">
+                  {dir ? <i className="sktree-caret" /> : <i className="skc ico sm" />}
+                  {bar(`${dir ? 12 + (i % 3) * 5 : 22 + (i % 4) * 6}%`, dir ? 'h' : '')}
+                  <span className="grow" />
+                  {dir ? <i className="skb pill sktree-count" /> : bar('30px', 'sm')}
+                </div>
+              );
+            })}
+          </div>
         </div>
       );
       break;
