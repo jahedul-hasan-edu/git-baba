@@ -86,7 +86,15 @@ export function PushDialog({ repoId, onClose, onDone }: Props) {
       <ResultCard
         tone={left || result.tokenRevoked === false ? 'warn' : 'ok'}
         title={isNew ? <>Published {branch}</> : <>Pushed {n} commit{n === 1 ? '' : 's'}</>}
-        subtitle={n === 0 ? 'Branch pointer moved — no new commits to upload.' : left ? `${left} uncommitted file${left === 1 ? '' : 's'} left behind` : undefined}
+        subtitle={
+          n === 0
+            ? 'Branch pointer moved — no new commits to upload.'
+            : left
+              ? `${left} uncommitted file${left === 1 ? '' : 's'} left behind`
+              : result.tokenRevoked === false
+                ? `${branch} → ${preview?.remote}/${preview?.remoteBranch}. The temporary token was not revoked; it expires within 1 hour`
+                : `${branch} → ${preview?.remote}/${preview?.remoteBranch}`
+        }
         chips={[
           <>
             ⎇ {branch} → ☁ {preview?.remote}/{preview?.remoteBranch}

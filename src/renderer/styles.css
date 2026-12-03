@@ -7546,3 +7546,14 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .hist-split > .right.rise:not(.ws-pane) .cdv-back { box-sizing: border-box; height: 42px; padding: 0 14px; border-radius: 10px; }
 .hist-split > .right.rise:not(.ws-pane) .cdv-pager { box-sizing: border-box; height: 42px; border-radius: 10px; }
 .hist-split > .right.rise:not(.ws-pane) .cdv-pager button { width: 36px; }
+
+/* Snackbar: icon, message and an optional follow-up button; slides in from the corner. */
+.toast { display: flex; align-items: center; gap: 10px; animation: toast-in .22s cubic-bezier(.2, .8, .2, 1) both; }
+.toast-ico { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; font-size: var(--fs-xs); font-weight: var(--fw-bold); color: #06210f; background: var(--ok); }
+.toast.warning .toast-ico { color: #1a1205; background: var(--warn); }
+.toast.info .toast-ico { color: #fff; background: var(--info); }
+.toast-text { flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
+.toast-act { flex: none; padding: 4px 10px; border: 1px solid var(--border-2); border-radius: 6px; background: var(--bg-3); color: var(--violet-text); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-semibold); cursor: pointer; }
+.toast-act:hover { background: var(--bg-2); border-color: var(--violet); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

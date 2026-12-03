@@ -402,7 +402,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
         /* drafts are a convenience */
       }
       setMessage('');
-      toast(`${action === 'amend' ? 'Amended' : 'Committed'} ${c.shortHash}: ${c.subject}`);
+      toast(`${action === 'amend' ? 'Amended' : 'Committed'} ${c.shortHash}: ${c.subject}`, 'success', action === 'commit' ? { label: 'Push', run: () => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' })) } : undefined);
       if (action === 'commit-push') window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }));
     } catch (err) {
       showError(err);
@@ -749,7 +749,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
             setCommitOpen(false);
             if (c) {
               setMessage('');
-              toast(`Committed ${c.shortHash}: ${c.subject}`);
+              toast(`Committed ${c.shortHash}: ${c.subject}`, 'success', { label: 'Push', run: () => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' })) });
             }
             void reload();
             bump();

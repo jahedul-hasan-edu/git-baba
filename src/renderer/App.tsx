@@ -18,7 +18,7 @@ const OperationHistoryPage = lazy(() => import('./pages/OperationHistoryPage').t
 const TokenPage = lazy(() => import('./pages/TokenPage').then((m) => ({ default: m.TokenPage })));
 
 function Main() {
-  const { view, activeRepo, toasts, accountsOpen, setAccountsOpen, tokenOpen, setTokenOpen, session, activeAccount } = useApp();
+  const { view, activeRepo, toasts, dismissToast, accountsOpen, setAccountsOpen, tokenOpen, setTokenOpen, session, activeAccount } = useApp();
   // Manage accounts is for a signed-in account: without one, the sign-in window opens instead.
   const signedIn = !!session?.active;
   // Signing out from inside Manage accounts closes it (rather than turning it into a sign-in prompt).
@@ -62,8 +62,22 @@ function Main() {
       <GlobalErrorDialog />
       <div className="toasts">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>
-            {t.text}
+          <div key={t.id} className={`toast ${t.kind}`} role="status">
+            <span className="toast-ico" aria-hidden>
+              {t.kind === 'success' ? '✓' : t.kind === 'warning' ? '!' : 'i'}
+            </span>
+            <span className="toast-text">{t.text}</span>
+            {t.action && (
+              <button
+                className="toast-act"
+                onClick={() => {
+                  t.action!.run();
+                  dismissToast(t.id);
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

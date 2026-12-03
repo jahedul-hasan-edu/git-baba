@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { call } from '../services/api';
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../state/AppState';
 
 export interface ResultAction {
@@ -12,114 +11,45 @@ export interface ResultAction {
 interface Props {
   tone: 'ok' | 'warn';
   title: ReactNode;
-  /** One short line under the title. */
+  /** One short line after the title. */
   subtitle?: ReactNode;
-  /** Small facts shown as chips, e.g. ["main → origin/main", "3 commits"]. */
-  chips?: ReactNode[];
-  /** A commit id shown as a copyable chip. */
-  sha?: string | null;
-  /** Next steps; the first primary one gets focus. "Done" is always added last. */
+  /** The follow-ups; the primary one (or the first) becomes the snackbar's button. */
   actions?: ResultAction[];
-  /** Fine print (authentication used, token revocation…). */
+  // Older fields of the outcome window, kept so existing callers still compile; the snackbar does not show them.
+  chips?: ReactNode[];
+  sha?: string | null;
   note?: ReactNode;
-  /** Raw output, collapsed. */
   details?: string;
   onClose: () => void;
 }
 
+/** The plain text of a React node (titles are written with markup). */
+function textOf(n: ReactNode): string {
+  if (n == null || typeof n === 'boolean') return '';
+  if (typeof n === 'string' || typeof n === 'number') return String(n);
+  if (Array.isArray(n)) return n.map(textOf).join('');
+  if (isValidElement(n)) return textOf((n.props as { children?: ReactNode }).children);
+  return '';
+}
+
 /**
- * Outcome window for commit / push / pull / merge: an animated check, one headline, the route and commit as
- * chips, and equal-size next steps. Sign-in notes and raw git output fold behind one "Details" toggle.
- * Esc closes; Enter runs the focused (primary) button.
+ * The outcome of commit / push / pull / merge: no window any more. It shows one snackbar (success, or a warning
+ * when the outcome needs attention) with the main next step as a button, and closes the operation's dialog.
  */
-export function ResultCard({ tone, title, subtitle, chips = [], sha, actions = [], note, details, onClose }: Props) {
+export function ResultCard({ tone, title, subtitle, actions = [], onClose }: Props) {
   const { toast } = useApp();
-  const [copied, setCopied] = useState(false);
-  const [more, setMore] = useState(false);
-  const first = useRef<HTMLButtonElement>(null);
-
+  const fired = useRef(false);
   useEffect(() => {
-    first.current?.focus();
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [onClose]);
-
-  const copy = () => {
-    if (!sha) return;
-    void call('app:copyText', { text: sha })
-      .then(() => {
-        setCopied(true);
-        toast('Commit id copied');
-        window.setTimeout(() => setCopied(false), 1500);
-      })
-      .catch(() => undefined);
-  };
-
-  const primaryIdx = actions.findIndex((a) => a.primary);
-  const hasMore = !!note || !!details;
-  return (
-    <div className="modal-backdrop rc-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`rc ${tone}`} role="dialog" aria-modal="true" aria-live="polite">
-        <button className="rc-x" onClick={onClose} aria-label="Close">
-          ✕
-        </button>
-        <div className="rc-burst" aria-hidden>
-          <span className="rc-halo" />
-          <svg viewBox="0 0 52 52" width="56" height="56">
-            <circle className="rc-ring" cx="26" cy="26" r="23" fill="none" />
-            {tone === 'ok' ? <path className="rc-tick" fill="none" d="M15 27 l7 7 l15 -16" /> : <path className="rc-tick" fill="none" d="M26 14 v16 M26 37 v1" />}
-          </svg>
-          {tone === 'ok' && (
-            <span className="rc-sparks">
-              {Array.from({ length: 10 }, (_, i) => (
-                <i key={i} style={{ ['--r' as string]: `${i * 36}deg` }} />
-              ))}
-            </span>
-          )}
-        </div>
-        <div className="rc-title">{title}</div>
-        {subtitle && <div className="rc-sub">{subtitle}</div>}
-        {(chips.length > 0 || sha) && (
-          <div className="rc-chips">
-            {chips.map((c, i) => (
-              <span key={i} className="rc-chip">
-                {c}
-              </span>
-            ))}
-            {sha && (
-              <button className={`rc-chip mono rc-sha ${copied ? 'copied' : ''}`} onClick={copy} title="Copy the full commit id">
-                {copied ? '✓ copied' : <>⧉ {sha.slice(0, 7)}</>}
-              </button>
-            )}
-          </div>
-        )}
-        <div className="rc-actions">
-          {actions.map((a, i) => (
-            <button key={a.label} ref={i === primaryIdx ? first : undefined} className={`btn rc-btn ${a.primary ? 'primary' : 'cancel'}`} onClick={a.run} title={a.title}>
-              {a.label}
-            </button>
-          ))}
-          <button ref={primaryIdx < 0 ? first : undefined} className={`btn rc-btn ${primaryIdx < 0 ? 'primary' : 'cancel'}`} onClick={onClose}>
-            Done
-          </button>
-        </div>
-        {hasMore && (
-          <>
-            <button className={`rc-more ${more ? 'on' : ''}`} onClick={() => setMore((v) => !v)} aria-expanded={more}>
-              Details <span className="rc-caret">▾</span>
-            </button>
-            {more && (
-              <div className="rc-fold">
-                {note && <div className="rc-note">{note}</div>}
-                {details && <pre>{details}</pre>}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
+    if (fired.current) return;
+    fired.current = true;
+    const text = [textOf(title), textOf(subtitle)].filter(Boolean).join(' — ');
+    const next = actions.find((x) => x.primary) ?? actions[0];
+    const label = next ? next.label.replace(/^[^A-Za-z]+/, '').replace(/\s*[↗→]+$/, '') : '';
+    toast(text, tone === 'ok' ? 'success' : 'warning', next ? { label, run: next.run } : undefined);
+    onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }
 
 /**

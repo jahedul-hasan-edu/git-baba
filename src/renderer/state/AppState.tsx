@@ -6,10 +6,17 @@ import { call, toFriendly } from '../services/api';
 export type GlobalView = 'repo' | 'token' | 'history' | 'help' | 'welcome' | 'accounts';
 export type RepoTab = 'changes' | 'code' | 'graph' | 'branches' | 'pr' | 'pulls' | 'actions' | 'conflicts' | 'settings';
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface Toast {
   id: number;
   kind: 'success' | 'info' | 'warning';
   text: string;
+  /** One follow-up (e.g. "Push", "Create pull request") shown as a button on the snackbar. */
+  action?: ToastAction;
 }
 
 interface AppInfo {
@@ -41,7 +48,8 @@ interface AppStateValue {
   reviewAuthHandler: (() => void) | null;
   clearError: () => void;
   toasts: Toast[];
-  toast: (text: string, kind?: Toast['kind']) => void;
+  toast: (text: string, kind?: Toast['kind'], action?: ToastAction) => void;
+  dismissToast: (id: number) => void;
   /** Incremented after any mutating operation so views reload. */
   revision: number;
   bump: () => void;
@@ -99,11 +107,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [prDraft, setPrDraft] = useState<{ base: string; head: string } | null>(null);
   const toastId = useRef(0);
 
-  const toast = useCallback((text: string, kind: Toast['kind'] = 'success') => {
-    const id = ++toastId.current;
-    setToasts((t) => [...t, { id, kind, text }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000);
-  }, []);
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  const toast = useCallback(
+    (text: string, kind: Toast['kind'] = 'success', action?: ToastAction) => {
+      const id = ++toastId.current;
+      setToasts((t) => [...t, { id, kind, text, action }]);
+      // A snackbar with a button stays a little longer, so there is time to use it.
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 10000 : 5000);
+    },
+    [],
+  );
 
   const showError = useCallback((err: unknown, onReviewAuth?: () => void) => {
     setError(toFriendly(err));
@@ -213,6 +226,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       toasts,
       toast,
+      dismissToast,
       revision,
       bump,
       appSetupRepoId,
