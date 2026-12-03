@@ -7541,3 +7541,8 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 
 /* Repository bar: a little shorter (5px above and below, was 8px). */
 .ah-deck { padding-top: 5px; padding-bottom: 5px; }
+
+/* Commit details: Back button and the commit pager are as tall as the Changes / Staged control (42px). */
+.hist-split > .right.rise:not(.ws-pane) .cdv-back { box-sizing: border-box; height: 42px; padding: 0 14px; border-radius: 10px; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-pager { box-sizing: border-box; height: 42px; border-radius: 10px; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-pager button { width: 36px; }
