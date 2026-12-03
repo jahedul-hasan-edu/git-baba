@@ -163,27 +163,15 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
               <div className="small">
                 <span className="mono">{data.oid.slice(0, 7)}</span> {data.headline} {data.date && <span className="muted">· {relTime(data.date)}</span>}
               </div>
-            </div>
-            <div className="checks-counts">
-              <span className="text-ok">✓ {counts.passed}</span>
-              <span className="text-danger">✕ {counts.failed}</span>
-              <span className="text-warn">◌ {counts.running}</span>
-              {counts.other > 0 && <span className="muted">– {counts.other}</span>}
-            </div>
-          </div>
-
-          <div className={`security-strip ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`}>
-            <span>🛡</span>
-            <div className="grow">
-              {counts.security === 0 ? (
-                <>No code-security workflow ran on this {target.kind === 'branch' ? 'branch head' : 'commit'} (CodeQL, dependency review, secret scanning…).</>
-              ) : counts.securityFailed ? (
-                <>
-                  <strong>{counts.securityFailed}</strong> of {counts.security} security check(s) failed.
-                </>
-              ) : (
-                <>All {counts.security} security check(s) passed.</>
-              )}
+              <div className="checks-hero-meta small">
+                <span className="text-ok">✓ {counts.passed}</span>
+                {counts.failed > 0 && <span className="text-danger">✕ {counts.failed}</span>}
+                {counts.running > 0 && <span className="text-warn">◌ {counts.running}</span>}
+                {counts.other > 0 && <span className="muted">– {counts.other}</span>}
+                <span className={`checks-sec ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`} title={counts.security === 0 ? 'No code-security workflow ran (CodeQL, dependency review, secret scanning…)' : undefined}>
+                  🛡 {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
+                </span>
+              </div>
             </div>
             <div className="segmented sm">
               {(['all', 'security', 'failed'] as const).map((o) => (

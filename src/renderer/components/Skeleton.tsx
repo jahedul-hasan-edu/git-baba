@@ -11,6 +11,7 @@ export type SkeletonKind =
   | 'timeline' // dots on a vertical line
   | 'checks' // status icon + name + time
   | 'files' // file tree beside a diff
+  | 'commits' // a pull request's commits: day headers, avatar, message, stat, check dot, SHA
   | 'tree' // file tree only: folders and files with stats
   | 'changes' // changed-file rows: checkbox, badge, name, stat
   | 'source' // one file: line numbers and indented code
@@ -128,6 +129,31 @@ export function Skeleton({ kind = 'list', rows = 5, label }: Props) {
               </div>
             ))}
           </div>
+        </div>
+      );
+      break;
+    case 'commits':
+      body = (
+        <div className="skcommits">
+          {[0, 1].map((g) => (
+            <div key={g} className="skcol">
+              <div className="skrow">{many([<i key="d" className="skc dot sm" />, bar('150px', 'sm')])}</div>
+              <div className="skcm-box">
+                {idx.slice(0, g ? Math.max(1, n - 3) : 3).map((i) => (
+                  <div key={i} className="skr flat">
+                    <i className="skc av" />
+                    <div className="skcol grow">
+                      {bar(w(i + g * 3), 'h')}
+                      {bar('34%', 'sm')}
+                    </div>
+                    {bar('64px', 'sm')}
+                    <i className="skc dot" />
+                    {bar('56px', 'mono')}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       );
       break;

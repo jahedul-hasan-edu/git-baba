@@ -7652,3 +7652,12 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .pdv-files .sk-wrap { padding: 10px 12px; }
 .sktree { display: flex; flex-direction: column; gap: 11px; }
 .sktree .skrow { display: flex; align-items: center; gap: 8px; }
+.checks-hero-meta { display: flex; align-items: center; gap: 10px; margin-top: 5px; flex-wrap: wrap; }
+.checks-sec { padding: 1px 8px; border-radius: 999px; background: var(--bg-3); color: var(--text-2); }
+.checks-sec.ok { background: var(--ok-bg); color: var(--ok); }
+.checks-sec.danger { background: var(--danger-bg); color: var(--danger); }
+.skcommits { display: flex; flex-direction: column; gap: 16px; }
+.skcommits .skrow { display: flex; align-items: center; gap: 8px; }
+.skcm-box { border: 1px solid var(--border); border-radius: 10px; margin-top: 8px; overflow: hidden; }
+.skcm-box .skr { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.skcm-box .skr:last-child { border-bottom: 0; }
