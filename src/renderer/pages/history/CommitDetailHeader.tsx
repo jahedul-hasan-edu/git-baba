@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { CommitDetails } from '../../../shared/types';
 import type { CommitAction } from './CommitActions';
 import { relative } from '../../components/FileDiffList';
 import { faceColors, faceInitial } from '../../components/github/Face';
+import { Modal } from '../../components/Modal';
 
 const I = ({ d, size = 14 }: { d: string; size?: number }) => (
   <svg className="cdv-svg" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -43,6 +44,7 @@ interface Props {
 /** The selected commit, workspace style: back bar with a pager, a message card, and quick actions. */
 export function CommitDetailHeader({ details, branch, index, total, onStep, onBack, dirty = 0, onCopySha, onParent, canOpenParent, onAction, onMenu, onTitle, extra }: Props) {
   const n = details.files.length;
+  const [showBody, setShowBody] = useState(false);
   return (
     <div className="cdv">
       <div className="cdv-top">
@@ -71,7 +73,11 @@ export function CommitDetailHeader({ details, branch, index, total, onStep, onBa
         <h2 className="cdv-title" title="Show all details" onClick={onTitle}>
           {details.subject}
         </h2>
-        {details.body && <p className="cdv-body">{details.body}</p>}
+        {details.body && (
+          <button className="cdv-more" onClick={() => setShowBody(true)}>
+            See description
+          </button>
+        )}
         <div className="cdv-author">
           <span className="cdv-avatar" style={faceColors(details.author)}>{faceInitial(details.author)}</span>
           <span className="cdv-who">
@@ -135,6 +141,24 @@ export function CommitDetailHeader({ details, branch, index, total, onStep, onBa
             </button>
           )}
         </div>
+      )}
+      {showBody && (
+        <Modal
+          title={details.subject}
+          icon="☰"
+          size="narrow"
+          onClose={() => setShowBody(false)}
+          footer={
+            <>
+              <span className="grow" />
+              <button className="btn primary" onClick={() => setShowBody(false)}>
+                Close
+              </button>
+            </>
+          }
+        >
+          <div className="cdv-desc">{details.body}</div>
+        </Modal>
       )}
     </div>
   );

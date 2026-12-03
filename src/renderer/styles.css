@@ -7518,3 +7518,26 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .rs-trigger, .ab-cap.ab-branch { box-sizing: border-box; flex: none; width: var(--pick-w); min-width: var(--pick-w); max-width: var(--pick-w); }
 .rs-text, .ab-text { flex: 1; }
 .ab-branch-wrap { flex: none; }
+
+/* Fetch · Pull · Push: a little more air between the three buttons. */
+.ab-orbs { gap: 20px; }
+.ab-orbs { gap: 26px; }
+
+/* Commit details in the right panel: the Back / pager row sits in the repository-bar zone (like the Changes tabs),
+   and the card starts below the panel's top line and its soft shadow — nothing is drawn across the title. */
+.hist-split > .right.rise:not(.ws-pane):has(.cdv) { padding-top: 0 !important; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-top { box-sizing: border-box; height: var(--repo-bar-h, 54px); align-items: center; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-card { margin-top: 18px; }
+/* The container already spaces its rows by 12px; no extra margin on top of that. */
+.hist-split > .right.rise:not(.ws-pane) .cdv-card { margin-top: 0; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-top { height: calc(var(--repo-bar-h, 54px) - 6px); }
+/* Commit details: a narrower side margin (was 16px). */
+.hist-split > .right.rise:not(.ws-pane):has(.cdv) { padding-left: 8px !important; padding-right: 8px !important; }
+
+/* Commit description: a link in the card, the text in a dialog. */
+.cdv-more { align-self: flex-start; margin: -2px 0 0 !important; padding: 0; border: 0; background: transparent; color: var(--violet-text); font-size: var(--fs-sm); cursor: pointer; }
+.cdv-more:hover { text-decoration: underline; }
+.cdv-desc { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); }
+
+/* Repository bar: a little shorter (5px above and below, was 8px). */
+.ah-deck { padding-top: 5px; padding-bottom: 5px; }
