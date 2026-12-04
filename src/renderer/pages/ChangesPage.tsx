@@ -282,7 +282,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
             <div className="chg-list chg-list-skel">
               <Skeleton kind="changes" rows={6} label="Reading repository status…" />
             </div>
-            <CommitComposer repoId={repoId} message={message} setMessage={setMessage} staged={[]} branch={null} canCommit={false} primaryLabel="Commit" blockedReason="Reading repository status…" amendAllowed={false} amendHint="" busy={false} onCommit={() => undefined} />
+            <CommitComposer repoId={repoId} message={message} setMessage={setMessage} staged={[]} branch={null} canCommit={false} primaryLabel="Commit" blockedReason={null} amendAllowed={false} amendHint="" busy={false} onCommit={() => undefined} />
           </div>
         </div>
       </div>

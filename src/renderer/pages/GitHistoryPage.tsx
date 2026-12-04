@@ -5,7 +5,6 @@ import { ChangesPage } from './ChangesPage';
 import { CleanSlate } from './changes/CleanSlate';
 import { relative } from '../components/FileDiffList';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Spinner } from '../components/Modal';
 import { Skeleton } from '../components/Skeleton';
 import { CompareStudio } from './history/CompareStudio';
 import { announceFilter, CLEAR_EVENT, JUMP_EVENT, takeJump } from '../services/jump';
@@ -300,7 +299,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [error, setError] = useState<FriendlyError | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState<CommitDetails | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
   const [slots, setSlots] = useState<[string | null, string | null]>([null, null]);
@@ -545,11 +543,9 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   useEffect(() => {
     if (!selected) return setDetails(null);
     let cancelled = false;
-    setDetailsLoading(true);
     call('graph:commit', { repoId, hash: selected })
       .then((d) => !cancelled && setDetails(d))
-      .catch((err) => !cancelled && showError(err))
-      .finally(() => !cancelled && setDetailsLoading(false));
+      .catch((err) => !cancelled && showError(err));
     return () => {
       cancelled = true;
     };
@@ -826,7 +822,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const panelOpen = placement === 'sidebar' ? sideOpen : modalOpen;
   const pane = (
     <>
-          {ws && !wip && (comparison || !details) && (
+          {/* Not while a picked commit loads: its own header (with Back) follows a moment later, so this would only flash. */}
+          {ws && !wip && (comparison || (!details && !selected)) && (
             <button className="ws-back" onClick={openWip} title="Back to your working changes (W)">
               <span className="ws-back-ico">✎</span>
               <span className="grow">
@@ -912,7 +909,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             </>
           )}
           {!comparison && !selected && !wip && <div className="empty">Select a commit to see its details. Use ↑ / ↓ to move between commits.</div>}
-          {!comparison && selected && detailsLoading && !details && <Spinner label="Loading commit…" />}
           {!comparison && details && (
             <>
               <CommitDetailHeader

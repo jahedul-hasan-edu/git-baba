@@ -7818,8 +7818,6 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .fx.fx-compact > .fx-flow { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 .fx.fx-compact > .fx-flow > .fx-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: transparent transparent; outline: none; }
 .fx.fx-compact > .fx-flow > .fx-list:hover { scrollbar-color: var(--border-2) transparent; }
-/* The pane's side padding is 8px: the sticky header bleeds by exactly that, so the pager is not clipped. */
-.hist-split > .right.rise:not(.ws-pane) .cdv-top { margin: 0 -8px; padding: 0 8px; }
 
 /* `overflow: hidden` still lets scrollIntoView (focused file) scroll the pane and push the header out of view; clip cannot scroll. */
 .hist-split > .right.rise:not(.ws-pane):has(.fx-compact) { overflow: clip !important; }
@@ -7851,9 +7849,13 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
    repository-bar zone with equal space above and below. */
 .rise .chg-tabs, .rn-changes .chg-tabs { height: 40px; margin-top: calc((var(--repo-bar-h, 54px) - 40px) / 2); }
 .rise .chg-tabs + *, .rn-changes .chg-tabs + * { margin-top: calc((var(--repo-bar-h, 54px) - 40px) / 2); }
-.rise .cb-left.chg, .rn-changes .cb-left.chg { padding-top: 0; }
+/* Every Changes panel (with changes or empty): the switch's margin does the centring, so no extra padding above it. */
+.rise .chg, .rn-changes .chg { padding-top: 0; }
 .hist-split > .right.rise:not(.ws-pane) .cdv-top { height: var(--repo-bar-h, 54px); padding: 0; }
 .cdv-top .cdv-back, .cdv-top .cdv-pager { height: 40px; border-radius: 10px; }
+/* Back and pager line up with the card below (same 8px inset) and are as tall as the Changes switch (40px). */
+.hist-split > .right.rise:not(.ws-pane) .cdv-top { margin: 0; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-top .cdv-back, .hist-split > .right.rise:not(.ws-pane) .cdv-top .cdv-pager { height: 40px; }
 .cdv-top .cdv-pager button { width: 36px; }
 /* A blurred shadow fades out at the ends of its box: run the panel's copy 48px past both sides (the panel clips the
    overshoot) so it is as dark at the panel's left edge as the header's shadow right beside it. */
