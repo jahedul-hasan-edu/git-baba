@@ -7768,7 +7768,7 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 
 /* Fetch · Pull · Push: icon-only orbs, centred in the repository bar; the name appears as a small tag on hover. */
 .ah-deck { position: relative; }
-.ab-orbs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0 !important; gap: 14px !important; z-index: 2; }
+.ah-deck > .ab-orbs, .ab-orbs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0 !important; gap: 14px !important; z-index: 2; }
 .ab-orb { position: relative; gap: 0 !important; }
 .ab-orb-c { width: 34px !important; height: 34px !important; }
 .ab-orb-l { position: absolute; top: calc(100% + 6px); left: 50%; transform: translate(-50%, -3px); padding: 3px 8px; border-radius: 6px; background: var(--bg-4); border: 1px solid var(--border-2); color: var(--text); font-size: 11px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; z-index: 50; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
