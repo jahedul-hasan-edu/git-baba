@@ -7451,7 +7451,6 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .content.code-page { padding: 6px 8px !important; }
 .content.code-page.code-skel { display: block; overflow: hidden; }
 /* Non-History pages: the Changes panel's top line sits on the header line (no 1px sliver above it). */
-.rn-changes::after { top: calc(var(--repo-bar-h, 0px) - 1px); }
 
 /* Changes panel: a 1px border along its very top edge (where it meets the tab strip), on every page. */
 .hist-split > .right.rise, .rn-split > .rn-changes.rn-changes { background: linear-gradient(var(--bg-2), var(--bg-2)) top / 100% calc(var(--repo-bar-h, 0px) - 1px) no-repeat, var(--bg) !important; }
@@ -7750,21 +7749,13 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .chg-empty-scroll > * { flex-shrink: 0; }
 .rt-more-menu { position: fixed; z-index: 1000; }
 
-/* Changes panel under a short window (terminal open): nothing gets squashed. Every block keeps its height, the
-   file list keeps at least a few rows, and when that still does not fit the panel scrolls below a pinned
-   Changes/Staged switch. */
-.chg.left:not(.chg-empty-panel) { overflow-y: auto !important; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; }
-.chg.left:not(.chg-empty-panel):hover { scrollbar-color: var(--border-2) transparent; }
+/* Changes panel: like Changes / Staged everywhere else, the panel itself never scrolls. Every block keeps its
+   height (nothing gets squashed when the terminal is open) and only the file list scrolls. No sticky switch and no
+   painted bands: the panel's own header-coloured band shows through untouched. */
+.chg.left:not(.chg-empty-panel) { overflow: clip !important; }
 .chg.left > * { flex-shrink: 0; }
-.chg.left > .chg-list { flex: 1 1 120px; min-height: 120px; }
-.chg.left > .chg-tabs { position: sticky; top: 0; z-index: 3; }
-/* The pinned switch carries the header band with it (above and beside it), so rows scrolling under it are hidden. */
-.chg.left:not(.chg-empty-panel) > .chg-tabs::before,
-.chg.left:not(.chg-empty-panel) > .chg-tabs::after { content: ''; position: absolute; left: -16px; right: -16px; background: var(--bg-2); z-index: -1; pointer-events: none; }
-.chg.left:not(.chg-empty-panel) > .chg-tabs::before { top: -16px; bottom: 0; }
-.chg.left:not(.chg-empty-panel) > .chg-tabs::after { top: 100%; height: 11px; border-bottom: 1px solid var(--border); }
-:root[data-theme='light'] .chg.left:not(.chg-empty-panel) > .chg-tabs::before,
-:root[data-theme='light'] .chg.left:not(.chg-empty-panel) > .chg-tabs::after { background: var(--bg); }
+.chg.left > .chg-list { flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.chg.left > .chg-list:hover { scrollbar-color: var(--border-2) transparent; }
 
 /* Fetch · Pull · Push: icon-only orbs, centred in the repository bar; the name appears as a small tag on hover. */
 .ah-deck { position: relative; }
@@ -7774,3 +7765,96 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .ab-orb-l { position: absolute; top: calc(100% + 6px); left: 50%; transform: translate(-50%, -3px); padding: 3px 8px; border-radius: 6px; background: var(--bg-4); border: 1px solid var(--border-2); color: var(--text); font-size: 11px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; z-index: 50; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
 .ab-orb:hover .ab-orb-l, .ab-orb:focus-visible .ab-orb-l { opacity: 1; transform: translate(-50%, 0); }
 .ab-orb.on .ab-orb-l { opacity: 0 !important; }
+
+/* Commit panel header: same height and spacing as the Changes / Staged switch. */
+.cdv-top .cdv-back, .cdv-top .cdv-pager { height: 38px; box-sizing: border-box; }
+
+/* Commit file tree (side panel): the same rows as the Changes tree. */
+.fx-compact .fx-folder { gap: 7px; min-height: 28px; padding-right: 8px; border-radius: 7px; color: var(--text-2); font-family: inherit; font-size: var(--fs-sm); font-weight: var(--fw-regular); }
+.fx-compact .fx-folder:hover { background: var(--bg-3); color: var(--text); }
+.fx-compact .fx-folder .rn-caret { font-size: var(--fs-md) !important; line-height: 1; }
+.fx-compact .fx-file { gap: 8px; min-height: 30px; padding-right: 8px; border-radius: 7px; font-family: inherit; font-size: var(--fs-sm); }
+.fx-compact .fx-name { font-weight: var(--fw-regular); }
+.fx-compact .fx-st { width: 16px; height: 16px; border-radius: 3px; border: 0; box-shadow: inset 0 0 0 1px currentColor; font: var(--fw-bold) var(--fs-xs)/1 var(--font-mono); }
+.fx-compact .fx-st.modified { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+.fx-compact .fx-st.added { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.fx-compact .fx-st.deleted { background: color-mix(in srgb, var(--danger) 20%, transparent); color: var(--danger); }
+.fx-compact .fx-st.renamed, .fx-compact .fx-st.copied { background: color-mix(in srgb, #6cc4ff 20%, transparent); color: #6cc4ff; }
+.fx-compact .fx-num { font: var(--fs-xs) var(--font-mono); }
+
+/* Commit side panel: the back bar fills the header band (centred, like Changes / Staged) and stays there; the
+   commit card, actions and changed files scroll beneath it. */
+.hist-split > .right.rise:not(.ws-pane) { overflow-y: auto !important; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; padding-top: 0 !important; padding-bottom: 16px !important; }
+.hist-split > .right.rise:not(.ws-pane):hover { scrollbar-color: var(--border-2) transparent; }
+.right.rise .cdv-top { position: sticky; top: 0; z-index: 5; height: var(--repo-bar-h, 56px); box-sizing: border-box; margin: 0 -16px; padding: 0 16px; background: var(--bg-2); }
+:root[data-theme='light'] .right.rise .cdv-top { background: var(--bg); }
+.right.rise .cdv { gap: 14px; }
+.right.rise .fx-compact { padding-bottom: 8px; }
+
+/* Design pass. */
+/* History toolbar: keep Linear / Graph clear of the Changes panel's edge. */
+.ws-toolbar { padding-right: 14px !important; }
+/* Branch capsule: the name is not clipped at the bottom and sits centred beside its tile. */
+.ab-text { justify-content: center; line-height: 1.25; padding-bottom: 1px; }
+.ab-name, .ab-pre { line-height: 1.25; }
+/* Commit side panel: the three actions stay on one row; ⋯ sits at its end. */
+.right.rise .cdv-actions { flex-wrap: nowrap; }
+.right.rise .cdv-actions { gap: 6px; }
+.right.rise .cdv-actions { container-type: inline-size; }
+.right.rise .cdv-actions > .cdv-act { flex: 1 1 auto; min-width: max-content; justify-content: center; gap: 6px; padding: 0 10px; white-space: nowrap; }
+.cdv-act-l { white-space: nowrap; }
+/* Too narrow for the three labels: icons only (the tooltip names each action). */
+@container (max-width: 400px) { .right.rise .cdv-actions > .cdv-act { min-width: 0; padding: 0; } .right.rise .cdv-act-l { display: none; } }
+.right.rise .cdv-actions > .cdv-act > svg { flex: none; }
+.right.rise .cdv-actions > .cdv-more { flex: none; }
+
+/* Commit pane: icon-only back; the pane holds still and only the file tree scrolls, like Changes / Staged. */
+.hist-split > .right.rise:not(.ws-pane) .cdv-back { padding: 0 10px; gap: 6px; }
+.hist-split > .right.rise:not(.ws-pane):has(.fx-compact) { display: flex !important; flex-direction: column; overflow: hidden !important; padding-bottom: 0 !important; }
+.hist-split > .right.rise:not(.ws-pane):has(.fx-compact) > * { flex-shrink: 0; }
+.hist-split > .right.rise:not(.ws-pane) > .fx.fx-compact { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+.fx.fx-compact > * { flex-shrink: 0; }
+/* `.fx-flow` is display: contents elsewhere; here it is the box that fills the rest of the pane. */
+.fx.fx-compact > .fx-flow { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.fx.fx-compact > .fx-flow > .fx-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: transparent transparent; outline: none; }
+.fx.fx-compact > .fx-flow > .fx-list:hover { scrollbar-color: var(--border-2) transparent; }
+/* The pane's side padding is 8px: the sticky header bleeds by exactly that, so the pager is not clipped. */
+.hist-split > .right.rise:not(.ws-pane) .cdv-top { margin: 0 -8px; padding: 0 8px; }
+
+/* `overflow: hidden` still lets scrollIntoView (focused file) scroll the pane and push the header out of view; clip cannot scroll. */
+.hist-split > .right.rise:not(.ws-pane):has(.fx-compact) { overflow: clip !important; }
+.hist-split > .right.rise:not(.ws-pane) > .fx.fx-compact, .fx.fx-compact > .fx-flow { overflow: clip; }
+/* The pane no longer scrolls, so the header is a plain block (sticky would attach to an outer scroller). */
+.hist-split > .right.rise:not(.ws-pane):has(.fx-compact) .cdv-top { position: relative; top: auto; }
+/* Top band (title bar, tabs, repository bar) lifted above everything below it: one shadow along its bottom edge, the
+   same on the left pages and across the panels that rise into the bar (their own overlay sits above their content). */
+
+/* Commit card: the title alone until opened; Actions sits on the title row. */
+.cdv-head { display: flex; align-items: flex-start; gap: 6px; }
+.cdv-head .cdv-title { flex: 1; min-width: 0; padding-top: 3px; }
+.cdv-card:not(.open) .cdv-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cdv-toggle { flex: none; width: 22px; height: 22px; margin-top: 1px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); cursor: pointer; }
+.cdv-toggle:hover { background: var(--bg-3); color: var(--text); }
+.cdv-actbtn { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 1px solid var(--border-2); border-radius: 999px; background: var(--bg-3); color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: pointer; }
+.cdv-actbtn:hover { color: var(--text); border-color: var(--text-3); }
+.cdv-desc.inline { max-height: 180px; overflow: auto; font-size: var(--fs-sm); color: var(--text-2); white-space: pre-wrap; padding-left: 28px; }
+.cdv-card:not(.open) { padding: 10px 12px; }
+/* One lift for the whole top band. The header casts it on the pages below; a panel that rises into the bar covers
+   that part of the header, so it repeats the header's bottom edge exactly: a box as tall as the bar, with the same
+   1px line in its last row and the same shadow. Same box, same line, same shadow: the two read as one edge. */
+:root { --top-lift: 0 2px 4px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.6); }
+:root[data-theme='light'] { --top-lift: 0 1px 3px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.16); }
+.app-header, :root[data-theme='light'] .app-header { box-shadow: var(--top-lift) !important; }
+.rise::after, .rn-changes::after { top: 0; height: var(--repo-bar-h, 0px); box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: none !important; box-shadow: var(--top-lift); z-index: 40; }
+
+/* Changes tabs and the commit Back / pager row: one bar look — same 40px controls, centred in the
+   repository-bar zone with equal space above and below. */
+.rise .chg-tabs, .rn-changes .chg-tabs { height: 40px; margin-top: calc((var(--repo-bar-h, 54px) - 40px) / 2); }
+.rise .chg-tabs + *, .rn-changes .chg-tabs + * { margin-top: calc((var(--repo-bar-h, 54px) - 40px) / 2); }
+.rise .cb-left.chg, .rn-changes .cb-left.chg { padding-top: 0; }
+.hist-split > .right.rise:not(.ws-pane) .cdv-top { height: var(--repo-bar-h, 54px); padding: 0; }
+.cdv-top .cdv-back, .cdv-top .cdv-pager { height: 40px; border-radius: 10px; }
+.cdv-top .cdv-pager button { width: 36px; }
+/* A blurred shadow fades out at the ends of its box: run the panel's copy 48px past both sides (the panel clips the
+   overshoot) so it is as dark at the panel's left edge as the header's shadow right beside it. */
+.rise::after, .rn-changes::after { left: -48px; right: -48px; }

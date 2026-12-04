@@ -260,7 +260,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
       key={f.path}
       data-file={f.path}
       className={`fx-file ${depth ? 'tn' : ''} ${focus === f.path && !compact ? 'on' : ''} ${docked && focus === f.path ? 'docked' : ''}`}
-      style={{ paddingLeft: 8 + depth * 14 }}
+      style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
       onClick={() => {
         setFocus(f.path);
         if (dock) setDocked(true);
@@ -303,7 +303,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           <div
             key={`d:${c.path}`}
             className={`fx-folder ${depth ? 'tn' : ''}`}
-            style={{ paddingLeft: 8 + depth * 14 }}
+            style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
             onClick={() =>
               setCollapsed((s) => {
                 const x = new Set(s);
@@ -313,11 +313,26 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
               })
             }
           >
-            <span className="fx-caret">{closed ? '▸' : '▾'}</span>
-            <span className="fx-ico">{closed ? '📁' : '📂'}</span>
-            <span className="ellipsis grow">{c.name}</span>
-            <span className="fx-count">{c.count}</span>
-            <ChangeBar add={c.add} del={c.del} max={maxChange * 2} />
+            {compact ? (
+              <>
+                <span className={`rn-caret ${closed ? '' : 'open'}`} aria-hidden>›</span>
+                <span className="chg-folder" aria-hidden>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                    <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
+                  </svg>
+                </span>
+                <span className="chg-dir-name">{c.name}</span>
+                <span className="chg-n">{c.count}</span>
+              </>
+            ) : (
+              <>
+                <span className="fx-caret">{closed ? '▸' : '▾'}</span>
+                <span className="fx-ico">{closed ? '📁' : '📂'}</span>
+                <span className="ellipsis grow">{c.name}</span>
+                <span className="fx-count">{c.count}</span>
+                <ChangeBar add={c.add} del={c.del} max={maxChange * 2} />
+              </>
+            )}
           </div>,
         );
         if (!closed) out.push(...folderRows(c, depth + 1));
