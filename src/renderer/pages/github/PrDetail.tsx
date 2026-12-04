@@ -561,7 +561,7 @@ function ReviewSubmitDialog({
   onSubmitted: () => void;
 }) {
   const own = pr.viewerDidAuthor;
-  const [event, setEvent] = useState<ReviewEvent>('COMMENT');
+  const [event, setEvent] = useState<ReviewEvent>(own ? 'COMMENT' : 'APPROVE');
   const [body, setBody] = useState('');
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);

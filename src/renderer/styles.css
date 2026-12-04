@@ -7721,8 +7721,8 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .rvw-chip.danger { background: var(--danger-bg); color: var(--danger); }
 .rvw-chip.warn { background: var(--warn-bg); color: var(--warn); }
 .rvw-chip.info { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.rvw-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.rvw-kind { display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); color: var(--text-2); font-weight: 600; cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+.rvw-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.rvw-kind { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; font-size: var(--fs-sm); border: 1px solid var(--border); border-radius: 999px; background: var(--bg-2); color: var(--text-2); font-weight: 600; cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
 .rvw-kind:hover:not(:disabled) { border-color: var(--border-2); color: var(--text); }
 .rvw-kind:disabled { opacity: 0.4; cursor: not-allowed; }
 .rvw-kind.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--text); }
