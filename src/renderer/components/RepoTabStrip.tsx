@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { RepoSummary } from '../../shared/types';
 import { useApp } from '../state/AppState';
 import { closeTab, moveTab, openTab, pruneTabs, requestRepoPicker, useRepoTabs } from '../services/repoTabs';
@@ -227,7 +228,8 @@ export function RepoTabStrip() {
         </button>
       </div>
 
-      {more && (
+      {more &&
+        createPortal(
         <div ref={moreRef} className="ctx-menu rt-more-menu" style={{ left: more.x, top: more.y }} onScroll={(e) => markScroll(e.currentTarget)} role="menu">
           {hidden.map((r) => (
             <div
@@ -255,8 +257,9 @@ export function RepoTabStrip() {
               </button>
             </div>
           ))}
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }

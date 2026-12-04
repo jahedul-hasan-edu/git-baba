@@ -7741,3 +7741,36 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .acx > .prd2-bar { position: sticky; top: 0; z-index: 12; background: var(--bg); padding-top: 8px; padding-bottom: 8px; margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; box-shadow: 0 1px 0 var(--border); }
 .acx-foot { position: sticky; bottom: 0; z-index: 12; display: flex; align-items: center; gap: 8px; margin: 12px -18px 0; padding: 10px 18px; background: var(--bg-2); border-top: 1px solid var(--border); }
 .acx-pager { display: flex; align-items: center; gap: 8px; }
+
+/* Empty Changes panel: the Changes/Staged switch stays fixed; only the content below it scrolls when space is short (e.g. terminal open). */
+.chg-empty-panel { overflow: hidden !important; }
+.chg-empty-panel > .chg-tabs { flex: none; }
+.chg-empty-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.chg-empty-scroll:hover { scrollbar-color: var(--border-2) transparent; }
+.chg-empty-scroll > * { flex-shrink: 0; }
+.rt-more-menu { position: fixed; z-index: 1000; }
+
+/* Changes panel under a short window (terminal open): nothing gets squashed. Every block keeps its height, the
+   file list keeps at least a few rows, and when that still does not fit the panel scrolls below a pinned
+   Changes/Staged switch. */
+.chg.left:not(.chg-empty-panel) { overflow-y: auto !important; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.chg.left:not(.chg-empty-panel):hover { scrollbar-color: var(--border-2) transparent; }
+.chg.left > * { flex-shrink: 0; }
+.chg.left > .chg-list { flex: 1 1 120px; min-height: 120px; }
+.chg.left > .chg-tabs { position: sticky; top: 0; z-index: 3; }
+/* The pinned switch carries the header band with it (above and beside it), so rows scrolling under it are hidden. */
+.chg.left:not(.chg-empty-panel) > .chg-tabs::before,
+.chg.left:not(.chg-empty-panel) > .chg-tabs::after { content: ''; position: absolute; left: -16px; right: -16px; background: var(--bg-2); z-index: -1; pointer-events: none; }
+.chg.left:not(.chg-empty-panel) > .chg-tabs::before { top: -16px; bottom: 0; }
+.chg.left:not(.chg-empty-panel) > .chg-tabs::after { top: 100%; height: 11px; border-bottom: 1px solid var(--border); }
+:root[data-theme='light'] .chg.left:not(.chg-empty-panel) > .chg-tabs::before,
+:root[data-theme='light'] .chg.left:not(.chg-empty-panel) > .chg-tabs::after { background: var(--bg); }
+
+/* Fetch · Pull · Push: icon-only orbs, centred in the repository bar; the name appears as a small tag on hover. */
+.ah-deck { position: relative; }
+.ab-orbs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0 !important; gap: 14px !important; z-index: 2; }
+.ab-orb { position: relative; gap: 0 !important; }
+.ab-orb-c { width: 34px !important; height: 34px !important; }
+.ab-orb-l { position: absolute; top: calc(100% + 6px); left: 50%; transform: translate(-50%, -3px); padding: 3px 8px; border-radius: 6px; background: var(--bg-4); border: 1px solid var(--border-2); color: var(--text); font-size: 11px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; z-index: 50; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+.ab-orb:hover .ab-orb-l, .ab-orb:focus-visible .ab-orb-l { opacity: 1; transform: translate(-50%, 0); }
+.ab-orb.on .ab-orb-l { opacity: 0 !important; }
