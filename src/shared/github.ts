@@ -380,27 +380,6 @@ export interface ApiAuthInput {
   installationId?: string;
 }
 
-export interface StarterWorkflow {
-  id: string;
-  category: 'deployments' | 'ci' | 'automation' | 'code-scanning' | 'pages';
-  name: string;
-  description: string;
-  creator: string | null;
-  /** Languages / frameworks the template targets (from its properties file). */
-  tags: string[];
-  /** Matches a language of this repository. */
-  suggested: boolean;
-}
-
-export interface MarketplaceAction {
-  fullName: string;
-  description: string | null;
-  stars: number;
-  url: string;
-  owner: string;
-  verifiedOwner: boolean;
-}
-
 export interface RepoTag {
   name: string;
   sha: string;

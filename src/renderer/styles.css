@@ -7734,3 +7734,10 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .rvw-pending { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
 .rvw-p { display: flex; align-items: center; gap: 10px; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: var(--bg-3); }
 .rvw-p .mono { max-width: 40%; }
+
+/* Actions: filters stick to the top, bulk actions + paging stick to the bottom (one row). */
+.acx { padding-top: 0 !important; padding-bottom: 0 !important; }
+.acx > .prd2-head { padding-top: 16px; }
+.acx > .prd2-bar { position: sticky; top: 0; z-index: 12; background: var(--bg); padding-top: 8px; padding-bottom: 8px; margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; box-shadow: 0 1px 0 var(--border); }
+.acx-foot { position: sticky; bottom: 0; z-index: 12; display: flex; align-items: center; gap: 8px; margin: 12px -18px 0; padding: 10px 18px; background: var(--bg-2); border-top: 1px solid var(--border); }
+.acx-pager { display: flex; align-items: center; gap: 8px; }

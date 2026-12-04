@@ -145,9 +145,7 @@ import type {
   SecretScope,
   SecretsOverview,
   ApiAuthInput,
-  MarketplaceAction,
   RepoTag,
-  StarterWorkflow,
   Workflow,
   WorkflowJob,
   WorkflowProposal,
@@ -616,15 +614,6 @@ export interface ApiMap {
   'gh:adminAppStatus': { req: R; res: { linked: (RegisteredApp & { installed: { id: number; account: string } | null }) | null; apps: RegisteredApp[] } };
   'gh:adminLinkApp': { req: R & { registryId: string }; res: { installed: boolean; installationId: number | null } };
   'gh:adminUnlinkApp': { req: R; res: void };
-  'gh:starterWorkflows': { req: R; res: StarterWorkflow[] };
-  'gh:starterWorkflow': { req: R & { category: string; id: string }; res: { content: string; name: string } };
-  'gh:marketplaceSearch': { req: R & { query: string }; res: MarketplaceAction[] };
-  'gh:actionLatest': { req: R & { fullName: string }; res: { ref: string | null } };
-  'gh:workflowFile': { req: R & { path: string; ref: string }; res: { content: string; sha: string } | null };
-  'gh:workflowWrite': {
-    req: R & { path: string; content: string; branch: string; mode: 'direct' | 'pull-request'; message: string; existingSha: string | null; auth: ApiAuthInput; confirmed: true };
-    res: { url: string; mode: 'direct' | 'pull-request'; branch: string; authDescription: string };
-  };
   'gh:templates': { req: void; res: WorkflowTemplate[] };
   'gh:templatePropose': { req: R & { templateId: string }; res: WorkflowProposal };
   'gh:templateApply': { req: R & { path: string; content: string; mode: 'pull-request' | 'direct'; overwrite: boolean; existingSha: string | null; templateName: string; confirmed: true }; res: { url: string; mode: 'pull-request' | 'direct' } };

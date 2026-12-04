@@ -10,7 +10,6 @@ import { useApp } from '../../state/AppState';
 import { DispatchDialog } from './actions/DispatchDialog';
 import { RunDetail } from './actions/RunDetail';
 import { elapsed, indexTags, openUrl, RunIcon, runState, STATE_LABEL, TagChip, tagsForRun, useTicker } from './actions/shared';
-import { WorkflowStudio, type StudioTarget } from './actions/WorkflowStudio';
 import { GitHubRepoShell } from './GitHubRepoShell';
 
 export function ActionsTab() {
@@ -43,7 +42,6 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
   const [page, setPage] = useState(1);
   const [openRun, setOpenRun] = useState<number | null>(null);
   const [dispatch, setDispatch] = useState<Workflow | null>(null);
-  const [studio, setStudio] = useState<StudioTarget | 'gallery' | null>(null);
   const [bulk, setBulk] = useState<{ kind: 'cancel' | 'rerun' | 'rerun-all'; runs: WorkflowRun[] } | null>(null);
   const { busy, run } = useMutation();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -81,31 +79,16 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
   // Live list while anything runs.
   const reload = runs.reload;
   useEffect(() => {
-    if (active.length === 0 || openRun || studio) return;
+    if (active.length === 0 || openRun) return;
     const t = window.setInterval(() => void reload(), LIVE_MS);
     return () => window.clearInterval(t);
-  }, [active.length, openRun, studio, reload]);
+  }, [active.length, openRun, reload]);
 
   const onChanged = useCallback(() => {
     void runs.reload();
     void workflows.reload();
   }, [runs, workflows]);
 
-  if (studio) {
-    return (
-      <WorkflowStudio
-        repoId={repoId}
-        ctx={ctx}
-        branches={branches}
-        initial={studio === 'gallery' ? null : studio}
-        onClose={() => setStudio(null)}
-        onCommitted={() => {
-          setStudio(null);
-          setTimeout(() => void workflows.reload(), 2000);
-        }}
-      />
-    );
-  }
   if (openRun) return <RunDetail repoId={repoId} runId={openRun} canWrite={canWrite} tags={tags.data} onBack={() => setOpenRun(null)} onChanged={onChanged} />;
 
   const wfLast = (w: Workflow) => (w.lastRun ? runState(w.lastRun.status, w.lastRun.conclusion) : null);
@@ -133,9 +116,6 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
         <span className="spacer" />
         {wf && (
           <>
-            <button className="acx-ghost" disabled={!canWrite} onClick={() => setStudio({ path: wf.path, branch: ctx.defaultBranch })} title={`Edit ${wf.path}`}>
-              ✎ Edit
-            </button>
             <button className="acx-ghost" disabled={!canWrite} title={canWrite ? 'Run this workflow manually (workflow_dispatch)' : 'Requires write access'} onClick={() => setDispatch(wf)}>
               ▶ Run workflow
             </button>
@@ -149,9 +129,6 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
           <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (search ? setSearch('') : e.currentTarget.blur())} placeholder="Search runs, tags, people" spellCheck={false} />
           <kbd title="Press / to search">/</kbd>
         </div>
-        <button className="prd2-new" disabled={!canWrite} title={canWrite ? 'Create a workflow from a template, the Marketplace, or from scratch' : 'Requires write access'} onClick={() => setStudio('gallery')}>
-          + Workflow
-        </button>
       </header>
 
       <div className="prd2-bar">
@@ -289,8 +266,8 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
         })}
       </div>
 
-      {(active.length > 0 || failed.length > 0) && (
-        <div className="acx-bulk">
+      {(active.length > 0 || failed.length > 0 || (runs.data && (page > 1 || runs.data.hasMore))) && (
+        <div className="acx-foot">
           {active.length > 0 && (
             <button className="acx-ghost danger" disabled={!canWrite || busy} onClick={() => setBulk({ kind: 'cancel', runs: active })}>
               Cancel all running ({active.length})
@@ -301,17 +278,18 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
               Re-run all failed ({failed.length})
             </button>
           )}
-        </div>
-      )}
-      {runs.data && (page > 1 || runs.data.hasMore) && (
-        <div className="row">
-          <button className="btn sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-            ← Newer
-          </button>
-          <span className="small muted">Page {page}</span>
-          <button className="btn sm" disabled={!runs.data.hasMore} onClick={() => setPage((p) => p + 1)}>
-            Older →
-          </button>
+          <span className="spacer" />
+          {runs.data && (page > 1 || runs.data.hasMore) && (
+            <div className="acx-pager">
+              <button className="btn sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                ← Newer
+              </button>
+              <span className="small muted">Page {page}</span>
+              <button className="btn sm" disabled={!runs.data.hasMore} onClick={() => setPage((p) => p + 1)}>
+                Older →
+              </button>
+            </div>
+          )}
         </div>
       )}
 
