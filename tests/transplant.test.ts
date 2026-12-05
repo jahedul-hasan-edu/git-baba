@@ -91,7 +91,7 @@ describe('transplant: only selected files and lines', () => {
   });
 });
 
-describe('Merge Studio selection in "Everything" mode', () => {
+describe('Preset selection in "Everything" mode', () => {
   it('merges only the ticked file even though the branch also carries all of QA', async () => {
     const p = await git.transplantPreview('title-change', 'main', 'main');
     const all = await git.branchChanges('title-change', 'main');
@@ -103,7 +103,7 @@ describe('Merge Studio selection in "Everything" mode', () => {
   });
 });
 
-describe('Merge Studio selection by commit', () => {
+describe('Preset selection by commit', () => {
   it('merges only the ticked commit although the branch also carries five QA commits', async () => {
     const p = await git.transplantPreview('title-change', 'main', 'main');
     expect(p.commits.length).toBe(6);

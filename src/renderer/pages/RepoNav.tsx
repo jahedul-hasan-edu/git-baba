@@ -9,6 +9,7 @@ import { CLOSE_DOCK_EVENT, FILE_DIFF_EVENT } from '../services/dock';
 import { setSettingsSection, useSettingsSection, type SettingsSection } from '../services/settingsNav';
 import { requestQuickMerge } from '../services/quickMerge';
 import { FILTER_EVENT, requestClearFilter } from '../services/jump';
+import { ADD_WORKTREE_EVENT, setNavMode, useNavMode } from '../services/navMode';
 import { useApp, type RepoTab } from '../state/AppState';
 import { requestNewBranch } from './changes/CleanSlate';
 import { AddWorktreeDialog } from './workspace/WorktreePanel';
@@ -107,8 +108,22 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
 
   const worktrees = useAsync(() => call('git:worktrees', { repoId }), [repoId, revision]);
   const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    const on = () => (setCollapsed(false), setAdding(true));
+    window.addEventListener(ADD_WORKTREE_EVENT, on);
+    return () => window.removeEventListener(ADD_WORKTREE_EVENT, on);
+  }, []);
   const branches = useAsync(() => (adding ? call('git:branches', { repoId }) : Promise.resolve(null)), [repoId, adding]);
   const wts = [...(worktrees.data ?? [])].sort((a, b) => Number(b.current) - Number(a.current) || Number(b.main) - Number(a.main));
+
+  /** Branch → History or Worktree → History: never both. A linked worktree open here is always Worktree. */
+  const navMode = useNavMode();
+  const linkedOpen = wts.some((w) => w.current && !w.main);
+  const inWt = navMode === 'worktree' || linkedOpen;
+  useEffect(() => {
+    if (linkedOpen) setNavMode('worktree');
+  }, [linkedOpen]);
+  const histOn = tab === 'changes';
 
   // A changed file open over the history: History is not the selected item then; clicking it closes the file.
   const [fileOpen, setFileOpen] = useState(false);
@@ -206,25 +221,29 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
 
       <div className="rn-body">
         {/* Branches & History */}
-        <button className={`rn-item rn-group ${tab === 'changes' ? 'here' : ''}`} onClick={() => toggle('history')} aria-expanded={open.history}>
+        <button className={`rn-item rn-group ${tab === 'changes' && !inWt ? 'here' : ''}`} onClick={() => toggle('history')} aria-expanded={open.history}>
           <span className="rn-ico">
             <Ico d={I.history} />
           </span>
-          <span className="rn-label">Branch &amp; Histories</span>
+          <span className="rn-label">Branch</span>
           <span className={`rn-caret ${open.history ? 'open' : ''}`}>›</span>
         </button>
         {open.history && (
           <div className="rn-sub">
             <button
-              className={`rn-subitem ${tab === 'changes' && !fileOpen ? 'on' : ''}`}
+              className={`rn-subitem ${histOn && !fileOpen && !inWt ? 'on' : ''}`}
               disabled={locked}
               onClick={() => {
+                // From a worktree, History & Branch goes back to the main folder.
+                const main = wts.find((w) => w.main && !w.current);
+                if (main) void openWorktree(main);
+                setNavMode('branch');
                 go('changes');
                 window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
               }}
             >
-              {tab === 'changes' && !fileOpen ? 'History & Branch' : 'History'}
-              {filtered && tab === 'changes' && (
+              History
+              {filtered && tab === 'changes' && !inWt && (
                 <span
                   className="rn-clear"
                   role="button"
@@ -253,37 +272,32 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
         {showConflicts && navItem('conflicts', 'Conflicts', I.warn, { count: conflictCount, tone: 'danger' })}
 
         {/* Worktrees */}
-        <button className="rn-item rn-group" onClick={() => toggle('worktrees')} aria-expanded={open.worktrees}>
+        <button className={`rn-item rn-group ${inWt && tab === 'changes' ? 'here' : ''}`} onClick={() => toggle('worktrees')} aria-expanded={open.worktrees}>
           <span className="rn-ico">
             <Ico d={I.worktree} />
           </span>
-          <span className="rn-label">Worktrees</span>
+          <span className="rn-label">Worktree</span>
           {wts.length > 0 && <span className="rn-n">{wts.length}</span>}
           <span className={`rn-caret ${open.worktrees ? 'open' : ''}`}>›</span>
         </button>
         {open.worktrees && (
           <div className="rn-sub">
-            {wts.map((w) => {
-              const leaf = w.branch ? w.branch.slice(w.branch.lastIndexOf('/') + 1) : folderOf(w.path);
-              return (
-                <button
-                  key={w.path}
-                  className={`rn-wt ${w.current ? 'on' : ''} ${w.prunable ? 'gone' : ''}`}
-                  onClick={() => void openWorktree(w)}
-                  title={`${w.branch ?? 'detached'}\n${w.path}${w.current ? '\n(open here)' : w.prunable ? '\n(folder missing)' : '\nClick to open'}`}
-                >
-                  <span className={`rn-wt-dot ${w.current ? 'here' : w.changes ? 'dirty' : ''}`} />
-                  <span className="rn-wt-text">
-                    <span className="rn-wt-name">{leaf}</span>
-                    <span className="rn-wt-sub">{w.branch ?? folderOf(w.path)}</span>
+            {(
+              <button
+                className={`rn-subitem ${inWt && histOn && !fileOpen ? 'on' : ''}`}
+                disabled={locked}
+                onClick={() => {
+                  setNavMode('worktree');
+                  go('changes');
+                  window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
+                }}
+              >
+                History
+                {filtered && tab === 'changes' && inWt && (
+                  <span className="rn-clear" role="button" title="Show all commits again" onClick={(e) => (e.stopPropagation(), requestClearFilter())}>
+                    ✕ filter
                   </span>
-                  {!!w.changes && <span className="rn-wt-n">{w.changes}</span>}
-                </button>
-              );
-            })}
-            {worktrees.data && (
-              <button className="rn-subitem rn-add" onClick={() => setAdding(true)}>
-                <Ico d={I.plus} size={13} /> Add worktree
+                )}
               </button>
             )}
           </div>

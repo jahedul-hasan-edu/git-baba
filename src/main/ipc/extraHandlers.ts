@@ -311,6 +311,7 @@ export function createExtraHandlers(
         skip: q.skip === undefined ? 0 : asInt(q.skip, 'skip', 0, 10_000_000),
         limit: q.limit === undefined ? 300 : asInt(q.limit, 'limit', 1, 2000),
         decorate: q.decorate === undefined ? true : q.decorate === true,
+        worktrees: q.worktrees === undefined || q.worktrees === null ? undefined : asEnum(q.worktrees, 'worktrees', ['only', 'exclude'] as const),
       };
       return graphGit(p).graphLogDecorated(query);
     },

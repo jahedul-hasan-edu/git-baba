@@ -69,6 +69,7 @@ import {
 import { explainConflictCode, hasConflictMarkers } from './conflicts';
 import { parseRemoteUrl, validateRemoteUrl } from './remoteUrl';
 import { runGit, type GitRunOptions } from './runner';
+import { parseWorktreeList } from './worktrees';
 import { languageOf } from '../../shared/languages';
 import { buildPartialPatch } from '../../shared/partialPatch';
 
@@ -1466,9 +1467,26 @@ export class GitService {
     const limit = Math.min(Math.max(q.limit ?? 300, 1), 2000);
     const args = ['log', '--topo-order', '--decorate=short', `--format=${GRAPH_FORMAT}`, `--max-count=${limit + 1}`, `--skip=${q.skip ?? 0}`];
     switch (q.scope) {
-      case 'all':
-        args.push('--branches', '--remotes', '--tags', 'HEAD');
+      case 'all': {
+        if (!q.worktrees) {
+          args.push('--branches', '--remotes', '--tags', 'HEAD');
+          break;
+        }
+        // Worktree / Branch split: a branch "has a worktree" when any worktree (the main folder included) has it checked out.
+        const held = parseWorktreeList(await this.gitOut(['worktree', 'list', '--porcelain']))
+          .map((w) => w.branch)
+          .filter((b): b is string => !!b);
+        const glob = (b: string) => b.replace(/[\\*?[\]]/g, (c) => `\\${c}`);
+        if (q.worktrees === 'only') {
+          if (!held.length) args.push('HEAD');
+          // A --glob without wildcards would mean refs/heads/<b>/*: the local branch goes in as a plain ref.
+          for (const b of held) args.push(`--glob=refs/remotes/*/${glob(b)}`, `refs/heads/${b}`);
+        } else {
+          for (const b of held) args.push(`--exclude=refs/heads/${glob(b)}`, `--exclude=refs/remotes/*/${glob(b)}`);
+          args.push('--exclude=refs/remotes/*/HEAD', '--branches', '--remotes');
+        }
         break;
+      }
       case 'remotes':
         args.push('--remotes');
         break;

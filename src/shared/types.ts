@@ -1118,6 +1118,8 @@ export interface HistoryQuery {
   search?: string;
   skip?: number;
   limit?: number;
+  /** With scope 'all': only branches a worktree holds ('only'), or only those none holds ('exclude'). */
+  worktrees?: 'only' | 'exclude';
   /** false: return the commits straight away and leave branch / merged / release labels to `graph:decorate`. */
   decorate?: boolean;
 }

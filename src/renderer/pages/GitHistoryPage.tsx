@@ -23,6 +23,7 @@ import { RefActionsContext, RefChip, type RefActions } from './history/RefChip';
 import { Modal } from '../components/Modal';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { onCompareRequest } from '../services/compareRequest';
+import { useNavMode } from '../services/navMode';
 
 const ROW_H = 58;
 /** One-line commit rows. */
@@ -440,10 +441,13 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [head.oid]);
 
+  // Worktree → History shows only the worktrees' branches; Branch → History only the branches without one.
+  const navMode = useNavMode();
   const query = useMemo<HistoryQuery>(() => {
     const [kind, ref] = scope.includes(':') ? scope.split(/:(.+)/) : [scope];
-    return { scope: (ref ? 'ref' : kind) as HistoryScope, ref, author: author || undefined, sinceDays: sinceDays ?? undefined, search: search || undefined, limit: 300 };
-  }, [scope, author, sinceDays, search]);
+    const worktrees = navMode === 'worktree' ? 'only' : 'exclude';
+    return { scope: (ref ? 'ref' : kind) as HistoryScope, ref, author: author || undefined, sinceDays: sinceDays ?? undefined, search: search || undefined, limit: 300, worktrees };
+  }, [scope, author, sinceDays, search, navMode]);
 
   /** Bumped by every new query: answers to an older one are dropped instead of overwriting the list. */
   const loadSeq = useRef(0);
