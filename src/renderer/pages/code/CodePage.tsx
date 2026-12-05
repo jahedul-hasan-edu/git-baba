@@ -18,7 +18,6 @@ import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
 import { CodeEditor, FileView, formatBytes, resolveMdImage } from './FileView';
-import { RefPicker } from './RefPicker';
 
 type View =
   | { kind: 'tree' }
@@ -71,7 +70,6 @@ export function CodePage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState<{ query: string; files: string[]; hits: CodeSearchHit[]; truncated: boolean } | null>(null);
   const [searching, setSearching] = useState(false);
-  const [pickerTab, setPickerTab] = useState<'branches' | 'tags' | null>(null);
   // On narrow windows the About column becomes a drawer.
   const [aboutOpen, setAboutOpen] = useState(false);
   useEffect(() => {
@@ -440,16 +438,6 @@ export function CodePage() {
   return (
     <div className={`content code-page ${aboutOpen ? 'about-open' : ''}`}>
       <div className={`code-main ${view.kind === 'file' || view.kind === 'edit' ? 'is-file' : ''}`}>
-        {/* toolbar */}
-        <div className="code-toolbar">
-          <RefPicker info={info} value={viewRef ?? ''} onChange={changeRef} openTab={pickerTab} onOpened={() => setPickerTab(null)} />
-          <button className="btn ghost sm" onClick={() => setPickerTab('branches')} title="Browse branches">
-            ⎇ <strong>{info.branches.length}</strong> {info.branches.length === 1 ? 'branch' : 'branches'}
-          </button>
-          <button className="btn ghost sm" onClick={() => setPickerTab('tags')} title="Browse tags">
-            🏷 <strong>{info.tags.length}</strong> {info.tags.length === 1 ? 'tag' : 'tags'}
-          </button>
-        </div>
         {/* explorer toggle · search · Add file · ⋮ (repository details) — as wide as the file table below */}
         <div className="code-actions">
           {!treeOpen && viewRef && (

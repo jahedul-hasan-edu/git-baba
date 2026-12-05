@@ -7860,3 +7860,32 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* A blurred shadow fades out at the ends of its box: run the panel's copy 48px past both sides (the panel clips the
    overshoot) so it is as dark at the panel's left edge as the header's shadow right beside it. */
 .rise::after, .rn-changes::after { left: -48px; right: -48px; }
+/* Code explorer ⋮ panel: branch and tag counts as one quiet row at the top (no picker: the header has the branch menu). */
+.ab-refs { display: flex; gap: 8px; }
+.ab-ref { flex: 1; display: flex; align-items: baseline; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); color: var(--text-3); font-size: var(--fs-sm); }
+.ab-ref b { color: var(--text); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+/* Code viewer: a slim scrollbar flush to the card edge (the 12px track + 4px inset left an empty strip on the right). */
+.cv .cv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.cv .cv-scroll::-webkit-scrollbar-thumb { border: 0; border-radius: 6px; }
+.cv .cv-scroll::-webkit-scrollbar-thumb:hover { border-width: 0; }
+/* Current breadcrumb: the same fill as the selected repository tab. */
+.code-crumbs .prc-crumb.here { background: var(--bg-2); color: var(--text); }
+:root[data-theme='light'] .code-crumbs .prc-crumb.here { background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 22%, var(--bg)) 0%, color-mix(in srgb, var(--violet) 8%, var(--bg)) 55%, var(--bg) 100%); color: var(--violet-text); }
+/* Code explorer: tighter toolbar (32px controls) with less space around the breadcrumbs. */
+.code-actions { margin-bottom: 6px; }
+.code-actions .code-search, .code-actions > .btn.primary { height: 32px; }
+.code-actions .ct-show, .code-more { width: 32px; height: 32px; }
+.code-actions > .btn.primary { padding-top: 0; padding-bottom: 0; }
+.code-crumbs.prc-crumbs { margin-top: 0; margin-bottom: 8px; }
+/* Code explorer: one compact 32px control row, and the same small gap above and below the breadcrumb (folder and file views). */
+.code-main .code-actions { margin-bottom: 6px; }
+.code-main .code-actions .code-search, .code-main .code-actions > .btn.primary { height: 32px; min-height: 32px; }
+.code-main .code-actions .ct-show, .code-main .code-actions .code-more { width: 32px; height: 32px; min-height: 32px; }
+.code-main .code-actions > .btn.primary { padding-top: 0; padding-bottom: 0; }
+.code-main .code-actions .code-search input { height: 100%; padding-top: 0; padding-bottom: 0; }
+.code-body .mb:has(> .code-crumbs), .code-body .code-file-head { margin-top: 0; margin-bottom: 6px; }
+.code-body .code-crumbs.prc-crumbs { margin: 0; }
+/* Code explorer (folder view, where the page scrolls): the control row stays pinned at the top; the explorer sidebar
+   pins right under it, so the two never overlap and rows never show through above the bar. */
+.code-main:not(.is-file) > .code-actions { position: sticky; top: 0; z-index: 6; margin-bottom: 0; padding-bottom: 6px; background: var(--bg); box-shadow: 0 -6px 0 var(--bg); }
+.code-main:not(.is-file) .code-explore.with-tree > .ct { top: 38px; max-height: calc(100vh - 258px); }
