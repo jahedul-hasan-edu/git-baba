@@ -201,7 +201,7 @@ export function RepoTabStrip() {
       <div className="rt-end">
         {current && (
           <button
-            className={`rt-icon rt-term${termRunning ? ' run' : ''}${terms.mode !== 'closed' ? ' on' : ''}`}
+            className={`rt-icon rt-term${termRunning ? ' run' : ''}${terms.mode !== 'closed' || terms.minimized ? ' on' : ''}`}
             onClick={() => toggleTerminal(current)}
             title={termRunning ? 'Terminal (running)' : 'Terminal'}
             aria-label="Terminal"

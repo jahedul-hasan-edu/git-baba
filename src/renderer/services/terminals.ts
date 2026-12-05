@@ -19,13 +19,16 @@ interface RepoTerms {
 export type TermMode = 'closed' | 'modal' | 'dock';
 interface State {
   mode: TermMode;
+  /** Hidden by Minimize: the tab-strip icon stays lit and brings back `last`. */
+  minimized: boolean;
+  last: Exclude<TermMode, 'closed'>;
   repos: Record<string, RepoTerms>;
   busy: Record<string, boolean>;
   confirm: { text: string; run: () => void } | null;
   error: string | null;
 }
 
-let state: State = { mode: 'closed', repos: {}, busy: {}, confirm: null, error: null };
+let state: State = { mode: 'closed', minimized: false, last: 'dock', repos: {}, busy: {}, confirm: null, error: null };
 const listeners = new Set<() => void>();
 function set(patch: Partial<State>) {
   state = { ...state, ...patch };
@@ -76,9 +79,28 @@ function makeView(id: string): View {
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
+  // Copy: Ctrl+C with a selection (no selection still sends ^C), Ctrl+Shift+C always; right-click copies too.
+  term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'c') return true;
+    const sel = term.getSelection();
+    if (!sel && !e.shiftKey) return true;
+    e.preventDefault();
+    if (sel) {
+      void call('app:copyText', { text: sel }).catch(() => undefined);
+      term.clearSelection();
+    }
+    return false;
+  });
   term.onData((data) => void call('term:write', { id, data }).catch(() => undefined));
   const el = document.createElement('div');
   el.className = 'term-xterm';
+  el.addEventListener('contextmenu', (e) => {
+    const sel = term.getSelection();
+    if (!sel) return;
+    e.preventDefault();
+    void call('app:copyText', { text: sel }).catch(() => undefined);
+    term.clearSelection();
+  });
   const v: View = { term, fit, el, opened: false };
   views.set(id, v);
   const pending = early.get(id);
@@ -262,13 +284,19 @@ export function clearError() {
 }
 
 export function setMode(mode: TermMode) {
-  set({ mode });
+  set(mode === 'closed' ? { mode, minimized: false } : { mode, minimized: false, last: mode });
+}
+
+/** Hides the terminal, keeping its shells and layout; the tab-strip icon restores it. */
+export function minimizeTerminal() {
+  if (state.mode === 'closed') return;
+  set({ last: state.mode, mode: 'closed', minimized: true });
 }
 
 /** The tab-strip button: opens docked (or hides) and starts a first shell when the repo has none. */
 export function toggleTerminal(repoId: string) {
-  if (state.mode !== 'closed') return set({ mode: 'closed' });
-  set({ mode: 'dock' });
+  if (state.mode !== 'closed') return set({ mode: 'closed', minimized: false });
+  set({ mode: state.minimized ? state.last : 'dock', minimized: false });
   if (!repoOf(repoId).tabs.length) void newTab(repoId);
 }
 

@@ -6,7 +6,6 @@ import {
   answerConfirm,
   attachView,
   clearError,
-  closeAll,
   closePane,
   closeTabKey,
   focusPane,
@@ -14,6 +13,7 @@ import {
   repoTerms,
   selectTab,
   setMode,
+  minimizeTerminal,
   splitTab,
   useTerminals,
   type TermTab,
@@ -33,7 +33,7 @@ const I = {
   expand: 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7',
   dock: 'M4 5h16v14H4zM4 14h16',
   close: 'M6 6l12 12M18 6L6 18',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  minimize: 'M5 18h14',
 };
 
 function Pane({ id, focused, onFocus, closable }: { id: string; focused: boolean; onFocus: () => void; closable: boolean }) {
@@ -98,8 +98,8 @@ function Panel({ repoId, name, path, mode }: { repoId: string; name: string; pat
             <Ico d={I.dock} />
           </button>
         )}
-        <button className="term-btn" title="Kill all terminals" onClick={() => closeAll(repoId)} disabled={!r.tabs.length}>
-          <Ico d={I.trash} />
+        <button className="term-btn" title="Minimize" onClick={() => minimizeTerminal()}>
+          <Ico d={I.minimize} />
         </button>
         <button className="term-btn" title="Hide" onClick={() => setMode('closed')}>
           <Ico d={I.close} />

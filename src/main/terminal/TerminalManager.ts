@@ -32,7 +32,10 @@ function defaultShell(): { file: string; args: string[]; integrated: boolean } {
   if (process.platform === 'win32') {
     const sys = process.env.SystemRoot ?? 'C:\\Windows';
     const ps = path.join(sys, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    return { file: fs.existsSync(ps) ? ps : 'powershell.exe', args: ['-NoLogo', '-NoExit', '-Command', PS_INTEGRATION], integrated: true };
+    // Tools such as gcloud, npm and az install as .ps1 scripts, which Windows' default "Restricted" policy refuses
+    // ("running scripts is disabled on this system"). RemoteSigned, for this terminal's process only: local
+    // scripts run, downloaded ones still need a signature; machine settings and Group Policy are untouched.
+    return { file: fs.existsSync(ps) ? ps : 'powershell.exe', args: ['-NoLogo', '-NoExit', '-ExecutionPolicy', 'RemoteSigned', '-Command', PS_INTEGRATION], integrated: true };
   }
   return { file: process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'), args: ['-l'], integrated: false };
 }
