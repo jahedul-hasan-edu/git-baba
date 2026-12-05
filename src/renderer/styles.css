@@ -7916,3 +7916,8 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .cv-frame > .cv-stripe i { left: 0; right: 0; }
 .cv-frame > .cv-stripe i.hit { pointer-events: auto; }
 .cv-more-btn { display: inline-grid; place-items: center; width: 30px; padding: 0; }
+/* Commit box footer: icon-only (description toggle · drafted mark · redraft), labels in tooltips. */
+.cc2-tools .cc2-icon { width: 28px; height: 28px; }
+.cc2-tools .cc2-icon.on { color: var(--violet-text); border-color: color-mix(in srgb, var(--violet) 45%, var(--border-2)); background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.cc2-tools { align-items: center; gap: 6px; }
+.cc2-tools .cc2-drafted { display: inline-grid; place-items: center; width: 28px; height: 28px; font-size: var(--fs-md); cursor: default; }
