@@ -9,10 +9,10 @@ import { useApp } from '../state/AppState';
 import { AddAccountDialog } from './AddAccountDialog';
 
 import { Select } from '../components/Select';
-import { ProviderMono } from '../components/ProviderMono';
-import { providerInfo } from '../../shared/providers';
 import { githubHost } from '../hooks/useAllAccounts';
 type Stage = 'info' | 'summary' | 'workflow';
+const LOCAL = '__local';
+const ADD = '__add';
 
 /**
  * Create Repository: information → summary → authenticate (at the point of creation) →
@@ -38,6 +38,13 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   const onCred = useCallback((c: AccountCredentialInput | null) => setCredential(c), []);
 
   const account = accounts?.accounts.find((a) => a.id === accountId) ?? null;
+  const byHost = useMemo(() => {
+    const g: Record<string, NonNullable<typeof accounts>['accounts']> = {};
+    for (const a of accounts?.accounts ?? []) (g[githubHost(a)] ??= []).push(a);
+    return g;
+  }, [accounts]);
+  /** The sign-in this create uses: the remembered one, or the one entered above (then remembered, so never asked again). */
+  const upfront: AccountCredentialInput | null = !account ? null : account.remembered ? { accountId: account.id, useRemembered: true } : credential?.accountId === account.id ? credential : null;
   const owners = useMemo(() => (account ? [account.login, ...account.orgs] : []), [account]);
 
   useEffect(() => {
@@ -73,7 +80,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
   const localPath = folder ? (subfolder ? `${folder.path}${folder.path.endsWith('\\') || folder.path.endsWith('/') ? '' : '\\'}${subfolder}` : folder.path) : '';
   const nameValid = /^[A-Za-z0-9._-]{1,100}$/.test(name) && !name.endsWith('.git');
-  const infoComplete = !!folder && nameValid && (localOnly || (!!account && !!owner));
+  const infoComplete = !!folder && nameValid && (localOnly || (!!account && !!owner && !!upfront));
 
   const start = async () => {
     if (!folder) return;
@@ -84,8 +91,17 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
         input: { selectionId: folder.selectionId, folderName: subfolder.trim() || undefined, accountId: localOnly ? null : accountId, name, owner: localOnly ? '' : owner, visibility, description: description.trim() || undefined, localOnly },
       });
       setFolder(null); // selection ids are single use
-      setState(s);
       setStage('workflow');
+      // Signed in up front: continue straight away; the form below only shows if that sign-in fails.
+      if (s.phase === 'awaiting-auth' && upfront) {
+        setState({ ...s, phase: 'running' });
+        try {
+          setState(await call('create:authenticate', { workflowId: s.workflowId, credential: upfront }));
+        } catch (err) {
+          setState(s);
+          setError(toFriendly(err));
+        }
+      } else setState(s);
     } catch (err) {
       setError(toFriendly(err));
     } finally {
@@ -149,40 +165,53 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
               Cancel
             </button>
             <button className="btn primary" disabled={!infoComplete || busy} onClick={start}>
-              {busy ? 'Starting…' : localOnly ? 'Create' : 'Create & sign in'}
+              {busy ? 'Starting…' : 'Create'}
             </button>
           </>
         }
       >
         <div className="repo-modal">
           {error && <ErrorPanel error={error} />}
-          {/* Where it lives: one chip per account that can host it, or this computer only. */}
-          <div className="from-strip" role="radiogroup" aria-label="Create on">
-            {(accounts?.accounts ?? []).map((a) => (
-              <button
-                key={a.id}
-                role="radio"
-                aria-checked={!localOnly && accountId === a.id}
-                className={`from-chip ${!localOnly && accountId === a.id ? 'on' : ''}`}
-                onClick={() => {
-                  setLocalOnly(false);
-                  setAccountId(a.id);
-                }}
-                title={`GitHub · ${githubHost(a)}`}
-                style={{ ['--pc' as string]: providerInfo('github').color }}
-              >
-                <ProviderMono id="github" size={16} />
-                <span className="ellipsis">{a.login}</span>
-                {githubHost(a) !== 'github.com' && <span className="from-host">{githubHost(a)}</span>}
-              </button>
-            ))}
-            <button role="radio" aria-checked={localOnly} className={`from-chip url ${localOnly ? 'on' : ''}`} onClick={() => setLocalOnly(true)}>
-              💻 Local only
-            </button>
-            <button className="from-add" onClick={() => setAddingAccount(true)} title="Add a GitHub account" aria-label="Add a GitHub account">
-              ＋
-            </button>
+          {/* Where it lives: one account of any provider, or this computer only. Its sign-in is set up once, right here. */}
+          <div className="field">
+            <label>Create on</label>
+            <Select
+              kind="account"
+              value={localOnly ? LOCAL : (accountId ?? '')}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === ADD) return setAddingAccount(true);
+                if (v === LOCAL) return setLocalOnly(true);
+                setLocalOnly(false);
+                setAccountId(v);
+              }}
+              aria-label="Create on"
+            >
+              {Object.entries(byHost).map(([host, list]) => (
+                <optgroup key={host} label={`GitHub · ${host}`}>
+                  {list.map((a) => (
+                    <option key={a.id} value={a.id} data-desc={a.remembered ? 'Signed in' : 'Sign in once'}>
+                      {a.login}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+              <optgroup label="This computer">
+                <option value={LOCAL} data-icon="💻">
+                  Local only
+                </option>
+              </optgroup>
+              <option value={ADD} data-icon="＋">
+                Add account…
+              </option>
+            </Select>
           </div>
+          {!localOnly && account && !account.remembered && (
+            <div className="field">
+              <label>Sign in · {account.login}</label>
+              <AccountCredentialFields key={`${account.id}-${credKey}`} account={account} encryptionAvailable={!!accounts?.encryptionAvailable} purpose="create this repository" onChange={onCred} />
+            </div>
+          )}
 
           <div className="field">
             <label>Name</label>
