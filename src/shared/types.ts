@@ -1314,6 +1314,8 @@ export interface CodeEntry {
   path: string;
   type: 'file' | 'dir' | 'submodule' | 'symlink';
   size: number | null;
+  /** Local (working folder) only: .gitignore excludes it. */
+  ignored?: boolean;
 }
 
 export interface CodeLastCommit {

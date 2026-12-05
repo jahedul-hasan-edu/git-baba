@@ -7889,3 +7889,25 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
    pins right under it, so the two never overlap and rows never show through above the bar. */
 .code-main:not(.is-file) > .code-actions { position: sticky; top: 0; z-index: 6; margin-bottom: 0; padding-bottom: 6px; background: var(--bg); box-shadow: 0 -6px 0 var(--bg); }
 .code-main:not(.is-file) .code-explore.with-tree > .ct { top: 38px; max-height: calc(100vh - 258px); }
+/* Code explorer: Remote / Local source switch (same 32px row as search), and files .gitignore excludes shown dimmed. */
+.code-src { flex: none; display: inline-flex; align-items: stretch; gap: 2px; height: 32px; padding: 2px; box-sizing: border-box; border: 1px solid var(--border-2); border-radius: 8px; background: var(--bg-2); }
+.code-src button { padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-3); font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-semibold); cursor: pointer; }
+.code-src button:hover:not(.on) { color: var(--text); }
+.code-src button.on { background: var(--bg-4, var(--bg-3)); color: var(--text); box-shadow: 0 0 0 1px var(--border-2); }
+.file-tr.is-ignored .fname a, .file-tr.is-ignored .fi, .ct-row.ign { opacity: 0.55; }
+.change-tag.ignored { color: var(--text-3); border-color: var(--border-2); background: transparent; }
+/* Code editor = the read-only viewer, editable: same panel, tab, line numbers, colours and metrics (20px lines,
+   56px number column, 14px code inset). The coloured code is drawn below; a transparent textarea types on top. */
+.cv-edit .cv-tab .cv-dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 2px; }
+.cv-edit .cv-actions { gap: 6px; }
+.cv-ed { flex: 1; min-height: 0; display: flex; align-items: flex-start; overflow: auto; padding: 4px 0 24px; background: var(--code-bg); cursor: text; }
+.cv-ed-ln { position: sticky; left: 0; z-index: 2; flex: none; min-width: 56px; box-sizing: border-box; padding: 0 14px 0 10px; background: var(--code-bg); border-right: 1px solid var(--border); color: var(--code-ln); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 20px; text-align: right; user-select: none; }
+.cv-ed-ln > div.on { color: var(--text); font-weight: var(--fw-bold); box-shadow: inset -2px 0 0 var(--accent); background: var(--cv-caret); margin-right: -14px; padding-right: 14px; }
+.cv-ed-stack { position: relative; flex: 1 0 auto; display: grid; min-width: 0; }
+.cv-ed-hl, .cv-ed-input { grid-area: 1 / 1; margin: 0; padding: 0 16px 0 14px; border: 0; font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 20px; tab-size: 4; white-space: pre; letter-spacing: normal; font-variant-ligatures: none; }
+.cv-ed-hl { pointer-events: none; color: var(--text); }
+.cv-ed-hl > div { min-height: 20px; }
+.cv-ed-hl > div.on { background: var(--cv-caret); }
+.cv-ed-input { position: relative; z-index: 1; width: 100%; height: 100%; min-height: 0; box-sizing: border-box; resize: none; overflow: hidden; outline: none; background: transparent; color: transparent; caret-color: var(--text); -webkit-text-fill-color: transparent; }
+.cv-ed-input::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); -webkit-text-fill-color: transparent; }
+.code-new-path input { flex: 1; min-width: 0; height: 32px; }

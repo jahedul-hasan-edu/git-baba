@@ -2183,6 +2183,75 @@ export class GitService {
     return { files, hits, truncated: truncated || !res };
   }
 
+  // ---------------- Code browser: the working folder on disk ("Local") ----------------
+  // Everything in the folder is listed, ignored files included; only .git itself is hidden. Symlinks are listed
+  // but never followed, and every path is resolved inside the repository first.
+
+  private localDir(dir: string): { d: string; full: string } {
+    const d = dir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    return { d, full: d ? resolveInsideRepo(this.root, d) : path.resolve(this.root) };
+  }
+
+  async localTree(dir: string): Promise<CodeEntry[]> {
+    const { d, full } = this.localDir(dir);
+    const items = await fs.readdir(full, { withFileTypes: true }).catch(() => null);
+    if (!items) throw new AppError({ code: 'file-missing', title: 'Folder Not Found', message: `${d || 'The repository folder'} does not exist on disk.` });
+    const entries: CodeEntry[] = [];
+    for (const it of items) {
+      if (it.name.toLowerCase() === '.git') continue;
+      const rel = d ? `${d}/${it.name}` : it.name;
+      const type: CodeEntry['type'] = it.isSymbolicLink() ? 'symlink' : it.isDirectory() ? 'dir' : 'file';
+      const size = type === 'file' ? ((await fs.lstat(path.join(full, it.name)).catch(() => null))?.size ?? null) : null;
+      entries.push({ name: it.name, path: rel, type, size });
+    }
+    // Mark what .gitignore excludes: one `git check-ignore`, names on stdin (exit 1 = none ignored).
+    const ignored = new Set<string>();
+    if (entries.length) {
+      const res = await this.git(['check-ignore', '-z', '--stdin'], { input: entries.map((e) => e.path).join('\0') + '\0', okExitCodes: [1] }).catch(() => null);
+      for (const f of (res?.stdout ?? '').split('\0')) if (f) ignored.add(f.replace(/\/$/, ''));
+    }
+    for (const e of entries) if (ignored.has(e.path)) e.ignored = true;
+    return entries.sort((a, b) => Number(b.type === 'dir') - Number(a.type === 'dir') || a.name.localeCompare(b.name));
+  }
+
+  /** Whether .gitignore excludes this path (so it can never be staged or committed). */
+  async isIgnored(relPath: string): Promise<boolean> {
+    const [p] = sanitizeRepoPaths(this.root, [relPath]);
+    const res = await this.git(['check-ignore', '-q', '--', p], { okExitCodes: [1] }).catch(() => null);
+    return res?.exitCode === 0;
+  }
+
+  async localFile(relPath: string): Promise<FileAtCommit> {
+    const full = resolveInsideRepo(this.root, relPath);
+    const p = path.relative(this.root, full).replace(/\\/g, '/');
+    const st = await fs.lstat(full).catch(() => null);
+    if (!st || !st.isFile()) throw new AppError({ code: 'file-missing', title: 'File Not Found', message: `${p} is not a file on disk.` });
+    const max = 1024 * 1024;
+    const handle = await fs.open(full, 'r');
+    try {
+      const buf = Buffer.alloc(Math.min(st.size, max));
+      await handle.read(buf, 0, buf.length, 0);
+      const binary = looksBinary(buf);
+      return { path: p, hash: '', content: binary ? '' : buf.toString('utf8'), binary, truncated: st.size > max };
+    } finally {
+      await handle.close();
+    }
+  }
+
+  /** File names: tracked, untracked and ignored (ignored folders as one entry); text: tracked and untracked files. */
+  async localSearch(query: string): Promise<{ files: string[]; hits: CodeSearchHit[]; truncated: boolean }> {
+    const q = query.toLowerCase();
+    const [kept, ignored] = await Promise.all([
+      this.gitOut(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { maxBufferBytes: 64 * 1024 * 1024 }).catch(() => ''),
+      this.gitOut(['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'], { maxBufferBytes: 16 * 1024 * 1024 }).catch(() => ''),
+    ]);
+    const all = [...new Set([...kept.split('\0'), ...ignored.split('\0')].filter(Boolean).map((f) => f.replace(/\/$/, '')))];
+    const files = all.filter((f) => f.toLowerCase().includes(q)).slice(0, 100);
+    const res = await this.git(['grep', '-n', '-z', '-I', '-F', '-i', '--no-color', '--untracked', '-e', query, '--'], { okExitCodes: [1], maxBufferBytes: 32 * 1024 * 1024 }).catch(() => null);
+    const { hits, truncated } = parseGrep(res?.stdout ?? '', 500);
+    return { files, hits, truncated: truncated || !res };
+  }
+
   async codeInfo(ref?: string): Promise<CodeInfo> {
     const refs = await this.graphRefs();
     const main = await this.mainRef();

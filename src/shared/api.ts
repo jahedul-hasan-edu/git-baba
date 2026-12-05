@@ -461,14 +461,14 @@ export interface ApiMap {
 
   // ---- Code browser ----
   'code:info': { req: R & { ref?: string }; res: CodeInfo };
-  'code:tree': { req: R & { ref: string; path: string }; res: CodeEntry[] };
+  'code:tree': { req: R & { ref: string; path: string; local?: boolean }; res: CodeEntry[] };
   'code:lastCommits': { req: R & { ref: string; paths: string[] }; res: Record<string, CodeLastCommit | null> };
-  'code:file': { req: R & { ref: string; path: string }; res: FileAtCommit };
+  'code:file': { req: R & { ref: string; path: string; local?: boolean }; res: FileAtCommit };
   /** Raw bytes of a file (images, PDFs, other binaries); `ref` null reads the working copy. */
-  'code:bytes': { req: R & { ref: string | null; path: string }; res: FileBytes };
+  'code:bytes': { req: R & { ref: string | null; path: string; local?: boolean }; res: FileBytes };
   /** A web image linked from a Markdown file, as data (https, images only, ≤ 5 MB). */
   'code:remoteImage': { req: { url: string }; res: { mime: string; base64: string } | null };
-  'code:search': { req: R & { ref: string; query: string }; res: { files: string[]; hits: CodeSearchHit[]; truncated: boolean } };
+  'code:search': { req: R & { ref: string; query: string; local?: boolean }; res: { files: string[]; hits: CodeSearchHit[]; truncated: boolean } };
   /** Writes a file in the working copy (current branch only) and stages it. */
   'code:writeFile': { req: R & { path: string; content: string; create: boolean }; res: void };
   /** Deletes a file from the working copy (current branch only) and stages the deletion. */
