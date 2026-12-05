@@ -7921,3 +7921,11 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .cc2-tools .cc2-icon.on { color: var(--violet-text); border-color: color-mix(in srgb, var(--violet) 45%, var(--border-2)); background: color-mix(in srgb, var(--violet) 12%, transparent); }
 .cc2-tools { align-items: center; gap: 6px; }
 .cc2-tools .cc2-drafted { display: inline-grid; place-items: center; width: 28px; height: 28px; font-size: var(--fs-md); cursor: default; }
+
+/* Scrollbars: a tiny, see-through pill that only firms up a little when used — no gradient, no thickening. */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { border: 1px solid transparent; border-radius: 6px; background-clip: padding-box; background-color: color-mix(in srgb, var(--text-3) 22%, transparent); min-height: 32px; min-width: 32px; }
+*:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--text-3) 38%, transparent); }
+*:hover::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:horizontal:hover { border-width: 1px; background-image: none; box-shadow: none; background-color: color-mix(in srgb, var(--text-2) 50%, transparent); }
+::-webkit-scrollbar-thumb:active { border-width: 1px; background-image: none; background-color: color-mix(in srgb, var(--text-2) 62%, transparent); }
