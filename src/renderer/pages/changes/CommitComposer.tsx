@@ -219,13 +219,16 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
           <textarea className="cc2-body" rows={4} value={body} onChange={(e) => compose(type, scope, text, e.target.value)} placeholder="Description — why this change, anything reviewers should know…" aria-label="Commit description" />
         )}
         <div className="cc2-tools">
-          <button className="cc2-link" onClick={() => setShowBody((s) => !s)}>
-            {showBody ? '− Hide description' : '+ Add description'}
+          <button className={`cc2-icon ${showBody ? 'on' : ''}`} onClick={() => setShowBody((s) => !s)} title={showBody ? 'Hide description' : 'Add description'} aria-label={showBody ? 'Hide description' : 'Add description'} aria-pressed={showBody}>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+              <path d="M2.5 4h11M2.5 7.5h11M2.5 11h5.5" />
+              {showBody ? <path d="M10.5 12.5h3.5" /> : <path d="M10.5 12.5h3.5M12.25 10.75v3.5" />}
+            </svg>
           </button>
           <span className="grow" />
           {drafted !== null && (
-            <span className="cc2-drafted" title="Drafted by reading the changes — edit it freely">
-              ✦ Drafted from {drafted} {staged.every((f) => (f.area ?? 'staged') === 'staged') ? 'staged' : 'changed'} file{drafted === 1 ? '' : 's'}
+            <span className="cc2-drafted" title={`Drafted from ${drafted} ${staged.every((f) => (f.area ?? 'staged') === 'staged') ? 'staged' : 'changed'} file${drafted === 1 ? '' : 's'} — edit it freely`} aria-label="Drafted from the changes">
+              ✦
             </span>
           )}
           {drafted !== null ? (

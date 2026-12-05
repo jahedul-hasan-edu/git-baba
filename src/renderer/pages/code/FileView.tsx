@@ -474,7 +474,11 @@ function MoreMenu({ items }: { items: FileMenuItem[] }) {
   return (
     <div className="pop-anchor cv-more" ref={ref}>
       <button className={`btn sm ghost cv-more-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title="More" aria-label="More actions" aria-expanded={open}>
-        ⋯
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+          <circle cx="8" cy="3.2" r="1.4" />
+          <circle cx="8" cy="8" r="1.4" />
+          <circle cx="8" cy="12.8" r="1.4" />
+        </svg>
       </button>
       {open && (
         <div className="dropdown cv-more-pop pop-in" role="menu">
