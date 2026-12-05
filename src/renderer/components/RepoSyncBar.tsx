@@ -45,6 +45,8 @@ const REMOTE_CHECK_MS = 3 * 60 * 1000;
 
 interface Props {
   repoId: string;
+  /** History & Branch is open: every branch. Otherwise, inside a linked worktree, only the worktrees' branches. */
+  allBranches?: boolean;
   isGitHub: boolean;
   /** False for a repository without any remote (e.g. just created locally): there is nowhere to sync with. */
   hasRemote: boolean;
@@ -85,7 +87,7 @@ function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, clo
  * turns into "Pull ↓N" when there is something to bring in (counted locally and, for GitHub repositories,
  * checked against the remote in the background), and a Push button that shows what is waiting to go out.
  */
-export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, inOperation, disabled, onRefresh, onFetch, onPull, onPullReview, onPush }: Props) {
+export function RepoSyncBar({ repoId, allBranches, isGitHub, hasRemote, status: st, loading, inOperation, disabled, onRefresh, onFetch, onPull, onPullReview, onPush }: Props) {
   const { revision, repoTab, setRepoTab, bump, refreshRepos, showError } = useApp();
   const [incoming, setIncoming] = useState<number | null>(null);
   const [lastCheck, setLastCheck] = useState<Date | null>(null);
@@ -180,12 +182,17 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   useEffect(() => {
     if (!branchOpen) return;
     setView('branches');
-    call('git:branches', { repoId })
-      .then(setBranches)
+    Promise.all([call('git:branches', { repoId }), allBranches ? null : call('git:worktrees', { repoId }).catch(() => null)])
+      .then(([all, wts]) => {
+        const linked = wts?.find((w) => w.current && !w.main);
+        if (!linked || !wts) return setBranches(all);
+        const names = new Set(wts.map((w) => w.branch).filter((b): b is string => !!b));
+        setBranches(all.filter((b) => !b.remote && names.has(b.name)));
+      })
       .catch(() => setBranches([]));
     void loadStashes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchOpen, repoId]);
+  }, [branchOpen, repoId, allBranches]);
 
   const branch = st?.branch ?? (st?.detached ? 'detached HEAD' : '—');
   const ahead = st?.ahead ?? 0;

@@ -15,11 +15,11 @@ interface Props {
   target: string;
   localTargets: string[];
   queue?: { index: number; total: number };
-  /** Start in "pick files & lines" with this selection (from the Merge Studio preview). */
+  /** Start in "pick files & lines" with this selection already made. */
   initialPicks?: Picks;
   /** Tip of `source` the selection was made on; if the branch moved since, the selection is discarded. */
   initialPicksHead?: string | null;
-  /** Start in "whole commits" with only these commits ticked (from the Merge Studio preview). */
+  /** Start in "whole commits" with only these commits ticked. */
   initialCommits?: string[];
   /** Tip of `source` when the commits were chosen; if it moved, the choice is discarded. */
   initialCommitsHead?: string | null;
@@ -46,7 +46,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
   const [mode, setMode] = useState<'commits' | 'pick'>(initialPicks ? 'pick' : 'commits');
   const [picks, setPicks] = useState<Picks>(() => initialPicks ?? new Map());
   const sameBase = base === target;
-  /** Set when the selection came from the Merge Studio: only those files / lines may be applied. */
+  /** Set when the selection was made beforehand: only those files / lines may be applied. */
   const locked = !!initialPicks || !!initialCommits;
   const [stale, setStale] = useState(false);
   const [pickDiffs, setPickDiffs] = useState<Map<string, FileDiff>>(new Map());
@@ -57,7 +57,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
       .then((x) => {
         setP(x);
         if (initialCommits) {
-          // Keep exactly the commits chosen in the Merge Studio — unless the branch moved since.
+          // Keep exactly the commits chosen beforehand — unless the branch moved since.
           if (initialCommitsHead !== undefined && initialCommitsHead !== x.sourceOid) {
             setPick(new Set());
             setStale(true);
@@ -232,8 +232,8 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
               <span className="icon">✂</span>
               <div>
                 {initialCommits
-                  ? `Only the commits you ticked in the Merge Studio are brought into ${target}. Adjust the ticks below if needed — anything unticked stays out.`
-                  : `Only the files and lines you ticked in the Merge Studio are brought into ${target}, as one new commit. Adjust the selection below if needed — anything unticked stays out.`}
+                  ? `Only the commits you chose are brought into ${target}. Adjust the ticks below if needed — anything unticked stays out.`
+                  : `Only the files and lines you chose are brought into ${target}, as one new commit. Adjust the selection below if needed — anything unticked stays out.`}
               </div>
             </div>
           ) : (

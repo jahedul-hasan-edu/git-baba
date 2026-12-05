@@ -107,7 +107,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
           <strong>{target}</strong> is already checked out in <code>{heldBy}</code>. Git lets a branch be checked out in only one folder at a time, so this folder can't switch to it.
         </p>
         <p className="small muted">
-          To work on {target}, open that worktree. To bring {target}'s commits into the branch here instead, merge it (Merge Studio) — no switch is needed. Nothing was changed.
+          To work on {target}, open that worktree. To bring {target}'s commits into the branch here instead, merge it — no switch is needed. Nothing was changed.
         </p>
       </Modal>
     );

@@ -3,14 +3,12 @@ import type { BranchInfo, NewBranchChanges, RepoStatus, StashEntry, TagInfo } fr
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { fitMenu, markScroll } from '../../components/menuFit';
 import { Modal } from '../../components/Modal';
-import { MultiMergeCard } from '../../components/MultiMergeCard';
 import { BranchChangesDialog } from '../../dialogs/BranchChangesDialog';
 import { DeleteBranchDialog, MergeBranchesDialog, PublishBranchDialog, SwitchBranchDialog } from '../../dialogs/BranchDialogs';
 import { ChangesChoice } from '../../dialogs/ChangesChoice';
 import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
 import { useAsync } from '../../hooks/useAsync';
 import { call } from '../../services/api';
-import { requestMergeStudio } from '../../services/mergeStudio';
 import { requestQuickMerge } from '../../services/quickMerge';
 import { onRailAction } from '../../services/railActions';
 import { useApp } from '../../state/AppState';
@@ -87,8 +85,6 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
   const [merging, setMerging] = useState<{ source: string; target: string } | null>(null);
   const [switching, setSwitching] = useState<{ target: string; kind: 'local' | 'remote' } | null>(null);
   const [viewing, setViewing] = useState<{ branch: string; kind: 'local' | 'remote' } | null>(null);
-  const [mergeSources, setMergeSources] = useState<string[]>([]);
-  const [mergeTarget, setMergeTarget] = useState('');
 
   const local = useMemo(() => branches.data?.filter((b) => !b.remote) ?? [], [branches.data]);
   const remote = useMemo(() => branches.data?.filter((b) => b.remote && !b.name.endsWith('/HEAD')) ?? [], [branches.data]);
@@ -158,11 +154,6 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
     bump();
   };
   const copy = (text: string, what: string) => void call('app:copyText', { text }).then(() => toast(`${what} copied`), showError);
-  const openStudio = (sources?: string[], target?: string) => {
-    if (sources) setMergeSources(sources);
-    if (target !== undefined) setMergeTarget(target);
-    requestMergeStudio();
-  };
 
   // Hidden: nothing on screen, but the dialogs and menus the header branch menu opens still work.
   if (hidden) return <>{dialogs()}</>;
@@ -209,18 +200,6 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
     return (
       <>
         {menu && <RailMenu menu={menu} onClose={() => setMenu(null)}>{menuItems(menu)}</RailMenu>}
-        <MultiMergeCard
-          repoId={repoId}
-          local={local}
-          remote={remote}
-          currentName={currentName}
-          sources={mergeSources}
-          setSources={setMergeSources}
-          target={mergeTarget}
-          setTarget={setMergeTarget}
-          onChanged={bump}
-          headless
-        />
         {newBranch && newBranchDialog()}
         {stashing && (
           <Modal
@@ -421,8 +400,6 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
         {currentName && !isCurrent && item('⤵', <>Merge into <strong className="mono">{currentName}</strong>…</>, () => requestQuickMerge({ source: b.name, target: currentName }))}
         {isLocal && currentName && !isCurrent && item('⤴', <>Merge <span className="mono">{currentName}</span> into this…</>, () => requestQuickMerge({ source: currentName, target: b.name }))}
         {isCurrent && item('⤵', 'Merge this branch…', () => requestQuickMerge({ source: b.name }))}
-        {item('✨', 'Merge Studio with this as source…', () => openStudio([...mergeSources.filter((x) => x !== b.name), b.name], mergeTarget === b.name ? '' : undefined))}
-        {isLocal && item('◎', 'Merge Studio with this as target…', () => openStudio(mergeSources.filter((x) => x !== b.name), b.name))}
         <div className="dropdown-sep" />
         {item('＋', 'New branch from here…', () => setNewBranch({ name: '', from: b.name, switchTo: true }))}
         {isLocal && !isCurrent && !inWorktree.has(b.name) &&

@@ -223,7 +223,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
                 window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
               }}
             >
-              History
+              {tab === 'changes' && !fileOpen ? 'History & Branch' : 'History'}
               {filtered && tab === 'changes' && (
                 <span
                   className="rn-clear"

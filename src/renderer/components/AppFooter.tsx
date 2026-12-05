@@ -221,7 +221,7 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
 export function EditionDialog({ onClose }: { onClose: () => void }) {
   const rows: [string, boolean, boolean][] = [
     ['Changes workspace, graph, staging by line', true, true],
-    ['Merge Studio, transplant, cherry-pick, rebase, reset with undo', true, true],
+    ['Transplant, cherry-pick, rebase, reset with undo', true, true],
     ['GitHub pull requests, Actions, security', true, true],
     ['Multiple accounts, PAT / GitHub App / gh CLI sign-in', true, true],
     ['Use at work and in commercial projects', true, true],

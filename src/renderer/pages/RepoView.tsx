@@ -220,6 +220,7 @@ export function RepoView() {
           onPull={() => setPulling(repoId)}
           onPullReview={() => setDialog('pull-review')}
           onPush={() => setDialog('push')}
+          allBranches={repoTab === 'changes'}
         />
       </div>,
           headerSlot,

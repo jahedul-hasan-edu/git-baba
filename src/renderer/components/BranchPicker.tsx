@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { relative } from './FileDiffList';
 
 const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-/** Stable colour per branch name (same palette as Git History and the Merge Studio). */
+/** Stable colour per branch name (same palette as Git History). */
 export const branchColor = (name: string) => {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
