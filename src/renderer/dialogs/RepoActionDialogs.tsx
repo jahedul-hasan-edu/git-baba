@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { fontToken } from '../services/typeScale';
 import type { AuthContext, CommitDetails, FriendlyError, RepoContributor, RepoSummary, TagInfo } from '../../shared/types';
 import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -24,7 +25,7 @@ export function hueOf(s: string): number {
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
   const hue = hueOf(name);
   return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.4, background: `hsl(${hue} 55% 32%)`, color: `hsl(${hue} 90% 88%)` }}>
+    <span className="avatar" style={{ width: size, height: size, fontSize: fontToken(size * 0.4), background: `hsl(${hue} 55% 32%)`, color: `hsl(${hue} 90% 88%)` }}>
       {initials(name)}
     </span>
   );
@@ -187,7 +188,7 @@ function CommitView({ repoId, hash, banner }: { repoId: string; hash: string; ba
       <div className="last-commit-hero">
         <Avatar name={commit.author} size={40} />
         <div className="grow" style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600, fontSize: 15 }}>{commit.subject}</div>
+          <div style={{ fontWeight: 'var(--fw-semibold)', fontSize: 'var(--fs-md)' }}>{commit.subject}</div>
           <div className="small muted">
             <strong style={{ color: 'var(--text-2)' }}>{commit.author}</strong> &lt;{commit.email}&gt; committed {timeAgo(commit.date)} · {shortDate(commit.date)}
           </div>

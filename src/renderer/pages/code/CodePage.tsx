@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { providerInfo, providerLinks } from '../../../shared/providers';
+import { providerInfo } from '../../../shared/providers';
 import { FilePeople } from './FilePeople';
 import { isViewablePath } from './BinaryView';
 import { CodeTree } from './CodeTree';
 import type { CodeEntry, CodeInfo, CodeLastCommit, CodeSearchHit, FileAtCommit, FriendlyError, RepoStatus } from '../../../shared/types';
-import { isPublished } from '../../../shared/publish';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
 import { Avatar, Skeleton } from '../../components/github/common';
@@ -19,7 +18,6 @@ import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
 import { CodeEditor, FileView, formatBytes, resolveMdImage } from './FileView';
-import { RefPicker } from './RefPicker';
 
 type View =
   | { kind: 'tree' }
@@ -55,7 +53,7 @@ function entryIcon(e: Pick<CodeEntry, 'type' | 'name'>): string {
 }
 
 export function CodePage() {
-  const { activeRepo, revision, bump, toast, showError, setRepoTab, setPrDraft, refreshRepos } = useApp();
+  const { activeRepo, revision, bump, toast, showError, setRepoTab, refreshRepos } = useApp();
   const repoId = activeRepo!.id;
   const [ref, setRef] = useState<string | null>(null);
   const [info, setInfo] = useState<CodeInfo | null>(null);
@@ -72,9 +70,14 @@ export function CodePage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState<{ query: string; files: string[]; hits: CodeSearchHit[]; truncated: boolean } | null>(null);
   const [searching, setSearching] = useState(false);
-  const [pickerTab, setPickerTab] = useState<'branches' | 'tags' | null>(null);
   // On narrow windows the About column becomes a drawer.
   const [aboutOpen, setAboutOpen] = useState(false);
+  useEffect(() => {
+    if (!aboutOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAboutOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [aboutOpen]);
   /** File whose people (who changed it) are shown. */
   const [people, setPeople] = useState<{ path: string; ref: string | null } | null>(null);
   const [dialog, setDialog] = useState<null | { kind: 'commit'; message: string } | { kind: 'push' } | { kind: 'switch'; target: string; remote: boolean } | { kind: 'delete'; path: string }>(null);
@@ -96,12 +99,35 @@ export function CodePage() {
     }
   };
   const searchBox = useRef<HTMLInputElement>(null);
+  // Remote: the files as committed on the chosen branch. Local: the working folder on disk, ignored files included.
+  const [local, setLocalState] = useState(() => {
+    try {
+      return localStorage.getItem('gb.code.source') === 'local';
+    } catch {
+      return false;
+    }
+  });
+  const setLocal = (on: boolean) => {
+    if (on === local) return;
+    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
+    setLocalState(on);
+    setEntries(null);
+    setReadme(null);
+    setSearchInput('');
+    if (view.kind === 'edit') setView({ kind: 'tree' });
+    try {
+      localStorage.setItem('gb.code.source', on ? 'local' : 'remote');
+    } catch {
+      // per-viewer convenience only
+    }
+  };
 
   const viewRef = ref ?? info?.ref ?? null;
   const isCurrent = !!viewRef && viewRef === info?.current;
+  /** The working copy is what is shown: the checked-out branch, or the folder on disk (Local). */
+  const canWrite = isCurrent || local;
   const isGitHub = !!activeRepo?.github;
   const otherProvider = activeRepo?.provider && activeRepo.provider.id !== 'github' ? activeRepo.provider : null;
-  const otherNewPull = otherProvider && providerInfo(otherProvider.id).features.pullRequests && providerLinks(otherProvider).pulls ? providerLinks(otherProvider).newPull : null;
 
   // ---- data loading ----
   useEffect(() => {
@@ -125,19 +151,21 @@ export function CodePage() {
   }, [repoId, revision]);
 
   useEffect(() => {
-    if (!viewRef || !info?.lastCommit) {
-      setEntries(info && !info.lastCommit ? [] : null);
+    if (!viewRef || (!info?.lastCommit && !local)) {
+      setEntries(info && !info.lastCommit && !local ? [] : null);
       return;
     }
     let cancelled = false;
     setTreeError(null);
-    call('code:tree', { repoId, ref: viewRef, path: dir })
+    call('code:tree', { repoId, ref: viewRef, path: dir, local })
       .then((list) => {
         if (cancelled) return;
         setEntries(list);
         setLastCommits({});
         const paths = list.map((e) => e.path).slice(0, 200);
-        if (paths.length) void call('code:lastCommits', { repoId, ref: viewRef, paths }).then((m) => !cancelled && setLastCommits(m)).catch(() => undefined);
+        // Local: last commits come from the checked-out branch (untracked and ignored files have none).
+        const commitsRef = local ? (info?.current ?? viewRef) : viewRef;
+        if (paths.length && info?.lastCommit) void call('code:lastCommits', { repoId, ref: commitsRef, paths }).then((m) => !cancelled && setLastCommits(m)).catch(() => undefined);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -147,19 +175,18 @@ export function CodePage() {
     return () => {
       cancelled = true;
     };
-  }, [repoId, viewRef, dir, info?.lastCommit, revision]);
+  }, [repoId, viewRef, dir, info?.lastCommit, revision, local]);
 
   /** Uncommitted state of the working copy (only meaningful when viewing the checked-out branch). */
   const changes = useMemo(() => {
     const m = new Map<string, ChangeMark>();
-    if (!status || !isCurrent) return m;
+    if (!status || !canWrite) return m;
     for (const f of [...status.staged, ...status.unstaged, ...status.untracked]) {
       const kind: ChangeMark = f.kind === 'untracked' || f.kind === 'added' ? 'added' : f.kind === 'deleted' ? 'deleted' : f.kind === 'renamed' ? 'renamed' : 'modified';
       if (!m.has(f.path) || kind === 'deleted') m.set(f.path, kind);
     }
     return m;
-  }, [status, isCurrent]);
-  const pendingCount = status ? new Set([...status.staged, ...status.unstaged, ...status.untracked].map((f) => f.path)).size : 0;
+  }, [status, canWrite]);
 
   // New files in this folder that are not committed yet are listed too, marked "new".
   const shownEntries = useMemo(() => {
@@ -197,11 +224,16 @@ export function CodePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readmeEntry?.path, viewRef, revision, changes.get(readmeEntry?.path ?? '')]);
+  }, [readmeEntry?.path, viewRef, revision, local, changes.get(readmeEntry?.path ?? '')]);
 
   /** Committed content, or the working-copy version when the checked-out branch has uncommitted edits. */
   const loadContent = useCallback(
     async (path: string): Promise<FileAtCommit> => {
+      if (local) {
+        // Straight from disk ("WORKTREE": images and PDFs are read as bytes from the working copy too).
+        if (isViewablePath(path)) return { path, hash: 'WORKTREE', content: '', binary: true, truncated: false };
+        return { ...(await call('code:file', { repoId, ref: viewRef!, path, local: true })), hash: 'WORKTREE' };
+      }
       const mark = changes.get(path);
       if (isCurrent && (mark === 'added' || mark === 'modified' || mark === 'renamed')) {
         // Images, PDFs and other binaries are read as bytes by the viewer, not as text.
@@ -211,7 +243,7 @@ export function CodePage() {
       }
       return call('code:file', { repoId, ref: viewRef!, path });
     },
-    [changes, isCurrent, repoId, viewRef],
+    [changes, isCurrent, repoId, viewRef, local],
   );
 
   const filePath = view.kind === 'file' ? view.path : null;
@@ -230,7 +262,7 @@ export function CodePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filePath, viewRef, revision]);
+  }, [filePath, viewRef, revision, local]);
 
   // ---- search ----
   useEffect(() => {
@@ -243,14 +275,14 @@ export function CodePage() {
     const t = setTimeout(() => {
       setSearching(true);
       setView((v) => (v.kind === 'edit' ? v : { kind: 'search' }));
-      call('code:search', { repoId, ref: viewRef, query: q })
+      call('code:search', { repoId, ref: viewRef, query: q, local })
         .then((r) => setSearch({ query: q, ...r }))
         .catch(showError)
         .finally(() => setSearching(false));
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchInput, viewRef, repoId]);
+  }, [searchInput, viewRef, repoId, local]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -305,7 +337,7 @@ export function CodePage() {
     const target = resolveLink(fromDir, href);
     if (!target) return goDir('');
     try {
-      const list = await call('code:tree', { repoId, ref: viewRef!, path: parentOf(target) });
+      const list = await call('code:tree', { repoId, ref: viewRef!, path: parentOf(target), local });
       const hit = list.find((e) => e.path === target);
       if (hit?.type === 'dir') goDir(target);
       else if (hit) openFile(target);
@@ -378,11 +410,6 @@ export function CodePage() {
     else setView({ kind: 'tree' });
   };
 
-  const openPr = () => {
-    if (!info?.current) return;
-    setPrDraft({ base: info.defaultBranch ?? 'main', head: info.current });
-    setRepoTab('pulls');
-  };
 
   // ---- rendering helpers ----
   const crumbs = (path: string, isFile: boolean) => {
@@ -429,7 +456,7 @@ export function CodePage() {
   }
   if (!info) {
     return (
-      <div className="content">
+      <div className="content code-page code-skel">
         <Skeleton kind="code" rows={8} label="Reading the repository" />
       </div>
     );
@@ -438,23 +465,28 @@ export function CodePage() {
   const empty = !info.lastCommit;
   const isLocalBranch = !!viewRef && info.branches.includes(viewRef);
   const isRemoteBranch = !!viewRef && info.remoteBranches.includes(viewRef);
-  const published = isPublished(status);
-  const canPush = isCurrent && !!status && !status.operation && (status.ahead > 0 || (!published && !!status.headOid));
-  const isDefault = info.current === info.defaultBranch;
 
   return (
     <div className={`content code-page ${aboutOpen ? 'about-open' : ''}`}>
       <div className={`code-main ${view.kind === 'file' || view.kind === 'edit' ? 'is-file' : ''}`}>
-        {/* toolbar */}
-        <div className="code-toolbar">
-          <RefPicker info={info} value={viewRef ?? ''} onChange={changeRef} openTab={pickerTab} onOpened={() => setPickerTab(null)} />
-          <button className="btn ghost sm" onClick={() => setPickerTab('branches')} title="Browse branches">
-            ⎇ <strong>{info.branches.length}</strong> {info.branches.length === 1 ? 'branch' : 'branches'}
-          </button>
-          <button className="btn ghost sm" onClick={() => setPickerTab('tags')} title="Browse tags">
-            🏷 <strong>{info.tags.length}</strong> {info.tags.length === 1 ? 'tag' : 'tags'}
-          </button>
-          <span className="spacer" />
+        {/* explorer toggle · search · Add file · ⋮ (repository details) — as wide as the file table below */}
+        <div className="code-actions">
+          {!treeOpen && viewRef && (
+            <button className="ct-show" onClick={() => showTree(true)} title="Show the explorer">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+                <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" />
+                <line x1="6" y1="2.5" x2="6" y2="13.5" />
+              </svg>
+            </button>
+          )}
+          <div className="code-src" role="radiogroup" aria-label="Files from">
+            <button role="radio" aria-checked={!local} className={!local ? 'on' : ''} onClick={() => setLocal(false)} title={`Files as committed on ${viewRef ?? 'this branch'}`}>
+              Remote
+            </button>
+            <button role="radio" aria-checked={local} className={local ? 'on' : ''} onClick={() => setLocal(true)} title="Your folder on disk: every file, ignored ones included">
+              Local
+            </button>
+          </div>
           <div className="code-search">
             <span className="muted">⌕</span>
             <input
@@ -473,64 +505,23 @@ export function CodePage() {
               <kbd title="Press t or / to search">t</kbd>
             )}
           </div>
-          <button className={`btn ghost sm about-toggle ${aboutOpen ? 'on' : ''}`} onClick={() => setAboutOpen((o) => !o)} title="Repository details">
-            ⓘ About
-          </button>
-          <button className="btn primary" disabled={!isCurrent} onClick={startCreate} title={isCurrent ? 'Create a new file in this folder' : `Switch to ${viewRef} to add files`}>
+          <button className="btn primary" disabled={!canWrite} onClick={startCreate} title={canWrite ? 'Create a new file in this folder' : `Switch to ${viewRef} to add files`}>
             ＋ Add file
           </button>
+          <div className="code-more-anchor">
+          <button className={`code-more ${aboutOpen ? 'on' : ''}`} onClick={() => setAboutOpen((o) => !o)} title="About, releases, environments, people" aria-label="Repository details" aria-expanded={aboutOpen}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+              <circle cx="8" cy="3.2" r="1.4" />
+              <circle cx="8" cy="8" r="1.4" />
+              <circle cx="8" cy="12.8" r="1.4" />
+            </svg>
+          </button>
+            <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
+          </div>
         </div>
 
-        {/* branch state */}
-        {isCurrent ? (
-          (pendingCount > 0 || canPush || !isDefault) && (
-            <div className={`branch-bar ${pendingCount ? 'pending' : ''} slide-down`}>
-              <span className="branch-bar-text">
-                {pendingCount > 0 ? (
-                  <>
-                    <span className="pulse-dot" /> <strong>{pendingCount}</strong> uncommitted change{pendingCount === 1 ? '' : 's'} on <span className="branch-pill">{info.current}</span>
-                  </>
-                ) : canPush ? (
-                  <>
-                    <strong>{published ? `${status!.ahead} commit${status!.ahead === 1 ? '' : 's'}` : 'This branch'}</strong> {published ? 'not pushed yet' : 'is not on the remote yet'}
-                  </>
-                ) : (
-                  <>
-                    <span className="branch-pill">{info.current}</span> is up to date with the remote
-                  </>
-                )}
-              </span>
-              <span className="spacer" />
-              {pendingCount > 0 && (
-                <>
-                  <button className="btn sm ghost" onClick={() => setRepoTab('changes')}>
-                    Review
-                  </button>
-                  <button className="btn sm primary" onClick={() => void startCommit('')}>
-                    ✓ Commit…
-                  </button>
-                </>
-              )}
-              <button className={`btn sm ${canPush && !pendingCount ? 'primary' : ''}`} disabled={!canPush} onClick={() => setDialog({ kind: 'push' })}>
-                ⬆ Push{status?.ahead ? ` ↑${status.ahead}` : ''}…
-              </button>
-              {!isDefault && isGitHub && (
-                <button className="btn sm" onClick={openPr} title={`Open a pull request from ${info.current} into ${info.defaultBranch}`}>
-                  ⇄ Pull request
-                </button>
-              )}
-              {!isDefault && !isGitHub && otherNewPull && info.current && info.defaultBranch && (
-                <button
-                  className="btn sm"
-                  onClick={() => void call('shell:openExternal', { url: otherNewPull(info.current!, info.defaultBranch!)! }).catch(showError)}
-                  title={`Open a ${otherProvider!.id === 'gitlab' ? 'merge' : 'pull'} request from ${info.current} into ${info.defaultBranch} on ${providerInfo(otherProvider!.id).name}`}
-                >
-                  ⇄ {otherProvider!.id === 'gitlab' ? 'Merge request' : 'Pull request'} ↗
-                </button>
-              )}
-            </div>
-          )
-        ) : (
+        {/* Commit / push live in the Changes panel; here only the read-only browsing notice remains. */}
+        {!canWrite && (
           <div className="branch-bar readonly slide-down">
             <span className="branch-bar-text">
               👁 Browsing <span className="branch-pill">{viewRef}</span> read-only. Your working copy is on <span className="branch-pill">{info.current ?? 'detached HEAD'}</span>.
@@ -555,20 +546,13 @@ export function CodePage() {
           <CodeTree
             repoId={repoId}
             viewRef={viewRef}
+            local={local}
             activePath={view.kind === 'file' || view.kind === 'edit' ? view.path : null}
             changes={changes}
             onOpen={(p) => openFile(p)}
             onDir={(d) => view.kind === 'tree' && goDir(d)}
             onHide={() => showTree(false)}
           />
-        )}
-        {!treeOpen && viewRef && (
-          <button className="ct-show" onClick={() => showTree(true)} title="Show the explorer">
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
-              <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.5" />
-              <line x1="6" y1="2.5" x2="6" y2="13.5" />
-            </svg>
-          </button>
         )}
         <div className="code-body">
         {view.kind === 'search' ? (
@@ -622,35 +606,39 @@ export function CodePage() {
             )}
           </div>
         ) : view.kind === 'edit' ? (
-          <div className="card code-card fade-in">
-            <div className="row mb">
+          <div className="fade-in code-file">
+            <div className="row mb code-file-head">
               {view.create ? (
-                <div className="row grow">
+                <div className="row grow code-new-path">
                   <span className="muted">{activeRepo!.name} /</span>
                   <input autoFocus value={view.path} onChange={(e) => setView({ ...view, path: e.target.value })} placeholder="folder/name-your-file.md" spellCheck={false} className="mono" />
                 </div>
               ) : (
-                <div className="grow">{crumbs(view.path, true)}</div>
+                crumbs(view.path, true)
               )}
-              <span className="small muted">on</span>
-              <span className="branch-pill">{info.current}</span>
             </div>
-            <CodeEditor value={view.content} onChange={(content) => setView({ ...view, content })} onSave={() => void save(false)} />
-            <div className="row mt">
-              <span className="small muted">
-                {view.content !== view.original ? '● Unsaved changes · ' : ''}Ctrl+S saves. Saving writes the file to your working copy and stages it — nothing is committed until you confirm.
-              </span>
-              <span className="spacer" />
-              <button className="btn cancel" onClick={cancelEdit} disabled={saving}>
-                Cancel
-              </button>
-              <button className="btn" onClick={() => void save(false)} disabled={saving || (!view.create && view.content === view.original)}>
-                Save
-              </button>
-              <button className="btn primary" onClick={() => void save(true)} disabled={saving || (!view.create && view.content === view.original)}>
-                {saving ? 'Saving…' : 'Save & commit…'}
-              </button>
-            </div>
+            <CodeEditor
+              path={view.path || 'untitled'}
+              value={view.content}
+              dirty={view.content !== view.original}
+              onChange={(content) => setView({ ...view, content })}
+              onSave={() => void save(false)}
+              actions={
+                <>
+                  <button className="btn sm cancel" onClick={cancelEdit} disabled={saving}>
+                    Cancel
+                  </button>
+                  <button className="btn sm" onClick={() => void save(false)} disabled={saving || (!view.create && view.content === view.original)} title={entries?.find((e) => e.path === view.path)?.ignored ? 'Save to disk (ignored by .gitignore: never staged) (Ctrl+S)' : 'Save to your working copy and stage it (Ctrl+S)'}>
+                    Save
+                  </button>
+                  {!entries?.find((e) => e.path === view.path)?.ignored && (
+                    <button className="btn sm primary" onClick={() => void save(true)} disabled={saving || (!view.create && view.content === view.original)}>
+                      {saving ? 'Saving…' : 'Save & commit…'}
+                    </button>
+                  )}
+                </>
+              }
+            />
           </div>
         ) : view.kind === 'file' ? (
           <div className="fade-in code-file">
@@ -662,15 +650,6 @@ export function CodePage() {
             {!file && !fileError && <Skeleton kind="source" rows={6} />}
             {file && file.path === view.path && (
               <>
-                {file.hash === 'WORKTREE' && (
-                  <div className="banner info small">
-                    <span className="icon">✎</span>
-                    <div className="grow">Showing your uncommitted version of this file.</div>
-                    <button className="btn sm primary" onClick={() => void startCommit(`Update ${baseName(file.path)}`, [file.path])}>
-                      Commit…
-                    </button>
-                  </div>
-                )}
                 <FileView
                   file={file}
                   blame={file.hash === 'WORKTREE' ? undefined : { repoId, rev: viewRef! }}
@@ -679,7 +658,7 @@ export function CodePage() {
                   term={search?.query ?? ''}
                   onLink={onLink(parentOf(file.path))}
                   toolbar={
-                    <button className="btn sm" disabled={!isCurrent || file.binary || isViewablePath(file.path) || changes.get(file.path) === 'deleted'} title={isCurrent ? 'Edit this file' : `Switch to ${viewRef} to edit`} onClick={() => void startEdit(file.path)}>
+                    <button className="btn sm" disabled={!canWrite || file.binary || isViewablePath(file.path) || changes.get(file.path) === 'deleted'} title={isCurrent ? 'Edit this file' : `Switch to ${viewRef} to edit`} onClick={() => void startEdit(file.path)}>
                       ✎ Edit
                     </button>
                   }
@@ -695,7 +674,7 @@ export function CodePage() {
                       icon: '🗑',
                       label: 'Delete file',
                       danger: true,
-                      disabled: !isCurrent || changes.get(file.path) === 'deleted',
+                      disabled: !canWrite || changes.get(file.path) === 'deleted',
                       title: isCurrent ? undefined : `Switch to ${viewRef} to delete files`,
                       run: () => setDialog({ kind: 'delete', path: file.path }),
                     },
@@ -729,10 +708,10 @@ export function CodePage() {
               )}
               {empty ? (
                 <div className="empty">
-                  <div style={{ fontSize: 28 }}>🌱</div>
+                  <div style={{ fontSize: 'var(--fs-3xl)' }}>🌱</div>
                   <strong>This repository is empty.</strong>
                   <div className="small">Add a README or any file to make the first commit.</div>
-                  <button className="btn primary mt" disabled={!isCurrent} onClick={() => setView({ kind: 'edit', path: 'README.md', create: true, original: '', content: `# ${activeRepo!.name}\n\n` })}>
+                  <button className="btn primary mt" disabled={!canWrite} onClick={() => setView({ kind: 'edit', path: 'README.md', create: true, original: '', content: `# ${activeRepo!.name}\n\n` })}>
                     ＋ Add a README
                   </button>
                 </div>
@@ -752,14 +731,15 @@ export function CodePage() {
                     return (
                       <div
                         key={e.path}
-                        className={`file-tr ${mark === 'deleted' ? 'is-deleted' : ''}`}
+                        className={`file-tr ${mark === 'deleted' ? 'is-deleted' : ''} ${e.ignored ? 'is-ignored' : ''}`}
                         style={{ animationDelay: `${Math.min(idx, 20) * 12}ms` }}
                         onClick={() => (e.type === 'dir' ? goDir(e.path) : e.type === 'file' || e.type === 'symlink' ? openFile(e.path) : undefined)}
                       >
                         <span className="fi">{entryIcon(e)}</span>
                         <span className="fname ellipsis">
                           <a>{e.name}</a>
-                          {mark && <span className={`change-tag ${mark}`}>{mark === 'added' ? 'new' : mark}</span>}
+                          {mark && !e.ignored && <span className={`change-tag ${mark}`}>{mark === 'added' ? 'new' : mark}</span>}
+                          {e.ignored && <span className="change-tag ignored" title="Excluded by .gitignore: never committed">ignored</span>}
                         </span>
                         <span className="fmsg ellipsis muted" title={lc?.subject}>
                           {lc === undefined && e.size !== null ? <span className="sk sk-inline" /> : lc?.subject}
@@ -779,7 +759,7 @@ export function CodePage() {
                 <div className="readme-head">
                   <span>📖</span>
                   <strong className="grow">{readme.path}</strong>
-                  {isCurrent && (
+                  {canWrite && (
                     <button className="btn sm ghost" onClick={() => void startEdit(readme.path)} title="Edit README">
                       ✎
                     </button>
@@ -797,7 +777,6 @@ export function CodePage() {
       </div>
 
       {aboutOpen && <div className="about-scrim" onClick={() => setAboutOpen(false)} />}
-      <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
 
       {dialog?.kind === 'commit' && (
         <CommitDialog

@@ -1,16 +1,18 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { providerInfo, providerLinks } from '../../shared/providers';
-import { ProviderMono } from '../components/ProviderMono';
 import { ProviderHub } from './provider/ProviderHub';
 import { createPortal } from 'react-dom';
 import { HEADER_REPO_SLOT } from '../components/AppHeader';
-import { NotificationBell } from '../components/NotificationBell';
-import { requestCompare } from '../services/compareRequest';
 import { Spinner } from '../components/Modal';
 import type { PullResult } from '../../shared/types';
 import type { RepoAccess } from '../../shared/github';
 import { RepoSyncBar } from '../components/RepoSyncBar';
+import { RepoSwitcherSlot } from '../components/RepoSwitcher';
+import { RepoNav } from './RepoNav';
+import { ChangesPage } from './ChangesPage';
+import { requestOpenFile } from '../services/openFile';
 import { AddAccountDialog } from '../dialogs/AddAccountDialog';
+import { DirectPull } from '../dialogs/DirectPull';
 import { FetchDialog } from '../dialogs/FetchDialog';
 import { GitHubAppSetupDialog } from '../dialogs/GitHubAppSetupDialog';
 import { PullDialog } from '../dialogs/PullDialog';
@@ -18,7 +20,7 @@ import { PushDialog } from '../dialogs/PushDialog';
 import { QuickMergeHost } from '../dialogs/QuickMergeDialog';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
-import { useApp, type RepoTab } from '../state/AppState';
+import { useApp } from '../state/AppState';
 import { MissingWorktree } from './MissingWorktree';
 import { RepoSettingsPage } from './RepoSettingsPage';
 
@@ -29,8 +31,17 @@ const ConflictsPage = lazy(() => import('./ConflictsPage').then((m) => ({ defaul
 const ActionsTab = lazy(() => import('./github/ActionsTab').then((m) => ({ default: m.ActionsTab })));
 const PullRequestsTab = lazy(() => import('./github/PullRequestsTab').then((m) => ({ default: m.PullRequestsTab })));
 const PullRequestPage = lazy(() => import('./PullRequestPage').then((m) => ({ default: m.PullRequestPage })));
-import { FILTER_EVENT, requestClearFilter } from '../services/jump';
 const RepoSettingsShell = lazy(() => import('./repoSettings/RepoSettingsShell').then((m) => ({ default: m.RepoSettingsShell })));
+
+/** Width (% of the page) of the Changes panel beside non-History pages: the same size as in History. */
+function changesPaneWidth(): number {
+  try {
+    const v = Number(localStorage.getItem('gb.ws.paneW')) || 36;
+    return Math.max(30, Math.min(42, v));
+  } catch {
+    return 36;
+  }
+}
 
 export function RepoView() {
   const { activeRepo, repoTab, setRepoTab, revision, bump, appSetupRepoId, requestAppSetup, activeAccount, accounts, setAccounts, refreshSession, refreshRepos, toast, setView, switchingAccount, ghKey } = useApp();
@@ -44,15 +55,20 @@ export function RepoView() {
     void refreshRepos().catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRepo?.id]);
-  const [dialog, setDialog] = useState<'fetch' | 'pull' | 'push' | null>(null);
+  const [dialog, setDialog] = useState<'fetch' | 'pull-review' | 'push' | null>(null);
+  // Pull has no window, so it is tracked apart from the dialogs (opening one must not drop it): the repository being pulled.
+  const [pulling, setPulling] = useState<string | null>(null);
+  const activeIdRef = useRef('');
+  activeIdRef.current = activeRepo?.id ?? '';
   const lockedRef = useRef(false);
   lockedRef.current = !!otherAccount;
   // Other screens (e.g. the clean Changes screen) can open the sync dialogs.
   useEffect(() => {
     const on = (e: Event) => {
-      const d = (e as CustomEvent<'fetch' | 'pull' | 'push'>).detail;
+      const d = (e as CustomEvent<'fetch' | 'pull' | 'pull-review' | 'push'>).detail;
       if (lockedRef.current) return;
-      if (d === 'fetch' || d === 'pull' || d === 'push') setDialog(d);
+      if (d === 'pull') setPulling(activeIdRef.current);
+      else if (d === 'fetch' || d === 'pull-review' || d === 'push') setDialog(d);
     };
     window.addEventListener('gb:repo-dialog', on);
     return () => window.removeEventListener('gb:repo-dialog', on);
@@ -96,6 +112,19 @@ export function RepoView() {
 
   // The repository's name, branch, Fetch and Push live in the app header (next to the account).
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  // The Changes panel rises through the repository bar to the top: publish the bar's height for it.
+  useLayoutEffect(() => {
+    const bar = document.querySelector<HTMLElement>('.app-header');
+    if (!bar) return;
+    const set = () => document.documentElement.style.setProperty('--repo-bar-h', `${bar.getBoundingClientRect().height}px`);
+    const ro = new ResizeObserver(set);
+    ro.observe(bar);
+    set();
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--repo-bar-h');
+    };
+  }, [headerSlot]);
   useLayoutEffect(() => setHeaderSlot(document.getElementById(HEADER_REPO_SLOT)), []);
 
   // A tab this repository's provider does not have (e.g. Pull Requests on a plain Git server) falls back to Changes.
@@ -139,14 +168,6 @@ export function RepoView() {
   const otherLinks = other ? providerLinks(other) : null;
   const pullsLabel = other ? (otherInfo!.tabs.pulls && otherLinks!.pulls ? otherInfo!.tabs.pulls : null) : pullsOff ? null : 'Pull Requests';
   const pipelinesLabel = other ? (otherInfo!.tabs.pipelines && otherLinks!.pipelines ? otherInfo!.tabs.pipelines : null) : actionsOff ? null : 'Actions';
-  const tabs: [RepoTab, string, number | null, string][] = [
-    ['changes', 'Changes', st ? st.staged.length + st.unstaged.length + st.untracked.length : null, '✎'],
-    ['code', 'Code', null, '</>'],
-    ...(pullsLabel ? ([['pulls', pullsLabel, null, '⇄']] as [RepoTab, string, null, string][]) : []),
-    ...(pipelinesLabel ? ([['actions', pipelinesLabel, null, '▶']] as [RepoTab, string, null, string][]) : []),
-    ...(inOperation || conflictCount > 0 ? ([['conflicts', 'Conflicts', conflictCount, '⚠']] as [RepoTab, string, number, string][]) : []),
-    ['settings', 'Settings', null, '⚙'],
-  ];
 
   const switchToOwner = async () => {
     if (!otherAccount) return;
@@ -173,6 +194,11 @@ export function RepoView() {
     bump();
     if (r?.outcome === 'conflicts') setRepoTab('conflicts');
   };
+  const onDirectPullDone = (r: PullResult | null) => {
+    setPulling(null);
+    bump();
+    if (r?.outcome === 'conflicts' && pulling === activeIdRef.current) setRepoTab('conflicts');
+  };
 
   return (
     <>
@@ -181,7 +207,6 @@ export function RepoView() {
       <div className="ah-deck">
         <RepoIdentity />
         {st?.operation && <span className="badge danger">{st.operation} in progress</span>}
-        <NotificationBell />
         <RepoSyncBar
           repoId={repoId}
           isGitHub={!!activeRepo.github}
@@ -192,7 +217,8 @@ export function RepoView() {
           disabled={!activeRepo.exists || locked}
           onRefresh={() => bump()}
           onFetch={() => setDialog('fetch')}
-          onPull={() => setDialog('pull')}
+          onPull={() => setPulling(repoId)}
+          onPullReview={() => setDialog('pull-review')}
           onPush={() => setDialog('push')}
         />
       </div>,
@@ -245,12 +271,25 @@ export function RepoView() {
             </div>
           )}
           </div>
-          <TabDock tabs={tabs} active={repoTab} onPick={setRepoTab} locked={locked} extra={access && (pullsOff || actionsOff || !!access.pulls.why) ? <AccessNote access={access} onRecheck={() => loadAccess(true)} /> : null} />
+          {/* The left sidebar replaces the Changes / Code / Pull Requests / Actions / Settings tab bar. */}
+          <div className="rn-layout">
+          <RepoNav
+            tab={repoTab}
+            onPick={setRepoTab}
+            pullsLabel={pullsLabel}
+            pipelinesLabel={pipelinesLabel}
+            conflictCount={conflictCount}
+            showConflicts={inOperation || conflictCount > 0}
+            locked={locked}
+            branch={st?.branch ?? null}
+            extra={access && (pullsOff || actionsOff || !!access.pulls.why) ? <AccessNote access={access} onRecheck={() => loadAccess(true)} /> : null}
+          />
+          <div className="rn-main">
 <Suspense fallback={<div className="content"><Spinner label="Loading…" /></div>}>
           {missingAccount ? (
             <div className="content">
               <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 36 }}>🔐</div>
+                <div style={{ fontSize: 'var(--fs-3xl)' }}>🔐</div>
                 <h2>Sign in to {missingAccount.login} to open this repository</h2>
                 <p className="muted">
                   {activeRepo.name}
@@ -265,7 +304,7 @@ export function RepoView() {
           ) : noAccount ? (
             <div className="content">
               <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 36 }}>🔐</div>
+                <div style={{ fontSize: 'var(--fs-3xl)' }}>🔐</div>
                 <h2>Sign in to GitHub to open this repository</h2>
                 <p className="muted">
                   {activeRepo.name} is on GitHub. Add your GitHub account once — Git Baba also picks up a sign-in already on this PC — and it stays signed in.
@@ -278,7 +317,7 @@ export function RepoView() {
           ) : locked && otherAccount ? (
             <div className="content">
               <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 36 }}>🔒</div>
+                <div style={{ fontSize: 'var(--fs-3xl)' }}>🔒</div>
                 <h2>Switch to {otherAccount.login} to open this repository</h2>
                 <p className="muted">
                   {activeRepo.name} belongs to {otherAccount.login}
@@ -292,19 +331,40 @@ export function RepoView() {
           ) : (
           <>
           {repoTab === 'changes' && <WorkspacePage status={st} reload={status.reload} error={status.error} />}
-          {repoTab === 'code' && <CodePage key={repoId} />}
-          {repoTab === 'pr' && <PullRequestPage />}
-          {repoTab === 'pulls' && (other ? pullsLabel && <ProviderHub repo={activeRepo} status={st ?? null} kind="pulls" /> : <PullRequestsTab />)}
-          {repoTab === 'actions' && (other ? pipelinesLabel && <ProviderHub repo={activeRepo} status={st ?? null} kind="pipelines" /> : <ActionsTab />)}
-          {repoTab === 'conflicts' && <ConflictsPage status={st} switchSession={switchSession.data ?? null} />}
-          {repoTab === 'settings' && (
-            <div className="content">
-              <RepoSettingsShell />
+          {repoTab !== 'changes' && (
+            // Every other page keeps the Changes panel (stage, commit) on the right; a file picked there opens in History.
+            <div className="rn-split">
+              <div className="rn-page">
+              {repoTab === 'code' && <CodePage key={repoId} />}
+              {repoTab === 'pr' && <PullRequestPage />}
+              {repoTab === 'pulls' && (other ? pullsLabel && <ProviderHub repo={activeRepo} status={st ?? null} kind="pulls" /> : <PullRequestsTab />)}
+              {repoTab === 'actions' && (other ? pipelinesLabel && <ProviderHub repo={activeRepo} status={st ?? null} kind="pipelines" /> : <ActionsTab />)}
+              {repoTab === 'conflicts' && <ConflictsPage status={st} switchSession={switchSession.data ?? null} />}
+              {repoTab === 'settings' && (
+                <div className="content">
+                  <RepoSettingsShell />
+                </div>
+              )}
+              </div>
+              <aside className="rn-changes" style={{ width: `${changesPaneWidth()}%` }}>
+                <ChangesPage
+                  status={st ?? null}
+                  reload={status.reload}
+                  error={status.error}
+                  docked={{ diffHost: null, clean: null }}
+                  onOpenFile={(f) => {
+                    requestOpenFile({ path: f.path, area: f.area });
+                    setRepoTab('changes');
+                  }}
+                />
+              </aside>
             </div>
           )}
           </>
           )}
 </Suspense>
+          </div>
+          </div>
         </>
       )}
 
@@ -320,7 +380,8 @@ export function RepoView() {
       )}
       {appSetupRepoId === activeRepo.id && <GitHubAppSetupDialog repo={activeRepo} onClose={() => requestAppSetup(null)} />}
       <QuickMergeHost repoId={repoId} />
-      {dialog === 'pull' && <PullDialog repoId={repoId} onClose={() => setDialog(null)} onDone={onPullDone} />}
+      {pulling && <DirectPull key={pulling} repoId={pulling} onClose={() => setPulling(null)} onDone={onDirectPullDone} />}
+      {dialog === 'pull-review' && <PullDialog repoId={repoId} onClose={() => setDialog(null)} onDone={onPullDone} />}
       {dialog === 'push' && (
         <PushDialog
           repoId={repoId}
@@ -329,7 +390,10 @@ export function RepoView() {
             setDialog(null);
             bump();
           }}
-          onRequestPull={() => setDialog('pull')}
+          onRequestPull={() => {
+            setDialog(null);
+            setPulling(repoId);
+          }}
         />
       )}
       {signInMissing && missingAccount && (
@@ -344,33 +408,10 @@ export function RepoView() {
   );
 }
 
-const DECK_COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-const deckColor = (s: string) => {
-  let h = 0;
-  for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return DECK_COLORS[h % DECK_COLORS.length];
-};
 
 /** Repository identity: monogram tile, name and interactive chips (remote, account, owner, folder). */
 /** Visibility of GitHub repositories, by repo id: fetched once per session. */
 const visibilityCache = new Map<string, 'private' | 'public'>();
-
-const ICONS = {
-  github: 'M12 2C6.48 2 2 6.58 2 12.22c0 4.5 2.87 8.32 6.84 9.67.5.1.68-.22.68-.49v-1.7c-2.78.62-3.37-1.36-3.37-1.36-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.9 1.56 2.350 1.11 2.92.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.4 9.4 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.030 1.64 1.03 2.76 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9v2.81c0 .27.18.6.69.49A10.1 10.1 0 0 0 22 12.22C22 6.58 17.52 2 12 2z',
-  cloud: 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.1 4.5 4.5 0 0 0 7 18z',
-  folder: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z',
-  copy: 'M9 9h10v10H9zM5 15V5h10',
-  lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z',
-  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
-} as const;
-
-function Ic({ d, fill }: { d: string; fill?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} />
-    </svg>
-  );
-}
 
 function RepoIdentity() {
   const { activeRepo, repos, selectRepo, ghKey } = useApp();
@@ -402,37 +443,18 @@ function RepoIdentity() {
   }, [repoId, isGh, ghKey]);
   if (!activeRepo) return null;
   const mainRepo = activeRepo.worktreeOf ? repos.find((r) => r.id === activeRepo.worktreeOf) : undefined;
-  const c = deckColor(activeRepo.identity ?? activeRepo.name);
   const remote = activeRepo.remoteUrl ?? activeRepo.identity;
   // The provider's logo stands in for the repository tile; a repository with no remote gets a folder.
   const provId = activeRepo.github ? 'github' : (activeRepo.provider?.id ?? null);
   return (
     <div className="deck-id">
-      {provId ? (
-        <span className="deck-logo" title={`${providerInfo(provId).name}${remote ? ` · ${remote}` : ''}`}>
-          <ProviderMono id={provId} size={30} />
-        </span>
-      ) : (
-        <div className="deck-tile local" style={{ ['--rc' as string]: c }} title="Local repository — no remote">
-          📁
-        </div>
-      )}
       <div className="deck-main">
         <div className="deck-title">
-          <h1 className="deck-name ellipsis" title={activeRepo.name}>
-            {activeRepo.name}
+          {/* The repository capsule (provider logo, owner, name) is the repository dropdown. */}
+          <h1 className="deck-name" title={provId ? `${providerInfo(provId).name}${remote ? ` · ${remote}` : ''}` : 'Local repository — no remote'}>
+            {/* Private / public shows as a lock or globe badge on the capsule's logo. */}
+            <RepoSwitcherSlot visibility={vis} />
           </h1>
-          {vis && (
-            <span className={`deck-vis ${vis}`} title={vis === 'private' ? 'Private repository: only people with access can see it' : 'Public repository: anyone can see it'}>
-              <Ic d={vis === 'private' ? ICONS.lock : ICONS.globe} />
-              {vis === 'private' ? 'Private' : 'Public'}
-            </span>
-          )}
-          {!remote && (
-            <span className="deck-vis local" title="This repository has no remote">
-              Local only
-            </span>
-          )}
         </div>
         <div className="deck-acts">
           {mainRepo && (
@@ -444,86 +466,6 @@ function RepoIdentity() {
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-/** Tab bar with icons, a sliding active indicator, counts and Ctrl+1…9 shortcuts. */
-function TabDock({ tabs, active, onPick: pick, locked, extra }: { tabs: [RepoTab, string, number | null, string][]; active: RepoTab; onPick: (t: RepoTab) => void; locked?: boolean; extra?: ReactNode }) {
-  const isOff = (_t: RepoTab) => !!locked;
-  const onPick = (t: RepoTab) => {
-    if (!isOff(t)) pick(t);
-  };
-  const ref = useRef<HTMLDivElement>(null);
-  const [ink, setInk] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const el = ref.current?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
-    if (!el) return setInk(null);
-    setInk({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [active, tabs.length]);
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
-      const n = Number(e.key);
-      if (n >= 1 && n <= 9 && tabs[n - 1]) {
-        e.preventDefault();
-        onPick(tabs[n - 1][0]);
-      }
-    };
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [tabs, onPick]);
-  useEffect(() => {
-    const on = () => {
-      const el = ref.current?.querySelector<HTMLElement>(`[data-tab="${active}"]`);
-      if (el) setInk({ left: el.offsetLeft, width: el.offsetWidth });
-    };
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, [active]);
-  const [filtered, setFiltered] = useState(false);
-  useEffect(() => {
-    const on = (e: Event) => setFiltered(!!(e as CustomEvent<boolean>).detail);
-    window.addEventListener(FILTER_EVENT, on);
-    return () => window.removeEventListener(FILTER_EVENT, on);
-  }, []);
-  return (
-    <div className="tabs dock" ref={ref} role="tablist">
-      {tabs.map(([id, label, count, icon], i) => (
-        <div
-          key={id}
-          data-tab={id}
-          role="tab"
-          aria-selected={active === id}
-          aria-disabled={isOff(id)}
-          className={`tab ${active === id ? 'active' : ''} ${id === 'conflicts' ? 'alert' : ''}`}
-          style={isOff(id) ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
-          onClick={() => onPick(id)}
-          title={isOff(id) ? `Switch account to use ${label}` : i < 9 ? `${label} (Ctrl+${i + 1})` : label}
-        >
-          <span className="tab-ico">{icon}</span>
-          {label}
-          {count !== null && count > 0 && <span className={`tab-count ${id === 'conflicts' ? 'danger' : ''}`}>{count}</span>}
-        </div>
-      ))}
-      {ink && <span className="tab-ink" style={{ transform: `translateX(${ink.left}px)`, width: ink.width }} />}
-      {extra}
-      <button
-        className="tab-compare"
-        disabled={!!locked}
-        onClick={() => {
-          if (active !== 'changes') pick('changes');
-          requestCompare();
-        }}
-        title={locked ? 'Switch to the account this repository belongs to first' : 'Compare branches, tags or commits'}
-      >
-        ⇄ Compare
-      </button>
-      {filtered && (
-        <button className="tab-clear" onClick={requestClearFilter} title="Show all commits again">
-          ✕ Clear search
-        </button>
-      )}
     </div>
   );
 }

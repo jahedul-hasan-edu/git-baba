@@ -123,4 +123,40 @@ describe('GitService history + code browser', () => {
     await expect(git.codeTree('--output=x', '')).rejects.toThrow();
     await expect(git.codeTree('main', '../outside')).rejects.toThrow();
   });
+
+  it('lists the working folder on disk, ignored and untracked files included (Local)', async () => {
+    write('.gitignore', 'secret.env\nbuild/\n');
+    write('secret.env', 'TOKEN=x\n');
+    write('build/out.js', 'x\n');
+    write('draft.txt', 'scratch hello\n');
+    const root = await git.localTree('');
+    const by = (n: string) => root.find((e) => e.name === n);
+    expect(by('.git')).toBeUndefined();
+    expect(by('secret.env')).toMatchObject({ type: 'file', ignored: true });
+    expect(by('build')).toMatchObject({ type: 'dir', ignored: true });
+    expect(by('draft.txt')?.ignored).toBeUndefined();
+    expect(by('notes.txt')?.ignored).toBeUndefined();
+    expect(root[0].type).toBe('dir');
+    expect((await git.localTree('build')).map((e) => e.path)).toEqual(['build/out.js']);
+    const f = await git.localFile('secret.env');
+    expect(f).toMatchObject({ path: 'secret.env', content: 'TOKEN=x\n', binary: false });
+    const found = await git.localSearch('secret');
+    expect(found.files).toContain('secret.env');
+    expect((await git.localSearch('scratch hello')).hits.map((h) => h.path)).toContain('draft.txt');
+  });
+
+  it('knows which files .gitignore excludes (never staged on save)', async () => {
+    write('.gitignore', 'dev.env\nbuild/\n');
+    expect(await git.isIgnored('dev.env')).toBe(true);
+    expect(await git.isIgnored('build/out.js')).toBe(true);
+    expect(await git.isIgnored('notes.txt')).toBe(false);
+    expect(await git.isIgnored('draft.txt')).toBe(false);
+  });
+
+  it('keeps Local reads inside the repository', async () => {
+    await expect(git.localTree('../outside')).rejects.toThrow();
+    await expect(git.localFile('../outside.txt')).rejects.toThrow();
+    await expect(git.localFile('.git/config')).rejects.toThrow();
+    await expect(git.localTree('.git')).rejects.toThrow();
+  });
 });

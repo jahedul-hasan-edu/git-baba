@@ -11,6 +11,9 @@ export type SkeletonKind =
   | 'timeline' // dots on a vertical line
   | 'checks' // status icon + name + time
   | 'files' // file tree beside a diff
+  | 'commits' // a pull request's commits: day headers, avatar, message, stat, check dot, SHA
+  | 'tree' // file tree only: folders and files with stats
+  | 'changes' // changed-file rows: checkbox, badge, name, stat
   | 'source' // one file: line numbers and indented code
   | 'code' // file table: icon, name, message, date
   | 'detail' // title block, meta chips, body paragraphs
@@ -97,6 +100,16 @@ export function Skeleton({ kind = 'list', rows = 5, label }: Props) {
         </div>
       ));
       break;
+    case 'changes':
+      body = idx.map((i) => (
+        <div key={i} className="skr skchg">
+          <i className="skc box" />
+          <i className="skc ico sm" />
+          <div className="skcol grow">{bar(w(i, 2), 'h')}</div>
+          {bar('34px', 'sm')}
+        </div>
+      ));
+      break;
     case 'files':
       body = (
         <div className="skfiles">
@@ -115,6 +128,59 @@ export function Skeleton({ kind = 'list', rows = 5, label }: Props) {
                 {bar(w(i, 2))}
               </div>
             ))}
+          </div>
+        </div>
+      );
+      break;
+    case 'commits':
+      body = (
+        <div className="skcommits">
+          {[0, 1].map((g) => (
+            <div key={g} className="skcol">
+              <div className="skrow">{many([<i key="d" className="skc dot sm" />, bar('150px', 'sm')])}</div>
+              <div className="skcm-box">
+                {idx.slice(0, g ? Math.max(1, n - 3) : 3).map((i) => (
+                  <div key={i} className="skr flat">
+                    <i className="skc av" />
+                    <div className="skcol grow">
+                      {bar(w(i + g * 3), 'h')}
+                      {bar('34%', 'sm')}
+                    </div>
+                    {bar('64px', 'sm')}
+                    <i className="skc dot" />
+                    {bar('56px', 'mono')}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+      break;
+    case 'tree':
+      // Mirrors FilesTree: filter box, "N files +a −d" with expand/collapse, then collapsed folders and files.
+      body = (
+        <div className="sktree">
+          <i className="skb sktree-search" />
+          <div className="sktree-sum">
+            {bar('56px', 'h')}
+            {bar('90px', 'sm')}
+            <span className="grow" />
+            <i className="skc ico sm" />
+            <i className="skc ico sm" />
+          </div>
+          <div className="sktree-list">
+            {idx.map((i) => {
+              const dir = i < Math.ceil(n / 2);
+              return (
+                <div key={i} className="sktree-row">
+                  {dir ? <i className="sktree-caret" /> : <i className="skc ico sm" />}
+                  {bar(`${dir ? 12 + (i % 3) * 5 : 22 + (i % 4) * 6}%`, dir ? 'h' : '')}
+                  <span className="grow" />
+                  {dir ? <i className="skb pill sktree-count" /> : bar('30px', 'sm')}
+                </div>
+              );
+            })}
           </div>
         </div>
       );

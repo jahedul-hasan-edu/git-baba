@@ -102,6 +102,12 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
 
   return (
     <aside className="about ab">
+      {info && (
+        <div className="ab-refs">
+          <span className="ab-ref" title="Local branches"><b>{fmt(info.branches.length)}</b> {info.branches.length === 1 ? 'branch' : 'branches'}</span>
+          <span className="ab-ref" title="Tags"><b>{fmt(info.tags.length)}</b> {info.tags.length === 1 ? 'tag' : 'tags'}</span>
+        </div>
+      )}
       {/* Identity card */}
       <section className="ab-card ab-hero">
         <div className="ab-head">

@@ -3,8 +3,9 @@ import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Modal } from './Modal';
+import { clearLogs, markLogsSeen, useLogs, type LogEntry } from '../services/errorLog';
 
-type Dialog = 'shortcuts' | 'about' | 'edition' | null;
+type Dialog = 'shortcuts' | 'about' | 'edition' | 'logs' | null;
 
 /**
  * The slim status footer: app version and edition, Git and secure-storage state, keyboard shortcuts
@@ -13,6 +14,7 @@ type Dialog = 'shortcuts' | 'about' | 'edition' | null;
 export function AppFooter() {
   const { info } = useApp();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const logs = useLogs();
 
   return (
     <footer className="app-footer">
@@ -32,6 +34,17 @@ export function AppFooter() {
         </span>
       )}
       <span className="spacer" />
+      <button
+        className={`ft-item ft-logs ${logs.unseen ? 'has' : ''}`}
+        onClick={() => {
+          markLogsSeen();
+          setDialog('logs');
+        }}
+        title={logs.unseen ? `${logs.unseen} new problem${logs.unseen === 1 ? '' : 's'} — open Logs` : 'Recent problems and their reasons'}
+      >
+        ☰ Logs
+        {logs.unseen > 0 && <span className="ft-logs-n">{logs.unseen}</span>}
+      </button>
       <button className="ft-item" onClick={() => setDialog('shortcuts')} title="Keyboard shortcuts (Ctrl+/)">
         ⌨ Shortcuts
       </button>
@@ -46,6 +59,7 @@ export function AppFooter() {
         Community
       </button>
 
+      {dialog === 'logs' && <LogsDialog entries={logs.entries} onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} onEdition={() => setDialog('edition')} />}
       {dialog === 'edition' && <EditionDialog onClose={() => setDialog(null)} />}
@@ -207,7 +221,7 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
 export function EditionDialog({ onClose }: { onClose: () => void }) {
   const rows: [string, boolean, boolean][] = [
     ['Changes workspace, graph, staging by line', true, true],
-    ['Merge Studio, transplant, cherry-pick, rebase, reset with undo', true, true],
+    ['Transplant, cherry-pick, rebase, reset with undo', true, true],
     ['GitHub pull requests, Actions, security', true, true],
     ['Multiple accounts, PAT / GitHub App / gh CLI sign-in', true, true],
     ['Use at work and in commercial projects', true, true],
@@ -240,6 +254,84 @@ export function EditionDialog({ onClose }: { onClose: () => void }) {
         </tbody>
       </table>
       <p className="small muted">Every feature is in the Community edition. The MIT license allows personal and commercial use; commercial support is an optional service, not a different app.</p>
+    </Modal>
+  );
+}
+
+/** Recent problems, newest first: what happened, why, and what would make it work. Cleared on request (and on restart). */
+function LogsDialog({ entries, onClose }: { entries: LogEntry[]; onClose: () => void }) {
+  const { toast } = useApp();
+  const [open, setOpen] = useState<number | null>(entries[0]?.id ?? null);
+  const copy = (e: LogEntry) => {
+    const text = [`[${new Date(e.at).toLocaleString()}] ${e.source}: ${e.title}`, e.message, ...e.reasons.map((r) => `- ${r}`), ...e.fixes.map((x) => `Fix: ${x}`), e.technical ? `\n${e.technical}` : ''].filter(Boolean).join('\n');
+    void call('app:copyText', { text }).then(() => toast('Copied'));
+  };
+  return (
+    <Modal
+      title="Logs"
+      icon="☰"
+      onClose={onClose}
+      footer={
+        <>
+          <span className="grow small muted">{entries.length ? `${entries.length} recent problem${entries.length === 1 ? '' : 's'}` : ''}</span>
+          <button className="btn" onClick={clearLogs} disabled={!entries.length}>
+            Clear
+          </button>
+          <button className="btn primary" onClick={onClose}>
+            Close
+          </button>
+        </>
+      }
+    >
+      {entries.length === 0 ? (
+        <div className="lg-empty">
+          <span aria-hidden>✓</span>
+          <div>No problems recorded</div>
+          <div className="small muted">When something fails, the reason shows up here.</div>
+        </div>
+      ) : (
+        <div className="lg-list">
+          {entries.map((e) => {
+            const isOpen = open === e.id;
+            return (
+              <div key={e.id} className={`lg-item ${isOpen ? 'open' : ''}`}>
+                <button className="lg-head" onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}>
+                  <span className="lg-dot" aria-hidden />
+                  <span className="lg-src">{e.source}</span>
+                  <span className="lg-title">{e.title}</span>
+                  <span className="lg-time">{new Date(e.at).toLocaleTimeString()}</span>
+                </button>
+                {isOpen && (
+                  <div className="lg-body">
+                    <p>{e.message}</p>
+                    {e.reasons.length > 0 && (
+                      <>
+                        <div className="lg-k">Why</div>
+                        <ul>{e.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                      </>
+                    )}
+                    {e.fixes.length > 0 && (
+                      <>
+                        <div className="lg-k">What would make it work</div>
+                        <ul>{e.fixes.map((r, i) => <li key={i}>{r}</li>)}</ul>
+                      </>
+                    )}
+                    {e.technical && (
+                      <details className="lg-tech">
+                        <summary>Technical details</summary>
+                        <pre>{e.technical}</pre>
+                      </details>
+                    )}
+                    <button className="btn sm" onClick={() => copy(e)}>
+                      ⧉ Copy
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Modal>
   );
 }

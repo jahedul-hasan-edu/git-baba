@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { CodeScanningAlert, PrCheck, PrDetails, RefChecks, RepoMetadata, SecurityList } from '../../../../shared/github';
+import type { PrCheck, PrDetails, RefChecks, RepoMetadata } from '../../../../shared/github';
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { duration, relTime, SeverityBadge, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { duration, relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
 import { Modal } from '../../../components/Modal';
 import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
 import { call, toFriendly } from '../../../services/api';
@@ -75,21 +75,6 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
     };
   }, [repoId, ref, target.kind, pr.number, tick]);
 
-  // Code scanning analyses branches and the pull request merge ref, not single commits.
-  const alertRef = target.kind === 'branch' ? `refs/heads/${target.name}` : `refs/pull/${pr.number}/merge`;
-  const [alerts, setAlerts] = useState<SecurityList<CodeScanningAlert> | null>(null);
-  const [alertsError, setAlertsError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    setAlerts(null);
-    setAlertsError(null);
-    call('gh:codeScanning', { repoId, state: 'open', ref: alertRef })
-      .then((a) => live && setAlerts(a))
-      .catch((err) => live && setAlertsError(toFriendly(err).message));
-    return () => {
-      live = false;
-    };
-  }, [repoId, alertRef, tick]);
 
   const checks = data?.checks ?? [];
   const counts = useMemo(() => {
@@ -178,35 +163,15 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
               <div className="small">
                 <span className="mono">{data.oid.slice(0, 7)}</span> {data.headline} {data.date && <span className="muted">· {relTime(data.date)}</span>}
               </div>
-            </div>
-            <div className="checks-counts">
-              <span className="text-ok">✓ {counts.passed}</span>
-              <span className="text-danger">✕ {counts.failed}</span>
-              <span className="text-warn">◌ {counts.running}</span>
-              {counts.other > 0 && <span className="muted">– {counts.other}</span>}
-            </div>
-          </div>
-          {checks.length > 0 && (
-            <span className="check-bar wide">
-              <i className="ok" style={{ flex: counts.passed }} />
-              <i className="danger" style={{ flex: counts.failed }} />
-              <i className="warn" style={{ flex: counts.running }} />
-              <i className="muted" style={{ flex: counts.other }} />
-            </span>
-          )}
-
-          <div className={`security-strip ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`}>
-            <span>🛡</span>
-            <div className="grow">
-              {counts.security === 0 ? (
-                <>No code-security workflow ran on this {target.kind === 'branch' ? 'branch head' : 'commit'} (CodeQL, dependency review, secret scanning…).</>
-              ) : counts.securityFailed ? (
-                <>
-                  <strong>{counts.securityFailed}</strong> of {counts.security} security check(s) failed.
-                </>
-              ) : (
-                <>All {counts.security} security check(s) passed.</>
-              )}
+              <div className="checks-hero-meta small">
+                <span className="text-ok">✓ {counts.passed}</span>
+                {counts.failed > 0 && <span className="text-danger">✕ {counts.failed}</span>}
+                {counts.running > 0 && <span className="text-warn">◌ {counts.running}</span>}
+                {counts.other > 0 && <span className="muted">– {counts.other}</span>}
+                <span className={`checks-sec ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`} title={counts.security === 0 ? 'No code-security workflow ran (CodeQL, dependency review, secret scanning…)' : undefined}>
+                  🛡 {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
+                </span>
+              </div>
             </div>
             <div className="segmented sm">
               {(['all', 'security', 'failed'] as const).map((o) => (
@@ -269,39 +234,6 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
           })}
         </div>
       )}
-
-      <div className="card mt">
-        <h3>
-          🛡 Open code scanning alerts <span className="small muted mono">{alertRef}</span>
-        </h3>
-        {alertsError ? (
-          <div className="small muted">{alertsError}</div>
-        ) : !alerts ? (
-          <Skeleton kind="checks" rows={2} />
-        ) : alerts.unavailable ? (
-          <div className="small muted">{alerts.unavailable}</div>
-        ) : alerts.items.length === 0 ? (
-          <div className="small text-ok">✓ No open alerts for this {target.kind === 'branch' ? 'branch' : 'pull request'}.</div>
-        ) : (
-          <div className="alert-list">
-            {alerts.items.slice(0, 20).map((a) => (
-              <div key={a.number} className="alert-row" onClick={() => call('shell:openExternal', { url: a.url }).catch(() => undefined)}>
-                <SeverityBadge severity={a.securitySeverity ?? a.severity} />
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="ellipsis">{a.rule.description || a.rule.name}</div>
-                  <div className="small muted mono ellipsis">
-                    {a.path}
-                    {a.startLine ? `:${a.startLine}` : ''} · {a.tool}
-                  </div>
-                </div>
-                <span className="muted">↗</span>
-              </div>
-            ))}
-            {alerts.hasMore && <div className="small muted">More alerts on GitHub.</div>}
-          </div>
-        )}
-        {target.kind === 'commit' && <div className="small muted mt">Code scanning reports per branch or pull request, so these alerts are for the pull request as a whole.</div>}
-      </div>
 
       {logs && (
         <Modal title={`Logs — ${logs.name}`} size="wide" onClose={() => setLogs(null)} footer={<button className="btn" onClick={() => setLogs(null)}>Close</button>}>

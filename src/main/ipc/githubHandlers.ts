@@ -66,7 +66,6 @@ const asSecretName = (v: unknown) => {
   return n;
 };
 const PLACEHOLDER_REPO: import('../../shared/types').RepoRecord = { id: 'account', name: '', path: '', addedAt: '', settings: { runHooks: false, allowSystemCredentials: false, allowSavedCredentials: false } };
-const asWorkflowPath = (v: unknown) => asString(v, 'path', { max: 200, pattern: /^\.github\/workflows\/[A-Za-z0-9._-]+\.ya?ml$/ });
 
 export function createGitHubHandlers(ctx: AppContext): HandlerMap {
   const metadataCache = new Map<string, { at: number; data: import('../../shared/github').RepoMetadata }>();
@@ -1291,48 +1290,6 @@ export function createGitHubHandlers(ctx: AppContext): HandlerMap {
     'gh:repoTags': async (payload) => {
       const { r, client } = await repoCtx(payload);
       return wf.listTags(client, r);
-    },
-    'gh:starterWorkflows': async (payload) => {
-      const { r, client } = await repoCtx(payload);
-      return wf.starterWorkflows(client, r);
-    },
-    'gh:starterWorkflow': async (payload) => {
-      const { p, r, client } = await repoCtx(payload);
-      return wf.starterWorkflow(client, r, asString(p.category, 'category', { max: 40 }), asString(p.id, 'template', { max: 100 }));
-    },
-    'gh:marketplaceSearch': async (payload) => {
-      const { p, client } = await repoCtx(payload);
-      return wf.marketplaceSearch(client, asString(p.query, 'search', { min: 0, max: 100 }));
-    },
-    'gh:actionLatest': async (payload) => {
-      const { p, client } = await repoCtx(payload);
-      return wf.actionLatest(client, asString(p.fullName, 'action', { max: 200, pattern: /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/ }));
-    },
-    'gh:workflowFile': async (payload) => {
-      const { p, r, client } = await repoCtx(payload);
-      return wf.readFile(client, r, asWorkflowPath(p.path), asBranchName(p.ref, 'branch'));
-    },
-    'gh:workflowWrite': async (payload) => {
-      const { p, repo, r, login, apiBase } = await repoCtx(payload);
-      asConfirmed(p.confirmed);
-      const path = asWorkflowPath(p.path);
-      const branch = asBranchName(p.branch, 'branch');
-      const mode = asEnum(p.mode, 'mode', ['direct', 'pull-request'] as const);
-      const content = asString(p.content, 'Workflow', { min: 1, max: 200_000, trim: false });
-      const message = asLine(p.message, 'Commit message', { max: 200 });
-      const existingSha = p.existingSha ? asSha(p.existingSha) : null;
-      // Writing under .github/workflows needs the "workflow" scope (PAT) or "workflows: write" (App).
-      const op = await operationClient(repo, r, apiBase, login, p.auth, { contents: 'write', workflows: 'write', pull_requests: 'write' }, 'commit a workflow');
-      try {
-        const res = await wf.writeWorkflow(op.client, r, { path, content, branch, mode, message, existingSha });
-        ctx.recordOperation(repo, 'Commit workflow', 'SUCCESS', `${path} → ${res.mode === 'direct' ? branch : `PR from ${res.branch}`} using ${op.description}`);
-        return { ...res, authDescription: op.description };
-      } catch (err) {
-        ctx.recordOperation(repo, 'Commit workflow', 'FAILED', `${path} using ${op.description}`);
-        throw err;
-      } finally {
-        await op.cleanup();
-      }
     },
     'gh:templates': async () => wf.TEMPLATES,
     'gh:templatePropose': async (payload) => {

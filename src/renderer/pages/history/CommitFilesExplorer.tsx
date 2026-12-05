@@ -34,6 +34,7 @@ const EXT_ICON: [RegExp, string][] = [
 ];
 export const fileIcon = (p: string) => EXT_ICON.find(([re]) => re.test(p))?.[1] ?? '📄';
 const VIEW_KEY = 'gb.history.filesView';
+const VIEW_KEY_COMPACT = 'gb.ws.filesView';
 
 interface Folder {
   name: string;
@@ -92,10 +93,11 @@ function ChangeBar({ add, del, max }: { add: number; del: number; max: number })
  * `dockHost`: where a clicked file's diff opens (the centre pane, over the graph). Without it a click
  * only focuses the file and the diff opens inline or in the focus view.
  */
-export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dockHost, split = false, baseRev }: { /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dockHost?: HTMLElement | null; split?: boolean }) {
+export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dockHost, split = false, baseRev, compact = false }: { /** Workspace commit pane: a plain "Files changed" header with a Path / Tree toggle. */ compact?: boolean; /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dockHost?: HTMLElement | null; split?: boolean }) {
   const { toast, showError } = useApp();
   const [view, setView] = useState<View>(() => {
     try {
+      if (compact) return localStorage.getItem(VIEW_KEY_COMPACT) === 'tree' ? 'tree' : 'list';
       return (localStorage.getItem(VIEW_KEY) as View) || 'tree';
     } catch {
       return 'tree';
@@ -163,7 +165,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
 
   useEffect(() => {
     try {
-      localStorage.setItem(VIEW_KEY, view);
+      localStorage.setItem(compact ? VIEW_KEY_COMPACT : VIEW_KEY, view);
     } catch {
       /* per-viewer convenience only */
     }
@@ -257,8 +259,8 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     <div
       key={f.path}
       data-file={f.path}
-      className={`fx-file ${focus === f.path ? 'on' : ''} ${docked && focus === f.path ? 'docked' : ''}`}
-      style={{ paddingLeft: 8 + depth * 14 }}
+      className={`fx-file ${depth ? 'tn' : ''} ${focus === f.path && !compact ? 'on' : ''} ${docked && focus === f.path ? 'docked' : ''}`}
+      style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
       onClick={() => {
         setFocus(f.path);
         if (dock) setDocked(true);
@@ -300,8 +302,8 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         out.push(
           <div
             key={`d:${c.path}`}
-            className="fx-folder"
-            style={{ paddingLeft: 8 + depth * 14 }}
+            className={`fx-folder ${depth ? 'tn' : ''}`}
+            style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
             onClick={() =>
               setCollapsed((s) => {
                 const x = new Set(s);
@@ -311,11 +313,26 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
               })
             }
           >
-            <span className="fx-caret">{closed ? '▸' : '▾'}</span>
-            <span className="fx-ico">{closed ? '📁' : '📂'}</span>
-            <span className="ellipsis grow">{c.name}</span>
-            <span className="fx-count">{c.count}</span>
-            <ChangeBar add={c.add} del={c.del} max={maxChange * 2} />
+            {compact ? (
+              <>
+                <span className={`rn-caret ${closed ? '' : 'open'}`} aria-hidden>›</span>
+                <span className="chg-folder" aria-hidden>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                    <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
+                  </svg>
+                </span>
+                <span className="chg-dir-name">{c.name}</span>
+                <span className="chg-n">{c.count}</span>
+              </>
+            ) : (
+              <>
+                <span className="fx-caret">{closed ? '▸' : '▾'}</span>
+                <span className="fx-ico">{closed ? '📁' : '📂'}</span>
+                <span className="ellipsis grow">{c.name}</span>
+                <span className="fx-count">{c.count}</span>
+                <ChangeBar add={c.add} del={c.del} max={maxChange * 2} />
+              </>
+            )}
           </div>,
         );
         if (!closed) out.push(...folderRows(c, depth + 1));
@@ -325,11 +342,21 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   };
 
   return (
-    <div className="fx" onKeyDown={(e) => {
+    <div className={`fx ${compact ? 'fx-compact' : ''}`} onKeyDown={(e) => {
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
       if (e.key === ']' || (e.altKey && e.key === 'ArrowDown')) (e.preventDefault(), step(1));
       if (e.key === '[' || (e.altKey && e.key === 'ArrowUp')) (e.preventDefault(), step(-1));
     }}>
+      {compact ? (
+        <div className="cdv-files-h">
+          Files changed <span className="cdv-count">{files.length}</span>
+          <span className="grow" />
+          <div className="cdv-seg">
+            <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>Path</button>
+            <button className={view !== 'list' ? 'on' : ''} onClick={() => setView('tree')}>Tree</button>
+          </div>
+        </div>
+      ) : (
       <div className="fx-toolbar">
         <div className="seg">
           {(
@@ -378,6 +405,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           )}
         </label>
       </div>
+      )}
 
       {view === 'stack' && !split && !dock ? (
         <FileDiffList repoId={repoId} files={shown} diffs={diffs} atCommit={atCommit} search={search} />

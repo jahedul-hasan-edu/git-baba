@@ -1,4 +1,4 @@
-import type { DispatchInput, LabelGate, MarketplaceAction, RepoTag, StarterWorkflow, Workflow, WorkflowJob, WorkflowProposal, WorkflowRun, WorkflowTemplate } from '../../../shared/github';
+import type { DispatchInput, LabelGate, RepoTag, Workflow, WorkflowJob, WorkflowProposal, WorkflowRun, WorkflowTemplate } from '../../../shared/github';
 import { AppError } from '../../git/errors';
 import { readZip } from '../../util/zip';
 import type { GitHubClient } from '../client/GitHubClient';
@@ -385,108 +385,6 @@ export async function listTags(c: GitHubClient, r: RepoCoords): Promise<RepoTag[
   return res.items.map((t) => ({ name: String(t.name), sha: String(t.commit?.sha ?? '') })).filter((t) => t.sha);
 }
 
-const STARTER_REPO = 'actions/starter-workflows';
-const STARTER_RAW = 'https://raw.githubusercontent.com/actions/starter-workflows/main';
-const STARTER_CATEGORIES = ['deployments', 'ci', 'automation', 'code-scanning', 'pages'] as const;
-let starterCache: { at: number; list: Omit<StarterWorkflow, 'suggested'>[] } | null = null;
-
-async function rawText(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20_000) });
-    return res.ok ? await res.text() : null;
-  } catch {
-    return null;
-  }
-}
-
-/** GitHub's own starter workflows, grouped by category; "suggested" ones match the repository's languages. */
-export async function starterWorkflows(c: GitHubClient, r: RepoCoords): Promise<StarterWorkflow[]> {
-  if (!starterCache || Date.now() - starterCache.at > 6 * 3600_000) {
-    const tree = await c.get<{ tree: { path: string; type: string }[] }>(`/repos/${STARTER_REPO}/git/trees/main`, { query: { recursive: 1 }, action: 'load starter workflows' });
-    const props = tree.tree.filter((t) => t.type === 'blob' && /^(deployments|ci|automation|code-scanning|pages)\/properties\/[^/]+\.properties\.json$/.test(t.path));
-    const list: Omit<StarterWorkflow, 'suggested'>[] = [];
-    // Raw files come from raw.githubusercontent.com (no API rate limit); a few at a time.
-    for (let i = 0; i < props.length; i += 12) {
-      const chunk = await Promise.all(
-        props.slice(i, i + 12).map(async (p) => {
-          const [category, , file] = p.path.split('/');
-          const id = file.replace(/\.properties\.json$/, '');
-          const text = await rawText(`${STARTER_RAW}/${p.path}`);
-          if (!text) return null;
-          try {
-            const j = JSON.parse(text) as { name?: string; description?: string; creator?: string; categories?: string[] | null };
-            return { id, category: category as StarterWorkflow['category'], name: j.name ?? id, description: j.description ?? '', creator: j.creator ?? null, tags: (j.categories ?? []).filter(Boolean).slice(0, 8) };
-          } catch {
-            return null;
-          }
-        }),
-      );
-      list.push(...(chunk.filter(Boolean) as Omit<StarterWorkflow, 'suggested'>[]));
-    }
-    starterCache = { at: Date.now(), list };
-  }
-  const langs = await c.get<Record<string, number>>(`${base(r)}/languages`, { action: 'load languages' }).catch(() => ({}) as Record<string, number>);
-  const mine = new Set(Object.keys(langs).map((l) => l.toLowerCase()));
-  return starterCache.list.map((s) => ({ ...s, suggested: s.tags.some((t) => mine.has(t.toLowerCase())) }));
-}
-
-export async function starterWorkflow(c: GitHubClient, r: RepoCoords, category: string, id: string): Promise<{ content: string; name: string }> {
-  if (!(STARTER_CATEGORIES as readonly string[]).includes(category) || !/^[A-Za-z0-9._-]+$/.test(id)) throw new AppError({ code: 'invalid-input', title: 'Unknown Template', message: 'That starter workflow does not exist.' });
-  const text = await rawText(`${STARTER_RAW}/${category}/${id}.yml`);
-  if (!text) throw new AppError({ code: 'not-found', title: 'Template Unavailable', message: `Could not download ${id}.yml from ${STARTER_REPO}.` });
-  const repo = await c.get<{ default_branch: string }>(base(r), { action: 'read the repository' });
-  return { content: text.replace(/\$default-branch/g, repo.default_branch).replace(/\$protected-branches/g, repo.default_branch).replace(/\$cron-daily/g, "'30 5 * * *'"), name: id };
-}
-
-export async function marketplaceSearch(c: GitHubClient, query: string): Promise<MarketplaceAction[]> {
-  const q = `${query} topic:github-action`.trim();
-  const res = await c.get<{ items: Json[] }>('/search/repositories', { query: { q, sort: 'stars', order: 'desc', per_page: 20 }, action: 'search the Marketplace' });
-  return res.items.map((x) => ({
-    fullName: x.full_name,
-    description: x.description ?? null,
-    stars: x.stargazers_count ?? 0,
-    url: x.html_url,
-    owner: x.owner?.login ?? '',
-    verifiedOwner: ['actions', 'github', 'docker', 'aws-actions', 'azure', 'google-github-actions', 'hashicorp'].includes(String(x.owner?.login ?? '').toLowerCase()),
-  }));
-}
-
-/** Newest release tag of an action (falls back to its newest tag). */
-export async function actionLatest(c: GitHubClient, fullName: string): Promise<{ ref: string | null }> {
-  const rel = await c.rest<Json>('GET', `/repos/${fullName.split('/').map(enc).join('/')}/releases/latest`, { allowStatus: [404], action: 'read the latest release' });
-  if (rel.status === 200 && rel.data.tag_name) return { ref: String(rel.data.tag_name) };
-  const tags = await c.get<Json[]>(`/repos/${fullName.split('/').map(enc).join('/')}/tags`, { query: { per_page: 1 }, action: 'read tags' }).catch(() => []);
-  return { ref: tags[0]?.name ?? null };
-}
-
-/** Writes a workflow file to `branch` directly, or on a new branch with a pull request into `branch`. */
-export async function writeWorkflow(
-  c: GitHubClient,
-  r: RepoCoords,
-  p: { path: string; content: string; branch: string; mode: 'direct' | 'pull-request'; message: string; existingSha: string | null },
-): Promise<{ url: string; mode: 'direct' | 'pull-request'; branch: string }> {
-  const current = await readFile(c, r, p.path, p.branch);
-  if (current && current.sha !== p.existingSha) {
-    throw new AppError({ code: 'exists', title: 'File Already Exists', message: `${p.path} already exists on ${p.branch} (or changed since you opened it). Open it again to edit the latest version, or choose another file name.` });
-  }
-  const content = Buffer.from(p.content, 'utf8').toString('base64');
-  const filePath = `${base(r)}/contents/${p.path.split('/').map(enc).join('/')}`;
-  if (p.mode === 'direct') {
-    const res = await c.rest<{ commit: { html_url: string } }>('PUT', filePath, { body: { message: p.message, content, branch: p.branch, sha: current?.sha }, action: `commit ${p.path}` });
-    return { url: res.data.commit.html_url, mode: 'direct', branch: p.branch };
-  }
-  const head = await c.get<{ object: { sha: string } }>(`${base(r)}/git/ref/heads/${p.branch.split('/').map(enc).join('/')}`, { action: `read ${p.branch}` });
-  const branch = `git-baba/${p.path.split('/').pop()!.replace(/\.(ya?ml)$/, '')}-${Date.now().toString(36)}`;
-  await c.rest('POST', `${base(r)}/git/refs`, { body: { ref: `refs/heads/${branch}`, sha: head.object.sha }, action: 'create a branch' });
-  await c.rest('PUT', filePath, { body: { message: p.message, content, branch, sha: current?.sha }, action: `commit ${p.path}` });
-  const pr = await c.rest<{ html_url: string }>('POST', `${base(r)}/pulls`, {
-    body: { title: p.message, head: branch, base: p.branch, body: `Workflow proposed with Git Baba.\n\nFile: \`${p.path}\`\n\nReview the triggers, permissions and action versions before merging.` },
-    action: 'open the pull request',
-  });
-  return { url: pr.data.html_url, mode: 'pull-request', branch };
-}
-
-/** The run a dispatch just created (GitHub does not return it): newest workflow_dispatch run on `ref` since `since`. */
 export async function findDispatchedRun(c: GitHubClient, r: RepoCoords, workflowId: number, ref: string, since: number): Promise<number | null> {
   for (let i = 0; i < 8; i++) {
     await new Promise((res) => setTimeout(res, i === 0 ? 1200 : 1500));

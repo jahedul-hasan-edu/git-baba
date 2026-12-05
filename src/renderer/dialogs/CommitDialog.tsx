@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommitInfo, CommitPreview, FriendlyError, SigningMethod } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { KindIcon } from '../components/FileList';
 import { Modal, Spinner, Working } from '../components/Modal';
-import { ResultCard } from '../components/ResultCard';
 import { call, toFriendly } from '../services/api';
 
 interface Props {
@@ -97,21 +96,8 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
   const opName = preview?.operation === 'rebase' ? 'rebase' : 'merge';
   const title = mode === 'commit' ? 'Commit' : `Continue ${opName}`;
 
-  if (done) {
-    const finish = () => onDone(done === 'continued' ? null : done);
-    return (
-      <ResultCard
-        tone="ok"
-        title={done === 'continued' ? `The ${opName} is complete` : 'Committed'}
-        subtitle={done === 'continued' ? undefined : done.subject}
-        chips={[<>⎇ {preview?.branch ?? 'HEAD'}</>, ...(preview?.files.length ? [<>{preview.files.length} file{preview.files.length === 1 ? '' : 's'}</>] : [])]}
-        sha={done === 'continued' ? null : done.hash}
-        actions={[{ label: '⬆ Push', primary: true, title: 'Commits stay on this computer until you push', run: () => (finish(), window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))) }]}
-        note="Saved locally — nothing was sent to the remote yet."
-        onClose={finish}
-      />
-    );
-  }
+  // Done: the page that opened this dialog shows its own "Committed…" message; nothing more to show here.
+  if (done) return <RunOnce run={() => onDone(done === 'continued' ? null : done)} />;
 
   const canConfirm = !!preview && (!identityMissing || (asAccount && !!preview.accountAuthor)) && (mode === 'continue' || message.trim().length > 0) && !busy;
   const subjectLen = message.split('\n')[0].length;
@@ -215,4 +201,15 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
       )}
     </Modal>
   );
+}
+
+function RunOnce({ run }: { run: () => void }) {
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
+    run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }

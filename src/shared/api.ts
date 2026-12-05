@@ -33,6 +33,7 @@ import type {
   GitIdentity,
   HistoryEntry,
   KeyHandleInfo,
+  DetectedApp,
   PrPreview,
   PrResult,
   PullPreview,
@@ -144,9 +145,7 @@ import type {
   SecretScope,
   SecretsOverview,
   ApiAuthInput,
-  MarketplaceAction,
   RepoTag,
-  StarterWorkflow,
   Workflow,
   WorkflowJob,
   WorkflowProposal,
@@ -169,7 +168,7 @@ export type RepoSettingsPatch = Partial<Omit<RepoSettings, 'githubApp' | 'apiBas
   sshKeyPath?: null;
 };
 
-export type TokenPermissionPreset = 'contents-read' | 'contents-write' | 'pull-requests-write';
+export type TokenPermissionPreset = 'contents-read' | 'contents-write' | 'pull-requests-write' | 'push-and-pull-requests';
 
 export interface GitHubAppCredentialInput {
   appId: string;
@@ -279,7 +278,7 @@ export interface ApiMap {
   'git:fetch': { req: R & { auth: AuthInput }; res: { remote: string } };
 
   'commit:prepare': { req: R; res: CommitPreview };
-  'commit:execute': { req: R & { confirmationId: string; message: string; signing: SigningMethod; authorAccount?: boolean }; res: CommitInfo };
+  'commit:execute': { req: R & { confirmationId: string; message: string; signing: SigningMethod; authorAccount?: boolean; /** Rewrite the last (unpushed) commit instead of making a new one. */ amend?: boolean }; res: CommitInfo };
 
   'push:prepare': { req: R; res: PushPreview };
   'push:execute': { req: R & { confirmationId: string; auth: AuthInput }; res: { summary: string; authDescription: string; tokenRevoked: boolean | null } };
@@ -316,6 +315,12 @@ export interface ApiMap {
 
   'github:loadKeyFile': { req: void; res: KeyHandleInfo | null };
   'github:discardKey': { req: { handle: string }; res: void };
+  /** Read a private key the user dropped onto the window (by its file path). */
+  /** Hold a pasted private key in memory and get a handle for it. */
+  'github:putKey': { req: { privateKey: string }; res: KeyHandleInfo };
+  'github:loadKeyPath': { req: { path: string }; res: KeyHandleInfo };
+  /** Work out which App a loaded key belongs to (from the GitHub file name, or a typed App ID) and where it is installed. */
+  'github:detectApp': { req: { keyHandle: string; fileName?: string; appId?: string; owner?: string; repo?: string; apiBaseUrl?: string }; res: DetectedApp };
   'github:validateApp': {
     req: GitHubAppCredentialInput & { owner?: string; repo?: string };
     res: { appName: string; appSlug: string; installationId?: string; installationAccount?: string; permissions?: Record<string, string> };
@@ -430,6 +435,8 @@ export interface ApiMap {
   'graph:branchChanges': { req: R & { branch: string; base?: string }; res: BranchChanges };
   'graph:recentTags': { req: R & { limit?: number }; res: TagInfo[] };
   'graph:refs': { req: R; res: { current: string | null; branches: string[]; remotes: string[]; tags: string[] } };
+  /** A fingerprint of HEAD and every ref: the history only needs reloading when it changes. */
+  'graph:tips': { req: R; res: string };
   'graph:authors': { req: R; res: { name: string; email: string; commits: number }[] };
   'graph:commit': { req: R & { hash: string }; res: CommitDetails };
   'graph:compare': { req: R & { from: string; to: string }; res: CompareResult };
@@ -454,14 +461,14 @@ export interface ApiMap {
 
   // ---- Code browser ----
   'code:info': { req: R & { ref?: string }; res: CodeInfo };
-  'code:tree': { req: R & { ref: string; path: string }; res: CodeEntry[] };
+  'code:tree': { req: R & { ref: string; path: string; local?: boolean }; res: CodeEntry[] };
   'code:lastCommits': { req: R & { ref: string; paths: string[] }; res: Record<string, CodeLastCommit | null> };
-  'code:file': { req: R & { ref: string; path: string }; res: FileAtCommit };
+  'code:file': { req: R & { ref: string; path: string; local?: boolean }; res: FileAtCommit };
   /** Raw bytes of a file (images, PDFs, other binaries); `ref` null reads the working copy. */
-  'code:bytes': { req: R & { ref: string | null; path: string }; res: FileBytes };
+  'code:bytes': { req: R & { ref: string | null; path: string; local?: boolean }; res: FileBytes };
   /** A web image linked from a Markdown file, as data (https, images only, ≤ 5 MB). */
   'code:remoteImage': { req: { url: string }; res: { mime: string; base64: string } | null };
-  'code:search': { req: R & { ref: string; query: string }; res: { files: string[]; hits: CodeSearchHit[]; truncated: boolean } };
+  'code:search': { req: R & { ref: string; query: string; local?: boolean }; res: { files: string[]; hits: CodeSearchHit[]; truncated: boolean } };
   /** Writes a file in the working copy (current branch only) and stages it. */
   'code:writeFile': { req: R & { path: string; content: string; create: boolean }; res: void };
   /** Deletes a file from the working copy (current branch only) and stages the deletion. */
@@ -607,15 +614,6 @@ export interface ApiMap {
   'gh:adminAppStatus': { req: R; res: { linked: (RegisteredApp & { installed: { id: number; account: string } | null }) | null; apps: RegisteredApp[] } };
   'gh:adminLinkApp': { req: R & { registryId: string }; res: { installed: boolean; installationId: number | null } };
   'gh:adminUnlinkApp': { req: R; res: void };
-  'gh:starterWorkflows': { req: R; res: StarterWorkflow[] };
-  'gh:starterWorkflow': { req: R & { category: string; id: string }; res: { content: string; name: string } };
-  'gh:marketplaceSearch': { req: R & { query: string }; res: MarketplaceAction[] };
-  'gh:actionLatest': { req: R & { fullName: string }; res: { ref: string | null } };
-  'gh:workflowFile': { req: R & { path: string; ref: string }; res: { content: string; sha: string } | null };
-  'gh:workflowWrite': {
-    req: R & { path: string; content: string; branch: string; mode: 'direct' | 'pull-request'; message: string; existingSha: string | null; auth: ApiAuthInput; confirmed: true };
-    res: { url: string; mode: 'direct' | 'pull-request'; branch: string; authDescription: string };
-  };
   'gh:templates': { req: void; res: WorkflowTemplate[] };
   'gh:templatePropose': { req: R & { templateId: string }; res: WorkflowProposal };
   'gh:templateApply': { req: R & { path: string; content: string; mode: 'pull-request' | 'direct'; overwrite: boolean; existingSha: string | null; templateName: string; confirmed: true }; res: { url: string; mode: 'pull-request' | 'direct' } };
@@ -639,7 +637,17 @@ export interface ApiMap {
   'history:list': { req: void; res: HistoryEntry[] };
   'history:clear': { req: void; res: void };
   'shell:openExternal': { req: { url: string }; res: void };
+  /** Opens the repository folder in VS Code. */
+  'repo:openInEditor': { req: R; res: void };
+  /** Integrated terminal: a shell in the repository folder. */
+  'term:create': { req: R & { cols: number; rows: number }; res: { id: string; cwd: string; shell: string } };
+  'term:write': { req: { id: string; data: string }; res: void };
+  'term:resize': { req: { id: string; cols: number; rows: number }; res: void };
+  'term:kill': { req: { id: string }; res: void };
+  'term:busy': { req: void; res: Record<string, boolean> };
 }
+
+export type TermEvent = { type: 'data'; id: string; data: string } | { type: 'exit'; id: string; code: number } | { type: 'busy'; id: string; busy: boolean };
 
 export type AppMenuId = 'file' | 'view' | 'help';
 
@@ -657,4 +665,4 @@ export interface UpdateCheck {
 
 export type Channel = keyof ApiMap;
 
-export const CHANNEL_PATTERN = /^(app|dialog|repo|git|commit|push|pull|conflict|pr|github|ssh|history|shell|accounts|create|clone|graph|session|gh|code|notify|providers):[A-Za-z]+$/;
+export const CHANNEL_PATTERN = /^(app|dialog|repo|git|commit|push|pull|conflict|pr|github|ssh|history|shell|accounts|create|clone|graph|session|gh|code|notify|providers|term):[A-Za-z]+$/;

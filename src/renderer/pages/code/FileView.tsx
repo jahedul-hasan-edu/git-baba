@@ -356,48 +356,98 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
   );
 }
 
-/** Plain-text editor with a line-number gutter, Tab indentation and Ctrl+S to save. */
-export function CodeEditor({ value, onChange, onSave }: { value: string; onChange: (v: string) => void; onSave: () => void }) {
+/**
+ * Editor that looks exactly like the read-only viewer: the same panel, tab, line numbers, colours and status bar.
+ * The coloured code is drawn underneath; a transparent textarea with the same font and metrics sits on top, so
+ * typing, selection and the caret behave natively. Tab indents with the file's own unit; Ctrl+S saves.
+ */
+export function CodeEditor({ path, value, onChange, onSave, dirty = false, actions }: { path: string; value: string; onChange: (v: string) => void; onSave: () => void; dirty?: boolean; actions?: ReactNode }) {
   const area = useRef<HTMLTextAreaElement>(null);
-  const gutter = useRef<HTMLDivElement>(null);
-  const count = value.split('\n').length;
+  const lines = useMemo(() => value.replace(/\r\n/g, '\n').split('\n'), [value]);
+  const lang = useMemo(() => langFor(path), [path]);
+  const toks = useMemo(() => tokenize(lines, lang.key), [lines, lang.key]);
+  const unit = useMemo(() => indentUnit(lines), [lines]);
+  const crlf = value.includes('\r\n');
+  const [caret, setCaret] = useState(1);
+  const name = path.split('/').pop() || path;
 
   useEffect(() => {
     area.current?.focus();
     area.current?.setSelectionRange(0, 0);
   }, []);
+  const track = (el: HTMLTextAreaElement) => setCaret(el.value.slice(0, el.selectionStart).split('\n').length);
 
   return (
-    <div className="editor">
-      <div className="editor-gutter" ref={gutter} aria-hidden>
-        {Array.from({ length: count }, (_, i) => (
-          <div key={i}>{i + 1}</div>
-        ))}
+    <div className="file-panel cv is-code cv-edit fade-in">
+      <div className="cv-tabs">
+        <span className="cv-tab" title={path}>
+          <span className={`cv-dot lang-${lang.key}`} aria-hidden />
+          {name}
+          {dirty && <span className="cv-dirty" title="Unsaved changes" aria-label="Unsaved changes" />}
+        </span>
+        <span className="spacer" />
+        <div className="cv-actions">{actions}</div>
       </div>
-      <textarea
-        ref={area}
-        className="editor-area"
-        value={value}
-        spellCheck={false}
-        wrap="off"
-        onChange={(e) => onChange(e.target.value)}
-        onScroll={(e) => gutter.current && (gutter.current.scrollTop = e.currentTarget.scrollTop)}
-        onKeyDown={(e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-            e.preventDefault();
-            onSave();
-            return;
-          }
-          if (e.key === 'Tab') {
-            e.preventDefault();
-            const el = e.currentTarget;
-            const { selectionStart: s, selectionEnd: end } = el;
-            const next = `${value.slice(0, s)}  ${value.slice(end)}`;
-            onChange(next);
-            requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
-          }
-        }}
-      />
+      <div className="cv-frame">
+        <div className="cv-ed cv-scroll" onMouseDown={(e) => e.target === e.currentTarget && area.current?.focus()}>
+          <div className="cv-ed-ln" aria-hidden>
+            {lines.map((_, i) => (
+              <div key={i} className={caret === i + 1 ? 'on' : undefined}>
+                {i + 1}
+              </div>
+            ))}
+          </div>
+          <div className="cv-ed-stack">
+            <pre className="cv-ed-hl" aria-hidden>
+              {toks.map((row, i) => (
+                <div key={i} className={caret === i + 1 ? 'on' : undefined}>
+                  {row.length && row.some((t) => t.t) ? row.map((t, k) => (t.t ? <span key={k} className={`tk-${t.k}`}>{t.t}</span> : null)) : ' '}
+                </div>
+              ))}
+            </pre>
+            <textarea
+              ref={area}
+              className="cv-ed-input"
+              value={value}
+              rows={1}
+              cols={1}
+              spellCheck={false}
+              wrap="off"
+              aria-label={`Edit ${name}`}
+              onChange={(e) => {
+                onChange(e.target.value);
+                track(e.currentTarget);
+              }}
+              onSelect={(e) => track(e.currentTarget)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                  e.preventDefault();
+                  onSave();
+                  return;
+                }
+                if (e.key === 'Tab' && !e.shiftKey) {
+                  e.preventDefault();
+                  const el = e.currentTarget;
+                  const { selectionStart: s, selectionEnd: end } = el;
+                  const pad = ' '.repeat(unit);
+                  onChange(`${value.slice(0, s)}${pad}${value.slice(end)}`);
+                  requestAnimationFrame(() => el.setSelectionRange(s + pad.length, s + pad.length));
+                }
+              }}
+            />
+          </div>
+        </div>
+      </div>
+      <div className="cv-status">
+        <span>{`Ln ${caret}`}</span>
+        <span>{`${lines.length} lines`}</span>
+        <span className="spacer" />
+        <span>{formatBytes(new Blob([value]).size)}</span>
+        <span>{crlf ? 'CRLF' : 'LF'}</span>
+        <span>UTF-8</span>
+        <span>{lines.some((x) => x.startsWith('\t')) ? 'Tab' : `${unit} spaces`}</span>
+        <span className="cv-lang">{lang.name}</span>
+      </div>
     </div>
   );
 }
@@ -424,7 +474,11 @@ function MoreMenu({ items }: { items: FileMenuItem[] }) {
   return (
     <div className="pop-anchor cv-more" ref={ref}>
       <button className={`btn sm ghost cv-more-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title="More" aria-label="More actions" aria-expanded={open}>
-        ⋯
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+          <circle cx="8" cy="3.2" r="1.4" />
+          <circle cx="8" cy="8" r="1.4" />
+          <circle cx="8" cy="12.8" r="1.4" />
+        </svg>
       </button>
       {open && (
         <div className="dropdown cv-more-pop pop-in" role="menu">

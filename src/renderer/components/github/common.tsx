@@ -5,6 +5,7 @@ import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AccountCredentialFields } from '../AccountCredentialFields';
 import { ErrorPanel } from '../ErrorPanel';
+import { Face } from './Face';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -200,14 +201,7 @@ export function duration(ms: number | null | undefined): string {
 
 /** Avatar from initials (remote images are blocked by the content security policy on purpose). */
 export function Avatar({ login, size = 20 }: { login: string | null | undefined; size?: number }) {
-  const name = login ?? '?';
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.45, background: `hsl(${h} 45% 40%)` }} title={name}>
-      {name.slice(0, 2).toUpperCase()}
-    </span>
-  );
+  return <Face login={login ?? '?'} size={size} />;
 }
 
 export function LabelChip({ label, onRemove }: { label: Pick<GhLabel, 'name' | 'color'>; onRemove?: () => void }) {

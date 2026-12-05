@@ -4,8 +4,6 @@ import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
 import { getTheme } from '../services/theme';
 import { useApp } from '../state/AppState';
-import { setSidebarHidden, useSidebarHidden } from '../services/sidebarState';
-import { PaneIcon } from './PaneIcon';
 
 const LABEL: Record<AppMenuId, string> = { file: 'File', view: 'View', help: 'Help' };
 
@@ -14,7 +12,19 @@ function hexVar(name: string): string | null {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   if (/^#[0-9a-f]{6}$/i.test(v)) return v;
   if (/^#[0-9a-f]{3}$/i.test(v)) return `#${[...v.slice(1)].map((c) => c + c).join('')}`;
-  return null;
+  // Any other CSS colour (color-mix, rgb…): let a 1px canvas turn it into pixels.
+  try {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!ctx || !v) return null;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, bl] = ctx.getImageData(0, 0, 1, 1).data;
+    return `#${[r, g, bl].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -28,7 +38,6 @@ export function TitleBar() {
   const [open, setOpen] = useState<AppMenuId | null>(null);
   const refs = useRef<Partial<Record<AppMenuId, HTMLButtonElement | null>>>({});
   const mac = info?.platform === 'darwin';
-  const sidebarHidden = useSidebarHidden();
 
   useEffect(() => {
     void call('app:menus').then(setMenus).catch(() => undefined);
@@ -37,7 +46,7 @@ export function TitleBar() {
   // Keep the window-button area in the theme's colours.
   useEffect(() => {
     const paint = () => {
-      const color = hexVar('--bg');
+      const color = hexVar('--bg-0');
       const symbolColor = hexVar('--text-2');
       if (color && symbolColor) void call('app:titleBar', { color, symbolColor }).catch(() => undefined);
     };
@@ -95,12 +104,6 @@ export function TitleBar() {
           </button>
         ))}
       </nav>
-      {sidebarHidden && (
-        <button className="tb-pane" onClick={() => setSidebarHidden(false)} title="Show repositories (Ctrl+B)" aria-label="Show repositories">
-          <PaneIcon />
-          <span>Open Repositories</span>
-        </button>
-      )}
     </div>
   );
 }

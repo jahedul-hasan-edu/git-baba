@@ -38,7 +38,7 @@ interface Props {
   onLoaded: (diffs: Map<string, FileDiff>, files: string[], head: string | null) => void;
   /** Already-loaded changes (skips the request). */
   preloaded?: BranchChanges | null;
-  /** Fixed height for the two panes (the Merge Studio keeps its layout steady). */
+  /** Fixed height for the two panes (keeps the layout steady). */
   compact?: boolean;
 }
 

@@ -6,6 +6,8 @@ type Sel = Map<number, Set<number>>;
 export type PartialAction = 'stage' | 'unstage' | 'discard';
 
 interface Props {
+  /** Closes the diff and brings the history back. */
+  onClose?: () => void;
   file: FileChange;
   diff: FileDiff;
   busy: boolean;
@@ -14,19 +16,21 @@ interface Props {
   onWhole: (action: PartialAction) => void;
 }
 
-const VIEW_KEY = 'gb.changes.diffView';
+const VIEW_KEY = 'gb.changes.diffLayout';
 
 /**
  * Working-tree diff you can act on: stage / unstage / discard a whole hunk, or click and drag over
  * individual lines to act on just those. A "minimap" on the side shows where the changes are.
  */
-export function HunkDiff({ file, diff, busy, onApply, onWhole }: Props) {
+export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props) {
   const [sel, setSel] = useState<Sel>(new Map());
-  const [view, setView] = useState<'interactive' | 'split'>(() => {
+  // Unified (default) and Side by side are read-only; Interactive picks lines and hunks to stage.
+  const [view, setView] = useState<'unified' | 'split' | 'interactive'>(() => {
     try {
-      return localStorage.getItem(VIEW_KEY) === 'split' ? 'split' : 'interactive';
+      const v = localStorage.getItem(VIEW_KEY);
+      return v === 'split' || v === 'interactive' ? v : 'unified';
     } catch {
-      return 'interactive';
+      return 'unified';
     }
   });
   const drag = useRef<{ hunk: number; add: boolean } | null>(null);
@@ -106,6 +110,11 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole }: Props) {
         <span className="small muted">
           {diff.hunks.length} hunk{diff.hunks.length === 1 ? '' : 's'}
         </span>
+        {onClose && (
+          <button className="hd-more-btn" onClick={onClose} title="Close (Esc) — back to the history" aria-label="Close diff">
+            ✕
+          </button>
+        )}
         <div className="hd-more" ref={menuRef}>
           <button className={`hd-more-btn ${menu ? 'on' : ''}`} onClick={() => setMenu((m) => !m)} title="View and file actions" aria-haspopup="menu" aria-expanded={menu}>
             ⋮
@@ -115,14 +124,15 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole }: Props) {
               <div className="hd-menu-h">View</div>
               {(
                 [
-                  ['interactive', '✋', 'Interactive', 'Pick lines and hunks'],
-                  ['split', '◫', 'Side-by-side', 'Read-only'],
+                  ['unified', 'Unified', 'Read-only'],
+                  ['split', 'Side by side', 'Read-only'],
+                  ['interactive', 'Interactive', 'Pick lines'],
                 ] as const
-              ).map(([v, ico, label, hint]) => (
+              ).map(([v, label, hint]) => (
                 <button key={v} role="menuitemradio" aria-checked={view === v} className={`hd-mi ${view === v ? 'on' : ''}`} onClick={() => (setView(v), setMenu(false))}>
-                  <span className="hd-mi-ico">{ico}</span>
+                  <span className="hd-mi-ico">{view === v ? '✓' : ''}</span>
                   <span className="grow">{label}</span>
-                  <span className="hd-mi-hint">{view === v ? '✓' : hint}</span>
+                  <span className="hd-mi-hint">{hint}</span>
                 </button>
               ))}
               <div className="hd-menu-sep" />
@@ -141,29 +151,14 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole }: Props) {
         </div>
       </div>
 
-      {view === 'split' ? (
+      {view !== 'interactive' ? (
         <div className="hd-split">
-          <DiffViewer diff={diff} />
+          {/* One bar only: this view's header — the viewer's own is hidden. */}
+          <DiffViewer diff={diff} hideHeader forceMode={view} />
         </div>
       ) : (
         <div className="hd-wrap">
           <div className="hd-body" ref={bodyRef}>
-            {!splittable && (
-              <div className="banner info small" style={{ margin: 10 }}>
-                <span className="icon">ℹ</span>
-                <div>
-                  {file.area === 'untracked'
-                    ? 'This is a new file: stage it as a whole (it can be edited afterwards and re-staged).'
-                    : diff.binary
-                      ? 'Binary file — it can only be staged as a whole.'
-                      : diff.truncated
-                        ? 'This diff is too large to select lines from; stage the whole file.'
-                        : file.area === 'conflicted'
-                          ? 'Resolve this conflict in the Conflicts tab.'
-                          : 'Renamed files are staged as a whole.'}
-                </div>
-              </div>
-            )}
             {diff.binary && <div className="empty">Binary file — contents cannot be shown as text.</div>}
             {diff.hunks.map((h, hi) => {
               const hs = sel.get(hi);
@@ -224,7 +219,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole }: Props) {
               );
             })}
           </div>
-          {diff.hunks.length > 1 && (
+          {false && diff.hunks.length > 1 && (
             <div className="hd-map" title="Changes in this file — click to jump">
               {diff.hunks.map((h, hi) => {
                 const before = diff.hunks.slice(0, hi).reduce((n, x) => n + x.lines.length, 0);
@@ -262,7 +257,6 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole }: Props) {
           )}
         </div>
       )}
-      {view === 'interactive' && splittable && count === 0 && diff.hunks.length > 0 && <div className="hd-hint small muted">Tip: click or drag over lines to pick them · Shift+click for a range · stage hunks from their header</div>}
     </div>
   );
 }

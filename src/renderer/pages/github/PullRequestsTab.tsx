@@ -1,3 +1,4 @@
+import { PR_CREATE_EVENT, PR_LIST_EVENT, takePrCreate } from '../../services/prNav';
 import { useEffect, useState } from 'react';
 import type { GhRepoContext } from '../../../shared/github';
 import { useGh } from '../../components/github/common';
@@ -26,6 +27,22 @@ function PullRequests({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
       setPrDraft(null);
     }
   }, [prDraft, setPrDraft]);
+  // Sidebar: Create opens the form; picking All / Open / Merged / Closed returns to the list.
+  useEffect(() => {
+    const create = () => {
+      takePrCreate();
+      setDraft(null);
+      setMode('create');
+    };
+    const list = () => setMode('list');
+    if (takePrCreate()) create();
+    window.addEventListener(PR_CREATE_EVENT, create);
+    window.addEventListener(PR_LIST_EVENT, list);
+    return () => {
+      window.removeEventListener(PR_CREATE_EVENT, create);
+      window.removeEventListener(PR_LIST_EVENT, list);
+    };
+  }, []);
   // Labels, milestones, users and branches — loaded once and shared by list, create and detail.
   const metadata = useGh(() => call('gh:prMetadata', { repoId }), [repoId]);
 

@@ -2,8 +2,9 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Modal, Spinner } from './components/Modal';
 import { AppFooter } from './components/AppFooter';
 import { AppHeader } from './components/AppHeader';
+import { TerminalHost } from './components/terminal/TerminalHost';
 import { GlobalErrorDialog } from './components/ErrorPanel';
-import { Sidebar } from './components/Sidebar';
+import { RepoSwitcher } from './components/RepoSwitcher';
 import { AddAccountDialog } from './dialogs/AddAccountDialog';
 import { TitleBar } from './components/TitleBar';
 import { RepoView } from './pages/RepoView';
@@ -17,7 +18,7 @@ const OperationHistoryPage = lazy(() => import('./pages/OperationHistoryPage').t
 const TokenPage = lazy(() => import('./pages/TokenPage').then((m) => ({ default: m.TokenPage })));
 
 function Main() {
-  const { view, activeRepo, toasts, accountsOpen, setAccountsOpen, tokenOpen, setTokenOpen, session, activeAccount } = useApp();
+  const { view, activeRepo, toasts, dismissToast, accountsOpen, setAccountsOpen, tokenOpen, setTokenOpen, session, activeAccount } = useApp();
   // Manage accounts is for a signed-in account: without one, the sign-in window opens instead.
   const signedIn = !!session?.active;
   // Signing out from inside Manage accounts closes it (rather than turning it into a sign-in prompt).
@@ -31,7 +32,7 @@ function Main() {
       <TitleBar />
       <AppHeader />
       <div className="app">
-        <Sidebar />
+        <RepoSwitcher />
         <main className="main">
 <Suspense fallback={<div className="content"><Spinner label="Loading…" /></div>}>
           {view === 'repo' && activeRepo && <RepoView key={activeRepo.id} />}
@@ -41,15 +42,12 @@ function Main() {
 </Suspense>
         </main>
       </div>
+      <TerminalHost />
       <AppFooter />
       {tokenOpen && (
-        <Modal title="Create GitHub App token" icon="🧩" size="wide" onClose={() => setTokenOpen(false)}>
-          <div className="token-modal">
-            <Suspense fallback={<Spinner label="Loading…" />}>
-              <TokenPage />
-            </Suspense>
-          </div>
-        </Modal>
+        <Suspense fallback={null}>
+          <TokenPage onClose={() => setTokenOpen(false)} />
+        </Suspense>
       )}
       {accountsOpen && !signedIn && <AddAccountDialog account={activeAccount ?? undefined} onClose={() => setAccountsOpen(false)} />}
       {accountsOpen && signedIn && (
@@ -64,8 +62,22 @@ function Main() {
       <GlobalErrorDialog />
       <div className="toasts">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`}>
-            {t.text}
+          <div key={t.id} className={`toast ${t.kind}`} role="status">
+            <span className="toast-ico" aria-hidden>
+              {t.kind === 'success' ? '✓' : t.kind === 'warning' ? '!' : 'i'}
+            </span>
+            <span className="toast-text">{t.text}</span>
+            {t.action && (
+              <button
+                className="toast-act"
+                onClick={() => {
+                  t.action!.run();
+                  dismissToast(t.id);
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

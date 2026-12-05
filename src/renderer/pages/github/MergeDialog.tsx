@@ -26,6 +26,8 @@ interface Props {
   number: number;
   onClose: () => void;
   onMerged: (r: MergeResult) => void;
+  /** Method picked before opening (the merge bar's split button); otherwise the repository default. */
+  initialMethod?: MergeMethod;
 }
 
 /**
@@ -33,7 +35,7 @@ interface Props {
  * The merge button is never disabled by failing requirements: GitHub decides, and its
  * actual response (success or the real reason for refusal) is shown.
  */
-export function MergeDialog({ repoId, number, onClose, onMerged }: Props) {
+export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }: Props) {
   const { repos } = useApp();
   const repo = repos.find((r) => r.id === repoId);
   const [report, setReport] = useState<PreMergeReport | null>(null);
@@ -63,7 +65,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged }: Props) {
     try {
       const r = await call('gh:preMerge', { repoId, number });
       setReport(r);
-      setMethod(r.defaultMethod);
+      setMethod(initialMethod ?? r.defaultMethod);
       setTitle(`${r.title} (#${r.prNumber})`);
       if (r.githubApp) {
         setAppId(r.githubApp.appId);

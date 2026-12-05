@@ -57,6 +57,7 @@ export type ExtraChannels =
   | 'graph:log'
   | 'graph:decorate'
   | 'graph:refs'
+  | 'graph:tips'
   | 'graph:recentTags'
   | 'graph:authors'
   | 'graph:commit'
@@ -65,6 +66,7 @@ export type ExtraChannels =
   | 'graph:blame'
   | 'code:fileHistory'
   | 'graph:reveal'
+  | 'repo:openInEditor'
   | 'graph:branchChanges'
   | 'graph:mergeForecast'
   | 'code:info'
@@ -309,6 +311,7 @@ export function createExtraHandlers(
         skip: q.skip === undefined ? 0 : asInt(q.skip, 'skip', 0, 10_000_000),
         limit: q.limit === undefined ? 300 : asInt(q.limit, 'limit', 1, 2000),
         decorate: q.decorate === undefined ? true : q.decorate === true,
+        worktrees: q.worktrees === undefined || q.worktrees === null ? undefined : asEnum(q.worktrees, 'worktrees', ['only', 'exclude'] as const),
       };
       return graphGit(p).graphLogDecorated(query);
     },
@@ -326,6 +329,7 @@ export function createExtraHandlers(
       return graphGit(p).mergeForecast(asRef(p.branch, 'branch'), asRef(p.base, 'base branch'));
     },
     'graph:refs': async (payload) => graphGit(asObject(payload)).graphRefs(),
+    'graph:tips': async (payload) => graphGit(asObject(payload)).refTips(),
     'graph:recentTags': async (payload) => {
       const p = asObject(payload);
       return graphGit(p).recentTags(p.limit === undefined ? 15 : asInt(p.limit, 'limit', 1, 100));
@@ -354,7 +358,7 @@ export function createExtraHandlers(
     },
     'code:bytes': async (payload) => {
       const p = asObject(payload);
-      const ref = p.ref === null ? null : asString(p.ref, 'ref', { max: 255 });
+      const ref = p.ref === null || p.local === true ? null : asString(p.ref, 'ref', { max: 255 });
       return graphGit(p).fileBytes(ref, asString(p.path, 'path', { trim: false }));
     },
     /**
@@ -398,6 +402,16 @@ export function createExtraHandlers(
       const err = await shell.openPath(target.full);
       if (err) throw new AppError({ code: 'reveal-failed', title: 'Could Not Open the Folder', message: err });
     },
+    'repo:openInEditor': async (payload) => {
+      const { repo } = ctx.git(asObject(payload).repoId);
+      // VS Code's own link (vscode://file/<folder>) opens the folder; nothing from the repository is run.
+      const folder = repo.path.replace(/\\/g, '/').replace(/^\/?/, '/');
+      try {
+        await shell.openExternal(`vscode://file${encodeURI(folder)}`);
+      } catch {
+        throw new AppError({ code: 'reveal-failed', title: 'VS Code Not Found', message: 'Install Visual Studio Code (it registers the vscode:// link), then try again.' });
+      }
+    },
 
     // ---------------- Code browser ----------------
     'code:info': async (payload) => {
@@ -406,7 +420,8 @@ export function createExtraHandlers(
     },
     'code:tree': async (payload) => {
       const p = asObject(payload);
-      return graphGit(p).codeTree(asRef(p.ref, 'branch'), asString(p.path ?? '', 'path', { min: 0, max: 4096, trim: false }));
+      const dir = asString(p.path ?? '', 'path', { min: 0, max: 4096, trim: false });
+      return p.local === true ? graphGit(p).localTree(dir) : graphGit(p).codeTree(asRef(p.ref, 'branch'), dir);
     },
     'code:lastCommits': async (payload) => {
       const p = asObject(payload);
@@ -414,11 +429,13 @@ export function createExtraHandlers(
     },
     'code:file': async (payload) => {
       const p = asObject(payload);
-      return graphGit(p).codeFile(asRef(p.ref, 'branch'), asString(p.path, 'path', { trim: false }));
+      const file = asString(p.path, 'path', { trim: false });
+      return p.local === true ? graphGit(p).localFile(file) : graphGit(p).codeFile(asRef(p.ref, 'branch'), file);
     },
     'code:search': async (payload) => {
       const p = asObject(payload);
-      return graphGit(p).codeSearch(asRef(p.ref, 'branch'), asString(p.query, 'search', { min: 2, max: 200 }));
+      const query = asString(p.query, 'search', { min: 2, max: 200 });
+      return p.local === true ? graphGit(p).localSearch(query) : graphGit(p).codeSearch(asRef(p.ref, 'branch'), query);
     },
     'code:writeFile': async (payload) => {
       const p = asObject(payload);
@@ -435,7 +452,8 @@ export function createExtraHandlers(
         if (existing?.includes('\r\n') && !content.includes('\r\n')) content = content.replace(/\n/g, '\r\n');
         await fs.mkdir(nodePath.dirname(full), { recursive: true });
         await fs.writeFile(full, content, { encoding: 'utf8', flag: create ? 'wx' : 'w' });
-        await git.stage([rel]);
+        // A file .gitignore excludes is saved to disk only: Git never stages it.
+        if (!(await git.isIgnored(rel))) await git.stage([rel]);
       });
       ctx.recordOperation(repo, create ? 'Create file' : 'Edit file', 'SUCCESS', rel);
     },

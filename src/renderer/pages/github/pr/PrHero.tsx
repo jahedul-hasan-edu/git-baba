@@ -1,12 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { GhRepoContext, PrDetails } from '../../../../shared/github';
-import { Avatar } from '../../../components/github/common';
-import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
-import { call, toFriendly } from '../../../services/api';
+import { Avatar, relTime } from '../../../components/github/common';
+import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
-import { isTokenProblem, useGhCli } from './ghCli';
-import { awaitsApproval, useApprovedOnly } from './approvalGate';
-import { mergeVerdict } from './mergeVerdict';
 
 /** Five-block "+/−" bar, as GitHub shows next to a diff. */
 export function DiffStat({ add, del }: { add: number; del: number }) {
@@ -22,19 +18,28 @@ export function DiffStat({ add, del }: { add: number; del: number }) {
   );
 }
 
-function stateOf(pr: PrDetails): { cls: string; icon: string; label: string } {
-  if (pr.state === 'MERGED') return { cls: 'merged', icon: '⇋', label: 'Merged' };
-  if (pr.state === 'CLOSED') return { cls: 'closed', icon: '⊘', label: 'Closed' };
-  if (pr.isDraft) return { cls: 'draft', icon: '✎', label: 'Draft' };
-  return { cls: 'open', icon: '⇄', label: 'Open' };
+function stateOf(pr: PrDetails): { cls: string; label: string } {
+  if (pr.state === 'MERGED') return { cls: 'merged', label: 'Merged' };
+  if (pr.state === 'CLOSED') return { cls: 'closed', label: 'Closed' };
+  if (pr.isDraft) return { cls: 'draft', label: 'Draft' };
+  return { cls: 'open', label: 'Open' };
 }
 
-function reviewOf(pr: PrDetails): { cls: string; label: string } | null {
-  if (pr.state !== 'OPEN') return null;
-  if (pr.reviewDecision === 'APPROVED') return { cls: 'ok', label: '✓ Approved' };
-  if (pr.reviewDecision === 'CHANGES_REQUESTED') return { cls: 'danger', label: '✕ Changes requested' };
-  if (pr.reviewDecision === 'REVIEW_REQUIRED') return { cls: 'warn', label: '● Review pending' };
-  return null;
+const REVIEW_DOT: Record<string, [string, string]> = {
+  APPROVED: ['ok', 'approved'],
+  CHANGES_REQUESTED: ['danger', 'requested changes'],
+  COMMENTED: ['info', 'commented'],
+  DISMISSED: ['idle', 'review dismissed'],
+  PENDING: ['idle', 'review requested'],
+};
+
+/** Reviewers with their latest state; a re-requested reviewer is waiting again. */
+export function reviewersOf(pr: PrDetails) {
+  const latest = new Map(pr.latestReviews.map((r) => [r.author, r.state]));
+  return [...new Set([...pr.latestReviews.map((r) => r.author), ...pr.requestedReviewers])].map((login) => ({
+    login,
+    state: pr.requestedReviewers.includes(login) ? 'PENDING' : latest.get(login) ?? 'PENDING',
+  }));
 }
 
 interface Props {
@@ -42,32 +47,19 @@ interface Props {
   pr: PrDetails;
   ctx: GhRepoContext;
   onRefresh: () => void;
-  onShowMerge: () => void;
   onBack: () => void;
+  /** The primary action on the right (Review changes / Finish review). */
+  action?: React.ReactNode;
 }
 
-export function PrHero({ repoId, pr, ctx, onRefresh, onShowMerge, onBack }: Props) {
+/** Compact header: back · title · #n · state, then author · branches, reviewers and the review button on the right. */
+export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
   const { toast, showError } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [titleCliOffer, setTitleCliOffer] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const [confirm, setConfirm] = useState<null | 'checkout' | 'close' | 'reopen' | 'ready' | 'draft'>(null);
-  const cli = useGhCli(repoId, pr.number, onRefresh);
-  const menuBox = useRef<HTMLDivElement>(null);
   const st = stateOf(pr);
-  const review = reviewOf(pr);
-  const verdict = mergeVerdict(pr);
-  const [approvedOnly] = useApprovedOnly(`${ctx.owner}/${ctx.name}`);
-  const gated = awaitsApproval(approvedOnly, pr);
   const headLabel = `${pr.headRepository && pr.headRepository !== `${ctx.owner}/${ctx.name}` ? `${pr.headRepository}:` : ''}${pr.headRefName}`;
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => !menuBox.current?.contains(e.target as Node) && setMenu(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [menu]);
+  const people = reviewersOf(pr);
 
   const saveTitle = async () => {
     if (editing === null || !editing.trim() || editing.trim() === pr.title) return setEditing(null);
@@ -78,132 +70,80 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onShowMerge, onBack }: Prop
       setEditing(null);
       onRefresh();
     } catch (err) {
-      const f = toFriendly(err);
-      if (isTokenProblem(f.code)) setTitleCliOffer(true);
       showError(err);
     } finally {
       setSaving(false);
     }
   };
 
-  const copy = (text: string, what: string) => void call('app:copyText', { text }).then(() => toast(`${what} copied`), showError);
-
   return (
-    <div className="pr-hero fade-in">
-      <header className="run-top">
-        <nav className="prc-crumbs" aria-label="Breadcrumb">
-          <button className="prc-crumb back" onClick={onBack} title="Back to pull requests">
-            <span className="prc-crumb-ico">⇄</span> Pull requests
-          </button>
-          <span className="prc-crumb here" aria-current="page">
-            #{pr.number}
-          </span>
-        </nav>
-        <span className="spacer" />
-        {verdict.tone === 'ok' && pr.state === 'OPEN' && !gated ? (
-          <button className="merge-cta" onClick={onShowMerge} title={verdict.detail}>
-            <span className="merge-cta-ico">⇋</span> Merge pull request
-          </button>
-        ) : (
-          <button className={`verdict-chip ${gated && verdict.tone === 'ok' ? 'warn' : verdict.tone}`} onClick={onShowMerge} title={gated ? 'This repository merges only approved pull requests' : verdict.detail}>
-            {gated && verdict.tone === 'ok' ? '● Waiting for approval' : `${verdict.icon} ${verdict.title}`}
-          </button>
-        )}
-      </header>
-
-      {editing !== null ? (
-        <div className="title-edit">
+    <header className="pdv-head">
+      <div className="pdv-row">
+        <button className="pdv-back" onClick={onBack} title="Back to pull requests" aria-label="Back">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        {editing !== null ? (
           <input
+            className="pdv-title-input"
             value={editing}
             onChange={(e) => setEditing(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void saveTitle();
               if (e.key === 'Escape') setEditing(null);
             }}
+            onBlur={() => !saving && void saveTitle()}
+            disabled={saving}
             autoFocus
             maxLength={256}
           />
-          <button className="btn primary" disabled={saving || !editing.trim()} onClick={() => void saveTitle()}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-          {titleCliOffer && (
-            <button
-              className="btn"
-              disabled={!!cli.busy || !editing.trim()}
-              onClick={() =>
-                void cli.run('edit-title', { title: editing.trim() }, 'Title updated with GitHub CLI').then((ok) => {
-                  if (ok) {
-                    setEditing(null);
-                    setTitleCliOffer(false);
-                  }
-                })
-              }
-            >
-              Save with GitHub CLI
-            </button>
-          )}
-          <button className="btn cancel" onClick={() => setEditing(null)}>
-            Cancel
-          </button>
-          <span className="small muted">Enter to save · Esc to cancel</span>
-        </div>
-      ) : (
-        <h1 className={`pr-title ${pr.viewerCanUpdate ? 'editable' : ''}`} onDoubleClick={() => pr.viewerCanUpdate && setEditing(pr.title)} title={pr.viewerCanUpdate ? 'Double-click to edit the title' : undefined}>
-          {pr.title} <span className="muted">#{pr.number}</span>
-          {pr.viewerCanUpdate && (
-            <button className="btn sm ghost title-pencil" onClick={() => setEditing(pr.title)} aria-label="Edit title">
-              ✎
-            </button>
-          )}
-        </h1>
-      )}
-
-      <div className="pr-flow">
-        <span className={`state-pill ${st.cls}`}>
-          {st.icon} {st.label}
+        ) : (
+          <h1 className={`pdv-title ${pr.viewerCanUpdate ? 'editable' : ''}`} onDoubleClick={() => pr.viewerCanUpdate && setEditing(pr.title)} title={pr.viewerCanUpdate ? 'Double-click to edit' : pr.title}>
+            <span className="ellipsis">{pr.title}</span>
+            <span className="pdv-num">#{pr.number}</span>
+          </h1>
+        )}
+        <span className={`pdv-state ${st.cls}`}>{st.label}</span>
+        <span className="spacer" />
+        {people.length > 0 && (
+          <span className="pdv-faces">
+            {people.map((p) => {
+              const [cls, what] = REVIEW_DOT[p.state] ?? REVIEW_DOT.PENDING;
+              return (
+                <span key={p.login} className={`pdv-face ${cls}`} title={`${p.login} · ${what}`}>
+                  <Avatar login={p.login} size={26} />
+                  <i />
+                </span>
+              );
+            })}
+          </span>
+        )}
+        {action}
+      </div>
+      <div className="pdv-row pdv-meta">
+        <Avatar login={pr.author?.login} size={18} />
+        <strong>{pr.author?.login ?? 'ghost'}</strong>
+        <span className="muted">· {relTime(pr.createdAt)}</span>
+        <span className="pdv-branch head" title="Compare branch">
+          {headLabel}
         </span>
-        {review && <span className={`badge ${review.cls}`}>{review.label}</span>}
-        <Avatar login={pr.author?.login} size={20} />
-        <span>
-          <strong>{pr.author?.login ?? 'ghost'}</strong> {pr.merged ? 'merged' : pr.state === 'CLOSED' ? 'proposed' : 'wants to merge'}{' '}
-          <strong>
-            {pr.commits} commit{pr.commits === 1 ? '' : 's'}
-          </strong>{' '}
-          into
-        </span>
-        <span className="branch-pill big" title="Base branch">
+        <span className="muted">→</span>
+        <span className="pdv-branch" title="Base branch">
           {pr.baseRefName}
         </span>
-        <span className="flow-arrow">←</span>
-        <span className="branch-pill big head" title="Compare branch — click to copy" onClick={() => copy(pr.headRefName, 'Branch name')}>
-          {headLabel} ⧉
-        </span>
+        <button className="pdv-icon" title="Copy branch name" onClick={() => void call('app:copyText', { text: pr.headRefName }).then(() => toast('Branch name copied'), showError)}>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15V5a1 1 0 0 1 1-1h10" />
+          </svg>
+        </button>
+        {pr.viewerCanUpdate && editing === null && (
+          <button className="pdv-icon" title="Edit title" onClick={() => setEditing(pr.title)}>
+            ✎
+          </button>
+        )}
       </div>
-
-
-
-      {confirm && (
-        <ConfirmDialog
-          title={{ checkout: 'Check Out Pull Request', close: 'Close Pull Request', reopen: 'Reopen Pull Request', ready: 'Mark Ready for Review', draft: 'Convert to Draft' }[confirm]}
-          explanation={
-            confirm === 'checkout' ? (
-              <>
-                Runs <code>gh pr checkout {pr.number}</code>: fetches <strong>{pr.headRefName}</strong> and switches your working copy to it.
-              </>
-            ) : (
-              <>Runs the change through your GitHub CLI login.</>
-            )
-          }
-          impact={confirm === 'checkout' ? 'Uncommitted changes stay in place; gh stops if they would be overwritten.' : 'No code is merged, pushed or deleted.'}
-          confirmLabel="Run with GitHub CLI"
-          onCancel={() => setConfirm(null)}
-          onConfirm={async () => {
-            const msg = { checkout: `Checked out #${pr.number}`, close: 'Pull request closed', reopen: 'Pull request reopened', ready: 'Marked ready for review', draft: 'Converted to draft' }[confirm];
-            await cli.run(confirm, {}, msg);
-            setConfirm(null);
-          }}
-        />
-      )}
-    </div>
+    </header>
   );
 }

@@ -28,6 +28,7 @@ function fileTone(name: string): string {
 export function CodeTree({
   repoId,
   viewRef,
+  local = false,
   activePath,
   changes,
   onOpen,
@@ -36,6 +37,8 @@ export function CodeTree({
 }: {
   repoId: string;
   viewRef: string;
+  /** Read the folder on disk instead of the commit. */
+  local?: boolean;
   activePath: string | null;
   changes: Map<string, string>;
   onOpen: (path: string) => void;
@@ -52,18 +55,18 @@ export function CodeTree({
     setDirs({});
     setOpen(new Set(['', ...(activePath ? ancestorsOf(activePath) : [])]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repoId, viewRef]);
+  }, [repoId, viewRef, local]);
 
   const load = (path: string) => {
     setDirs((d) => (d[path] && d[path] !== 'error' ? d : { ...d, [path]: 'loading' }));
-    call('code:tree', { repoId, ref: viewRef, path })
+    call('code:tree', { repoId, ref: viewRef, path, local })
       .then((list) => setDirs((d) => ({ ...d, [path]: sortEntries(list) })))
       .catch(() => setDirs((d) => ({ ...d, [path]: 'error' })));
   };
   useEffect(() => {
     for (const p of open) if (!dirs[p]) load(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, viewRef]);
+  }, [open, viewRef, local]);
 
   // Opening a file elsewhere (search, links, the folder list) unfolds its folders here and scrolls to it.
   useEffect(() => {
@@ -126,7 +129,7 @@ export function CodeTree({
         return (
           <div key={e.path} role="treeitem" aria-expanded={isDir ? isOpen : undefined}>
             <button
-              className={`ct-row ${activePath === e.path ? 'on' : ''} ${isDir ? 'dir' : 'file'}`}
+              className={`ct-row ${depth ? 'tn' : ''} ${activePath === e.path ? 'on' : ''} ${isDir ? 'dir' : 'file'} ${e.ignored ? 'ign' : ''}`}
               style={{ paddingLeft: 8 + depth * 14 }}
               title={e.path}
               onClick={() => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BranchInfo, RepoStatus, StashEntry } from '../../shared/types';
+import { setSettingsSection } from '../services/settingsNav';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -7,6 +8,40 @@ import { requestQuickMerge } from '../services/quickMerge';
 import { isPublished } from '../../shared/publish';
 import { requestRailAction, type RailAction } from '../services/railActions';
 import { BranchPickerPanel, toPickerItems } from './BranchPicker';
+import { relTime } from './github/common';
+import { requestNewBranch } from '../pages/changes/CleanSlate';
+import { requestAddWorktree, useNavMode } from '../services/navMode';
+import type { WorktreeInfo } from '../../shared/types';
+
+/** Opens the branch picker in the repository bar. */
+export const OPEN_BRANCH_PICKER = 'gb:open-branch-picker';
+export const requestBranchPicker = () => window.dispatchEvent(new Event(OPEN_BRANCH_PICKER));
+
+function DownIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 4v12M6.5 10.5 12 16l5.5-5.5M5 20h14" />
+    </svg>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z" />
+    </svg>
+  );
+}
+
+type PullMode = 'direct' | 'review';
+const PULL_MODE_KEY = 'gb.pullMode';
+const readPullMode = (): PullMode => {
+  try {
+    return localStorage.getItem(PULL_MODE_KEY) === 'review' ? 'review' : 'direct';
+  } catch {
+    return 'direct';
+  }
+};
 
 const REMOTE_CHECK_MS = 3 * 60 * 1000;
 
@@ -21,7 +56,10 @@ interface Props {
   disabled: boolean;
   onRefresh: () => void;
   onFetch: () => void;
+  /** Direct pull: fetch and update the branch in one step. */
   onPull: () => void;
+  /** Pull with the review step (fetch, scan, review, then update). */
+  onPullReview: () => void;
   onPush: () => void;
 }
 
@@ -49,13 +87,25 @@ function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, clo
  * turns into "Pull ↓N" when there is something to bring in (counted locally and, for GitHub repositories,
  * checked against the remote in the background), and a Push button that shows what is waiting to go out.
  */
-export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, inOperation, disabled, onRefresh, onFetch, onPull, onPush }: Props) {
-  const { revision, repoTab, setRepoTab, bump, refreshRepos } = useApp();
+export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, inOperation, disabled, onRefresh, onFetch, onPull, onPullReview, onPush }: Props) {
+  const { revision, repoTab, setRepoTab, bump, refreshRepos, selectRepo, showError } = useApp();
   const [incoming, setIncoming] = useState<number | null>(null);
   const [lastCheck, setLastCheck] = useState<Date | null>(null);
   const [branchOpen, setBranchOpen] = useState(false);
   const [syncMenu, setSyncMenu] = useState(false);
+  const [, setPullMode] = useState<PullMode>(readPullMode);
+  const choosePull = (m: PullMode) => {
+    setPullMode(m);
+    try {
+      localStorage.setItem(PULL_MODE_KEY, m);
+    } catch {
+      /* not remembered */
+    }
+  };
   const [branches, setBranches] = useState<BranchInfo[] | null>(null);
+  const navMode = useNavMode();
+  const [wtList, setWtList] = useState<WorktreeInfo[]>([]);
+  const wtMode = navMode === 'worktree' || wtList.some((w) => w.current && !w.main);
   /** The dropdown shows branches, or the stash list behind the Stash button. */
   const [view, setView] = useState<'branches' | 'stashes'>('branches');
   const [stashes, setStashes] = useState<StashEntry[] | null>(null);
@@ -85,6 +135,42 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     setIncoming(null);
   }, [repoId]);
 
+  // Ctrl+B opens the branch picker (also on request: the empty Changes panel's "Switch branch");
+  // Ctrl+Shift+N starts a new branch from here; Ctrl+Shift+O opens the repository in VS Code.
+  useEffect(() => {
+    const open = () => !disabled && setBranchOpen(true);
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      if (!e.shiftKey && k === 'b') {
+        e.preventDefault();
+        if (!disabled) setBranchOpen((o) => !o);
+      } else if (e.shiftKey && k === 'n') {
+        e.preventDefault();
+        if (repoTab !== 'changes') setRepoTab('changes');
+        requestNewBranch(st?.branch ?? undefined);
+      } else if (e.shiftKey && k === 'o') {
+        e.preventDefault();
+        void call('repo:openInEditor', { repoId }).catch(showError);
+      }
+    };
+    window.addEventListener(OPEN_BRANCH_PICKER, open);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener(OPEN_BRANCH_PICKER, open);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [disabled, repoId, repoTab, setRepoTab, st?.branch, showError]);
+
+  // Re-render now and then so "fetched 3 minutes ago" stays current.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+
   useEffect(() => {
     void checkRemote();
     const t = window.setInterval(() => void checkRemote(), REMOTE_CHECK_MS);
@@ -99,12 +185,19 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   useEffect(() => {
     if (!branchOpen) return;
     setView('branches');
-    call('git:branches', { repoId })
-      .then(setBranches)
+    // Worktree mode: only branches a worktree holds (the main folder included); Branch mode: every other branch. Local and remote alike.
+    Promise.all([call('git:branches', { repoId }), call('git:worktrees', { repoId }).catch(() => [] as WorktreeInfo[])])
+      .then(([all, wts]) => {
+        setWtList(wts);
+        const inWt = navMode === 'worktree' || wts.some((w) => w.current && !w.main);
+        const held = new Set(wts.map((w) => w.branch).filter((b): b is string => !!b));
+        const short = (b: BranchInfo) => (b.remote ? b.name.split('/').slice(1).join('/') : b.name);
+        setBranches(all.filter((b) => held.has(short(b)) === inWt));
+      })
       .catch(() => setBranches([]));
     void loadStashes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchOpen, repoId]);
+  }, [branchOpen, repoId, navMode]);
 
   const branch = st?.branch ?? (st?.detached ? 'detached HEAD' : '—');
   const ahead = st?.ahead ?? 0;
@@ -136,164 +229,194 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     ? 'This branch is not published yet'
     : `${ahead} commit(s) to push · ${st?.behind ?? 0} fetched commit(s) to pull${incoming ? ` · ${incoming} new on the remote (not fetched yet)` : ''}${lastCheck ? `\nRemote checked ${lastCheck.toLocaleTimeString()}` : ''}`;
 
+  const slash = branch.lastIndexOf('/');
+  const branchPre = st?.branch && slash > 0 ? branch.slice(0, slash) : st?.detached ? 'detached' : 'branch';
+  const branchLeaf = slash > 0 ? branch.slice(slash + 1) : branch;
+  const fetchedText = !hasRemote ? 'no remote' : st?.lastFetchAt ? `fetched ${relTime(st.lastFetchAt)}` : 'never fetched';
+
   return (
     <>
-      <div className="row sync-bar">
-        {/* Branch picker */}
-        <div className="pop-anchor" ref={branchRef}>
-          <button className={`pill pill-btn hb-trigger ${branchOpen ? 'open' : ''}`} onClick={() => setBranchOpen((o) => !o)} disabled={disabled} title={`${branch}
-Switch branch`}>
-            <span className="sb-dot" />
-            <span className="hb-trig-ico">⎇</span>
-            <span className="hb-trig-name">
-              {branch.includes('/') && <span className="hb-trig-pre">{branch.slice(0, branch.lastIndexOf('/') + 1)}</span>}
-              <strong className="hb-trig-leaf">{branch.slice(branch.lastIndexOf('/') + 1)}</strong>
-            </span>
-            <span className="caret">▾</span>
-          </button>
-          {branchOpen && view === 'stashes' && (
-            <StashPanel
-              repoId={repoId}
-              stashes={stashes ?? []}
-              dirty={dirty}
-              onBack={() => setView('branches')}
-              onStash={() => rail('stash')}
-              onChanged={() => {
-                bump();
-                void loadStashes();
-              }}
-            />
-          )}
-          {branchOpen && view === 'branches' && (
-            <BranchPickerPanel
-              className="hb-pop pop-in"
-              value={st?.branch ?? ''}
-              items={branches ? toPickerItems(branches) : []}
-              recentKey="header-switch"
-              hideSubject
-              tree
-              onRowContextMenu={(it, e) => {
-                // The dropdown stays open behind the menu.
-                if (repoTab !== 'changes') setRepoTab('changes');
-                requestRailAction({ kind: 'branch-menu', name: it.name, x: e.clientX, y: e.clientY });
-              }}
-              onClose={() => !menuOpen() && setBranchOpen(false)}
-              onPick={(it) => {
-                if (it.current) return setBranchOpen(false);
-                if (!it.remote) return pickBranch(it.name, 'local');
-                // A remote branch that already has a local copy: switch to the local one.
-                const short = it.name.split('/').slice(1).join('/');
-                if (localNames.has(short)) pickBranch(short, 'local');
-                else pickBranch(it.name, 'remote');
-              }}
-              footer={
-                <div className="hb-acts">
+      <span className="ab-sep" aria-hidden>
+        /
+      </span>
+
+      <div className="ab-branch-wrap">
+      {/* Branch capsule: icon tile · namespace over branch name · ahead/behind · chevron */}
+      <div className="pop-anchor" ref={branchRef}>
+        <button className={`ab-cap ab-branch ${branchOpen ? 'on' : ''}`} onClick={() => setBranchOpen((o) => !o)} disabled={disabled} title={`${branch}\n${syncTitle}\nSwitch branch`}>
+          <span className="ab-tile branch" aria-hidden>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="6" cy="5" r="2.2" />
+              <circle cx="6" cy="19" r="2.2" />
+              <circle cx="18" cy="7" r="2.2" />
+              <path d="M6 7.2v9.6M18 9.2c0 5-6 4-12 7.6" />
+            </svg>
+          </span>
+          <span className="ab-text">
+            <span className="ab-pre">{branchPre}</span>
+            <span className="ab-name">{branchLeaf}</span>
+          </span>
+          {st?.branch && hasRemote && !hasUpstream && <span className="ab-count warn">not published</span>}
+          {st?.branch && hasUpstream && ahead > 0 && <span className="ab-count out">↑{ahead}</span>}
+          {st?.branch && hasUpstream && behind > 0 && <span className="ab-count in">↓{behind}</span>}
+          <span className="ab-chev" aria-hidden>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2.5 3.8 5 6.3l2.5-2.5" />
+            </svg>
+          </span>
+        </button>
+        {branchOpen && view === 'stashes' && (
+          <StashPanel
+            repoId={repoId}
+            stashes={stashes ?? []}
+            dirty={dirty}
+            onBack={() => setView('branches')}
+            onStash={() => rail('stash')}
+            onChanged={() => {
+              bump();
+              void loadStashes();
+            }}
+          />
+        )}
+        {branchOpen && view === 'branches' && (
+          <BranchPickerPanel
+            className="hb-pop pop-in"
+            value={st?.branch ?? ''}
+            items={branches ? toPickerItems(branches) : []}
+            recentKey="header-switch"
+            hideSubject
+            tree
+            onRowContextMenu={(it, e) => {
+              // The dropdown stays open behind the menu.
+              if (repoTab !== 'changes') setRepoTab('changes');
+              requestRailAction({ kind: 'branch-menu', name: it.name, x: e.clientX, y: e.clientY });
+            }}
+            onClose={() => !menuOpen() && setBranchOpen(false)}
+            onPick={(it) => {
+              if (it.current) return setBranchOpen(false);
+              // A branch another worktree holds: open that worktree instead of checking it out here.
+              const name = it.remote ? it.name.split('/').slice(1).join('/') : it.name;
+              const wt = wtList.find((w) => w.branch === name && !w.current);
+              if (wt) {
+                setBranchOpen(false);
+                return void call('git:worktreeOpen', { repoId, path: wt.path })
+                  .then(async (s) => (await refreshRepos(), selectRepo(s.id)))
+                  .catch(showError);
+              }
+              if (!it.remote) return pickBranch(it.name, 'local');
+              // A remote branch that already has a local copy: switch to the local one.
+              const short = it.name.split('/').slice(1).join('/');
+              if (localNames.has(short)) pickBranch(short, 'local');
+              else pickBranch(it.name, 'remote');
+            }}
+            footer={
+              <div className="hb-acts">
+                {!wtMode && (
                   <button onClick={() => rail('new-branch')} title="New branch from here">
                     ＋ Branch
                   </button>
-                  <button
-                    onClick={() => {
-                      setBranchOpen(false);
-                      requestQuickMerge({ source: st?.branch ?? undefined });
-                    }}
-                    title="Merge this branch into another — or open a pull request"
-                  >
-                    ⤵ Merge
-                  </button>
-                  <button
-                    disabled={dirty === 0 && !stashes?.length}
-                    onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
-                    title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
-                  >
-                    📦 Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
-                  </button>
-                </div>
-              }
-            />
-          )}
-        </div>
-
-        {/* Ahead / behind */}
-        {st?.branch && !hasRemote && (
-          <button className="pill pill-btn sync-pill" onClick={() => setRepoTab('settings')} title="This repository has no remote yet. Add one (for example a new empty GitHub repository) in Settings to push and pull.">
-            <span className="zero">no remote</span>
-          </button>
-        )}
-        {st?.branch && hasRemote && (
-          <button
-            className={`pill pill-btn sync-pill ${ahead ? 'has-out' : ''} ${behind ? 'has-in' : ''}`}
-            disabled={!canSync}
-            title={`${syncTitle}\nClick to ${behind ? 'pull' : ahead || !hasUpstream ? 'push' : 'fetch'}`}
-            onClick={() => (behind ? onPull() : ahead || !hasUpstream ? onPush() : onFetch())}
-          >
-            {hasUpstream ? (
-              <>
-                <span className={ahead ? 'out' : 'zero'}>↑{ahead}</span>
-                <span className={behind ? 'in' : 'zero'}>↓{behind}</span>
-              </>
-            ) : (
-              <span className="out">not published</span>
-            )}
-          </button>
+                )}
+                <button
+                  onClick={() => {
+                    setBranchOpen(false);
+                    requestAddWorktree();
+                  }}
+                  title="Add a worktree"
+                >
+                  ＋ Worktree
+                </button>
+                <button
+                  onClick={() => {
+                    setBranchOpen(false);
+                    requestQuickMerge({ source: st?.branch ?? undefined });
+                  }}
+                  title="Merge this branch into another — or open a pull request"
+                >
+                  ⤵ Merge
+                </button>
+                <button
+                  disabled={dirty === 0 && !stashes?.length}
+                  onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
+                  title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
+                >
+                  📦 Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
+                </button>
+              </div>
+            }
+          />
         )}
       </div>
 
-      <div className="row">
-        {/* Fetch / Pull */}
-        <div className="split-btn pop-anchor" ref={syncRef}>
-          {behind > 0 ? (
-            <button className="btn attention" onClick={onPull} disabled={!canSync} title={syncTitle}>
-              ⬇ Pull <span className="btn-count">{behind}</span>
-              {incoming ? <span className="pulse-dot" title="New commits on the remote" /> : null}
-            </button>
-          ) : (
-            <button className="btn" onClick={onFetch} disabled={disabled || !hasRemote} title={!hasRemote ? 'No remote to fetch from yet' : `Fetch from the remote (your files are not changed)${lastCheck ? `\nRemote checked ${lastCheck.toLocaleTimeString()}: up to date` : ''}`}>
-              ⬇ Fetch
-            </button>
-          )}
-          <button className={`btn caret-btn ${behind > 0 ? 'attention' : ''}`} onClick={() => setSyncMenu((o) => !o)} disabled={disabled || !hasRemote} aria-label="More sync options">
-            ▾
-          </button>
-          {syncMenu && (
-            <div className="dropdown pop-in" onClick={() => setSyncMenu(false)}>
-              <div className="dropdown-item" onClick={onFetch}>
-                <span className="ctx-ico">⬇</span>
-                <div>
-                  <div>Fetch</div>
-                  <div className="small muted">Download new commits; your files are not changed</div>
-                </div>
-              </div>
-              <div className={`dropdown-item ${canSync ? '' : 'disabled'}`} onClick={canSync ? onPull : undefined}>
-                <span className="ctx-ico">🛡</span>
-                <div>
-                  <div>Pull (review)</div>
-                  <div className="small muted">Fetch, review incoming changes, then update your branch</div>
-                </div>
-              </div>
-              {isGitHub && (
-                <>
-                  <div className="dropdown-sep" />
-                  <div className="dropdown-item" onClick={() => void checkRemote()}>
-                    <span className="ctx-ico">☁</span>
-                    <div>
-                      <div>Check remote now</div>
-                      <div className="small muted">{lastCheck ? `Last checked ${lastCheck.toLocaleTimeString()}` : 'Not checked yet'}</div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+      </div>
 
-        {/* Push */}
-        {!hasRemote ? (
-          <button className="btn push-btn" onClick={() => setRepoTab('settings')} disabled={disabled} title="Add a remote in Settings, then publish this branch to it">
-            ＋ Add remote
-          </button>
-        ) : (
+      {/* Fetch · Pull · Push: floating round icon buttons, centred */}
+      <div className="ab-orbs">
+      <button className="ab-orb" onClick={onFetch} disabled={disabled || !hasRemote} title={!hasRemote ? 'No remote to fetch from yet' : `Fetch from the remote (your files are not changed)
+${fetchedText}`}>
+        <span className="ab-orb-c">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" />
+          </svg>
+        </span>
+        <span className="ab-orb-l">Fetch</span>
+      </button>
+
+      {/* Pull: the circle runs the default; its caret picks Pull / Pull with review (the pick becomes the default) */}
+      <div className="ab-orb-anchor" ref={syncRef}>
         <button
-          className={`btn ${canPush ? 'primary' : ''} push-btn`}
+          className={`ab-orb ${syncMenu ? 'on' : ''} ${behind > 0 ? 'attention' : ''}`}
+          onClick={() => setSyncMenu((o) => !o)}
+          aria-haspopup="menu"
+          aria-expanded={syncMenu}
+          disabled={!canSync || !hasRemote}
+          title={!hasRemote ? 'No remote to pull from yet' : `Pull or pull with review
+${syncTitle}
+${fetchedText}`}
+        >
+          <span className="ab-orb-c">
+            <DownIcon />
+            {behind > 0 && <span className="ab-orb-n">{behind}</span>}
+            {incoming ? <span className="pulse-dot" title="New commits on the remote" /> : null}
+          </span>
+          <span className="ab-orb-l">Pull</span>
+        </button>
+        {syncMenu && (
+          <div className="dropdown pop-in ab-pull-menu" role="menu" onClick={() => setSyncMenu(false)}>
+            {(
+              [
+                ['direct', 'Pull', 'Update your branch now', <DownIcon key="d" />, onPull],
+                ['review', 'Pull with review', 'Review incoming changes first', <ShieldIcon key="r" />, onPullReview],
+              ] as const
+            ).map(([mode, t, sub, ico, run]) => (
+              <div
+                key={mode}
+                className="dropdown-item ab-pm"
+                role="menuitem"
+                onClick={() => {
+                  choosePull(mode);
+                  run();
+                }}
+              >
+                <span className="ab-pm-ico">{ico}</span>
+                <div className="grow">
+                  <div className="ab-pm-t">{t}</div>
+                  <div className="small muted">{sub}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Push: violet with the count when there is something to push; quiet otherwise */}
+      {!hasRemote ? (
+        <button className="ab-orb" onClick={() => (setSettingsSection('general'), setRepoTab('settings'))} disabled={disabled} title="Add a remote in Settings, then publish this branch to it">
+          <span className="ab-orb-c">＋</span>
+          <span className="ab-orb-l">Remote</span>
+        </button>
+      ) : (
+        <button
+          className={`ab-orb ${canPush ? 'primary' : ''}`}
           onClick={onPush}
           disabled={!canPush}
           title={
@@ -308,10 +431,15 @@ Switch branch`}>
               : 'Nothing to push — everything is on the remote'
           }
         >
-          ⬆ {hasUpstream ? 'Push' : 'Publish'}
-          {ahead > 0 && <span className="btn-count">{ahead}</span>}
+          <span className="ab-orb-c">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 19V7M6.5 12.5 12 7l5.5 5.5M5 4h14" />
+            </svg>
+            {ahead > 0 && <span className="ab-orb-n">{ahead}</span>}
+          </span>
+          <span className="ab-orb-l">{hasUpstream ? 'Push' : 'Publish'}</span>
         </button>
-        )}
+      )}
       </div>
 
       {switching && (

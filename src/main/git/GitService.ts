@@ -69,6 +69,7 @@ import {
 import { explainConflictCode, hasConflictMarkers } from './conflicts';
 import { parseRemoteUrl, validateRemoteUrl } from './remoteUrl';
 import { runGit, type GitRunOptions } from './runner';
+import { parseWorktreeList } from './worktrees';
 import { languageOf } from '../../shared/languages';
 import { buildPartialPatch } from '../../shared/partialPatch';
 
@@ -193,7 +194,17 @@ export class GitService {
     const out = await this.gitOut(['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'], {
       env: { GIT_OPTIONAL_LOCKS: '0' },
     });
-    return { ...parseStatusV2(out), operation: await this.operationInProgress() };
+    const [operation, lastFetchAt] = await Promise.all([this.operationInProgress(), this.lastFetchAt()]);
+    return { ...parseStatusV2(out), operation, lastFetchAt };
+  }
+
+  /** When this repository last fetched (FETCH_HEAD is rewritten by every fetch and pull); null if never. */
+  async lastFetchAt(): Promise<string | null> {
+    try {
+      return (await fs.stat(path.join(await this.gitDir(), 'FETCH_HEAD'))).mtime.toISOString();
+    } catch {
+      return null;
+    }
   }
 
   async operationInProgress(): Promise<InProgressOperation> {
@@ -385,7 +396,7 @@ export class GitService {
   // Commit
   // ---------------------------------------------------------------------
 
-  async commit(message: string, signing: SigningMethod, opts: { allowEmpty?: boolean; author?: { name: string; email: string } } = {}): Promise<CommitInfo> {
+  async commit(message: string, signing: SigningMethod, opts: { allowEmpty?: boolean; amend?: boolean; author?: { name: string; email: string } } = {}): Promise<CommitInfo> {
     const args = this.signingArgs(signing);
     // Author/committer for this commit only (the repository's git config is not changed).
     if (opts.author) args.push('-c', `user.name=${opts.author.name}`, '-c', `user.email=${opts.author.email}`);
@@ -393,6 +404,8 @@ export class GitService {
     args.push('commit', '--file=-', '--cleanup=whitespace');
     args.push(signing === 'none' ? '--no-gpg-sign' : '--gpg-sign');
     if (opts.allowEmpty) args.push('--allow-empty');
+    // Rewrites the last commit with the staged changes and this message (callers check it was not pushed).
+    if (opts.amend) args.push('--amend');
     await this.git(args, { input: message, timeoutMs: 5 * 60_000 });
     const [head] = await this.log({ limit: 1 });
     return head;
@@ -546,6 +559,12 @@ export class GitService {
     this.assertOid(oid);
     if (!isValidRemoteName(remote)) throw new AppError({ code: 'invalid-remote', title: 'Invalid Remote', message: 'Invalid remote name.' });
     return parseLog(await this.gitOut(['log', `--format=${LOG_FORMAT}`, `-n${limit}`, oid, '--not', `--remotes=${remote}`, '--']));
+  }
+
+  /** Whether a commit is already on any remote-tracking branch (so rewriting it would rewrite shared history). */
+  async isOnRemote(oid: string): Promise<boolean> {
+    this.assertRevision(oid);
+    return (await this.gitOut(['branch', '-r', '--contains', oid])).trim().length > 0;
   }
 
   async isAncestor(a: string, b: string): Promise<boolean> {
@@ -1448,9 +1467,26 @@ export class GitService {
     const limit = Math.min(Math.max(q.limit ?? 300, 1), 2000);
     const args = ['log', '--topo-order', '--decorate=short', `--format=${GRAPH_FORMAT}`, `--max-count=${limit + 1}`, `--skip=${q.skip ?? 0}`];
     switch (q.scope) {
-      case 'all':
-        args.push('--branches', '--remotes', '--tags', 'HEAD');
+      case 'all': {
+        if (!q.worktrees) {
+          args.push('--branches', '--remotes', '--tags', 'HEAD');
+          break;
+        }
+        // Worktree / Branch split: a branch "has a worktree" when any worktree (the main folder included) has it checked out.
+        const held = parseWorktreeList(await this.gitOut(['worktree', 'list', '--porcelain']))
+          .map((w) => w.branch)
+          .filter((b): b is string => !!b);
+        const glob = (b: string) => b.replace(/[\\*?[\]]/g, (c) => `\\${c}`);
+        if (q.worktrees === 'only') {
+          if (!held.length) args.push('HEAD');
+          // A --glob without wildcards would mean refs/heads/<b>/*: the local branch goes in as a plain ref.
+          for (const b of held) args.push(`--glob=refs/remotes/*/${glob(b)}`, `refs/heads/${b}`);
+        } else {
+          for (const b of held) args.push(`--exclude=refs/heads/${glob(b)}`, `--exclude=refs/remotes/*/${glob(b)}`);
+          args.push('--exclude=refs/remotes/*/HEAD', '--branches', '--remotes');
+        }
         break;
+      }
       case 'remotes':
         args.push('--remotes');
         break;
@@ -2165,6 +2201,75 @@ export class GitService {
     return { files, hits, truncated: truncated || !res };
   }
 
+  // ---------------- Code browser: the working folder on disk ("Local") ----------------
+  // Everything in the folder is listed, ignored files included; only .git itself is hidden. Symlinks are listed
+  // but never followed, and every path is resolved inside the repository first.
+
+  private localDir(dir: string): { d: string; full: string } {
+    const d = dir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    return { d, full: d ? resolveInsideRepo(this.root, d) : path.resolve(this.root) };
+  }
+
+  async localTree(dir: string): Promise<CodeEntry[]> {
+    const { d, full } = this.localDir(dir);
+    const items = await fs.readdir(full, { withFileTypes: true }).catch(() => null);
+    if (!items) throw new AppError({ code: 'file-missing', title: 'Folder Not Found', message: `${d || 'The repository folder'} does not exist on disk.` });
+    const entries: CodeEntry[] = [];
+    for (const it of items) {
+      if (it.name.toLowerCase() === '.git') continue;
+      const rel = d ? `${d}/${it.name}` : it.name;
+      const type: CodeEntry['type'] = it.isSymbolicLink() ? 'symlink' : it.isDirectory() ? 'dir' : 'file';
+      const size = type === 'file' ? ((await fs.lstat(path.join(full, it.name)).catch(() => null))?.size ?? null) : null;
+      entries.push({ name: it.name, path: rel, type, size });
+    }
+    // Mark what .gitignore excludes: one `git check-ignore`, names on stdin (exit 1 = none ignored).
+    const ignored = new Set<string>();
+    if (entries.length) {
+      const res = await this.git(['check-ignore', '-z', '--stdin'], { input: entries.map((e) => e.path).join('\0') + '\0', okExitCodes: [1] }).catch(() => null);
+      for (const f of (res?.stdout ?? '').split('\0')) if (f) ignored.add(f.replace(/\/$/, ''));
+    }
+    for (const e of entries) if (ignored.has(e.path)) e.ignored = true;
+    return entries.sort((a, b) => Number(b.type === 'dir') - Number(a.type === 'dir') || a.name.localeCompare(b.name));
+  }
+
+  /** Whether .gitignore excludes this path (so it can never be staged or committed). */
+  async isIgnored(relPath: string): Promise<boolean> {
+    const [p] = sanitizeRepoPaths(this.root, [relPath]);
+    const res = await this.git(['check-ignore', '-q', '--', p], { okExitCodes: [1] }).catch(() => null);
+    return res?.exitCode === 0;
+  }
+
+  async localFile(relPath: string): Promise<FileAtCommit> {
+    const full = resolveInsideRepo(this.root, relPath);
+    const p = path.relative(this.root, full).replace(/\\/g, '/');
+    const st = await fs.lstat(full).catch(() => null);
+    if (!st || !st.isFile()) throw new AppError({ code: 'file-missing', title: 'File Not Found', message: `${p} is not a file on disk.` });
+    const max = 1024 * 1024;
+    const handle = await fs.open(full, 'r');
+    try {
+      const buf = Buffer.alloc(Math.min(st.size, max));
+      await handle.read(buf, 0, buf.length, 0);
+      const binary = looksBinary(buf);
+      return { path: p, hash: '', content: binary ? '' : buf.toString('utf8'), binary, truncated: st.size > max };
+    } finally {
+      await handle.close();
+    }
+  }
+
+  /** File names: tracked, untracked and ignored (ignored folders as one entry); text: tracked and untracked files. */
+  async localSearch(query: string): Promise<{ files: string[]; hits: CodeSearchHit[]; truncated: boolean }> {
+    const q = query.toLowerCase();
+    const [kept, ignored] = await Promise.all([
+      this.gitOut(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { maxBufferBytes: 64 * 1024 * 1024 }).catch(() => ''),
+      this.gitOut(['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'], { maxBufferBytes: 16 * 1024 * 1024 }).catch(() => ''),
+    ]);
+    const all = [...new Set([...kept.split('\0'), ...ignored.split('\0')].filter(Boolean).map((f) => f.replace(/\/$/, '')))];
+    const files = all.filter((f) => f.toLowerCase().includes(q)).slice(0, 100);
+    const res = await this.git(['grep', '-n', '-z', '-I', '-F', '-i', '--no-color', '--untracked', '-e', query, '--'], { okExitCodes: [1], maxBufferBytes: 32 * 1024 * 1024 }).catch(() => null);
+    const { hits, truncated } = parseGrep(res?.stdout ?? '', 500);
+    return { files, hits, truncated: truncated || !res };
+  }
+
   async codeInfo(ref?: string): Promise<CodeInfo> {
     const refs = await this.graphRefs();
     const main = await this.mainRef();
@@ -2200,6 +2305,16 @@ export class GitService {
       remotes: refs.filter((r) => r.startsWith('refs/remotes/') && !r.endsWith('/HEAD')).map((r) => r.slice(13)),
       tags: refs.filter((r) => r.startsWith('refs/tags/')).map((r) => r.slice(10)),
     };
+  }
+
+  /** Where HEAD and every branch, remote branch and tag point: changes exactly when the history graph would. */
+  async refTips(): Promise<string> {
+    if (!(await this.hasHead())) return '';
+    const [head, refs] = await Promise.all([
+      this.gitOut(['rev-parse', 'HEAD']),
+      this.gitOut(['for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes', 'refs/tags']),
+    ]);
+    return `${head.trim()}\n${refs}`;
   }
 
   /** Most recently created tags (newest first) with the commit each one points at. */

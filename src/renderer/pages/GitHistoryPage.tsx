@@ -1,11 +1,10 @@
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { layoutGraph } from '../../shared/graphLayout';
 import type { CommitDetails, CommitStatFile, CompareResult, FriendlyError, GraphCommit, HistoryQuery, HistoryScope, RepoStatus } from '../../shared/types';
 import { ChangesPage } from './ChangesPage';
 import { CleanSlate } from './changes/CleanSlate';
 import { relative } from '../components/FileDiffList';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Spinner } from '../components/Modal';
 import { Skeleton } from '../components/Skeleton';
 import { CompareStudio } from './history/CompareStudio';
 import { announceFilter, CLEAR_EVENT, JUMP_EVENT, takeJump } from '../services/jump';
@@ -13,9 +12,10 @@ import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 
 import { useCommitActions, type CommitAction } from './history/CommitActions';
+import { CommitDetailHeader } from './history/CommitDetailHeader';
 import { CommitFilesExplorer } from './history/CommitFilesExplorer';
 import { CommitMenu, type CompareKind } from './history/CommitMenu';
-import { authorColor, initials } from './history/graphStyle';
+import { Face, faceColors, faceInitial } from '../components/github/Face';
 import { CLOSE_DOCK_EVENT } from '../services/dock';
 import { HistoryQueryBar } from './history/HistoryQueryBar';
 import { BranchExplorer } from './history/BranchExplorer';
@@ -23,6 +23,7 @@ import { RefActionsContext, RefChip, type RefActions } from './history/RefChip';
 import { Modal } from '../components/Modal';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { onCompareRequest } from '../services/compareRequest';
+import { useNavMode } from '../services/navMode';
 
 const ROW_H = 58;
 /** One-line commit rows. */
@@ -140,7 +141,7 @@ function CompareSlot({ slot, commit, active, onDropHash, onClear }: { slot: Slot
 }
 
 /** Branch refs as interactive chips: "main" + "origin/main" become one chip with a cloud, HEAD is filled. */
-function RefPills({ refs, laneColor, remotes, max = 2 }: { refs: string[]; laneColor: string; remotes: Set<string>; max?: number }) {
+function RefPills({ refs, laneColor, remotes, max = 2, hide }: { refs: string[]; laneColor: string; remotes: Set<string>; max?: number; /** A branch already named by the run header above. */ hide?: string | null }) {
   const [all, setAll] = useState(false);
   const groups = new Map<string, { local: boolean; remotes: string[]; head: boolean }>();
   for (const r of refs) {
@@ -156,6 +157,7 @@ function RefPills({ refs, laneColor, remotes, max = 2 }: { refs: string[]; laneC
     g.head ||= head;
     groups.set(key, g);
   }
+  if (hide) groups.delete(hide);
   const list = [...groups.entries()].sort((a, b) => Number(b[1].head) - Number(a[1].head));
   if (!list.length) return null;
   const shown = all ? list : list.slice(0, max);
@@ -298,7 +300,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [error, setError] = useState<FriendlyError | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [details, setDetails] = useState<CommitDetails | null>(null);
-  const [detailsLoading, setDetailsLoading] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
   const [slots, setSlots] = useState<[string | null, string | null]>([null, null]);
@@ -329,7 +330,10 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [mainRef, setMainRef] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // In the Changes workspace the right panel (working changes / commit details) is pinned: always a sidebar, never hidden.
+  const pinned = !!ws;
   const [placement, setPlacement] = useState<'sidebar' | 'modal'>(() => {
+    if (pinned) return 'sidebar';
     try {
       return localStorage.getItem('gb.history.placement') === 'modal' ? 'modal' : 'sidebar';
     } catch {
@@ -339,14 +343,16 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [paneW, setPaneW] = useState<number>(() => {
     try {
       // The workspace keeps the graph wider by default: the rail already takes room on the left.
-      return Number(localStorage.getItem(ws ? 'gb.ws.paneW' : 'gb.history.paneW')) || (ws ? 40 : 54);
+      const saved = Number(localStorage.getItem(ws ? 'gb.ws.paneW' : 'gb.history.paneW')) || (ws ? 36 : 54);
+      // A width saved before the Changes panel's narrower range still lands inside it.
+      return ws ? Math.max(30, Math.min(42, saved)) : saved;
     } catch {
       return 54;
     }
   });
   const [modalOpen, setModalOpen] = useState(false);
-  /** The right-hand sidebar starts hidden; selecting working changes or a commit opens it. */
-  const [sideOpen, setSideOpen] = useState(false);
+  /** The right-hand sidebar starts hidden (pinned open in the workspace); selecting working changes or a commit opens it. */
+  const [sideOpen, setSideOpen] = useState(pinned);
   const [switching, setSwitching] = useState<{ target: string; kind: 'local' | 'remote' } | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
   const [head, setHead] = useState<{ oid: string | null; dirty: number; branch: string | null; detached: boolean }>({ oid: null, dirty: 0, branch: null, detached: false });
@@ -402,13 +408,16 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   }, [searchInput, graphView]);
 
   useEffect(() => {
+    // Kept as they are when nothing changed, so a refresh does not re-render the list for nothing.
+    const same = <T,>(next: T) => (cur: T | null): T => (cur !== null && JSON.stringify(cur) === JSON.stringify(next) ? cur : next);
     call('graph:refs', { repoId })
       .then((r) => {
-        setRefs(r);
-        setRemoteNames(new Set(r.remotes.map((x) => x.split('/')[0])));
+        setRefs(same(r));
+        const names = [...new Set(r.remotes.map((x) => x.split('/')[0]))].sort();
+        setRemoteNames((cur) => (names.length === cur.size && names.every((n) => cur.has(n)) ? cur : new Set(names)));
       })
-      .catch(() => setRefs(null));
-    call('graph:authors', { repoId }).then(setAuthors).catch(() => setAuthors([]));
+      .catch(() => undefined);
+    call('graph:authors', { repoId }).then((a) => setAuthors(same(a))).catch(() => undefined);
     if (ws) return;
     call('git:status', { repoId })
       .then((st) => setHead({ oid: st.headOid, dirty: st.staged.length + st.unstaged.length + st.untracked.length + st.conflicted.length, branch: st.branch, detached: st.detached }))
@@ -432,55 +441,115 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [head.oid]);
 
+  // Worktree → History shows only the worktrees' branches; Branch → History only the branches without one.
+  const navMode = useNavMode();
   const query = useMemo<HistoryQuery>(() => {
     const [kind, ref] = scope.includes(':') ? scope.split(/:(.+)/) : [scope];
-    return { scope: (ref ? 'ref' : kind) as HistoryScope, ref, author: author || undefined, sinceDays: sinceDays ?? undefined, search: search || undefined, limit: 300 };
-  }, [scope, author, sinceDays, search]);
+    const worktrees = navMode === 'worktree' ? 'only' : 'exclude';
+    return { scope: (ref ? 'ref' : kind) as HistoryScope, ref, author: author || undefined, sinceDays: sinceDays ?? undefined, search: search || undefined, limit: 300, worktrees };
+  }, [scope, author, sinceDays, search, navMode]);
 
   /** Bumped by every new query: answers to an older one are dropped instead of overwriting the list. */
   const loadSeq = useRef(0);
+  /** HEAD and ref positions the shown list was read at: a refresh with the same tips has nothing new. */
+  const shownTips = useRef<string | null>(null);
+  const shownCount = useRef(0);
+  shownCount.current = commits.length;
+  /** A first read or "load more" is running: a background refresh waits for the next turn. */
+  const reading = useRef(false);
+  const refreshing = useRef(false);
   const load = useCallback(
     async (append: boolean) => {
       const seq = append ? loadSeq.current : ++loadSeq.current;
+      reading.current = true;
       setLoading(true);
       setError(null);
+      // Read before the log, so a ref that moves meanwhile is seen as a change by the next refresh.
+      const tips = append ? null : call('graph:tips', { repoId }).catch(() => null);
       try {
         // Fast path: the commits alone (a small first page so the graph appears at once), labels afterwards.
-        const r = await call('graph:log', { repoId, query: { ...query, limit: append ? 400 : 120, skip: append ? commits.length : 0, decorate: false } });
+        const r = await call('graph:log', { repoId, query: { ...query, limit: append ? 400 : 120, skip: append ? shownCount.current : 0, decorate: false } });
         if (seq !== loadSeq.current) return;
-        setCommits((c) => (append ? [...c, ...r.commits] : r.commits));
+        // The list is shown once, with its branch runs and labels: never a bare list that reshapes a moment later.
+        const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }).catch(() => ({}) as Record<string, never>) : {};
+        if (seq !== loadSeq.current) return;
+        const page = r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c));
+        setCommits((c) => (append ? [...c, ...page] : page));
         setHasMore(r.hasMore);
         setMainRef(r.mainRef);
-        if (r.commits.length) {
-          void call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) })
-            .then((labels) => {
-              if (seq !== loadSeq.current) return;
-              setCommits((list) => list.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c)));
-            })
-            .catch(() => undefined);
+        if (tips) {
+          const t = await tips;
+          if (seq === loadSeq.current) shownTips.current = t;
         }
       } catch (err) {
         if (seq === loadSeq.current) setError(toFriendly(err));
       } finally {
-        if (seq === loadSeq.current) setLoading(false);
+        if (seq === loadSeq.current) {
+          reading.current = false;
+          setLoading(false);
+        }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [repoId, query],
   );
 
+  /**
+   * A refresh (window focus, push, merge, a merged pull request, a new commit): the list stays exactly as it is
+   * unless HEAD or a branch or tag moved. Then the new list is read in full, labels included, and swapped in at once:
+   * no placeholder, no labels dropping out, and nothing re-renders when the commits come back the same.
+   */
+  const refreshAgain = useRef(false);
+  const refresh = useCallback(async (): Promise<void> => {
+    if (reading.current) return;
+    if (refreshing.current) {
+      refreshAgain.current = true;
+      return;
+    }
+    const seq = loadSeq.current;
+    refreshing.current = true;
+    try {
+      const tips = await call('graph:tips', { repoId });
+      if (reading.current || seq !== loadSeq.current || tips === shownTips.current) return;
+      const r = await call('graph:log', { repoId, query: { ...query, limit: Math.min(2000, Math.max(120, shownCount.current)), skip: 0, decorate: false } });
+      const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }) : {};
+      if (reading.current || seq !== loadSeq.current) return;
+      const next = r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c));
+      shownTips.current = tips;
+      setCommits((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
+      setHasMore(r.hasMore);
+      setMainRef(r.mainRef);
+      setError(null);
+    } catch {
+      /* transient (repository mid-operation): the list stays as it is; the next refresh tries again */
+    } finally {
+      refreshing.current = false;
+    }
+    if (refreshAgain.current) {
+      refreshAgain.current = false;
+      return refresh();
+    }
+  }, [repoId, query]);
+
+  // A new query (repository, scope, filters) reads the history afresh, with its placeholder.
   useEffect(() => {
     void load(false);
-  }, [load, revision]);
+  }, [load]);
+  // Everything else that bumps the revision only refreshes it quietly.
+  const seenRevision = useRef(revision);
+  useEffect(() => {
+    if (seenRevision.current === revision) return;
+    seenRevision.current = revision;
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
 
   useEffect(() => {
     if (!selected) return setDetails(null);
     let cancelled = false;
-    setDetailsLoading(true);
     call('graph:commit', { repoId, hash: selected })
       .then((d) => !cancelled && setDetails(d))
-      .catch((err) => !cancelled && showError(err))
-      .finally(() => !cancelled && setDetailsLoading(false));
+      .catch((err) => !cancelled && showError(err));
     return () => {
       cancelled = true;
     };
@@ -521,6 +590,10 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       }
       if (document.querySelector('.modal-backdrop, .cm')) return;
       if (ws && e.key === 'w' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        return openWip();
+      }
+      if (ws && e.key === 'Escape' && !wip && selected && !comparison && !compareMode && !document.querySelector('.ws-diff, .fx-dock')) {
         e.preventDefault();
         return openWip();
       }
@@ -589,8 +662,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       toast(`Nothing to commit on ${ws?.status?.branch ?? 'this branch'}`, 'info');
       return;
     }
-    // Clicking the active working-changes pill again hides the panel.
-    if (wip && (placement === 'sidebar' ? sideOpen : modalOpen)) {
+    // Clicking the active working-changes pill again hides the panel (except when it is pinned).
+    if (!pinned && wip && (placement === 'sidebar' ? sideOpen : modalOpen)) {
       setSideOpen(false);
       setModalOpen(false);
       return;
@@ -690,6 +763,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
 
   const mainShort = mainRef?.replace(/^origin\//, '') ?? null;
   const onMain = (c: GraphCommit) => !!c.branch && (c.branch === mainRef || c.branch === mainShort);
+  /** Tags on loaded commits: a row then never repeats one as "in <tag>" — the tagged commit already shows it. */
+  const listTags = useMemo(() => new Set(commits.flatMap((c) => c.refs.filter((r) => r.startsWith('tag: ')).map((r) => r.slice(5)))), [commits]);
   const selectedCommit = selected ? commits.find((c) => c.hash === selected) ?? null : null;
 
   const countBy = (files: CommitStatFile[], s: CommitStatFile['status']) => files.filter((f) => f.status === s).length;
@@ -725,21 +800,34 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     />
   );
 
-  // Picking a graph view puts the working changes away (the ✎ pill goes quiet) until it is opened again.
+  // Picking a graph view closes an open file diff; the pinned right panel stays where it is.
   const pickGraph = (v: 'lanes' | 'explorer') => {
     window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
     setGraphView(v);
-    if (ws && wip) {
+    if (!pinned && ws && wip) {
       setWip(false);
       setSideOpen(false);
       setModalOpen(false);
     }
   };
-  const showSide = placement === 'sidebar' && sideOpen;
+  const showSide = placement === 'sidebar' && (sideOpen || pinned);
+  // Workspace: the toolbar spans the history column only, and the right panel rises into the space beside it.
+  const lift = !!ws && showSide && !diffOpen;
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [toolbarH, setToolbarH] = useState(0);
+  useLayoutEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setToolbarH(el.offsetHeight));
+    ro.observe(el);
+    setToolbarH(el.offsetHeight);
+    return () => ro.disconnect();
+  }, [lift]);
   const panelOpen = placement === 'sidebar' ? sideOpen : modalOpen;
   const pane = (
     <>
-          {ws && !wip && (comparison || !details) && (
+          {/* Not while a picked commit loads: its own header (with Back) follows a moment later, so this would only flash. */}
+          {ws && !wip && (comparison || (!details && !selected)) && (
             <button className="ws-back" onClick={openWip} title="Back to your working changes (W)">
               <span className="ws-back-ico">✎</span>
               <span className="grow">
@@ -797,14 +885,14 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                           <button
                             key={c.hash}
                             className="range-dot"
-                            style={{ background: authorColor(c.email || c.author) }}
+                            style={faceColors(c.author)}
                             title={`${c.shortHash} · ${c.subject}\n${c.author} · ${relative(c.date)}`}
                             onClick={() => {
                               exitCompare();
                               setSelected(c.hash);
                             }}
                           >
-                            {initials(c.author)}
+                            {faceInitial(c.author)}
                           </button>
                         ))}
                       {range.hi - range.lo + 1 > 40 && <span className="small muted">+{range.hi - range.lo + 1 - 40}</span>}
@@ -825,63 +913,31 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             </>
           )}
           {!comparison && !selected && !wip && <div className="empty">Select a commit to see its details. Use ↑ / ↓ to move between commits.</div>}
-          {!comparison && selected && detailsLoading && !details && <Spinner label="Loading commit…" />}
           {!comparison && details && (
             <>
-              <div className="cd-head">
-                {selectedCommit && (
-                  <div className="cd-bar">
-                    <button className="cab" onClick={() => navigate(-1)} disabled={index <= 0} title="Newer commit (↑)">
-                      <span className="cab-ico">↑</span>
-                    </button>
-                    <button className="cab" onClick={() => navigate(1)} disabled={index === -1 || index >= commits.length - 1} title="Older commit (↓)">
-                      <span className="cab-ico">↓</span>
-                    </button>
-                    <span className="spacer" />
-                    {ws && placement !== 'modal' && (
-                      <button className={`cd-wip ${head.dirty ? 'dirty' : ''}`} onClick={openWip} title={`Back to your working changes on ${head.branch ?? 'HEAD'} (W)`}>
-                        <span className="cd-wip-ico">←</span>
-                        <span className="cd-wip-label">Working changes</span>
-                        <span className="cd-wip-count">{head.dirty || '✓'}</span>
-                      </button>
-                    )}
-                    <button
-                      className="cab more"
-                      title="Cherry-pick, branch, tag, checkout, reset, rebase… (right-click a commit)"
-                      onClick={(e) => {
-                        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              <CommitDetailHeader
+                details={details}
+                branch={selectedCommit?.branch ?? null}
+                index={index}
+                total={commits.length}
+                onStep={navigate}
+                onBack={ws && placement !== 'modal' ? openWip : undefined}
+                dirty={head.dirty}
+                onCopySha={() => copy(details.hash, 'Commit SHA')}
+                onParent={(p) => setSelected(p)}
+                canOpenParent={(p) => commits.some((c) => c.hash === p)}
+                onAction={selectedCommit ? (a) => runAction(a, selectedCommit) : undefined}
+                onMenu={
+                  selectedCommit
+                    ? (el) => {
+                        const r = el.getBoundingClientRect();
                         setMenu({ x: r.left - 180, y: r.bottom + 4, commit: selectedCommit });
-                      }}
-                    >
-                      <span className="cab-ico">⋯</span>
-                    </button>
-                  </div>
-                )}
-                <h2 className={`commit-title ${showInfo ? '' : 'ellipsis'}`} title={details.subject} onClick={() => setShowInfo((v) => !v)}>
-                  {details.subject}
-                </h2>
-                <div className="commit-summary">
-                  <span className="cd-avatar" style={{ background: authorColor(details.email || details.author) }}>
-                    {initials(details.author)}
-                  </span>
-                  <span className="ellipsis" title={details.email}>{details.author}</span>
-                  <span className="muted">{relative(details.date)}</span>
-                  <button className="cd-sha mono" onClick={() => copy(details.hash, 'Commit SHA')} title="Copy full SHA (C)">
-                    {details.hash.slice(0, 7)} <span className="cd-sha-ico">⧉</span>
-                  </button>
-                  <span className="mono">
-                    <span className="text-ok">+{details.additions}</span> <span className="text-danger">−{details.deletions}</span>
-                  </span>
-                  {selectedCommit?.merged && <span className="text-ok" title={`${mainRef} contains this commit`}>✓ {mainShort}</span>}
-                  <span className="ref-group">
-                    <RefPills refs={details.refs} laneColor={branchColor(selectedCommit?.branch ?? details.hash)} remotes={remoteNames} max={2} />
-                    <TagChips refs={details.refs} max={2} />
-                  </span>
-                  <button className={`cd-more ${showInfo ? 'on' : ''}`} onClick={() => setShowInfo((v) => !v)} title="Message, parents, release and more">
-                    Details <span className="cd-caret">⤢</span>
-                  </button>
-                </div>
-              </div>
+                      }
+                    : undefined
+                }
+                onTitle={() => setShowInfo(true)}
+                extra={<TagChips refs={details.refs} max={2} />}
+              />
               {showInfo && (
                 <Modal title={`Commit ${details.hash.slice(0, 7)}: ${details.subject}`} onClose={() => setShowInfo(false)}>
                 <div className="cd-info in-modal">
@@ -954,7 +1010,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 </div>
                 </Modal>
               )}
-              <CommitFilesExplorer repoId={repoId} files={details.files} diffs={details.diffs} atCommit={details.hash} baseRev={commits.find((c) => c.hash === details.hash)?.parents[0] ?? null} dockHost={placement === 'modal' ? undefined : diffHost} split={placement === 'modal'} context={`${details.hash.slice(0, 7)} · ${details.subject} — ${details.author}`} />
+              <CommitFilesExplorer repoId={repoId} files={details.files} diffs={details.diffs} atCommit={details.hash} baseRev={commits.find((c) => c.hash === details.hash)?.parents[0] ?? null} dockHost={placement === 'modal' ? undefined : diffHost} split={placement === 'modal'} compact={!!ws && placement !== 'modal'} context={`${details.hash.slice(0, 7)} · ${details.subject} — ${details.author}`} />
             </>
           )}
     </>
@@ -963,14 +1019,9 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   return (
     <RefActionsContext.Provider value={refActions}>
     <div className="content flush" style={{ flexDirection: 'column' }}>
-      <div className={`history-toolbar ${ws ? 'ws-toolbar' : ''}`}>
+      {/* Search commits and Lanes / Explorer sit above the history; hidden while a changed file is open. */}
+      <div className={`history-toolbar ${ws ? 'ws-toolbar' : ''}`} ref={toolbarRef} hidden={diffOpen} style={diffOpen ? { display: 'none' } : lift ? { width: `max(360px, min(${100 - paneW}%, calc(100% - 340px)))`, boxSizing: 'border-box' } : undefined}>
         {ws?.railToggle}
-        {ws && (
-          <button className={`ws-wip-pill ${wip && panelOpen ? 'on' : ''} ${head.dirty ? 'dirty' : ''}`} onClick={openWip} title="Working changes: stage, review and commit (W)" aria-label="Working changes">
-            <span aria-hidden>✎</span>
-            {head.dirty > 0 && <span className="ws-wip-count">{head.dirty}</span>}
-          </button>
-        )}
         <HistoryQueryBar
           scope={scope}
           onScope={setScope}
@@ -1000,14 +1051,15 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           ⇄ Compare
         </button>
         )}
-        <div className="seg graph-view-seg" role="tablist" aria-label="Graph">
-          <button role="tab" aria-selected={!diffOpen && graphView === 'lanes'} className={!diffOpen && graphView === 'lanes' ? 'on' : ''} onClick={() => pickGraph('lanes')} title="Lanes: a commit list with the branch graph beside it">
-            ☰ Lanes
+        <div className="hd-seg graph-view-seg" role="tablist" aria-label="Graph">
+          <button role="tab" aria-selected={!diffOpen && graphView === 'lanes'} className={!diffOpen && graphView === 'lanes' ? 'on' : ''} onClick={() => pickGraph('lanes')} title="Linear: a commit list with the branch graph beside it">
+            Linear
           </button>
-          <button role="tab" aria-selected={!diffOpen && graphView === 'explorer'} className={!diffOpen && graphView === 'explorer' ? 'on' : ''} onClick={() => pickGraph('explorer')} title="Branch Explorer: time left to right, one row per branch">
-            ⟿ Explorer
+          <button role="tab" aria-selected={!diffOpen && graphView === 'explorer'} className={!diffOpen && graphView === 'explorer' ? 'on' : ''} onClick={() => pickGraph('explorer')} title="Graph: time left to right, one row per branch">
+            Graph
           </button>
         </div>
+        {!pinned && (
         <div className="seg" title="Where commit details open">
           {(
             [
@@ -1040,6 +1092,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             </button>
           ))}
         </div>
+        )}
       </div>
       {actions.undoBar}
       {studio && <CompareStudio repoId={repoId} initialSources={selected && !wip ? [selected] : []} initialTarget={refs?.current ?? null} onClose={() => setStudio(false)} />}
@@ -1064,7 +1117,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           )}
         </div>
       )}
-      <div className="split hist-split" ref={splitRef} style={{ gridTemplateColumns: showSide ? `minmax(360px, ${100 - paneW}%) 6px minmax(${ws ? 340 : 0}px, 1fr)` : '1fr' }}>
+      <div className="split hist-split" ref={splitRef} style={{ gridTemplateColumns: showSide ? `minmax(360px, ${100 - paneW}%) ${ws ? 0 : 6}px minmax(${ws ? 340 : 0}px, 1fr)` : '1fr' }}>
         <div className={ws ? 'ws-center' : 'left-wrap'}>
         <div className={`left ${graphView === 'explorer' ? 'bx-host' : ''}`} ref={listRef}>
           {error && (
@@ -1140,6 +1193,11 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             const folded = !!runKey && foldedRuns.has(startHash);
             const lastInRun = i === run.start + run.len - 1;
             const lc = runKey ? branchColor(runKey) : color(rows[i].lane);
+            // The run header names the branch; a row repeats it only for other branches pointing here.
+            const runSlash = runKey.indexOf('/');
+            const runShort = runSlash > 0 && remoteNames.has(runKey.slice(0, runSlash)) ? runKey.slice(runSlash + 1) : runKey;
+            const runOnRemote =
+              runStart && !!runKey && (runShort !== runKey || commits.slice(run.start, run.start + run.len).some((x) => x.refs.some((r) => { const k = r.replace(/^HEAD -> /, ''); const sl = k.indexOf('/'); return sl > 0 && remoteNames.has(k.slice(0, sl)) && k.slice(sl + 1) === runShort; })));
             return (
             <Fragment key={c.hash}>
             {runStart && runKey && (
@@ -1151,7 +1209,12 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 title={`${folded ? 'Click to show' : 'Click to fold'} · double-click to check out ${runKey}`}
               >
                 <span className="run-caret">▾</span>
-                <BranchChip name={runKey} />
+                <BranchChip name={runShort} />
+                {runOnRemote && (
+                  <span className="run-cloud" title={`${runShort} is on the remote`} aria-label="On the remote">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden><path d="M4.5 13a3.5 3.5 0 0 1-.4-7A4.5 4.5 0 0 1 12.8 6.6 3.2 3.2 0 0 1 12 13z" /></svg>
+                  </span>
+                )}
                 {run.allMerged && mainRef && !onMain(c) && <MergedMark main={mainRef} />}
                 <span className="run-n">
                   {runLen} commit{runLen === 1 ? '' : 's'}
@@ -1205,8 +1268,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 {compareMode && (slots[0] === c.hash || slots[1] === c.hash) && <span className={`cmp-letter sm ${slots[0] === c.hash ? 'A' : 'B'}`}>{slots[0] === c.hash ? 'A' : 'B'}</span>}
                 {c.refs.length > 0 && (
                   <span className="ref-group">
-                    <RefPills refs={c.refs} laneColor={color(rows[i].lane)} remotes={remoteNames} />
-                    <TagChips refs={c.refs} />
+                    <RefPills refs={c.refs} laneColor={color(rows[i].lane)} remotes={remoteNames} hide={runKey ? runShort : null} />
                   </span>
                 )}
                 <span className="cr-subject" title={c.subject}>
@@ -1218,15 +1280,14 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                       ✓
                     </span>
                   )}
-                  <ReleaseChip info={c.releasedIn} />
+                  <TagChips refs={c.refs} />
+                  {c.releasedIn && !listTags.has(c.releasedIn.tag) && commits[i - 1]?.releasedIn?.tag !== c.releasedIn.tag && <ReleaseChip info={c.releasedIn} />}
                   {c.parents.length > 1 && (
                     <span className="cr-merge" title="Merge commit">
                       ⑂
                     </span>
                   )}
-                  <span className="cr-av" style={{ background: authorColor(c.email || c.author) }} title={`${c.author} <${c.email}>`}>
-                    {initials(c.author)}
-                  </span>
+                  <Face login={c.author} size={22} title={`${c.author} <${c.email}>`} />
                   <span className="cr-time" title={new Date(c.date).toLocaleString()}>
                     {shortAgo(c.date)}
                   </span>
@@ -1260,12 +1321,14 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             <div
               className="hist-resizer"
               title="Drag to resize · double-click to reset"
-              onDoubleClick={() => setPaneW(ws ? 40 : 54)}
+              onDoubleClick={() => setPaneW(ws ? 36 : 54)}
               onMouseDown={(e) => {
                 e.preventDefault();
                 const box = splitRef.current?.getBoundingClientRect();
                 if (!box) return;
-                const move = (ev: MouseEvent) => setPaneW(Math.max(28, Math.min(72, ((box.right - ev.clientX) / box.width) * 100)));
+                // The Changes panel resizes a little (30–42% of the width); other views keep the wide range.
+                const [lo, hi] = ws ? [30, 42] : [28, 72];
+                const move = (ev: MouseEvent) => setPaneW(Math.max(lo, Math.min(hi, ((box.right - ev.clientX) / box.width) * 100)));
                 const up = () => {
                   window.removeEventListener('mousemove', move);
                   window.removeEventListener('mouseup', up);
@@ -1277,9 +1340,9 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               }}
             />
             {ws && wip ? (
-              <div className="right ws-pane">{wipPane}</div>
+              <div className="right ws-pane rise" style={ws ? { marginTop: `calc(-1 * (var(--repo-bar-h, 0px) + ${lift ? toolbarH : 0}px))`, ['--rise-h' as string]: `calc(var(--repo-bar-h, 0px) + ${lift ? toolbarH : 0}px)` } : undefined}>{wipPane}</div>
             ) : (
-              <div className="right" style={{ padding: 16 }}>
+              <div className={`right ${ws ? 'rise' : ''}`} style={{ padding: 16, ...(ws ? { marginTop: `calc(-1 * (var(--repo-bar-h, 0px) + ${lift ? toolbarH : 0}px))`, ['--rise-h' as string]: `calc(var(--repo-bar-h, 0px) + ${lift ? toolbarH : 0}px)` } : {}) }}>
                 {pane}
               </div>
             )}

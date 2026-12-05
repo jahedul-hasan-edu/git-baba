@@ -162,6 +162,8 @@ export interface RepoStatus {
   untracked: FileChange[];
   conflicted: FileChange[];
   operation: InProgressOperation;
+  /** ISO time of the last fetch or pull (FETCH_HEAD), or null when the repository never fetched. */
+  lastFetchAt?: string | null;
 }
 
 export type DiffLineType = 'context' | 'add' | 'del' | 'meta';
@@ -823,6 +825,19 @@ export interface KeyHandleInfo {
   handle: string;
   fingerprint: string;
   fileName: string;
+  /** Folder the key file was read from (shown so the user can recognise it). */
+  folder?: string;
+}
+
+/** What a GitHub App private key turned out to belong to. */
+export interface DetectedApp {
+  appId: string;
+  appName: string;
+  appSlug: string;
+  /** How the App was found: from the key's file name, or from the App ID the user typed. */
+  source: 'file-name' | 'app-id';
+  installationId?: string;
+  installationAccount?: string;
 }
 
 // ---- Conflicts ----
@@ -1103,6 +1118,8 @@ export interface HistoryQuery {
   search?: string;
   skip?: number;
   limit?: number;
+  /** With scope 'all': only branches a worktree holds ('only'), or only those none holds ('exclude'). */
+  worktrees?: 'only' | 'exclude';
   /** false: return the commits straight away and leave branch / merged / release labels to `graph:decorate`. */
   decorate?: boolean;
 }
@@ -1299,6 +1316,8 @@ export interface CodeEntry {
   path: string;
   type: 'file' | 'dir' | 'submodule' | 'symlink';
   size: number | null;
+  /** Local (working folder) only: .gitignore excludes it. */
+  ignored?: boolean;
 }
 
 export interface CodeLastCommit {

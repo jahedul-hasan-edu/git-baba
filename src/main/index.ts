@@ -34,6 +34,7 @@ import { runGit } from './git/runner';
 import { setSshKeygenBinary, sshKeygenBinary } from './git/sshKeys';
 import { setGitExecPathForGpg } from './git/gpg';
 import { registerIpc } from './ipc/register';
+import { disposeTerminals } from './ipc/terminalHandlers';
 import { HistoryStore } from './repositories/HistoryStore';
 import { RepoStore } from './repositories/RepoStore';
 import { NotificationCenter, type ProviderWatch, type WatchedRepo } from './notifications/NotificationCenter';
@@ -104,7 +105,7 @@ function createWindow(): void {
     // The app draws its own title bar (icon, name, File / Help menus); the OS keeps the window buttons.
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hiddenInset' as const }
-      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#0f1115', symbolColor: '#a8afc0', height: TITLE_BAR_HEIGHT } }),
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#0b0d10', symbolColor: '#a8afc0', height: TITLE_BAR_HEIGHT } }),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
@@ -225,8 +226,6 @@ function appMenus(theme?: string): Record<AppMenuId, Electron.MenuItemConstructo
         ).map(([id, label]) => ({ label, type: 'radio' as const, checked: theme === id, click: send(`theme:${id}`) })),
       },
       { label: 'Accounts…', accelerator: 'CmdOrCtrl+Shift+A', click: send('accounts-hub') },
-      { type: 'separator' },
-      { label: 'Create GitHub App Token', click: send('token') },
       { type: 'separator' },
       { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/', registerAccelerator: false, click: send('shortcuts') },
       { label: 'Git Cheat Sheet', click: send('cheatsheet') },
@@ -418,6 +417,7 @@ app.on('before-quit', () => {
   ctx?.notifications?.stop();
   ctx?.vault.clear();
   ctx?.sessions.endAll();
+  disposeTerminals();
 });
 
 app.on('window-all-closed', () => {
