@@ -69,7 +69,7 @@ function Panel({ repoId, name, path, mode }: { repoId: string; name: string; pat
               {t.panes.length > 1 && <span className="term-tab-n">{t.panes.length}</span>}
               <button
                 className="term-tab-x"
-                title="Close"
+                title="Close terminal" aria-label="Close terminal"
                 onClick={(e) => {
                   e.stopPropagation();
                   closeTabKey(repoId, t.key);

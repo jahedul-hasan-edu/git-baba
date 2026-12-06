@@ -7814,3 +7814,8 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 .acn-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-color: transparent; background: transparent; color: var(--text-3); opacity: .65; filter: grayscale(.6); }
 .acn-btn:hover, .acn-btn.on { opacity: 1; filter: none; background: var(--bg-3); border-color: var(--border); }
 .acn-n { font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+
+/* Terminal tab close: a fixed 18px square; hover only tints it (no global button hover effects). */
+.term-tab .term-tab-x { flex: none; width: 18px; height: 18px; min-width: 18px; padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; transform: none; line-height: 0; transition: background .12s, color .12s, opacity .12s; }
+.term-tab .term-tab-x:hover, .term-tab .term-tab-x:focus-visible { background: rgba(248, 113, 113, .16); color: var(--danger, #f87171); opacity: 1; transform: none; box-shadow: none; }
+.term-tab .term-tab-x:active { background: rgba(248, 113, 113, .26); transform: none; }
