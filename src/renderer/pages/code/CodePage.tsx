@@ -8,7 +8,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
 import { Avatar, Skeleton } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
-import { Spinner } from '../../components/Modal';
+import { Modal, Spinner } from '../../components/Modal';
 import { SwitchBranchDialog } from '../../dialogs/BranchDialogs';
 import { CommitDialog } from '../../dialogs/CommitDialog';
 import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
@@ -70,14 +70,8 @@ export function CodePage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState<{ query: string; files: string[]; hits: CodeSearchHit[]; truncated: boolean } | null>(null);
   const [searching, setSearching] = useState(false);
-  // On narrow windows the About column becomes a drawer.
+  /** Repository details, in their own dialog. */
   const [aboutOpen, setAboutOpen] = useState(false);
-  useEffect(() => {
-    if (!aboutOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAboutOpen(false);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [aboutOpen]);
   /** File whose people (who changed it) are shown. */
   const [people, setPeople] = useState<{ path: string; ref: string | null } | null>(null);
   const [dialog, setDialog] = useState<null | { kind: 'commit'; message: string } | { kind: 'push' } | { kind: 'switch'; target: string; remote: boolean } | { kind: 'delete'; path: string }>(null);
@@ -467,9 +461,9 @@ export function CodePage() {
   const isRemoteBranch = !!viewRef && info.remoteBranches.includes(viewRef);
 
   return (
-    <div className={`content code-page ${aboutOpen ? 'about-open' : ''}`}>
+    <div className="content code-page">
       <div className={`code-main ${view.kind === 'file' || view.kind === 'edit' ? 'is-file' : ''}`}>
-        {/* explorer toggle · search · Add file · ⋮ (repository details) — as wide as the file table below */}
+        {/* explorer toggle · search · Add file · ⓘ (repository details) — as wide as the file table below */}
         <div className="code-actions">
           {!treeOpen && viewRef && (
             <button className="ct-show" onClick={() => showTree(true)} title="Show the explorer">
@@ -508,16 +502,12 @@ export function CodePage() {
           <button className="btn primary" disabled={!canWrite} onClick={startCreate} title={canWrite ? 'Create a new file in this folder' : `Switch to ${viewRef} to add files`}>
             ＋ Add file
           </button>
-          <div className="code-more-anchor">
-          <button className={`code-more ${aboutOpen ? 'on' : ''}`} onClick={() => setAboutOpen((o) => !o)} title="About, releases, environments, people" aria-label="Repository details" aria-expanded={aboutOpen}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-              <circle cx="8" cy="3.2" r="1.4" />
-              <circle cx="8" cy="8" r="1.4" />
-              <circle cx="8" cy="12.8" r="1.4" />
+          <button className="code-more" onClick={() => setAboutOpen(true)} title="About, releases, environments, people" aria-label="Repository details" aria-haspopup="dialog">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+              <circle cx="8" cy="8" r="6.25" />
+              <path d="M8 7.25v3.75M8 4.9v.1" />
             </svg>
           </button>
-            <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
-          </div>
         </div>
 
         {/* Commit / push live in the Changes panel; here only the read-only browsing notice remains. */}
@@ -776,7 +766,11 @@ export function CodePage() {
         </div>
       </div>
 
-      {aboutOpen && <div className="about-scrim" onClick={() => setAboutOpen(false)} />}
+      {aboutOpen && (
+        <Modal title="Repository details" size="narrow" onClose={() => setAboutOpen(false)}>
+          <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
+        </Modal>
+      )}
 
       {dialog?.kind === 'commit' && (
         <CommitDialog
