@@ -13,6 +13,7 @@ import {
   repoTerms,
   selectTab,
   setMode,
+  showTerminalFor,
   minimizeTerminal,
   splitTab,
   useTerminals,
@@ -129,6 +130,9 @@ export function TerminalHost() {
   const s = useTerminals();
   const [height, setHeight] = useState(260);
   const repo = view === 'repo' ? activeRepo : null;
+  // Switching repository shows that repository's own terminal state (closed unless it was opened there).
+  const activeId = activeRepo?.id ?? null;
+  useEffect(() => showTerminalFor(activeId), [activeId]);
 
   useEffect(() => {
     if (s.mode !== 'modal') return;

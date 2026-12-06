@@ -82,7 +82,6 @@ export function RoleCard({ ctx }: { ctx: GhRepoContext }) {
               );
             })}
           </ul>
-          {rank < LEVELS.length - 1 && <div className="small muted mt">Need more? A repository admin can raise your role on GitHub.</div>}
         </div>
       )}
       <div className="role-foot small muted">

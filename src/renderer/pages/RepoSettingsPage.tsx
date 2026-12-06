@@ -1,163 +1,269 @@
-import { useState } from 'react';
-import type { RemoteInfo } from '../../shared/types';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
-import { RemoteChangeDialog } from '../dialogs/RemoteChangeDialog';
-import { useAsync } from '../hooks/useAsync';
-import { call } from '../services/api';
-import { useApp } from '../state/AppState';
-import { REMOTE_LABEL, SIGN_LABEL, SOURCE_TEXT } from './repoSettings/RepoAccess';
+import { useState, type ReactNode } from "react";
+import type { GhRepoContext } from "../../shared/github";
+import type { RemoteInfo } from "../../shared/types";
+import { ConfirmDialog } from "../dialogs/ConfirmDialog";
+import { RemoteChangeDialog } from "../dialogs/RemoteChangeDialog";
+import { useAsync } from "../hooks/useAsync";
+import { call } from "../services/api";
+import { useApp } from "../state/AppState";
+
+const OTHERS_TEXT = {
+  account: "Account",
+  ssh: "SSH key",
+  app: "GitHub App",
+} as const;
+const fileOf = (p?: string) => (p ? p.split(/[\/]/).pop() : undefined);
 
 /**
  * General: an at-a-glance, read-only view of who this repository commits and pushes as, with the remotes
  * (origin changes are checked before they are saved) and removing the repository from the app.
  * Credentials, the GitHub App and signing are chosen under Security & access.
  */
-export function RepoSettingsPage({ onManageAccess }: { onManageAccess?: () => void }) {
+export function RepoSettingsPage({
+  onManageAccess,
+  ctx = null,
+}: {
+  onManageAccess?: () => void;
+  ctx?: GhRepoContext | null;
+}) {
   const { activeRepo, revision, bump, showError, toast } = useApp();
   const repo = activeRepo!;
   const repoId = repo.id;
-  const identity = useAsync(() => (repo.exists ? call('git:identity', { repoId }) : Promise.resolve(null)), [repoId, revision]);
-  const remotes = useAsync(() => (repo.exists ? call('git:remotes', { repoId }) : Promise.resolve([] as RemoteInfo[])), [repoId, revision]);
-  const access = useAsync(() => (repo.exists ? call('repo:accessOverview', { repoId }) : Promise.resolve(null)), [repoId, revision]);
-  const [remoteName, setRemoteName] = useState('origin');
-  const [remoteUrl, setRemoteUrl] = useState('');
+  const remotes = useAsync(
+    () =>
+      repo.exists
+        ? call("git:remotes", { repoId })
+        : Promise.resolve([] as RemoteInfo[]),
+    [repoId, revision],
+  );
+  const [remoteName, setRemoteName] = useState("origin");
+  const [remoteUrl, setRemoteUrl] = useState("");
   const [editing, setEditing] = useState(false);
-  const [pendingRemote, setPendingRemote] = useState<{ name: string; url: string } | null>(null);
+  const [pendingRemote, setPendingRemote] = useState<{
+    name: string;
+    url: string;
+  } | null>(null);
   const [confirm, setConfirm] = useState<{ remote: string } | null>(null);
 
   const copy = (text: string, what: string) =>
-    call('app:copyText', { text })
+    call("app:copyText", { text })
       .then(() => toast(`${what} copied`))
       .catch(showError);
 
-  const id = identity.data;
-  const a = access.data;
-  const app = repo.settings.githubApp;
+  const si = repo.settings.signIn;
+  const othersSub = !si
+    ? undefined
+    : si.others === "ssh"
+      ? fileOf(repo.settings.sshKeyPath)
+      : si.others === "app"
+        ? si.appId
+          ? `App ${si.appId}`
+          : undefined
+        : repo.account?.login;
 
   return (
-    <div className="page general">
+    <div className="page general gs">
       {repo.exists && (
         <>
-          {/* Who you are here */}
-          <div className="gen-hero">
-            <div className="gen-person">
-              <span className="gen-avatar">{(id?.name ?? '?')[0]?.toUpperCase()}</span>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="gen-k">Commits as</div>
-                <div className="gen-name">{id?.name ?? <span className="muted">No user.name</span>}</div>
-                <button className="gen-mail" onClick={() => id?.email && void copy(id.email, 'Email')} disabled={!id?.email} title="Copy email">
-                  {id?.email ?? 'No user.email'} {id?.email && <span className="muted">⧉</span>}
-                </button>
-              </div>
-            </div>
-            <div className="gen-facts">
-              <Fact k="Account" v={repo.account?.login ?? 'Not linked'} />
-              <Fact k="Repository" v={repo.identity ?? 'Local only'} />
-              <Fact k="Folder" v={repo.path} mono onClick={() => void copy(repo.path, 'Folder path')} />
-            </div>
-          </div>
-          {(!id?.name || !id?.email) && (
-            <div className="banner warn small">
-              <span className="icon">⚠</span>
-              <div>
-                No Git identity yet — you can set it the first time you commit.
-              </div>
-            </div>
-          )}
-
-          {/* Security & access, read-only */}
-          <div className="card">
-            <div className="row mb">
-              <h3 className="grow" style={{ margin: 0 }}>
-                Security &amp; access
-              </h3>
-              {onManageAccess && (
-                <button className="btn sm" onClick={onManageAccess}>
-                  Manage →
-                </button>
-              )}
-            </div>
-            {!a ? (
-              <div className="small muted">Reading your setup…</div>
-            ) : (
-              <div className="gen-access">
-                <AccessTile icon="⇅" k="Push · pull · merge" v={a.effective.remote.method ? REMOTE_LABEL[a.effective.remote.method] : 'No method available'} s={SOURCE_TEXT[a.effective.remote.source]} onClick={onManageAccess} />
-                <AccessTile icon="🤖" k="GitHub App" v={app ? `App ${app.appId}` : 'Not linked'} s={app ? `${app.owner}/${app.repo}` : repo.github ? 'link one under Security & access' : 'not a GitHub repository'} on={!!app} onClick={onManageAccess} />
-                <AccessTile icon="✎" k="Commit signing" v={SIGN_LABEL[a.effective.commit.method]} s={SOURCE_TEXT[a.effective.commit.source]} on={a.effective.commit.method !== 'none'} onClick={onManageAccess} />
-                <AccessTile
-                  icon="🔑"
-                  k="Saved here"
-                  v={[a.detected.sshKeyPath && 'SSH key', a.detected.patSaved && 'Token', a.detected.githubAppKeySaved && 'App key'].filter(Boolean).join(' · ') || 'Nothing saved'}
-                  s={a.detected.credentialHelper ? `git uses ${a.detected.credentialHelper}` : 'no credential helper'}
-                  onClick={onManageAccess}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Remotes */}
-          <div className="card">
-            <div className="row mb">
-              <h3 className="grow" style={{ margin: 0 }}>
-                Remotes
-              </h3>
-              {!editing && (
+          <Group title="Repository">
+            <Line
+              k="Account"
+              v={
+                repo.account?.login ?? <span className="muted">Not linked</span>
+              }
+              end={
+                ctx && (
+                  <span className="gs-pill accent">
+                    {cap(ctx.permissions.level)}
+                  </span>
+                )
+              }
+            />
+            <Line
+              k="Repository"
+              v={repo.identity ?? <span className="muted">Local only</span>}
+              end={
+                ctx && (
+                  <span className="gs-meta">
+                    {ctx.isPrivate ? "Private" : "Public"}
+                  </span>
+                )
+              }
+            />
+            <Line
+              k="Folder"
+              v={
+                <span
+                  className="mono ellipsis gs-copy"
+                  title="Click to copy"
+                  onClick={() => void copy(repo.path, "Folder path")}
+                >
+                  {repo.path}
+                </span>
+              }
+              end={
                 <button
-                  className="btn sm"
+                  className="gs-link"
+                  onClick={() =>
+                    void call("graph:reveal", { repoId, path: "" }).catch(
+                      showError,
+                    )
+                  }
+                >
+                  Reveal
+                </button>
+              }
+            />
+          </Group>
+
+          <Group title="Access">
+            <Line
+              k="Commit auth"
+              v={
+                si ? (
+                  si.commit === "gpg" ? (
+                    "GPG"
+                  ) : (
+                    "Account"
+                  )
+                ) : (
+                  <span className="muted">Not set</span>
+                )
+              }
+              end={
+                onManageAccess && (
+                  <button className="gs-link" onClick={onManageAccess}>
+                    Manage
+                  </button>
+                )
+              }
+            />
+            <Line
+              k="Push · pull"
+              v={
+                si ? (
+                  <>
+                    {OTHERS_TEXT[si.others]}
+                    {othersSub && (
+                      <span className="gs-meta mono"> · {othersSub}</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="muted">Not set</span>
+                )
+              }
+              end={
+                onManageAccess && (
+                  <button className="gs-link" onClick={onManageAccess}>
+                    Manage
+                  </button>
+                )
+              }
+            />
+          </Group>
+
+          <Group
+            title="Remotes"
+            action={
+              !editing && (
+                <button
+                  className="gs-link"
                   onClick={() => {
                     setEditing(true);
-                    setRemoteName((remotes.data ?? []).some((r) => r.name === 'origin') ? 'upstream' : 'origin');
-                    setRemoteUrl('');
+                    setRemoteName(
+                      (remotes.data ?? []).some((r) => r.name === "origin")
+                        ? "upstream"
+                        : "origin",
+                    );
+                    setRemoteUrl("");
                   }}
                 >
                   + Add remote
                 </button>
-              )}
-            </div>
-            <div className="gen-remotes">
-              {(remotes.data ?? []).map((r) => (
-                <div key={r.name} className="gen-remote">
-                  <span className="gen-remote-ico">{r.isGitHub ? '🐙' : '☁'}</span>
-                  <div className="grow" style={{ minWidth: 0 }}>
-                    <div className="row" style={{ gap: 6 }}>
-                      <strong>{r.name}</strong>
-                      <span className="badge">{r.protocol}</span>
-                      {r.hasEmbeddedCredentials && <span className="badge danger">credentials in URL!</span>}
-                    </div>
-                    <div className="mono small muted ellipsis" title={r.pushUrl}>
-                      {r.pushUrl}
-                    </div>
-                  </div>
+              )
+            }
+          >
+            {(remotes.data ?? []).map((r) => (
+              <div key={r.name} className="gs-line">
+                <span className="gs-k gs-remote-name">
+                  {r.name} <span className="gs-tag">{r.protocol}</span>
+                </span>
+                <span className="gs-v mono ellipsis" title={r.pushUrl}>
+                  {r.pushUrl}
+                  {r.hasEmbeddedCredentials && (
+                    <span className="badge danger" style={{ marginLeft: 8 }}>
+                      credentials in URL!
+                    </span>
+                  )}
+                </span>
+                <button
+                  className="gs-link"
+                  onClick={() => {
+                    setEditing(true);
+                    setRemoteName(r.name);
+                    setRemoteUrl(
+                      r.pushUrl.includes("[REDACTED]") ? "" : r.pushUrl,
+                    );
+                  }}
+                >
+                  Change
+                </button>
+                {r.name !== "origin" && (
                   <button
-                    className="btn sm"
-                    onClick={() => {
-                      setEditing(true);
-                      setRemoteName(r.name);
-                      setRemoteUrl(r.pushUrl.includes('[REDACTED]') ? '' : r.pushUrl);
-                    }}
+                    className="gs-x"
+                    onClick={() => setConfirm({ remote: r.name })}
+                    title={`Remove ${r.name}`}
                   >
-                    Change
-                  </button>
-                  <button className="btn sm ghost danger-text" onClick={() => setConfirm({ remote: r.name })} title={`Remove ${r.name}`}>
                     ✕
                   </button>
-                </div>
-              ))}
-              {remotes.data?.length === 0 && <div className="empty small">No remotes yet.</div>}
-            </div>
+                )}
+              </div>
+            ))}
+            {remotes.data?.length === 0 && !editing && (
+              <div className="gs-line muted small">No remotes yet.</div>
+            )}
             {editing && (
-              <div className="gen-remote-edit">
-                <input style={{ width: 130 }} value={remoteName} onChange={(e) => setRemoteName(e.target.value)} placeholder="origin" spellCheck={false} />
-                <input className="grow" value={remoteUrl} onChange={(e) => setRemoteUrl(e.target.value)} placeholder="https://… or git@…" spellCheck={false} autoFocus />
-                <button className="btn primary" disabled={!remoteName.trim() || !remoteUrl.trim()} onClick={() => setPendingRemote({ name: remoteName.trim(), url: remoteUrl.trim() })}>
-                  {(remotes.data ?? []).some((r) => r.name === remoteName.trim()) ? 'Check & change' : 'Check & add'}
+              <div className="gs-line gs-edit">
+                <input
+                  style={{ width: 120 }}
+                  value={remoteName}
+                  onChange={(e) => setRemoteName(e.target.value)}
+                  placeholder="origin"
+                  spellCheck={false}
+                />
+                <input
+                  className="grow"
+                  value={remoteUrl}
+                  onChange={(e) => setRemoteUrl(e.target.value)}
+                  placeholder="https://… or git@…"
+                  spellCheck={false}
+                  autoFocus
+                />
+                <button
+                  className="gs-ib primary"
+                  disabled={!remoteName.trim() || !remoteUrl.trim()}
+                  title={(remotes.data ?? []).some((r) => r.name === remoteName.trim()) ? "Check & change" : "Check & add"}
+                  aria-label={(remotes.data ?? []).some((r) => r.name === remoteName.trim()) ? "Check & change" : "Check & add"}
+                  onClick={() =>
+                    setPendingRemote({
+                      name: remoteName.trim(),
+                      url: remoteUrl.trim(),
+                    })
+                  }
+                >
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 8.5l3.2 3L13 4.5" /></svg>
                 </button>
-                <button className="btn cancel" onClick={() => setEditing(false)}>
-                  Cancel
+                <button
+                  className="gs-ib"
+                  onClick={() => setEditing(false)}
+                  title="Cancel"
+                  aria-label="Cancel"
+                >
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 4l8 8M12 4l-8 8" /></svg>
                 </button>
               </div>
             )}
-          </div>
+          </Group>
         </>
       )}
 
@@ -170,7 +276,7 @@ export function RepoSettingsPage({ onManageAccess }: { onManageAccess?: () => vo
           onSaved={() => {
             setPendingRemote(null);
             setEditing(false);
-            setRemoteUrl('');
+            setRemoteUrl("");
             bump();
           }}
         />
@@ -180,7 +286,8 @@ export function RepoSettingsPage({ onManageAccess }: { onManageAccess?: () => vo
           title="Remove Remote"
           explanation={
             <>
-              Stops using <strong>{confirm.remote}</strong> here. Nothing on the server is deleted.
+              Stops using <strong>{confirm.remote}</strong> here. Nothing on the
+              server is deleted.
             </>
           }
           impact="You can add it again any time."
@@ -188,7 +295,11 @@ export function RepoSettingsPage({ onManageAccess }: { onManageAccess?: () => vo
           onCancel={() => setConfirm(null)}
           onConfirm={async () => {
             try {
-              await call('git:removeRemote', { repoId, name: confirm.remote, confirmed: true });
+              await call("git:removeRemote", {
+                repoId,
+                name: confirm.remote,
+                confirmed: true,
+              });
               toast(`Remote ${confirm.remote} removed`);
             } catch (err) {
               showError(err);
@@ -202,27 +313,34 @@ export function RepoSettingsPage({ onManageAccess }: { onManageAccess?: () => vo
   );
 }
 
-function Fact({ k, v, hint, mono, onClick }: { k: string; v: string; hint?: string; mono?: boolean; onClick?: () => void }) {
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+
+function Group({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className={`gen-fact ${onClick ? 'clickable' : ''}`} onClick={onClick} title={onClick ? 'Click to copy' : undefined}>
-      <div className="gen-k">{k}</div>
-      <div className={`gen-v ellipsis ${mono ? 'mono' : ''}`} title={v}>
-        {v}
-      </div>
-      {hint && <div className="gen-hint">{hint}</div>}
-    </div>
+    <section className="gs-group">
+      <header className="gs-head">
+        <span>{title}</span>
+        {action}
+      </header>
+      <div className="gs-box">{children}</div>
+    </section>
   );
 }
 
-function AccessTile({ icon, k, v, s, on, onClick }: { icon: string; k: string; v: string; s: string; on?: boolean; onClick?: () => void }) {
+function Line({ k, v, end }: { k: string; v: ReactNode; end?: ReactNode }) {
   return (
-    <button type="button" className={`gen-tile ${on ? 'on' : ''}`} onClick={onClick} disabled={!onClick}>
-      <span className="gen-tile-ico">{icon}</span>
-      <span className="grow" style={{ minWidth: 0 }}>
-        <span className="gen-k">{k}</span>
-        <span className="gen-tile-v ellipsis">{v}</span>
-        <span className="gen-hint ellipsis">{s}</span>
-      </span>
-    </button>
+    <div className="gs-line">
+      <span className="gs-k">{k}</span>
+      <span className="gs-v ellipsis">{v}</span>
+      {end}
+    </div>
   );
 }

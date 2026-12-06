@@ -62,6 +62,24 @@ function cssVar(name: string, fallback: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
+/** Colours from the active theme, read again whenever the theme changes. */
+function termTheme() {
+  const light = document.documentElement.dataset.theme === 'light';
+  return {
+    background: cssVar('--code-bg', light ? '#ffffff' : '#0b0e14'),
+    foreground: cssVar('--text', light ? '#1f2328' : '#e6e8ee'),
+    cursor: cssVar('--violet', '#8b5cf6'),
+    selectionBackground: 'rgba(139, 92, 246, 0.35)',
+  };
+}
+
+new MutationObserver(() => {
+  const theme = termTheme();
+  views.forEach((v) => {
+    v.term.options.theme = theme;
+  });
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+
 function makeView(id: string): View {
   const term = new Terminal({
     fontFamily: cssVar('--font-mono', 'Consolas, monospace'),
@@ -70,12 +88,7 @@ function makeView(id: string): View {
     cursorBlink: true,
     scrollback: 5000,
     allowProposedApi: false,
-    theme: {
-      background: cssVar('--code-bg', '#0b0e14'),
-      foreground: cssVar('--text', '#e6e8ee'),
-      cursor: cssVar('--violet', '#8b5cf6'),
-      selectionBackground: 'rgba(139, 92, 246, 0.35)',
-    },
+    theme: termTheme(),
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -281,6 +294,17 @@ export function answerConfirm(yes: boolean) {
 }
 export function clearError() {
   set({ error: null });
+}
+
+/** Each repository keeps its own terminal view (open, expanded, minimized); opening one never opens another's. */
+type TermView = Pick<State, 'mode' | 'minimized' | 'last'>;
+const termViews = new Map<string, TermView>();
+let viewRepo: string | null = null;
+export function showTerminalFor(repoId: string | null) {
+  if (repoId === viewRepo) return;
+  if (viewRepo) termViews.set(viewRepo, { mode: state.mode, minimized: state.minimized, last: state.last });
+  viewRepo = repoId;
+  set((repoId && termViews.get(repoId)) || { mode: 'closed', minimized: false, last: 'dock' });
 }
 
 export function setMode(mode: TermMode) {

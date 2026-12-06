@@ -9,7 +9,6 @@ import { RepoSettingsPage } from '../RepoSettingsPage';
 import { DangerZone } from './DangerZone';
 import { RepoSecrets } from './RepoSecrets';
 import { RepoAccess } from './RepoAccess';
-import { RoleCard } from './RoleCard';
 
 const TITLES = { general: 'General', access: 'Security & Access', secrets: 'Secrets' } as const;
 
@@ -51,19 +50,8 @@ export function RepoSettingsShell() {
 
         {current === 'general' && (
           <>
-            <RepoSettingsPage onManageAccess={() => setSettingsSection('access')} />
-            {repo.github && ctx && (
-              <div className="card">
-                <h3 style={{ marginTop: 0 }}>Your role</h3>
-                <div className="role-in-general">
-                  <RoleCard ctx={ctx} />
-                </div>
-              </div>
-            )}
-            <div className="card dz-card">
-              <h3 style={{ marginTop: 0 }}>Danger zone</h3>
-              <DangerZone ctx={ctx} />
-            </div>
+            <RepoSettingsPage ctx={ctx} onManageAccess={() => setSettingsSection('access')} />
+            <DangerZone ctx={ctx} />
           </>
         )}
         {current === 'access' && <RepoAccess />}

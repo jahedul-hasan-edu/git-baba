@@ -7819,3 +7819,49 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 .term-tab .term-tab-x { flex: none; width: 18px; height: 18px; min-width: 18px; padding: 0; margin: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; transform: none; line-height: 0; transition: background .12s, color .12s, opacity .12s; }
 .term-tab .term-tab-x:hover, .term-tab .term-tab-x:focus-visible { background: rgba(248, 113, 113, .16); color: var(--danger, #f87171); opacity: 1; transform: none; box-shadow: none; }
 .term-tab .term-tab-x:active { background: rgba(248, 113, 113, .26); transform: none; }
+
+/* General → Security & access: a plain read-only list. */
+.gen-kv { display: flex; flex-direction: column; }
+.gen-kv-row { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 2px; border-top: 1px solid var(--border, #2a2f3a); font-size: 13px; }
+.gen-kv-row:first-child { border-top: 0; }
+.gen-kv-k { width: 150px; flex: none; color: var(--text-3, #9aa3b2); }
+.gen-kv-v { flex: none; color: var(--text, #e6e8ee); }
+.gen-kv-v.off { color: var(--text-3, #9aa3b2); }
+.gen-kv-s { flex: 1; min-width: 0; text-align: right; font-size: 12px; color: var(--text-3, #9aa3b2); }
+
+/* ---------- Repository settings → General (grouped list) ---------- */
+.gs { display: flex; flex-direction: column; gap: 18px; }
+.gs-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 6px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.gs-box { border: 1px solid var(--border); border-radius: 10px; background: var(--bg-2); overflow: hidden; }
+.gs-line { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 14px; border-top: 1px solid var(--border); font-size: var(--fs-sm); min-width: 0; }
+.gs-line:first-child { border-top: 0; }
+.gs-k { width: 150px; flex: none; color: var(--text-3); }
+.gs-v { flex: 1; min-width: 0; color: var(--text); }
+.gs-meta { color: var(--text-3); font-size: var(--fs-xs); }
+.gs-copy { cursor: pointer; }
+.gs-copy:hover { color: var(--accent); }
+.gs-warn { color: var(--warn); }
+.gs-link { flex: none; background: none; border: 0; padding: 2px 4px; color: var(--accent); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.gs-link:hover { text-decoration: underline; }
+.gs-x { flex: none; background: none; border: 0; color: var(--text-3); cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+.gs-x:hover { color: var(--danger); background: var(--danger-bg); }
+.gs-pill { flex: none; font-size: var(--fs-xs); padding: 2px 8px; border-radius: 6px; }
+.gs-pill.accent { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.gs-pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+.gs-pill.btnlike { cursor: pointer; font: inherit; font-size: var(--fs-sm); padding: 4px 10px; }
+.gs-pill.btnlike:hover { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.gs-tag { margin-left: 6px; font-size: var(--fs-xs); padding: 1px 6px; border-radius: 4px; background: var(--bg-4); color: var(--text-3); }
+.gs-remote-name { color: var(--text); font-weight: var(--fw-semibold); }
+.gs-edit input { min-width: 0; }
+.gs-danger { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); border-radius: 10px; background: var(--danger-bg); }
+.gs-danger strong { display: block; color: var(--danger); font-size: var(--fs-sm); }
+.gs-danger span { display: block; font-size: var(--fs-xs); color: var(--text-2); }
+
+/* Remote edit: icon buttons the same height as the inputs. */
+.gs-edit { align-items: center; gap: 8px; }
+.gs-edit input { height: 34px; box-sizing: border-box; }
+.gs-ib { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid var(--border, #2a2f3a); background: var(--bg-3, #1b1f2a); color: var(--text-2, #c9ced8); cursor: pointer; }
+.gs-ib:hover:not(:disabled) { background: var(--bg-4, #232838); color: var(--text, #e6e8ee); }
+.gs-ib.primary { border-color: transparent; background: var(--violet, #8b5cf6); color: #fff; }
+.gs-ib.primary:hover:not(:disabled) { filter: brightness(1.1); background: var(--violet, #8b5cf6); }
+.gs-ib:disabled { opacity: .45; cursor: default; }
