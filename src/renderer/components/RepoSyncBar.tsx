@@ -4,7 +4,6 @@ import { setSettingsSection } from '../services/settingsNav';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
-import { requestQuickMerge } from '../services/quickMerge';
 import { isPublished } from '../../shared/publish';
 import { requestRailAction, type RailAction } from '../services/railActions';
 import { BranchPickerPanel, toPickerItems } from './BranchPicker';
@@ -311,36 +310,21 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
             }}
             footer={
               <div className="hb-acts">
-                {!wtMode && (
+                {wtMode ? (
+                  <button
+                    onClick={() => {
+                      setBranchOpen(false);
+                      requestAddWorktree();
+                    }}
+                    title="Add a worktree"
+                  >
+                    ＋ Create worktree
+                  </button>
+                ) : (
                   <button onClick={() => rail('new-branch')} title="New branch from here">
-                    ＋ Branch
+                    ＋ Create branch
                   </button>
                 )}
-                <button
-                  onClick={() => {
-                    setBranchOpen(false);
-                    requestAddWorktree();
-                  }}
-                  title="Add a worktree"
-                >
-                  ＋ Worktree
-                </button>
-                <button
-                  onClick={() => {
-                    setBranchOpen(false);
-                    requestQuickMerge({ source: st?.branch ?? undefined });
-                  }}
-                  title="Merge this branch into another — or open a pull request"
-                >
-                  ⤵ Merge
-                </button>
-                <button
-                  disabled={dirty === 0 && !stashes?.length}
-                  onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
-                  title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
-                >
-                  📦 Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
-                </button>
               </div>
             }
           />
