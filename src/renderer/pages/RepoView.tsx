@@ -23,6 +23,7 @@ import { useApp } from '../state/AppState';
 import { MissingWorktree } from './MissingWorktree';
 import { MissingRepo } from './MissingRepo';
 import { RepoSettingsPage } from './RepoSettingsPage';
+import { prefGet } from '../services/repoPrefs';
 
 // Screens load on demand (smaller start-up bundle).
 const WorkspacePage = lazy(() => import('./workspace/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
@@ -36,7 +37,7 @@ const RepoSettingsShell = lazy(() => import('./repoSettings/RepoSettingsShell').
 /** Width (% of the page) of the Changes panel beside non-History pages: the same size as in History. */
 function changesPaneWidth(): number {
   try {
-    const v = Number(localStorage.getItem('gb.ws.paneW')) || 36;
+    const v = Number(prefGet('gb.ws.paneW')) || 36;
     return Math.max(30, Math.min(42, v));
   } catch {
     return 36;

@@ -3,6 +3,7 @@ import type { GraphCommit } from '../../../shared/types';
 import { branchColor } from '../../components/BranchPicker';
 import { relative } from '../../components/FileDiffList';
 import { requestRailAction } from '../../services/railActions';
+import { prefGet, prefSet } from '../../services/repoPrefs';
 
 /** Width of one commit column at 100% zoom, height of one branch lane. */
 const COL = 34;
@@ -57,7 +58,7 @@ interface Props {
 export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected, pair, hasMore, loading, onSelect, onMenu, onLoadMore, onSwitch, find, findStep, hidden, solo, onLanes, onInfo }: Props) {
   const [zoom, setZoom] = useState(() => {
     try {
-      return Math.min(2, Math.max(0.25, Number(localStorage.getItem('gb.bx.zoom')) || 1));
+      return Math.min(2, Math.max(0.25, Number(prefGet('gb.bx.zoom')) || 1));
     } catch {
       return 1;
     }
@@ -66,14 +67,14 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
   const tip = useRef<(t: TipState | null) => void>(() => undefined);
   const [labelW, setLabelW] = useState(() => {
     try {
-      return Math.min(420, Math.max(150, Number(localStorage.getItem('gb.bx.labelW')) || LABEL_W));
+      return Math.min(420, Math.max(150, Number(prefGet('gb.bx.labelW')) || LABEL_W));
     } catch {
       return LABEL_W;
     }
   });
   const [namesOpen, setNamesOpen] = useState(() => {
     try {
-      return localStorage.getItem('gb.bx.names') !== '0';
+      return prefGet('gb.bx.names') !== '0';
     } catch {
       return true;
     }
@@ -81,7 +82,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
   const toggleNames = () =>
     setNamesOpen((o) => {
       try {
-        localStorage.setItem('gb.bx.names', o ? '0' : '1');
+        prefSet('gb.bx.names', o ? '0' : '1');
       } catch {
         /* per-viewer convenience */
       }
@@ -100,7 +101,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
 
   useEffect(() => {
     try {
-      localStorage.setItem('gb.bx.zoom', String(zoom));
+      prefSet('gb.bx.zoom', String(zoom));
     } catch {
       /* per-viewer convenience */
     }
@@ -499,7 +500,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                   window.removeEventListener('mouseup', up);
                   document.body.classList.remove('resizing');
                   try {
-                    localStorage.setItem('gb.bx.labelW', String(Math.round(w)));
+                    prefSet('gb.bx.labelW', String(Math.round(w)));
                   } catch {
                     /* per-viewer convenience */
                   }

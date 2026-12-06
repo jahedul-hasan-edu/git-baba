@@ -3,6 +3,7 @@ import type { GhRepoContext, MergeMethod, PrDetails } from '../../../../shared/g
 import { relTime } from '../../../components/github/common';
 import { useGhCli } from './ghCli';
 import { mergeVerdict } from './mergeVerdict';
+import { prefGet, prefSet } from '../../../services/repoPrefs';
 
 const METHOD_LABEL: Record<MergeMethod, string> = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and merge' };
 const METHOD_KEY = 'gb.prMergeMethod';
@@ -29,12 +30,12 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
   const cli = useGhCli(repoId, pr.number, onRefresh);
   const methods = (['squash', 'merge', 'rebase'] as const).filter((m) => ctx.mergeMethods[m]);
   const [method, setMethodState] = useState<MergeMethod>(() => {
-    const saved = localStorage.getItem(METHOD_KEY) as MergeMethod | null;
+    const saved = prefGet(METHOD_KEY) as MergeMethod | null;
     return saved && methods.includes(saved as (typeof methods)[number]) ? saved : (methods[0] ?? 'merge');
   });
   const setMethod = (m: MergeMethod) => {
     setMethodState(m);
-    localStorage.setItem(METHOD_KEY, m);
+    prefSet(METHOD_KEY, m);
   };
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);

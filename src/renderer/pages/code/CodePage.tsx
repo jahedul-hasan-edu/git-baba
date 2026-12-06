@@ -18,6 +18,7 @@ import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
 import { CodeEditor, FileView, formatBytes, resolveMdImage } from './FileView';
+import { prefGet, prefSet } from '../../services/repoPrefs';
 
 type View =
   | { kind: 'tree' }
@@ -79,7 +80,7 @@ export function CodePage() {
   // The explorer tree beside the content (shown unless hidden; remembered).
   const [treeOpen, setTreeOpen] = useState(() => {
     try {
-      return localStorage.getItem('gb.code.tree') !== '0';
+      return prefGet('gb.code.tree') !== '0';
     } catch {
       return true;
     }
@@ -87,7 +88,7 @@ export function CodePage() {
   const showTree = (on: boolean) => {
     setTreeOpen(on);
     try {
-      localStorage.setItem('gb.code.tree', on ? '1' : '0');
+      prefSet('gb.code.tree', on ? '1' : '0');
     } catch {
       // per-viewer convenience only
     }
@@ -96,7 +97,7 @@ export function CodePage() {
   // Remote: the files as committed on the chosen branch. Local: the working folder on disk, ignored files included.
   const [local, setLocalState] = useState(() => {
     try {
-      return localStorage.getItem('gb.code.source') === 'local';
+      return prefGet('gb.code.source') === 'local';
     } catch {
       return false;
     }
@@ -110,7 +111,7 @@ export function CodePage() {
     setSearchInput('');
     if (view.kind === 'edit') setView({ kind: 'tree' });
     try {
-      localStorage.setItem('gb.code.source', on ? 'local' : 'remote');
+      prefSet('gb.code.source', on ? 'local' : 'remote');
     } catch {
       // per-viewer convenience only
     }

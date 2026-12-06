@@ -10,6 +10,7 @@ import { TitleBar } from './components/TitleBar';
 import { RepoView } from './pages/RepoView';
 import { WelcomePage } from './pages/WelcomePage';
 import { AppStateProvider, useApp } from './state/AppState';
+import { setPrefsRepo } from './services/repoPrefs';
 
 // Screens load on demand (smaller start-up bundle).
 const AccountCenter = lazy(() => import('./pages/account/AccountCenter').then((m) => ({ default: m.AccountCenter })));
@@ -35,7 +36,7 @@ function Main() {
         <RepoSwitcher />
         <main className="main">
 <Suspense fallback={<div className="content"><Spinner label="Loading…" /></div>}>
-          {view === 'repo' && activeRepo && <RepoView key={activeRepo.id} />}
+          {view === 'repo' && activeRepo && (setPrefsRepo(activeRepo.id), <RepoView key={activeRepo.id} />)}
           {(view === 'welcome' || (view === 'repo' && !activeRepo)) && <WelcomePage />}
           {view === 'history' && <OperationHistoryPage />}
           {view === 'help' && <HelpPage />}

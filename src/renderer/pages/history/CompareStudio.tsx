@@ -5,6 +5,7 @@ import type { BranchChanges, CommitStatFile, CompareResult, FileDiff, FriendlyEr
 import { BranchPicker, type PickerItem } from '../../components/BranchPicker';
 import { DiffViewer, type DiffBlameSource } from '../../components/DiffViewer';
 import { call, toFriendly } from '../../services/api';
+import { prefGet, prefSet } from '../../services/repoPrefs';
 
 const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
 const colorOf = (name: string) => {
@@ -22,7 +23,7 @@ type Tab = 'changes' | 'commits';
 
 function readNum(key: string, def: number, min: number, max: number) {
   try {
-    const v = Number(localStorage.getItem(key));
+    const v = Number(prefGet(key));
     return v >= min && v <= max ? v : def;
   } catch {
     return def;
@@ -30,7 +31,7 @@ function readNum(key: string, def: number, min: number, max: number) {
 }
 function save(key: string, v: string) {
   try {
-    localStorage.setItem(key, v);
+    prefSet(key, v);
   } catch {
     /* convenience */
   }
@@ -60,7 +61,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
   const [tab, setTab] = useState<Tab>('changes');
   const [lens, setLens] = useState<Lens>(() => {
     try {
-      return localStorage.getItem('gb.compare.lens') === 'direct' ? 'direct' : 'adds';
+      return prefGet('gb.compare.lens') === 'direct' ? 'direct' : 'adds';
     } catch {
       return 'adds';
     }
@@ -73,7 +74,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
   // The sources pane can be folded to a thin rail to give the diff the whole width (remembered).
   const [mini, setMini] = useState(() => {
     try {
-      return localStorage.getItem('gb.compare.mini') === '1';
+      return prefGet('gb.compare.mini') === '1';
     } catch {
       return false;
     }
@@ -529,7 +530,7 @@ function ChangesView({ files, diffs, left, right, leftIsTarget, hot, emptyText, 
   const [q, setQ] = useState('');
   const [mode, setMode] = useState<'split' | 'unified'>(() => {
     try {
-      return localStorage.getItem('gb.compare.diffMode') === 'unified' ? 'unified' : 'split';
+      return prefGet('gb.compare.diffMode') === 'unified' ? 'unified' : 'split';
     } catch {
       return 'split';
     }

@@ -8,6 +8,7 @@ import { DiffTheater } from './DiffTheater';
 import { createPortal } from 'react-dom';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { prefGet, prefSet } from '../../services/repoPrefs';
 
 type View = 'tree' | 'list' | 'stack';
 type Status = CommitStatFile['status'];
@@ -97,8 +98,8 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const { toast, showError } = useApp();
   const [view, setView] = useState<View>(() => {
     try {
-      if (compact) return localStorage.getItem(VIEW_KEY_COMPACT) === 'tree' ? 'tree' : 'list';
-      return (localStorage.getItem(VIEW_KEY) as View) || 'tree';
+      if (compact) return prefGet(VIEW_KEY_COMPACT) === 'tree' ? 'tree' : 'list';
+      return (prefGet(VIEW_KEY) as View) || 'tree';
     } catch {
       return 'tree';
     }
@@ -118,7 +119,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const moreRef = useRef<HTMLDivElement>(null);
   const [diffMode, setDiffMode] = useState<'unified' | 'split'>(() => {
     try {
-      return localStorage.getItem('gb.history.diffMode') === 'split' ? 'split' : 'unified';
+      return prefGet('gb.history.diffMode') === 'split' ? 'split' : 'unified';
     } catch {
       return 'unified';
     }
@@ -126,7 +127,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const pickDiffMode = (m: 'unified' | 'split') => {
     setDiffMode(m);
     try {
-      localStorage.setItem('gb.history.diffMode', m);
+      prefSet('gb.history.diffMode', m);
     } catch {
       /* per-viewer convenience */
     }
@@ -149,7 +150,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   }, []);
   const [openMode, setOpenMode] = useState<'focus' | 'inline'>(() => {
     try {
-      return localStorage.getItem('gb.history.diffOpen') === 'inline' ? 'inline' : 'focus';
+      return prefGet('gb.history.diffOpen') === 'inline' ? 'inline' : 'focus';
     } catch {
       return 'focus';
     }
@@ -157,7 +158,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const pickOpenMode = (m: 'focus' | 'inline') => {
     setOpenMode(m);
     try {
-      localStorage.setItem('gb.history.diffOpen', m);
+      prefSet('gb.history.diffOpen', m);
     } catch {
       /* per-viewer convenience */
     }
@@ -165,7 +166,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
 
   useEffect(() => {
     try {
-      localStorage.setItem(compact ? VIEW_KEY_COMPACT : VIEW_KEY, view);
+      prefSet(compact ? VIEW_KEY_COMPACT : VIEW_KEY, view);
     } catch {
       /* per-viewer convenience only */
     }

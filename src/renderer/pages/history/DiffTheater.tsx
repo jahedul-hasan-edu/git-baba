@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { CommitStatFile, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { fileIcon } from './CommitFilesExplorer';
+import { prefGet, prefSet } from '../../services/repoPrefs';
 
 interface Folder {
   /** Full path of the folder ('' for the root). */
@@ -82,7 +83,7 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
   const [q, setQ] = useState('');
   const [prefs, setPrefs] = useState<{ size: number; wrap: boolean; tree: boolean }>(() => {
     try {
-      return { size: 13, wrap: true, tree: true, ...(JSON.parse(localStorage.getItem(PREF) ?? '{}') as object) };
+      return { size: 13, wrap: true, tree: true, ...(JSON.parse(prefGet(PREF) ?? '{}') as object) };
     } catch {
       return { size: 13, wrap: true, tree: true };
     }
@@ -95,7 +96,7 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
 
   useEffect(() => {
     try {
-      localStorage.setItem(PREF, JSON.stringify(prefs));
+      prefSet(PREF, JSON.stringify(prefs));
     } catch {
       /* per-viewer convenience */
     }
