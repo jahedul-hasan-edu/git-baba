@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppKeyFiles } from './AppKeyFiles';
 import { createPortal } from 'react-dom';
 import type { AuthInput, AuthOption, GitHubAppConfig, KeyHandleInfo, ProviderConnection, SavedSshKey, SshKeyInfo, SshLocalKey } from '../../shared/types';
 import { providerInfo } from '../../shared/providers';
@@ -84,7 +85,28 @@ function FileIcon() {
  * an SSH key on this computer, or the repository's GitHub App. Secrets (passphrase, key) live in
  * this component's state only and disappear when the dialog closes.
  */
-export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSshKey = null, repoId, purpose, onChange, asLabel, account: accountProp, action }: Props) {
+const SIGN_IN_TEXT = { account: '👤 Account', ssh: '🔑 SSH', app: '🤖 GitHub App' } as const;
+
+/** With "Sign in as" saved for the repository nothing is asked: the saved choice is used (resolved in main). */
+export function AuthMethodPicker(props: Props) {
+  const { repos } = useApp();
+  const si = repos.find((r) => r.id === props.repoId)?.settings.signIn;
+  // Reported once per saved choice (callers often pass a new onChange every render).
+  const onChange = useRef(props.onChange);
+  onChange.current = props.onChange;
+  const others = si?.others;
+  useEffect(() => {
+    if (others) onChange.current({ input: { method: 'configured' }, summary: `Saved sign-in · ${SIGN_IN_TEXT[others].slice(3)}` });
+  }, [others]);
+  if (!si) return <AuthMethodChooser {...props} />;
+  return (
+    <div className="sia-saved" title="Saved in Security & Access">
+      {props.asLabel && <span className="muted small">{props.asLabel}</span>} <span>{SIGN_IN_TEXT[si.others]}</span>
+    </div>
+  );
+}
+
+function AuthMethodChooser({ options, githubApp, remoteOwnerRepo, savedSshKey = null, repoId, purpose, onChange, asLabel, account: accountProp, action }: Props) {
   const { activeAccount, session, repos, requestAppSetup } = useApp();
   const repoRecord = repos.find((r) => r.id === repoId);
   const account = accountProp !== undefined ? accountProp : (repoRecord?.account?.login ?? null);
@@ -175,6 +197,7 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
 
   // GitHub App private key when none is saved for the repository.
   const [appKey, setAppKey] = useState<KeyHandleInfo | null>(null);
+  const [appKeyPath, setAppKeyPath] = useState<string | null>(null);
   const appKeyRef = useRef<string | null>(null);
   useEffect(
     () => () => {
@@ -302,15 +325,15 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
     }
   };
 
-  /** From the menu: use the repository's GitHub App and choose its private key (.pem) file. */
+  /** From the menu: use the repository's GitHub App; its key is picked from the key folder below. */
   const browseAppKey = async () => {
     pick({ kind: 'app' });
-    await loadAppKey();
   };
 
-  const loadAppKey = async () => {
+  /** Reads a .pem (from the key folder, or a file dialog) into memory for this action only. */
+  const loadAppKey = async (path?: string) => {
     try {
-      const k = await call('github:loadKeyFile');
+      const k = await (path ? call('github:loadKeyPath', { path }) : call('github:loadKeyFile'));
       if (!k) return;
       if (appKeyRef.current) void call('github:discardKey', { handle: appKeyRef.current }).catch(() => undefined);
       appKeyRef.current = k.handle;
@@ -443,9 +466,9 @@ export function AuthMethodPicker({ options, githubApp, remoteOwnerRepo, savedSsh
         <input className="sia-extra" type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} placeholder="Key passphrase" autoComplete="off" spellCheck={false} aria-label="SSH key passphrase" />
       )}
       {appNeedsKey && (
-        <button type="button" className="sia-extra sia-keyfile" onClick={() => void loadAppKey()}>
-          <FileIcon /> {appKey ? <span className="mono ellipsis">{appKey.fileName}</span> : 'Choose the App private key (.pem)…'}
-        </button>
+        <div className="sia-extra">
+          <AppKeyFiles value={appKeyPath} onPick={(f) => (setAppKeyPath(f.path), void loadAppKey(f.path))} />
+        </div>
       )}
       {err && <div className="small sia-err">{err}</div>}
     </div>

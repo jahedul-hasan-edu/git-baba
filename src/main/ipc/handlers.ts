@@ -191,7 +191,43 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
     return resolved;
   }
 
+  /** The repository's saved "Sign in as" for push, pull, publish, merge, delete, deploy… as a concrete auth input. */
+  function configuredAuth(repo: RepoRecord): AuthInput {
+    const si = repo.settings.signIn;
+    const need = (message: string) => new AppError({ code: 'auth-required', title: 'Choose How to Sign In', message, actions: ['open-settings'] });
+    if (!si) throw need(`Set "Sign in as" for ${repo.name} in Security & Access.`);
+    if (si.others === 'account') return { method: 'pat', useAccount: true };
+    if (si.others === 'ssh') {
+      if (!repo.settings.sshKeyPath) throw need('No SSH key is set for this repository. Choose one in Security & Access.');
+      return { method: 'ssh', keySource: 'file', keyHandle: 'saved' };
+    }
+    const app = repo.settings.githubApp;
+    if (!app) throw need('No GitHub App is linked to this repository. Link one in Security & Access.');
+    if (!si.appKeyPath) throw need('Choose the App private key (.pem) from your key folder in Security & Access.');
+    const { handle } = loadPem(si.appKeyPath);
+    return { method: 'github-app', appId: app.appId, owner: app.owner, repo: app.repo, installationId: app.installationId, keyHandle: handle };
+  }
+
+  /** Reads a .pem into the in-memory vault for one use (never stored). */
+  function loadPem(raw: string) {
+    const file = path.resolve(raw);
+    if (!/\.(pem|key)$/i.test(file)) throw new AppError({ code: 'invalid-private-key', title: 'Not a Private Key', message: 'Choose the App’s private key file (.pem).' });
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      throw new AppError({ code: 'invalid-private-key', title: 'Key File Not Found', message: `${path.basename(file)} is no longer in ${path.dirname(file)}. Choose the key again in Security & Access.`, actions: ['open-settings'] });
+    }
+    if (!stat.isFile() || stat.size > 16_384) throw new AppError({ code: 'invalid-private-key', title: 'Invalid Private Key', message: 'That file is not a GitHub App private key.' });
+    let pem = fs.readFileSync(file, 'utf8');
+    const key = parsePrivateKey(pem);
+    const { handle } = ctx.vault.put('private-key', pem, 15 * 60_000);
+    pem = '';
+    return { handle, fingerprint: privateKeyFingerprint(key), fileName: path.basename(file), folder: path.dirname(file) };
+  }
+
   async function authFor(repo: RepoRecord, remoteUrl: string, input: AuthInput, purpose: AuthPurpose) {
+    if (input.method === 'configured') input = configuredAuth(repo);
     if (input.method === 'pat' && input.useAccount) return accountAuth(repo, remoteUrl, purpose);
     const resolved = await resolveAuth(authDeps, repo, remoteUrl, input, purpose);
     const parsedRemote = parseRemoteUrl(remoteUrl);
@@ -614,6 +650,15 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
         for (const k of ['push', 'pull', 'merge'] as const) if (a[k] !== undefined) next[k] = a[k] === null ? undefined : asEnum(a[k], `${k} sign-in`, git);
         for (const k of ['prMerge', 'deploy'] as const) if (a[k] !== undefined) next[k] = a[k] === null ? undefined : asEnum(a[k], `${k} sign-in`, api);
         patch.actionAuth = Object.values(next).some((v) => v !== undefined) ? next : undefined;
+      }
+      if (s.signIn !== undefined) {
+        if (s.signIn === null) patch.signIn = undefined;
+        else {
+          const g = asObject(s.signIn, 'signIn');
+          const appKeyPath = g.appKeyPath ? asString(g.appKeyPath, 'App key', { max: 1024 }) : undefined;
+          if (appKeyPath && !/\.pem$/i.test(appKeyPath)) throw new ValidationError('The App key must be a .pem file');
+          patch.signIn = { commit: asEnum(g.commit, 'commit sign-in', ['account', 'gpg'] as const), others: asEnum(g.others, 'sign-in', ['account', 'ssh', 'app'] as const), appKeyPath };
+        }
       }
       if (s.apiBaseUrl !== undefined) patch.apiBaseUrl = s.apiBaseUrl ? validateApiBaseUrl(asLine(s.apiBaseUrl, 'API URL', { max: 300 })) : undefined;
       if (s.githubApp !== undefined) {
@@ -1716,17 +1761,38 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
       return { handle, fingerprint: privateKeyFingerprint(key), fileName: path.basename(file), folder: path.dirname(file) };
     },
 
-    'github:loadKeyPath': async (payload) => {
-      const file = path.resolve(asString(asObject(payload).path, 'path', { max: 1024 }));
-      if (!/\.(pem|key)$/i.test(file)) throw new AppError({ code: 'invalid-private-key', title: 'Not a Private Key', message: 'Drop the App’s private key file (.pem).' });
-      const stat = fs.statSync(file);
-      if (!stat.isFile() || stat.size > 16_384) throw new AppError({ code: 'invalid-private-key', title: 'Invalid Private Key', message: 'That file is not a GitHub App private key.' });
-      let pem = fs.readFileSync(file, 'utf8');
-      const key = parsePrivateKey(pem);
-      const { handle } = ctx.vault.put('private-key', pem, 15 * 60_000);
-      pem = '';
-      return { handle, fingerprint: privateKeyFingerprint(key), fileName: path.basename(file), folder: path.dirname(file) };
+    'github:pickKeyFolder': async () => {
+      const win = getWindow();
+      const opts: Electron.OpenDialogOptions = { title: 'Folder with GitHub App private keys (.pem)', properties: ['openDirectory', 'dontAddToRecent'] };
+      const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      return res.canceled || !res.filePaths[0] ? null : res.filePaths[0];
     },
+
+    'github:listKeyFolder': async (payload) => {
+      const folder = path.resolve(asString(asObject(payload).folder, 'folder', { max: 1024 }));
+      let names: string[];
+      try {
+        if (!fs.statSync(folder).isDirectory()) return { exists: false, files: [] };
+        names = fs.readdirSync(folder);
+      } catch {
+        return { exists: false, files: [] };
+      }
+      const files = names
+        .filter((n) => /\.pem$/i.test(n))
+        .map((n) => ({ fileName: n, path: path.join(folder, n) }))
+        .filter((f) => {
+          try {
+            const st = fs.statSync(f.path);
+            return st.isFile() && st.size <= 16_384;
+          } catch {
+            return false;
+          }
+        })
+        .sort((a, b) => a.fileName.localeCompare(b.fileName));
+      return { exists: true, files };
+    },
+
+    'github:loadKeyPath': async (payload) => loadPem(asString(asObject(payload).path, 'path', { max: 1024 })),
 
     'github:putKey': async (payload) => {
       let pem = asString(asObject(payload).privateKey, 'Private key', { max: 16_384, trim: false });

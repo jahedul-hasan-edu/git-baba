@@ -353,7 +353,8 @@ export interface MergeAuthOption {
 }
 
 export interface MergeAuthInput {
-  method: 'session' | 'github-app';
+  /** 'configured': the repository's saved "Sign in as". */
+  method: 'session' | 'github-app' | 'configured';
   /** GitHub App inputs (same as the existing App token workflow). */
   appId?: string;
   keyHandle?: string;
@@ -367,7 +368,8 @@ export interface MergeAuthInput {
  * re-confirm the signed-in account with its token, a personal access token, or a GitHub App installation token.
  */
 export interface ApiAuthInput {
-  method: 'session' | 'pat' | 'github-app';
+  /** 'configured': the repository's saved "Sign in as". */
+  method: 'session' | 'pat' | 'github-app' | 'configured';
   /** session: the account's token (or its remembered credential) to re-verify who is acting. */
   credential?: import('./types').AccountCredentialInput;
   /** pat */

@@ -38,6 +38,8 @@ interface Props {
 export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }: Props) {
   const { repos } = useApp();
   const repo = repos.find((r) => r.id === repoId);
+  /** "Sign in as" saved for the repository: merge with it, nothing to choose. */
+  const saved = repo?.settings.signIn?.others;
   const [report, setReport] = useState<PreMergeReport | null>(null);
   const [loadError, setLoadError] = useState<FriendlyError | null>(null);
   const [method, setMethod] = useState<MergeMethod>('merge');
@@ -106,14 +108,15 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
     }
   };
 
-  const appReady = auth !== 'github-app' || (/^\d+$/.test(appId) && ((keyMode === 'file' && !!keyInfo) || (keyMode === 'paste' && pem.includes('PRIVATE KEY')) || (keyMode === 'saved' && savedKey)));
+  const appReady = !!saved || auth !== 'github-app' || (/^\d+$/.test(appId) && ((keyMode === 'file' && !!keyInfo) || (keyMode === 'paste' && pem.includes('PRIVATE KEY')) || (keyMode === 'saved' && savedKey)));
 
   const merge = async () => {
     if (!report) return;
     setBusy(true);
     setError(null);
-    const authInput: MergeAuthInput =
-      auth === 'session'
+    const authInput: MergeAuthInput = saved
+      ? { method: 'configured' }
+      : auth === 'session'
         ? { method: 'session' }
         : {
             method: 'github-app',
@@ -277,6 +280,12 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
             </div>
           )}
 
+          {saved ? (
+            <div className="mg-as">
+              <span className="small muted">Merge as</span>
+              <span className="sia-saved">{saved === 'app' ? '🤖 GitHub App' : `👤 ${report.account}`}</span>
+            </div>
+          ) : (<>
           <div className="mg-as">
             <span className="small muted">Merge as</span>
             <div className="segmented">
@@ -324,6 +333,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
                 <p className="small muted mt">One-time token, revoked right after the merge.</p>
               </div>
             )}
+          </>)}
 
           {error && <ErrorPanel error={error} />}
         </div>

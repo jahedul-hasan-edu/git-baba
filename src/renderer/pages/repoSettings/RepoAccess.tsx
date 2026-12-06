@@ -7,6 +7,7 @@ import { Skeleton } from '../../components/github/common';
 import { useAsync } from '../../hooks/useAsync';
 import { RepoAppLink } from './RepoAppLink';
 import { ActionMatrix } from './ActionMatrix';
+import { SignInSettings } from './SignInSettings';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 
@@ -67,8 +68,13 @@ export function RepoAccess({ appsAvailable }: { appsAvailable: boolean }) {
     <div className="access">
       {/* ---------------- per action ---------------- */}
       <section className="access-section">
-        <ActionMatrix o={o} />
+        <SignInSettings />
       </section>
+      {!repo.settings.signIn && (
+        <section className="access-section">
+          <ActionMatrix o={o} />
+        </section>
+      )}
 
       {/* ---------------- GitHub App ---------------- */}
       <section className="access-section">

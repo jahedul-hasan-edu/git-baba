@@ -52,6 +52,7 @@ export type BranchChannels =
   | 'git:deletePreview'
   | 'git:deleteExecute'
   | 'ssh:listKeys'
+  | 'ssh:useForRepo'
   | 'ssh:generateKey'
   | 'ssh:testConnection'
   | 'ssh:signingConfig'
@@ -1022,6 +1023,21 @@ export function createBranchHandlers(ctx: AppContext, h: BranchHelpers): Handler
       const directory = sshDirectory();
       const keys: SshLocalKey[] = listLocalPublicKeys(directory).map((k) => ({ ...h.matchResult(k.parsed, k.privatePath), publicKey: k.publicKey, pubPath: k.pubPath }));
       return { directory, keys };
+    },
+
+    'ssh:useForRepo': async (payload) => {
+      const p = asObject(payload);
+      const { repo, git } = ctx.git(p.repoId);
+      const key = localKeyFor(p.pubPath);
+      if (!key.privatePath) throw new AppError({ code: 'ssh-key-missing', title: 'Private Key Not Found', message: `No private key was found next to ${path.basename(key.pubPath)}.` });
+      ctx.repos.updateSettings(repo.id, { sshKeyPath: key.privatePath });
+      // SSH needs an SSH remote: a GitHub HTTPS origin becomes git@host:owner/repo.git.
+      const origin = (await git.remotes()).find((r) => r.name === 'origin');
+      const parsed = origin ? parseRemoteForAccount(origin.fetchUrl) : null;
+      if (parsed && parsed.protocol === 'https' && parsed.host && parsed.owner && parsed.repo) {
+        await git.setRemote('origin', `git@${parsed.host}:${parsed.owner}/${parsed.repo}.git`);
+      }
+      ctx.recordOperation(repo, 'Use SSH key', 'SUCCESS', path.basename(key.privatePath));
     },
 
     'ssh:generateKey': async (payload) => {

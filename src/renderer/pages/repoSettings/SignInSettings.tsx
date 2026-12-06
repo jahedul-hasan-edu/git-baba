@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { SignInAs, signInReady, type SignInDraft } from '../../components/SignInAs';
+import { call } from '../../services/api';
+import { useApp } from '../../state/AppState';
+
+/** Security & Access → "Sign in as". Once saved, no action asks how to sign in. */
+export function SignInSettings() {
+  const { activeRepo, bump, toast, showError, requestAppSetup } = useApp();
+  const repo = activeRepo!;
+  const saved = repo.settings.signIn;
+  const savedSsh = repo.settings.sshKeyPath ? repo.settings.sshKeyPath.split(/[\/]/).pop()! : null;
+  const [draft, setDraft] = useState<SignInDraft>(saved ?? { commit: 'account', others: 'account' });
+  const [busy, setBusy] = useState(false);
+  const dirty = !saved || saved.commit !== draft.commit || saved.others !== draft.others || (saved.appKeyPath ?? '') !== (draft.appKeyPath ?? '') || !!draft.sshPub;
+  const ready = signInReady(draft, !!savedSsh) && (draft.others !== 'app' || !!repo.settings.githubApp);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      if (draft.others === 'ssh' && draft.sshPub) await call('ssh:useForRepo', { repoId: repo.id, pubPath: draft.sshPub });
+      await call('repo:updateSettings', { repoId: repo.id, settings: { signIn: { commit: draft.commit, others: draft.others, appKeyPath: draft.others === 'app' ? draft.appKeyPath : undefined } } });
+      setDraft((d) => ({ ...d, sshPub: undefined }));
+      toast('Sign-in saved · no more asking');
+      bump();
+    } catch (err) {
+      showError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const clear = async () => {
+    try {
+      await call('repo:updateSettings', { repoId: repo.id, settings: { signIn: null } });
+      toast('Sign-in cleared · actions ask again');
+      bump();
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  return (
+    <div className="sis">
+      <header className="access-head">
+        <h3>Sign in as</h3>
+        <span className="grow" />
+        {saved && (
+          <button className="btn ghost small" onClick={() => void clear()} title="Ask how to sign in again">
+            Clear
+          </button>
+        )}
+        <button className="btn primary small" disabled={!dirty || !ready || busy} onClick={() => void save()}>
+          {busy ? 'Saving…' : saved ? 'Save' : 'Set'}
+        </button>
+      </header>
+      <SignInAs value={draft} onChange={setDraft} account={repo.account?.login ?? null} appLinked={!!repo.settings.githubApp} onLinkApp={() => requestAppSetup(repo.id)} savedSshName={savedSsh} />
+    </div>
+  );
+}

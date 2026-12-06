@@ -120,6 +120,7 @@ export async function resolveAuth(
   input: AuthInput,
   purpose: AuthPurpose,
 ): Promise<ResolvedAuth> {
+  if (input.method === 'configured') throw authError('Choose how this repository signs in.');
   const parsed = parseRemoteUrl(remoteUrl);
   // A provider connection is an explicit choice for its own server; it works for its https and ssh remotes.
   if (input.method === 'pat' && input.connectionId && purpose !== 'pr') return connectionAuth(deps, parsed, remoteUrl, input.connectionId);

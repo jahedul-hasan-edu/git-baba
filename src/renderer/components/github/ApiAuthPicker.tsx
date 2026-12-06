@@ -29,7 +29,20 @@ function mask(v: string): string {
  * re-confirm the signed-in account with its token, a personal access token, or a GitHub App.
  * Secrets stay in this component's state and are sent only with the operation.
  */
-export function ApiAuthPicker({ repoId, purpose, needs, onChange, methods, action }: Props) {
+/** With "Sign in as" saved for the repository nothing is asked. */
+export function ApiAuthPicker(props: Props) {
+  const { repos } = useApp();
+  const others = repos.find((r) => r.id === props.repoId)?.settings.signIn?.others;
+  const cb = useRef(props.onChange);
+  cb.current = props.onChange;
+  useEffect(() => {
+    if (others) cb.current({ method: 'configured' }, others === 'app' ? 'Saved sign-in · GitHub App' : 'Saved sign-in · Account');
+  }, [others]);
+  if (others) return <div className="sia-saved">{others === 'app' ? '🤖 GitHub App' : '👤 Account'}</div>;
+  return <ApiAuthChooser {...props} />;
+}
+
+function ApiAuthChooser({ repoId, purpose, needs, onChange, methods, action }: Props) {
   const { activeAccount, accounts, repos } = useApp();
   const repo = repos.find((r) => r.id === repoId);
   const account = accounts?.accounts.find((a) => a.id === activeAccount?.id) ?? null;

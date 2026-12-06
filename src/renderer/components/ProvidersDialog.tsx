@@ -63,3 +63,29 @@ export function ProviderGallery() {
     </>
   );
 }
+
+/** Providers as compact chips; connected ones are tinted and show their count. */
+export function ProviderChips() {
+  const { accounts } = useApp();
+  const [conns, setConns] = useState<ProviderConnection[]>([]);
+  useEffect(() => {
+    const load = () => void call('providers:connections').then(setConns).catch(() => undefined);
+    load();
+    window.addEventListener(CONNECTIONS_CHANGED, load);
+    return () => window.removeEventListener(CONNECTIONS_CHANGED, load);
+  }, []);
+  const n = (id: ProviderId) => (id === 'github' ? accounts?.accounts.length ?? 0 : conns.filter((c) => c.provider === id).length);
+  return (
+    <div className="pvc">
+      {PROVIDERS.map((p) => {
+        const count = n(p.id);
+        return (
+          <button key={p.id} className={`pvc-chip ${count ? 'on' : ''}`} onClick={() => openAccountsHub(p.id)} title={`${p.name} — ${p.blurb}`}>
+            {p.name}
+            {count > 0 && <span className="pvc-n">{count} connected</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

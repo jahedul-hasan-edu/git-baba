@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import logoUrl from '../assets/logo.png';
 import { detectProvider, providerInfo, type ProviderId } from '../../shared/providers';
 import { ProviderMono } from '../components/ProviderMono';
-import { ProviderGallery } from '../components/ProvidersDialog';
+import { ProviderChips } from '../components/ProvidersDialog';
 import type { RepoSummary } from '../../shared/types';
 import { CloneDialog, isLocalPath } from '../dialogs/CloneDialog';
 import { CreateRepoWizard } from '../dialogs/CreateRepoWizard';
@@ -90,10 +90,11 @@ export function WelcomePage() {
         <div className="lp-hero">
           <div className="lp-orb" aria-hidden>
             <span className="lp-ring" />
-            <img className="lp-logo" src={logoUrl} alt="" width={46} height={46} draggable={false} />
+            <img className="lp-logo" src={logoUrl} alt="" width={64} height={64} draggable={false} />
           </div>
           <div className="lp-title">
             <h1>Every Git, one place</h1>
+            <p>Open a folder, clone a repo, or connect a host.</p>
           </div>
         </div>
 
@@ -119,7 +120,7 @@ export function WelcomePage() {
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setQuick('')}
-            placeholder="Paste a clone URL, owner/repo, git@host:owner/repo.git or a folder path…"
+            placeholder="Paste a clone URL, owner/repo or folder path…"
             spellCheck={false}
             aria-label="Repository to clone"
           />
@@ -134,7 +135,7 @@ export function WelcomePage() {
           )}
         </form>
 
-        <ProviderGallery />
+        <ProviderChips />
       </div>
       {linkPrompt}
       {dialog === 'create' && <CreateRepoWizard onClose={() => setDialog(null)} onCreated={onCreated} />}

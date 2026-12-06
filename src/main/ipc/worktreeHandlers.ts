@@ -133,6 +133,7 @@ export function createWorktreeHandlers(ctx: AppContext, helpers: { summarize: (r
           remoteAuth: s.remoteAuth,
           commitSigning: s.commitSigning,
           actionAuth: s.actionAuth,
+          signIn: s.signIn,
           githubApp: s.githubApp,
           sshKeyPath: s.sshKeyPath,
           apiBaseUrl: s.apiBaseUrl,

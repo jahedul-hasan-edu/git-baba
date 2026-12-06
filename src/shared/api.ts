@@ -30,6 +30,7 @@ import type {
   GeneratedTokenInfo,
   InstallationTokenRecord,
   GitHubAppConfig,
+  SignInConfig,
   GitIdentity,
   HistoryEntry,
   KeyHandleInfo,
@@ -156,7 +157,7 @@ import type {
 type R = { repoId: string };
 
 /** `null` clears an optional setting. */
-export type RepoSettingsPatch = Partial<Omit<RepoSettings, 'githubApp' | 'apiBaseUrl' | 'sshKeyPath' | 'remoteAuth' | 'commitSigning' | 'actionAuth'>> & {
+export type RepoSettingsPatch = Partial<Omit<RepoSettings, 'githubApp' | 'apiBaseUrl' | 'sshKeyPath' | 'remoteAuth' | 'commitSigning' | 'actionAuth' | 'signIn'>> & {
   /** Per action; null returns that action to automatic. Actions left out keep their value. */
   actionAuth?: { [K in keyof ActionAuth]?: ActionAuth[K] | null };
   /** null returns to automatic (detected) behaviour. */
@@ -164,6 +165,7 @@ export type RepoSettingsPatch = Partial<Omit<RepoSettings, 'githubApp' | 'apiBas
   commitSigning?: CommitSigningPreference | null;
   githubApp?: GitHubAppConfig | null;
   apiBaseUrl?: string | null;
+  signIn?: SignInConfig | null;
   /** Can only be cleared from the UI; key paths are set from the native file dialog. */
   sshKeyPath?: null;
 };
@@ -319,6 +321,9 @@ export interface ApiMap {
   /** Hold a pasted private key in memory and get a handle for it. */
   'github:putKey': { req: { privateKey: string }; res: KeyHandleInfo };
   'github:loadKeyPath': { req: { path: string }; res: KeyHandleInfo };
+  /** Folder that holds GitHub App private keys: only its path is remembered (by the renderer), never a key. */
+  'github:pickKeyFolder': { req: void; res: string | null };
+  'github:listKeyFolder': { req: { folder: string }; res: { exists: boolean; files: { fileName: string; path: string }[] } };
   /** Work out which App a loaded key belongs to (from the GitHub file name, or a typed App ID) and where it is installed. */
   'github:detectApp': { req: { keyHandle: string; fileName?: string; appId?: string; owner?: string; repo?: string; apiBaseUrl?: string }; res: DetectedApp };
   'github:validateApp': {
@@ -352,6 +357,8 @@ export interface ApiMap {
   'ssh:matchPublicKey': { req: { publicKey: string }; res: SshKeyMatch };
   'ssh:loadPublicKeyFile': { req: void; res: SshKeyMatch | null };
   'ssh:listKeys': { req: void; res: { directory: string; keys: SshLocalKey[] } };
+  /** Remembers a key from ~/.ssh for a repository and points its GitHub HTTPS remote at SSH. */
+  'ssh:useForRepo': { req: R & { pubPath: string }; res: void };
   'ssh:generateKey': { req: { type: SshKeyType; fileName: string; comment: string; passphrase: string }; res: SshLocalKey };
   /** `ssh -T git@<host>` with exactly this key (a .pub listed by ssh:listKeys). The passphrase is used for this one test only. */
   'ssh:testConnection': { req: { pubPath: string; passphrase?: string }; res: SshTestResult };

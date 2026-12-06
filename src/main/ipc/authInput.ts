@@ -31,8 +31,10 @@ export function parseSshKeyInput(o: Record<string, unknown>): SshKeyInput {
 /** Validates an AuthInput received from the renderer. */
 export function parseAuthInput(value: unknown): AuthInput {
   const o = asObject(value, 'auth');
-  const method = asEnum(o.method, 'auth.method', ['pat', 'github-app', 'ssh', 'system', 'none'] as const);
+  const method = asEnum(o.method, 'auth.method', ['pat', 'github-app', 'ssh', 'system', 'none', 'configured'] as const);
   switch (method) {
+    case 'configured':
+      return { method };
     case 'ssh':
       return { method, ...parseSshKeyInput(o) };
     case 'pat': {

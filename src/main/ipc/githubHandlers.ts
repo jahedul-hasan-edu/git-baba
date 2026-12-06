@@ -95,6 +95,28 @@ export function createGitHubHandlers(ctx: AppContext): HandlerMap {
    * the signed-in account re-confirmed with its token, a personal access token, or a GitHub App
    * installation token (scoped to this repository and revoked afterwards). Tokens live only for the call.
    */
+  /** The repository's saved "Sign in as" for GitHub API actions (pull request merge, deploy…). */
+  async function configuredApiAuth(repo: import('../../shared/types').RepoRecord): Promise<Record<string, unknown>> {
+    const si = repo.settings.signIn;
+    if (!si) throw new AppError({ code: 'auth-required', title: 'Choose How to Sign In', message: `Set "Sign in as" for ${repo.name} in Security & Access.`, actions: ['open-settings'] });
+    if (si.others !== 'app') {
+      // SSH cannot call GitHub's API: the repository's account signs in for these.
+      const accountId = repo.settings.accountId ?? ctx.accounts.activeId();
+      return { method: 'session', credential: { accountId, useRemembered: true } };
+    }
+    const app = repo.settings.githubApp;
+    if (!app || !si.appKeyPath) throw new AppError({ code: 'auth-required', title: 'GitHub App Not Ready', message: 'Link the App and choose its key in Security & Access.', actions: ['open-settings'] });
+    let pem: string;
+    try {
+      pem = await fs.readFile(si.appKeyPath, 'utf8');
+    } catch {
+      throw new AppError({ code: 'invalid-private-key', title: 'Key File Not Found', message: `${si.appKeyPath} is missing. Choose the key again in Security & Access.`, actions: ['open-settings'] });
+    }
+    const { handle } = ctx.vault.put('private-key', pem, 5 * 60_000);
+    pem = '';
+    return { method: 'github-app', appId: app.appId, installationId: app.installationId, keyHandle: handle };
+  }
+
   async function operationClient(
     repo: import('../../shared/types').RepoRecord,
     r: RepoCoords,
@@ -104,7 +126,8 @@ export function createGitHubHandlers(ctx: AppContext): HandlerMap {
     permissions: Record<string, 'read' | 'write'>,
     purpose: string,
   ): Promise<{ client: GitHubClient; description: string; cleanup: () => Promise<void> }> {
-    const auth = asObject(rawAuth, 'authentication');
+    let auth = asObject(rawAuth, 'authentication');
+    if (auth.method === 'configured') auth = await configuredApiAuth(repo);
     const method = asEnum(auth.method, 'authentication', ['session', 'pat', 'github-app'] as const);
     const gh = ctx.githubFor(apiBase);
     if (method === 'session') {
@@ -778,7 +801,8 @@ export function createGitHubHandlers(ctx: AppContext): HandlerMap {
       const sha = asSha(p.sha);
       const title = asOptionalString(p.title, 'Commit title', { max: 256 });
       const message = asOptionalString(p.message, 'Commit message', { max: 65_000, trim: false });
-      const auth = asObject(p.auth, 'auth');
+      let auth = asObject(p.auth, 'auth');
+      if (auth.method === 'configured') auth = await configuredApiAuth(repo);
       const authMethod = asEnum(auth.method, 'authentication', ['session', 'github-app'] as const);
 
       // Inspect the current state first: never merge something other than what was reviewed.

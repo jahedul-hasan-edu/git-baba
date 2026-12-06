@@ -4,8 +4,9 @@ import type { RegisteredApp } from '../../shared/github';
 import type { DetectedApp, FriendlyError, GeneratedTokenInfo, InstallationTokenRecord, KeyHandleInfo } from '../../shared/types';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { Modal } from '../components/Modal';
-import { call, pathForFile, toFriendly } from '../services/api';
+import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
+import { AppKeyFiles } from '../components/AppKeyFiles';
 
 /** Raised when the saved App keys change, so the "Sign in as" dropdown can reload them. */
 export const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -26,8 +27,6 @@ function Svg({ d, size = 15 }: { d: string; size?: number }) {
   );
 }
 const BOT = 'M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM12 4v4M9 13h.01M15 13h.01M9.5 16.5h5';
-const BOOK = 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3ZM5 17a3 3 0 0 1 3-3h11';
-const SHIELD = 'M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z';
 
 function presetFor(s: Set<Scope>): TokenPermissionPreset | null {
   if (s.has('pr') && s.has('push')) return 'push-and-pull-requests';
@@ -36,6 +35,24 @@ function presetFor(s: Set<Scope>): TokenPermissionPreset | null {
   if (s.has('read')) return 'contents-read';
   return null;
 }
+
+/** App ID per key fingerprint (public, not secret): a renamed key is asked for its App ID once, then never. */
+const IDS = 'gb.appIdByKey';
+const idMap = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(IDS) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+};
+const knownAppId = (fp: string) => idMap()[fp];
+const rememberAppId = (fp: string, id: string) => {
+  try {
+    localStorage.setItem(IDS, JSON.stringify({ ...idMap(), [fp]: id }));
+  } catch {
+    /* not remembered */
+  }
+};
 
 const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
@@ -52,7 +69,6 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
   const [needsId, setNeedsId] = useState(false);
   const [typedId, setTypedId] = useState('');
   const [scopes, setScopes] = useState<Set<Scope>>(new Set(['read', 'push']));
-  const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<GeneratedTokenInfo | null>(null);
@@ -104,26 +120,17 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
     setKey(k);
   };
 
-  /** Detect the App (and its installation on this repository), then save the key so it shows in "Sign in as". */
+  /** Detect the App (and its installation on this repository). The key stays in memory only: it is never saved. */
   const detect = async (k: KeyHandleInfo, appId?: string) => {
     setDetecting(true);
     setError(null);
     setApp(null);
     try {
-      const d = await call('github:detectApp', { keyHandle: k.handle, fileName: k.fileName, appId, owner: target?.owner, repo: target?.repo, apiBaseUrl });
+      // The App ID comes from GitHub's key file name; a renamed key falls back to the ID remembered for its fingerprint.
+      const d = await call('github:detectApp', { keyHandle: k.handle, fileName: k.fileName, appId: appId ?? knownAppId(k.fingerprint), owner: target?.owner, repo: target?.repo, apiBaseUrl });
+      rememberAppId(k.fingerprint, d.appId);
       setApp(d);
       setNeedsId(false);
-      if (!apps.some((a) => a.appId === d.appId && a.hasKey)) {
-        try {
-          const rec = await call('gh:appsAdd', { appId: d.appId, keyHandle: k.handle, apiBaseUrl });
-          // Saving took the key out of memory: hold the saved copy for generating.
-          holdKey({ ...(await call('accounts:appKeyHandle', { id: rec.id })), fileName: k.fileName, folder: k.folder });
-          void loadApps();
-          keysChanged();
-        } catch {
-          /* the key still works for this token; it just is not saved */
-        }
-      }
     } catch (err) {
       const f = toFriendly(err);
       if (f.code === 'app-id-needed') setNeedsId(true);
@@ -145,39 +152,13 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
       setError(toFriendly(err));
     }
   };
-  const chooseFile = () => void takeKey(() => call('github:loadKeyFile'));
-  const fromDrop = (f: File) => {
-    const path = pathForFile(f);
-    void takeKey(() => (path ? call('github:loadKeyPath', { path }) : f.text().then((privateKey) => call('github:putKey', { privateKey }))));
-  };
-  const fromPaste = (text: string) => {
-    if (!text.includes('PRIVATE KEY')) return toast('That is not a private key (.pem).', 'warning');
-    void takeKey(() => call('github:putKey', { privateKey: text.trim() }));
+  const [keyPath, setKeyPath] = useState<string | null>(null);
+  const fromFolder = (p: string) => {
+    setKeyPath(p);
+    void takeKey(() => call('github:loadKeyPath', { path: p }));
   };
 
-  // Ctrl+V anywhere in the modal pastes a key.
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-      const text = e.clipboardData?.getData('text') ?? '';
-      if (text) {
-        e.preventDefault();
-        fromPaste(text);
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apps, target?.owner, target?.repo]);
 
-  const clearKey = () => {
-    if (keyRef.current) void call('github:discardKey', { handle: keyRef.current }).catch(() => undefined);
-    keyRef.current = null;
-    setKey(null);
-    setApp(null);
-    setNeedsId(false);
-  };
 
   /** Use a saved key: load it from secure storage and detect again. */
   const useSaved = async (a: RegisteredApp) => {
@@ -317,60 +298,19 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
             </button>
           </div>
         </div>
-      ) : key ? (
-        <div className="tk-drop loaded">
-          <span className="tk-drop-ico">
-            <Svg d="M15.5 7.5a3.5 3.5 0 1 1-4.9 3.2L4 17.3V20h2.7l.8-.8V18h1.2l.8-.8V16h1.2l1.6-1.6a3.5 3.5 0 0 1 3.2-6.9Z" size={18} />
-          </span>
-          <span className="tk-drop-text">
-            <strong className="mono ellipsis">{key.fileName}</strong>
-            <span className="small muted ellipsis" title={key.folder}>
-              {key.folder ?? 'in memory'}
-            </span>
-          </span>
-          <button className="tk-x" onClick={clearKey} title="Remove this key" aria-label="Remove key">
-            ×
-          </button>
-        </div>
       ) : (
-        <div
-          className={`tk-drop ${dropping ? 'over' : ''}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDropping(true);
-          }}
-          onDragLeave={() => setDropping(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDropping(false);
-            const f = e.dataTransfer.files[0];
-            if (f) fromDrop(f);
-          }}
-        >
-          <span className="tk-drop-ico big">
-            <Svg d="M12 16V4M6.5 9.5 12 4l5.5 5.5M4 20h16" size={20} />
-          </span>
-          <strong>Drop your app’s private key (.pem)</strong>
-          <span className="small muted">
-            or <a onClick={chooseFile}>choose a file</a> · paste with Ctrl V
-          </span>
-        </div>
+        <AppKeyFiles value={keyPath} onPick={(f) => fromFolder(f.path)} />
       )}
 
-      <div className="tk-sep">
-        <span>then we detect the rest</span>
-      </div>
 
-      <div className="tk-detect">
-        <div className="tk-drow">
-          <span className="tk-tile">
-            <Svg d={BOT} />
-          </span>
-          <span className="tk-dtext">
-            <strong className="mono">{app ? app.appName : 'GitHub App'}</strong>
-            <span className="mono small muted">{app ? `App ID ${app.appId} · ${app.source === 'file-name' ? 'from key file' : 'entered'}` : key ? (detecting ? 'checking the key…' : needsId ? 'not found from the file name' : '—') : 'waiting for the key'}</span>
-          </span>
-          {needsId && key && !app ? (
+      {/* One line: App · repository · status. */}
+      {key && (
+        <div className="tk-line">
+          <Svg d={BOT} size={14} />
+          <span className="mono ellipsis">{app ? app.appName : detecting ? 'Checking…' : needsId ? 'App not recognised' : '—'}</span>
+          <span className="muted">→</span>
+          <span className="mono ellipsis grow">{target ? `${target.owner}/${target.repo}` : 'No GitHub repository'}</span>
+          {needsId && !app ? (
             <span className="tk-appid">
               <input value={typedId} onChange={(e) => setTypedId(e.target.value.replace(/\D/g, ''))} placeholder="App ID" inputMode="numeric" aria-label="App ID" autoFocus />
               <button className="btn sm" disabled={!typedId || detecting} onClick={() => void detect(key, typedId)}>
@@ -378,44 +318,26 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
               </button>
             </span>
           ) : app ? (
-            <span className="tk-st ok">✓ Valid key</span>
-          ) : detecting ? (
-            <span className="tk-st">…</span>
+            installed ? <span className="tk-st ok">✓ Installed</span> : <span className="tk-st warn">Not installed</span>
           ) : null}
         </div>
-        <div className="tk-drow">
-          <span className="tk-tile">
-            <Svg d={BOOK} />
-          </span>
-          <span className="tk-dtext">
-            <strong className="mono">{target ? `${target.owner}/${target.repo}` : 'No GitHub repository open'}</strong>
-            <span className="small muted">{app ? (installed ? `Installed · installation ${app.installationId}` : 'App not installed here') : '—'}</span>
-          </span>
-          {app && (installed ? <span className="tk-st ok">✓ Found</span> : <span className="tk-st warn">Not installed</span>)}
-        </div>
-      </div>
+      )}
 
-      <div className="tk-q">What should the token do?</div>
-      <div className="tk-scopes">
+      <div className="tk-chips" role="group" aria-label="Token can">
         {SCOPES.map((s) => {
           const on = scopes.has(s.id);
           return (
-            <button key={s.id} type="button" role="checkbox" aria-checked={on} className={`tk-scope ${on ? 'on' : ''}`} onClick={() => setScopes((cur) => toggle(cur, s.id))}>
-              <span className="tk-scope-top">
-                <span className={`tk-cb ${on ? 'on' : ''}`}>{on && '✓'}</span>
-                {s.ico}
-                <strong>{s.title}</strong>
-              </span>
-              <span className="small muted">{s.sub}</span>
+            <button key={s.id} type="button" role="checkbox" aria-checked={on} className={`tk-chip ${on ? 'on' : ''}`} onClick={() => setScopes((cur) => toggle(cur, s.id))} title={s.sub}>
+              {s.ico} {s.title}
             </button>
           );
         })}
       </div>
 
-      {apps.length > 0 && (
+      {apps.some((a) => a.hasKey) && (
         <div className="tk-list">
           <div className="tk-list-h">
-            <span>Saved keys</span>
+            <span title="Saved by an older version · remove them; keys are read from your folder now">Saved keys</span>
             <span className="tk-n">{apps.length}</span>
             <span className="grow" />
             {pickApps.size > 0 && (
@@ -429,7 +351,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
               <button className={`tk-cb ${pickApps.has(a.id) ? 'on' : ''}`} onClick={() => setPickApps((s) => toggle(s, a.id))} aria-label={`Select ${a.name}`}>
                 {pickApps.has(a.id) && '✓'}
               </button>
-              <button className="tk-li-main" onClick={() => void useSaved(a)} title="Use this key" disabled={!a.hasKey}>
+              <button className="tk-li-main" onClick={() => void useSaved(a)} title="Use this key once" disabled={!a.hasKey}>
                 <strong className="mono ellipsis">{a.name || a.slug}</strong>
                 <span className="small muted">
                   App {a.appId}
@@ -473,9 +395,6 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
         </div>
       )}
 
-      <div className="tk-note">
-        <Svg d={SHIELD} size={13} /> Keys are saved encrypted on this computer · tokens stay in memory only — never written to disk or logs.
-      </div>
 
       {confirm && (
         <ConfirmDialog
@@ -505,7 +424,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
   if (!onClose) return body;
   return (
-    <Modal title="Create GitHub App token" icon={<span className="tk-head-ico"><Svg d={BOT} size={16} /></span>} size="wide" onClose={onClose} footer={footer}>
+    <Modal title="Create GitHub App token" icon={<span className="tk-head-ico"><Svg d={BOT} size={16} /></span>} onClose={onClose} footer={footer}>
       {body}
     </Modal>
   );

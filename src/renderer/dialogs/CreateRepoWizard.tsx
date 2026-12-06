@@ -10,6 +10,8 @@ import { AddAccountDialog } from './AddAccountDialog';
 
 import { Select } from '../components/Select';
 import { githubHost } from '../hooks/useAllAccounts';
+import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
+
 type Stage = 'info' | 'summary' | 'workflow';
 const LOCAL = '__local';
 const ADD = '__add';
@@ -20,6 +22,10 @@ const ADD = '__add';
  */
 export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => void; onCreated: (r: RepoSummary) => void; /** Preselect: `gh:<id>` or 'local'. */ from?: string }) {
   const { accounts, activeAccount, repos, bump, toast, refreshRepos } = useApp();
+  // How each action signs in on the new repository; applied once it exists.
+  // "Sign in as" for the new repository: saved once it exists, so no action asks again.
+  const [signIn, setSignIn] = useState<SignInDraft>({ commit: 'account', others: 'account' });
+
   const [stage, setStage] = useState<Stage>('info');
   const [folder, setFolder] = useState<DirectorySelection | null>(null);
   const [subfolder, setSubfolder] = useState('');
@@ -61,10 +67,28 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   );
 
   useEffect(() => {
-    if (state?.phase === 'done' && state.repoId) {
-      void refreshRepos().then(() => bump());
-    }
-  }, [state?.phase, state?.repoId, refreshRepos, bump]);
+    if (state?.phase !== 'done' || !state.repoId) return;
+    const repoId = state.repoId;
+    const apply = async () => {
+      if (state.summary.localOnly) return;
+      // The chosen sign-in for each action, saved as the repository's own (Security & Access shows and changes it).
+      try {
+        if (signIn.others === 'ssh' && signIn.sshPub) await call('ssh:useForRepo', { repoId, pubPath: signIn.sshPub });
+        if (signIn.others === 'app' && signIn.appKeyPath) {
+          const k = await call('github:loadKeyPath', { path: signIn.appKeyPath });
+          const d = await call('github:detectApp', { keyHandle: k.handle, fileName: k.fileName, owner: state.summary.owner, repo: state.summary.name });
+          await call('repo:setupGitHubApp', { repoId, appId: d.appId, installationId: d.installationId ?? undefined, keyHandle: k.handle, saveKey: false, validate: false });
+        }
+        await call('repo:updateSettings', { repoId, settings: { signIn: { commit: signIn.commit, others: signIn.others, appKeyPath: signIn.others === 'app' ? signIn.appKeyPath : undefined } } });
+      } catch (err) {
+        toast(`Sign-in settings not saved: ${toFriendly(err).message}`, 'warning');
+      }
+    };
+    void apply()
+      .then(() => refreshRepos())
+      .then(() => bump());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.phase, state?.repoId]);
 
   const pickFolder = async () => {
     try {
@@ -80,7 +104,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
   const localPath = folder ? (subfolder ? `${folder.path}${folder.path.endsWith('\\') || folder.path.endsWith('/') ? '' : '\\'}${subfolder}` : folder.path) : '';
   const nameValid = /^[A-Za-z0-9._-]{1,100}$/.test(name) && !name.endsWith('.git');
-  const infoComplete = !!folder && nameValid && (localOnly || (!!account && !!owner && !!upfront));
+  const infoComplete = !!folder && nameValid && (localOnly || (!!account && !!owner && !!upfront && signInReady(signIn)));
 
   const start = async () => {
     if (!folder) return;
@@ -254,6 +278,13 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                   ))}
                 </div>
               </div>
+            </div>
+          )}
+
+          {!localOnly && account && (
+            <div className="field">
+              <label>Sign in as</label>
+              <SignInAs value={signIn} onChange={setSignIn} account={account.login} />
             </div>
           )}
 

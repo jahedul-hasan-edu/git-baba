@@ -38,6 +38,16 @@ export interface RepoSettings {
   commitSigning?: CommitSigningPreference;
   /** Per-action sign-in defaults; each one overrides `remoteAuth` (or the automatic choice) for that action only. */
   actionAuth?: ActionAuth;
+  /** "Sign in as": once set, no action asks how to sign in (auth `{ method: 'configured' }`). */
+  signIn?: SignInConfig;
+}
+
+export interface SignInConfig {
+  commit: 'account' | 'gpg';
+  /** Push, pull, fetch, publish, merge, delete, deploy… */
+  others: 'account' | 'ssh' | 'app';
+  /** GitHub App: the .pem file in the key folder. Only the path is kept; the key is read when used. */
+  appKeyPath?: string;
 }
 
 export type RemoteAuthPreference = 'ssh' | 'pat' | 'system';
@@ -360,7 +370,9 @@ export type AuthInput =
   | GitHubAppAuthInput
   | SshAuthInput
   | { method: 'system' }
-  | { method: 'none' };
+  | { method: 'none' }
+  /** The repository's saved "Sign in as" (settings.signIn), resolved in the main process. */
+  | { method: 'configured' };
 
 // ---- Friendly errors ----
 

@@ -58,6 +58,30 @@ export function RepoView() {
   const [dialog, setDialog] = useState<'fetch' | 'pull-review' | 'push' | null>(null);
   // Pull has no window, so it is tracked apart from the dialogs (opening one must not drop it): the repository being pulled.
   const [pulling, setPulling] = useState<string | null>(null);
+  /** "Sign in as" is saved: push and fetch run straight away; the dialog only opens when something needs a look. */
+  const quickPush = async () => {
+    const id = activeRepo!.id;
+    try {
+      const p = await call('push:prepare', { repoId: id });
+      if (!p.commits.length && !p.isNewRemoteBranch) return toast('Nothing to push', 'info');
+      toast('Pushing…', 'info');
+      const r = await call('push:execute', { repoId: id, confirmationId: p.confirmationId, auth: { method: 'configured' } });
+      toast(r.summary || `Pushed ${p.branch}`, 'success');
+      bump();
+    } catch {
+      setDialog('push');
+    }
+  };
+  const quickFetch = async () => {
+    try {
+      toast('Fetching…', 'info');
+      const r = await call('git:fetch', { repoId: activeRepo!.id, auth: { method: 'configured' } });
+      toast(`Fetched ${r.remote}`, 'success');
+      bump();
+    } catch {
+      setDialog('fetch');
+    }
+  };
   const activeIdRef = useRef('');
   activeIdRef.current = activeRepo?.id ?? '';
   const lockedRef = useRef(false);
@@ -216,10 +240,10 @@ export function RepoView() {
           inOperation={inOperation}
           disabled={!activeRepo.exists || locked}
           onRefresh={() => bump()}
-          onFetch={() => setDialog('fetch')}
+          onFetch={() => (activeRepo.settings.signIn ? void quickFetch() : setDialog('fetch'))}
           onPull={() => setPulling(repoId)}
           onPullReview={() => setDialog('pull-review')}
-          onPush={() => setDialog('push')}
+          onPush={() => (activeRepo.settings.signIn ? void quickPush() : setDialog('push'))}
         />
       </div>,
           headerSlot,

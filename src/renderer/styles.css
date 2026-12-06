@@ -7753,3 +7753,51 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 
 /* Repository details dialog: the dialog body does the scrolling. */
 .modal .about.ab { position: static; overflow: visible; padding: 0; }
+
+/* Create Repository: the SSH key / GitHub App the chosen sign-in uses. */
+.cr-auth-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.cr-auth-pick > .cr-auth-k { flex: none; width: 92px; font-size: 12px; color: var(--text-muted, #9aa3b2); }
+.cr-auth-pick > :nth-child(2) { flex: 1; min-width: 0; }
+
+/* GitHub App key folder: its .pem files, picked one at a time (keys are never saved). */
+.akf { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.akf-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 10px; border: 1px solid var(--border, #2a2f3a); border-radius: 8px; background: var(--surface-2, rgba(255,255,255,.02)); font-size: 12px; }
+.akf-path { flex: 1; min-width: 0; color: var(--text-muted, #9aa3b2); }
+.akf-path.bad { color: var(--danger, #f87171); text-decoration: line-through; }
+.akf-tag { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: rgba(248,113,113,.12); color: var(--danger, #f87171); }
+.akf-btn { flex: none; height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border, #2a2f3a); background: transparent; color: var(--text, #e6e8ee); font-size: 12px; cursor: pointer; }
+.akf-btn:hover { background: rgba(255,255,255,.05); }
+.akf-list { display: flex; flex-direction: column; gap: 2px; max-height: 168px; overflow: auto; }
+.akf-file { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text, #e6e8ee); font-size: 12.5px; text-align: left; cursor: pointer; }
+.akf-file:hover { background: rgba(255,255,255,.04); }
+.akf-file.on { border-color: var(--violet, #8b5cf6); background: rgba(139,92,246,.1); }
+.akf-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--text-muted, #9aa3b2); }
+.akf-file.on .akf-dot { border-color: var(--violet, #8b5cf6); background: var(--violet, #8b5cf6); box-shadow: inset 0 0 0 2px var(--bg, #0b0e14); }
+.akf-empty { padding: 4px 10px; font-size: 12px; color: var(--text-muted, #9aa3b2); }
+.cr-auth-pick.top { align-items: flex-start; } .cr-auth-pick.top > .cr-auth-k { line-height: 32px; }
+div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra > .sia-keyfile { align-self: flex-start; }
+.sia-saved { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border, #2a2f3a); font-size: 12px; }
+.sis .access-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .sis .access-head h3 { margin: 0; font-size: 13px; }
+
+/* Compact GitHub App token modal. */
+.tk { gap: 10px; }
+.tk-line { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--border, #2a2f3a); border-radius: 8px; font-size: 12.5px; }
+.tk-line .tk-appid { display: inline-flex; gap: 6px; }
+.tk-line .tk-appid input { width: 90px; height: 24px; }
+.tk-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.tk-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border, #2a2f3a); background: transparent; color: var(--text-muted, #9aa3b2); font-size: 12.5px; cursor: pointer; }
+.tk-chip.on { border-color: var(--violet, #8b5cf6); background: rgba(139,92,246,.12); color: var(--text, #e6e8ee); }
+
+/* Welcome: centred hero, one search box, provider chips. */
+.welcome.lp { max-width: 700px; margin: 0 auto; padding: 0 16px; min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.lp-hero { flex-direction: column; text-align: center; gap: 18px; margin-bottom: 28px; }
+.lp-title { flex-direction: column; gap: 6px; }
+.lp-hero h1 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); }
+.lp-hero p { margin: 0; color: var(--text-3); font-size: var(--fs-md); }
+.lp-quick { padding: 6px 12px 6px 16px; border-radius: 12px; background: var(--bg-2); }
+.pvc { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+.pvc-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 15px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: border-color .15s, color .15s; }
+.pvc-chip:hover { border-color: var(--accent); color: var(--text); }
+.pvc-chip.on { color: var(--text); font-weight: var(--fw-semibold); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: color-mix(in srgb, var(--ok) 10%, var(--bg-2)); }
+.pvc-n { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--ok); }
+.lp-orb .lp-logo { width: 64px; height: 64px; border-radius: 16px; }
