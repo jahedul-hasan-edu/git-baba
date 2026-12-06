@@ -188,6 +188,7 @@ export interface ApiMap {
   'repo:summary': { req: R; res: RepoSummary };
   'repo:addExisting': { req: { selectionId: string }; res: RepoSummary };
   'repo:create': { req: { selectionId: string; folderName?: string; initialBranch: string }; res: RepoSummary };
+  'repo:relocate': { req: R & { selectionId: string }; res: RepoSummary };
   'repo:remove': { req: R & { auth?: AuthInput; deleteFolder?: boolean }; res: { remoteMissing: boolean; folderDeleted?: boolean } };
   'repo:setFavorite': { req: R & { favorite: boolean }; res: RepoSummary };
   'repo:duplicate': { req: R & { name: string }; res: RepoSummary };

@@ -80,6 +80,15 @@ export class RepoStore {
     return repo;
   }
 
+  /** Points a repository at the folder it was moved to; keeps its id and settings. */
+  setPath(id: string, repoPath: string): RepoRecord {
+    const repo = this.get(id);
+    if (!repo) throw new Error('Unknown repository');
+    repo.path = repoPath;
+    this.save();
+    return repo;
+  }
+
   setFavorite(id: string, favorite: boolean): RepoRecord {
     const repo = this.get(id);
     if (!repo) throw new Error('Unknown repository');

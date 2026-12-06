@@ -534,6 +534,20 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
       return summary;
     },
 
+    'repo:relocate': async (payload) => {
+      const p = asObject(payload);
+      const repo = ctx.repo(p.repoId);
+      const dir = ctx.consumePick(p.selectionId, ['open']);
+      const top = await GitService.findTopLevel(dir);
+      if (!top) throw new AppError({ code: 'not-a-repo', title: 'Not a Git Repository', message: `${dir} is not inside a Git repository.` });
+      const real = fs.realpathSync.native(top);
+      const other = ctx.repos.findByPath(real);
+      if (other && other.id !== repo.id) throw new AppError({ code: 'already-added', title: 'Already Added', message: `${real} is already in the app as ${other.name}.` });
+      const summary = await summarize(ctx.repos.setPath(repo.id, real));
+      ctx.recordOperation(ctx.repos.get(repo.id) ?? null, 'Locate repository', 'SUCCESS', real);
+      return summary;
+    },
+
     'repo:create': async (payload) => {
       const p = asObject(payload);
       const parent = ctx.consumePick(p.selectionId, ['create', 'open']);

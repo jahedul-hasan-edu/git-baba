@@ -22,6 +22,7 @@ import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { MissingWorktree } from './MissingWorktree';
+import { MissingRepo } from './MissingRepo';
 import { RepoSettingsPage } from './RepoSettingsPage';
 
 // Screens load on demand (smaller start-up bundle).
@@ -253,13 +254,7 @@ export function RepoView() {
         <MissingWorktree key={activeRepo.id} repo={activeRepo} />
       ) : !activeRepo.exists ? (
         <div className="content">
-          <div className="banner danger">
-            <span className="icon">⚠</span>
-            <div>
-              <strong>Repository folder missing</strong>
-              <div>{activeRepo.path} no longer exists. Remove it from the app in Settings, or restore the folder.</div>
-            </div>
-          </div>
+          <MissingRepo key={activeRepo.id} repo={activeRepo} />
           <RepoSettingsPage />
         </div>
       ) : (

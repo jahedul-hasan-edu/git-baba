@@ -7801,3 +7801,11 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 .pvc-chip.on { color: var(--text); font-weight: var(--fw-semibold); border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: color-mix(in srgb, var(--ok) 10%, var(--bg-2)); }
 .pvc-n { font-size: var(--fs-xs); font-weight: var(--fw-regular); color: var(--ok); }
 .lp-orb .lp-logo { width: 64px; height: 64px; border-radius: 16px; }
+
+/* Repository folder moved or deleted: locate it again, or remove it. */
+.mrp { display: flex; align-items: center; gap: 12px; margin: 16px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border)); border-radius: 12px; background: color-mix(in srgb, var(--danger) 8%, var(--bg-2)); }
+.mrp-ico { color: var(--danger); font-size: var(--fs-lg); }
+.mrp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mrp-text code { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
+.mrp-acts { display: flex; gap: 8px; flex: none; }
+.mrp-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
