@@ -6,7 +6,7 @@ import { ownerRepoFromUrl } from '../services/format';
 import { useApp } from '../state/AppState';
 
 /** Same authentication step as push: Unsigned / SSH / GitHub App installation token, chosen every time. */
-export function BranchAuth({ repoId, ctx, remoteUrl, authKey, onChange, hideTitle, asLabel, account }: { repoId: string; ctx: AuthContext; remoteUrl: string | null; authKey: number; onChange: (a: AuthSelection) => void; hideTitle?: boolean; asLabel?: string; account?: string | null }) {
+export function BranchAuth({ repoId, ctx, remoteUrl, authKey, onChange, hideTitle, asLabel, account, forceChoose }: { repoId: string; ctx: AuthContext; remoteUrl: string | null; authKey: number; onChange: (a: AuthSelection) => void; hideTitle?: boolean; asLabel?: string; account?: string | null; forceChoose?: boolean }) {
   const { repos, info } = useApp();
   const repo = repos.find((r) => r.id === repoId);
   return (
@@ -25,6 +25,7 @@ export function BranchAuth({ repoId, ctx, remoteUrl, authKey, onChange, hideTitl
         asLabel={asLabel}
         account={account}
         action="merge"
+        forceChoose={forceChoose}
       />
     </div>
   );

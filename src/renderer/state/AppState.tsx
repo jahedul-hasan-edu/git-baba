@@ -54,8 +54,6 @@ interface AppStateValue {
   revision: number;
   bump: () => void;
   /** Repository whose GitHub App setup dialog should be shown. */
-  appSetupRepoId: string | null;
-  requestAppSetup: (repoId: string | null) => void;
   accounts: AccountsState | null;
   /** In-memory GitHub session of the active account (null when no account). */
   session: SessionStatus | null;
@@ -100,7 +98,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [reviewAuthHandler, setReviewAuthHandler] = useState<(() => void) | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [revision, setRevision] = useState(0);
-  const [appSetupRepoId, setAppSetupRepoId] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<AccountsState | null>(null);
   const [session, setSession] = useState<SessionStatus | null>(null);
   const [openPr, setOpenPr] = useState<number | null>(null);
@@ -229,8 +226,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       dismissToast,
       revision,
       bump,
-      appSetupRepoId,
-      requestAppSetup: setAppSetupRepoId,
       accounts,
       session,
       refreshSession,
@@ -247,7 +242,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         void refreshRepos(); // account associations shown in the sidebar may change
       },
     }),
-    [info, repos, activeRepoId, selectRepo, view, setView, accountsOpen, tokenOpen, repoTab, refreshRepos, error, showError, reviewAuthHandler, toasts, toast, revision, bump, appSetupRepoId, accounts, refreshAccounts, session, refreshSession, openPr, prDraft, switchingAccount],
+    [info, repos, activeRepoId, selectRepo, view, setView, accountsOpen, tokenOpen, repoTab, refreshRepos, error, showError, reviewAuthHandler, toasts, toast, revision, bump, accounts, refreshAccounts, session, refreshSession, openPr, prDraft, switchingAccount],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

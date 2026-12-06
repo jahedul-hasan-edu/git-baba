@@ -5,20 +5,22 @@ import { useApp } from '../../state/AppState';
 
 /** Security & Access → "Sign in as". Once saved, no action asks how to sign in. */
 export function SignInSettings() {
-  const { activeRepo, bump, toast, showError, requestAppSetup } = useApp();
+  const { activeRepo, bump, toast, showError } = useApp();
   const repo = activeRepo!;
   const saved = repo.settings.signIn;
   const savedSsh = repo.settings.sshKeyPath ? repo.settings.sshKeyPath.split(/[\/]/).pop()! : null;
   const [draft, setDraft] = useState<SignInDraft>(saved ?? { commit: 'account', others: 'account' });
   const [busy, setBusy] = useState(false);
-  const dirty = !saved || saved.commit !== draft.commit || saved.others !== draft.others || (saved.appKeyPath ?? '') !== (draft.appKeyPath ?? '') || !!draft.sshPub;
-  const ready = signInReady(draft, !!savedSsh) && (draft.others !== 'app' || !!repo.settings.githubApp);
+  const dirty = !saved || saved.commit !== draft.commit || saved.others !== draft.others || (saved.appKeyPath ?? '') !== (draft.appKeyPath ?? '') || (saved.appId ?? '') !== (draft.appId ?? '') || !!draft.sshPub;
+  // The App ID is verified again whenever the App or its key changes; an unchanged saved App needs no new check.
+  const sameApp = draft.others === 'app' && saved?.others === 'app' && saved.appKeyPath === draft.appKeyPath && saved.appId === draft.appId;
+  const ready = signInReady(draft, !!savedSsh) || sameApp;
 
   const save = async () => {
     setBusy(true);
     try {
       if (draft.others === 'ssh' && draft.sshPub) await call('ssh:useForRepo', { repoId: repo.id, pubPath: draft.sshPub });
-      await call('repo:updateSettings', { repoId: repo.id, settings: { signIn: { commit: draft.commit, others: draft.others, appKeyPath: draft.others === 'app' ? draft.appKeyPath : undefined } } });
+      await call('repo:updateSettings', { repoId: repo.id, settings: { signIn: { commit: draft.commit, others: draft.others, appKeyPath: draft.others === 'app' ? draft.appKeyPath : undefined, appId: draft.others === 'app' ? draft.appId : undefined } } });
       setDraft((d) => ({ ...d, sshPub: undefined }));
       toast('Sign-in saved · no more asking');
       bump();
@@ -52,7 +54,7 @@ export function SignInSettings() {
           {busy ? 'Saving…' : saved ? 'Save' : 'Set'}
         </button>
       </header>
-      <SignInAs value={draft} onChange={setDraft} account={repo.account?.login ?? null} appLinked={!!repo.settings.githubApp} onLinkApp={() => requestAppSetup(repo.id)} savedSshName={savedSsh} />
+      <SignInAs value={draft} onChange={setDraft} account={repo.account?.login ?? null} coords={repo.github} savedSshName={savedSsh} />
     </div>
   );
 }

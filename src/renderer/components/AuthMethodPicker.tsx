@@ -29,6 +29,8 @@ interface Props {
   repoId?: string;
   purpose: 'push' | 'fetch' | 'pr' | 'clone';
   onChange: (sel: AuthSelection) => void;
+  /** Fallback after the saved sign-in failed: offer every way to sign in. */
+  forceChoose?: boolean;
   /** Label above the picker, e.g. "Merge as". */
   asLabel?: string;
   /** GitHub login of the account row. */
@@ -94,20 +96,20 @@ export function AuthMethodPicker(props: Props) {
   // Reported once per saved choice (callers often pass a new onChange every render).
   const onChange = useRef(props.onChange);
   onChange.current = props.onChange;
-  const others = si?.others;
+  const others = props.forceChoose ? undefined : si?.others;
   useEffect(() => {
     if (others) onChange.current({ input: { method: 'configured' }, summary: `Saved sign-in · ${SIGN_IN_TEXT[others].slice(3)}` });
   }, [others]);
-  if (!si) return <AuthMethodChooser {...props} />;
+  if (!others) return <AuthMethodChooser {...props} />;
   return (
     <div className="sia-saved" title="Saved in Security & Access">
-      {props.asLabel && <span className="muted small">{props.asLabel}</span>} <span>{SIGN_IN_TEXT[si.others]}</span>
+      {props.asLabel && <span className="muted small">{props.asLabel}</span>} <span>{SIGN_IN_TEXT[others]}</span>
     </div>
   );
 }
 
 function AuthMethodChooser({ options, githubApp, remoteOwnerRepo, savedSshKey = null, repoId, purpose, onChange, asLabel, account: accountProp, action }: Props) {
-  const { activeAccount, session, repos, requestAppSetup } = useApp();
+  const { activeAccount, session, repos } = useApp();
   const repoRecord = repos.find((r) => r.id === repoId);
   const account = accountProp !== undefined ? accountProp : (repoRecord?.account?.login ?? null);
   const has = (m: AuthOption['method']) => options.some((o) => o.method === m);
@@ -448,9 +450,8 @@ function AuthMethodChooser({ options, githubApp, remoteOwnerRepo, savedSshKey = 
               {regApps.map((a) => (
                 <Row key={a.id} c={{ kind: 'reg', id: a.id }} ico={<BotIcon />} title={a.name || a.slug} sub={`App ${a.appId}`} />
               ))}
-              {/* With the repository's own App: choose its key file. Otherwise: link an App to this repository first. */}
-              {(
-                <button type="button" className="sia-link" onMouseDown={(e) => e.preventDefault()} onClick={() => (showApp ? void browseAppKey() : (setOpen(false), repoId && requestAppSetup(repoId)))} title={showApp ? 'Choose the App private key (.pem)' : 'Link a GitHub App to this repository and add its key'}>
+              {showApp && (
+                <button type="button" className="sia-link" onMouseDown={(e) => e.preventDefault()} onClick={() => void browseAppKey()} title="Choose the App private key (.pem)">
                   <FileIcon /> Browse GitHub App token…
                 </button>
               )}

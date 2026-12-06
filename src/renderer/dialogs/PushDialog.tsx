@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FriendlyError, PushPreview } from '../../shared/types';
 import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
 import { Modal, Spinner, Working } from '../components/Modal';
@@ -31,6 +31,36 @@ export function PushDialog({ repoId, onClose, onDone }: Props) {
   const [authKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ summary: string; authDescription: string; tokenRevoked: boolean | null } | null>(null);
+  // "Sign in as" saved: push without showing anything. The dialog only appears as the fallback, to choose another way.
+  const configured = !!repo?.settings.signIn;
+  const [fallback, setFallback] = useState<string | null>(null);
+  const silent = configured && fallback === null;
+  const started = useRef(false);
+  useEffect(() => {
+    if (!silent || !preview || started.current) return;
+    started.current = true;
+    if (!preview.commits.length && !preview.isNewRemoteBranch) {
+      toast('Nothing to push', 'info');
+      return onClose();
+    }
+    void (async () => {
+      toast(`Pushing ${preview.branch}…`, 'info');
+      try {
+        const r = await call('push:execute', { repoId, confirmationId: preview.confirmationId, auth: { method: 'configured' } });
+        const n = preview.commits.length;
+        toast(preview.isNewRemoteBranch ? `Published ${preview.branch}` : `Pushed ${n} commit${n === 1 ? '' : 's'} · ${r.authDescription}`, 'success');
+        onDone();
+      } catch (err) {
+        const friendly = toFriendly(err);
+        logError('Push', friendly);
+        // A confirmation is single use: read the push again, then ask how to sign in.
+        setFallback(friendly.message);
+        setPreview(null);
+        void load();
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [silent, preview]);
 
   const load = useCallback(async () => {
     try {
@@ -61,6 +91,8 @@ export function PushDialog({ repoId, onClose, onDone }: Props) {
       setBusy(false);
     }
   };
+
+  if (silent && !result) return null;
 
   if (result) {
     const n = preview?.commits.length ?? 0;
@@ -161,8 +193,10 @@ export function PushDialog({ repoId, onClose, onDone }: Props) {
           </div>
           {/* Who pushes: the credential used for this push. */}
           <div className="pu-as">
+            {fallback && <div className="banner warn small">{fallback}</div>}
             <AuthMethodPicker
               key={authKey}
+              forceChoose={!!fallback}
               options={preview.authOptions}
               githubApp={preview.githubApp}
               savedSshKey={preview.savedSshKey}

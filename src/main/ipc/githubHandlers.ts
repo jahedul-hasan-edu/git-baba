@@ -104,8 +104,7 @@ export function createGitHubHandlers(ctx: AppContext): HandlerMap {
       const accountId = repo.settings.accountId ?? ctx.accounts.activeId();
       return { method: 'session', credential: { accountId, useRemembered: true } };
     }
-    const app = repo.settings.githubApp;
-    if (!app || !si.appKeyPath) throw new AppError({ code: 'auth-required', title: 'GitHub App Not Ready', message: 'Link the App and choose its key in Security & Access.', actions: ['open-settings'] });
+    if (!si.appId || !si.appKeyPath) throw new AppError({ code: 'auth-required', title: 'GitHub App Not Ready', message: 'Choose the App key in Security & Access.', actions: ['open-settings'] });
     let pem: string;
     try {
       pem = await fs.readFile(si.appKeyPath, 'utf8');
@@ -114,7 +113,7 @@ export function createGitHubHandlers(ctx: AppContext): HandlerMap {
     }
     const { handle } = ctx.vault.put('private-key', pem, 5 * 60_000);
     pem = '';
-    return { method: 'github-app', appId: app.appId, installationId: app.installationId, keyHandle: handle };
+    return { method: 'github-app', appId: si.appId, keyHandle: handle };
   }
 
   async function operationClient(

@@ -7809,3 +7809,8 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 .mrp-text code { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
 .mrp-acts { display: flex; gap: 8px; flex: none; }
 .mrp-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Limited-access note: a quiet icon until hovered. */
+.acn-btn { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-color: transparent; background: transparent; color: var(--text-3); opacity: .65; filter: grayscale(.6); }
+.acn-btn:hover, .acn-btn.on { opacity: 1; filter: none; background: var(--bg-3); border-color: var(--border); }
+.acn-n { font-size: var(--fs-xs); font-weight: var(--fw-medium); }

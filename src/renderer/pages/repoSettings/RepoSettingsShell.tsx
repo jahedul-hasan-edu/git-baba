@@ -66,7 +66,7 @@ export function RepoSettingsShell() {
             </div>
           </>
         )}
-        {current === 'access' && <RepoAccess appsAvailable={!!ctx} />}
+        {current === 'access' && <RepoAccess />}
         {current === 'secrets' && ctxError && !ctx && <ErrorPanel error={ctxError} />}
         {current === 'secrets' && ctx && <RepoSecrets repoId={repo.id} ctx={ctx} />}
       </div>

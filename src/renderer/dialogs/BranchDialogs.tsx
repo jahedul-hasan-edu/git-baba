@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   BranchDeletePreview,
   BranchDeleteResult,
@@ -250,7 +250,11 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
 // ---------------------------------------------------------------------------
 
 export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDone }: { repoId: string; name: string; base: string; changes?: NewBranchChanges; onClose: () => void; onDone: () => void }) {
-  const { toast } = useApp();
+  const { toast, repos } = useApp();
+  // "Sign in as" saved: publish without showing anything; the dialog is the fallback to choose another way.
+  const configured = !!repos.find((r) => r.id === repoId)?.settings.signIn;
+  const [fallback, setFallback] = useState(false);
+  const silentStarted = useRef(false);
   const [preview, setPreview] = useState<BranchPublishPreview | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -275,30 +279,43 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (!configured || fallback || stage !== 'publish' || !preview || silentStarted.current) return;
+    silentStarted.current = true;
+    toast(`Publishing ${name}…`, 'info');
+    void run(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [configured, fallback, stage, preview]);
 
   /** A brand-new branch with work in progress: the changes need a decision. */
   const asks = !!preview && preview.pendingFiles.length > 0 && !preview.localExists;
   const willCommit = commitPending && (!asks || mode === 'carry');
   const from = preview?.currentBranch ?? 'HEAD';
 
-  const run = async () => {
-    if (!preview || !auth.input) return;
+  const silent = configured && !fallback && stage === 'publish';
+  const run = async (silentRun = false) => {
+    const input = silentRun ? ({ method: 'configured' } as const) : auth.input;
+    if (!preview || !input) return;
     setBusy(true);
     setError(null);
     try {
-      setResult(
-        await call('git:publishExecute', {
+      const r = await call('git:publishExecute', {
           repoId,
           confirmationId: preview.confirmationId,
-          auth: auth.input,
+          auth: input,
           switchTo: asks ? mode !== 'leave' : switchTo || willCommit,
           commitMessage: willCommit ? commitMessage.trim() : undefined,
           changes: asks ? mode : undefined,
-        }),
-      );
+        });
+      if (silentRun) {
+        toast(`Published ${r.branch} to ${r.remote}/${r.branch}`, 'success');
+        return onDone();
+      }
+      setResult(r);
     } catch (err) {
       setError(toFriendly(err));
-      if (auth.input.method !== 'ssh') resetAuth();
+      if (silentRun) setFallback(true);
+      else if (input.method !== 'ssh') resetAuth();
       await load();
     } finally {
       setBusy(false);
@@ -382,6 +399,8 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
     );
   }
 
+  if (silent) return null;
+
   if (result) {
     return (
       <Result title="Branch Published" ok onDone={onDone}>
@@ -415,7 +434,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
       onClose={onClose}
       locked={busy}
       size="wide"
-      footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & Publish" busyLabel="Publishing…" onCancel={onClose} onRun={run} />}
+      footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & Publish" busyLabel="Publishing…" onCancel={onClose} onRun={() => void run()} />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
       {!preview && !error && <Spinner label="Preparing…" />}
@@ -513,7 +532,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             </label>
             )}
           </div>
-          <BranchAuth repoId={repoId} ctx={preview} remoteUrl={preview.remote?.url ?? null} authKey={authKey} onChange={onAuth} />
+          <BranchAuth repoId={repoId} ctx={preview} remoteUrl={preview.remote?.url ?? null} authKey={authKey} onChange={onAuth} forceChoose={fallback} />
         </div>
       )}
     </Modal>

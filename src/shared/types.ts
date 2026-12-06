@@ -48,6 +48,8 @@ export interface SignInConfig {
   others: 'account' | 'ssh' | 'app';
   /** GitHub App: the .pem file in the key folder. Only the path is kept; the key is read when used. */
   appKeyPath?: string;
+  /** GitHub App: its ID (public), found from the key when it was chosen. No linking or installing is needed. */
+  appId?: string;
 }
 
 export type RemoteAuthPreference = 'ssh' | 'pat' | 'system';

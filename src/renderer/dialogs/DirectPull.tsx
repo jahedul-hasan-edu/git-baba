@@ -28,7 +28,15 @@ export function DirectPull({ repoId, onClose, onDone }: Props) {
   const [needsUser, setNeedsUser] = useState(false);
   const started = useRef(false);
 
+  const configured = !!repos.find((r) => r.id === repoId)?.settings.signIn;
+  const [fallback, setFallback] = useState<string | null>(null);
   const fail = (err: unknown) => {
+    // Saved sign-in failed: open the pull dialog to choose another way.
+    if (configured && started.current) {
+      setFallback(toFriendly(err).message);
+      setNeedsUser(true);
+      return;
+    }
     showError(toFriendly(err));
     onClose();
   };
@@ -76,7 +84,7 @@ export function DirectPull({ repoId, onClose, onDone }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.input]);
 
-  if (needsUser) return <PullDialog direct repoId={repoId} onClose={onClose} onDone={onDone} />;
+  if (needsUser) return <PullDialog direct repoId={repoId} onClose={onClose} onDone={onDone} fallback={fallback} />;
   if (!options) return null;
   // Never shown: the picker is what resolves the repository's default sign-in.
   return (

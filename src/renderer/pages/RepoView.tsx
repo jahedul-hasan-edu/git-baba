@@ -14,7 +14,6 @@ import { requestOpenFile } from '../services/openFile';
 import { AddAccountDialog } from '../dialogs/AddAccountDialog';
 import { DirectPull } from '../dialogs/DirectPull';
 import { FetchDialog } from '../dialogs/FetchDialog';
-import { GitHubAppSetupDialog } from '../dialogs/GitHubAppSetupDialog';
 import { PullDialog } from '../dialogs/PullDialog';
 import { PushDialog } from '../dialogs/PushDialog';
 import { QuickMergeHost } from '../dialogs/QuickMergeDialog';
@@ -45,7 +44,7 @@ function changesPaneWidth(): number {
 }
 
 export function RepoView() {
-  const { activeRepo, repoTab, setRepoTab, revision, bump, appSetupRepoId, requestAppSetup, activeAccount, accounts, setAccounts, refreshSession, refreshRepos, toast, setView, switchingAccount, ghKey } = useApp();
+  const { activeRepo, repoTab, setRepoTab, revision, bump, activeAccount, accounts, setAccounts, refreshSession, refreshRepos, toast, setView, switchingAccount, ghKey } = useApp();
   // Opening a repository moves to its account on its own; for that moment nothing is shown as locked.
   const otherAccount = !switchingAccount && activeRepo?.account && activeRepo.account.id !== activeAccount?.id ? activeRepo.account : null;
   // The account this repository belongs to was signed out (or removed): ask to sign in to it again.
@@ -59,30 +58,7 @@ export function RepoView() {
   const [dialog, setDialog] = useState<'fetch' | 'pull-review' | 'push' | null>(null);
   // Pull has no window, so it is tracked apart from the dialogs (opening one must not drop it): the repository being pulled.
   const [pulling, setPulling] = useState<string | null>(null);
-  /** "Sign in as" is saved: push and fetch run straight away; the dialog only opens when something needs a look. */
-  const quickPush = async () => {
-    const id = activeRepo!.id;
-    try {
-      const p = await call('push:prepare', { repoId: id });
-      if (!p.commits.length && !p.isNewRemoteBranch) return toast('Nothing to push', 'info');
-      toast('Pushing…', 'info');
-      const r = await call('push:execute', { repoId: id, confirmationId: p.confirmationId, auth: { method: 'configured' } });
-      toast(r.summary || `Pushed ${p.branch}`, 'success');
-      bump();
-    } catch {
-      setDialog('push');
-    }
-  };
-  const quickFetch = async () => {
-    try {
-      toast('Fetching…', 'info');
-      const r = await call('git:fetch', { repoId: activeRepo!.id, auth: { method: 'configured' } });
-      toast(`Fetched ${r.remote}`, 'success');
-      bump();
-    } catch {
-      setDialog('fetch');
-    }
-  };
+
   const activeIdRef = useRef('');
   activeIdRef.current = activeRepo?.id ?? '';
   const lockedRef = useRef(false);
@@ -241,10 +217,10 @@ export function RepoView() {
           inOperation={inOperation}
           disabled={!activeRepo.exists || locked}
           onRefresh={() => bump()}
-          onFetch={() => (activeRepo.settings.signIn ? void quickFetch() : setDialog('fetch'))}
+          onFetch={() => setDialog('fetch')}
           onPull={() => setPulling(repoId)}
           onPullReview={() => setDialog('pull-review')}
-          onPush={() => (activeRepo.settings.signIn ? void quickPush() : setDialog('push'))}
+          onPush={() => setDialog('push')}
         />
       </div>,
           headerSlot,
@@ -397,7 +373,6 @@ export function RepoView() {
           }}
         />
       )}
-      {appSetupRepoId === activeRepo.id && <GitHubAppSetupDialog repo={activeRepo} onClose={() => requestAppSetup(null)} />}
       <QuickMergeHost repoId={repoId} />
       {pulling && <DirectPull key={pulling} repoId={pulling} onClose={() => setPulling(null)} onDone={onDirectPullDone} />}
       {dialog === 'pull-review' && <PullDialog repoId={repoId} onClose={() => setDialog(null)} onDone={onPullDone} />}
@@ -511,8 +486,9 @@ function AccessNote({ access, onRecheck }: { access: RepoAccess; onRecheck: () =
   const tokenPage = access.fineGrained ? 'https://github.com/settings/personal-access-tokens' : 'https://github.com/settings/tokens';
   return (
     <div className="acn" ref={ref}>
-      <button className={`acn-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title="Some features are hidden: this account may not use them here">
-        {hidden ? `🔒 ${hidden} hidden` : '◐ Limited'}
+      <button className={`acn-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title={hidden ? `${hidden} hidden: this account cannot use them here` : 'Limited access'} aria-label="Limited access">
+        <span aria-hidden>{hidden ? '🔒' : '◐'}</span>
+        {hidden > 0 && <span className="acn-n">{hidden}</span>}
       </button>
       {open && (
         <div className="acn-pop pop-in" role="dialog" aria-label="Access">

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SignInConfig, SshLocalKey } from '../../shared/types';
-import { call } from '../services/api';
+import { call, toFriendly } from '../services/api';
 import { AppKeyFiles } from './AppKeyFiles';
 import { Select } from './Select';
 import { SshKeysModal } from './SshKeysModal';
@@ -15,19 +15,20 @@ const OTHERS: [Others, string, string][] = [
 export interface SignInDraft extends SignInConfig {
   /** SSH: the chosen key's .pub path in ~/.ssh (saved with ssh:useForRepo). */
   sshPub?: string;
+  /** GitHub App: the typed App ID was checked against the key in this session. */
+  appChecked?: boolean;
 }
 
 /**
  * "Sign in as": Commit (Account / GPG) and Others (Account / SSH / GitHub App: push, pull, fetch, publish,
  * merge, delete, deploy…). The SSH key or App key is picked right under it.
  */
-export function SignInAs({ value, onChange, account, appLinked, onLinkApp, savedSshName }: {
+export function SignInAs({ value, onChange, account, coords, savedSshName }: {
   value: SignInDraft;
   onChange: (v: SignInDraft) => void;
   account?: string | null;
-  /** A GitHub App is linked to the repository (settings) — or will be, from the key (create). */
-  appLinked?: boolean;
-  onLinkApp?: () => void;
+  /** The repository on GitHub (when it exists): the App's installation on it is checked. */
+  coords?: { owner: string; repo: string } | null;
   /** File name of the key already remembered for the repository. */
   savedSshName?: string | null;
 }) {
@@ -41,6 +42,32 @@ export function SignInAs({ value, onChange, account, appLinked, onLinkApp, saved
     // Preselect the first key when none is chosen (and none is remembered yet).
     if (value.others === 'ssh' && !value.sshPub && !savedSshName && keys?.length) onChange({ ...value, sshPub: keys[0].pubPath });
   }, [value, keys, savedSshName, onChange]);
+
+  // GitHub App: the App ID is always typed and checked against the chosen key (human verification). Nothing is linked or installed.
+  const [appState, setAppState] = useState<{ name?: string; installed?: boolean; error?: string; busy?: boolean } | null>(null);
+  const cur = useRef({ value, onChange });
+  cur.current = { value, onChange };
+  const keyPath = value.others === 'app' ? value.appKeyPath : undefined;
+  const detect = useCallback(
+    async (path: string, appId: string) => {
+      setAppState({ busy: true });
+      let handle: string | null = null;
+      try {
+        const k = await call('github:loadKeyPath', { path });
+        handle = k.handle;
+        const d = await call('github:detectApp', { keyHandle: k.handle, fileName: k.fileName, appId, owner: coords?.owner, repo: coords?.repo });
+        setAppState({ name: d.appName, installed: coords ? !!d.installationId : undefined });
+        cur.current.onChange({ ...cur.current.value, appId: d.appId, appChecked: true });
+      } catch (err) {
+        setAppState({ error: toFriendly(err).message });
+        cur.current.onChange({ ...cur.current.value, appChecked: false });
+      } finally {
+        if (handle) void call('github:discardKey', { handle }).catch(() => undefined);
+      }
+    },
+    [coords?.owner, coords?.repo],
+  );
+  useEffect(() => setAppState(null), [keyPath]);
 
   const row = (label: string, ico: string, opts: [string, string, string, string?][], cur: string, pick: (v: string) => void) => (
     <div className="am-row">
@@ -83,19 +110,20 @@ export function SignInAs({ value, onChange, account, appLinked, onLinkApp, saved
       )}
       {value.others === 'app' && (
         <>
-          {appLinked === false && onLinkApp && (
-            <div className="cr-auth-pick">
-              <span className="cr-auth-k">🤖 App</span>
-              <span className="muted small grow">Not linked</span>
-              <button type="button" className="btn ghost small" onClick={onLinkApp}>
-                Link App
-              </button>
-            </div>
-          )}
           <div className="cr-auth-pick top">
             <span className="cr-auth-k">🤖 App key</span>
-            <AppKeyFiles value={value.appKeyPath ?? null} onPick={(f) => onChange({ ...value, appKeyPath: f.path })} />
+            <AppKeyFiles value={value.appKeyPath ?? null} onPick={(f) => onChange({ ...value, appKeyPath: f.path, appId: undefined, appChecked: false })} />
           </div>
+          {/* Always typed by the person, then checked: the key must belong to this App. */}
+          <div className="cr-auth-pick">
+            <span className="cr-auth-k">App ID</span>
+            <input className="grow" value={value.appId ?? ''} onChange={(e) => (setAppState(null), onChange({ ...value, appId: e.target.value.replace(/\D/g, '') || undefined, appChecked: false }))} placeholder={keyPath ? 'Enter the App ID' : 'Choose a key first'} disabled={!keyPath} inputMode="numeric" aria-label="App ID" />
+            <button type="button" className="btn ghost small" disabled={!keyPath || !value.appId || appState?.busy} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
+              {appState?.busy ? '…' : value.appChecked ? `✓ ${appState?.name ?? 'Verified'}` : 'Check'}
+            </button>
+          </div>
+          {appState?.error && <div className="banner warn small">{appState.error}</div>}
+          {appState?.installed === false && <div className="banner warn small">{appState.name} is not installed on this repository.</div>}
         </>
       )}
       {sshSetup && <SshKeysModal onClose={() => (setSshSetup(false), loadKeys())} />}
@@ -104,4 +132,4 @@ export function SignInAs({ value, onChange, account, appLinked, onLinkApp, saved
 }
 
 /** Ready to save: the chosen method has what it needs. */
-export const signInReady = (v: SignInDraft, savedSsh = false) => (v.others === 'ssh' ? !!v.sshPub || savedSsh : v.others === 'app' ? !!v.appKeyPath : true);
+export const signInReady = (v: SignInDraft, savedSsh = false) => (v.others === 'ssh' ? !!v.sshPub || savedSsh : v.others === 'app' ? !!v.appKeyPath && !!v.appId && !!v.appChecked : true);

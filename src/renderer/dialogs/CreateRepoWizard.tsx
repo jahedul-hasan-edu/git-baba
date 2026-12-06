@@ -74,12 +74,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       // The chosen sign-in for each action, saved as the repository's own (Security & Access shows and changes it).
       try {
         if (signIn.others === 'ssh' && signIn.sshPub) await call('ssh:useForRepo', { repoId, pubPath: signIn.sshPub });
-        if (signIn.others === 'app' && signIn.appKeyPath) {
-          const k = await call('github:loadKeyPath', { path: signIn.appKeyPath });
-          const d = await call('github:detectApp', { keyHandle: k.handle, fileName: k.fileName, owner: state.summary.owner, repo: state.summary.name });
-          await call('repo:setupGitHubApp', { repoId, appId: d.appId, installationId: d.installationId ?? undefined, keyHandle: k.handle, saveKey: false, validate: false });
-        }
-        await call('repo:updateSettings', { repoId, settings: { signIn: { commit: signIn.commit, others: signIn.others, appKeyPath: signIn.others === 'app' ? signIn.appKeyPath : undefined } } });
+        await call('repo:updateSettings', { repoId, settings: { signIn: { commit: signIn.commit, others: signIn.others, appKeyPath: signIn.others === 'app' ? signIn.appKeyPath : undefined, appId: signIn.others === 'app' ? signIn.appId : undefined } } });
       } catch (err) {
         toast(`Sign-in settings not saved: ${toFriendly(err).message}`, 'warning');
       }

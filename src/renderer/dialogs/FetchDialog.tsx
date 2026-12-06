@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AuthContext, FriendlyError } from '../../shared/types';
 import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -15,6 +15,24 @@ export function FetchDialog({ repoId, onClose, onDone }: { repoId: string; onClo
   const [authKey, setAuthKey] = useState(0);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
+  // "Sign in as" saved: fetch without showing anything; the dialog is the fallback to choose another way.
+  const [fallback, setFallback] = useState(!repo?.settings.signIn);
+  const started = useRef(false);
+  useEffect(() => {
+    if (fallback || started.current) return;
+    started.current = true;
+    toast('Fetching…', 'info');
+    call('git:fetch', { repoId, auth: { method: 'configured' } })
+      .then((res) => {
+        toast(`Fetched from ${res.remote}`, 'success');
+        onDone();
+      })
+      .catch((err) => {
+        setError(toFriendly(err));
+        setFallback(true);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     call('repo:authOptions', { repoId, purpose: 'fetch' })
@@ -37,6 +55,8 @@ export function FetchDialog({ repoId, onClose, onDone }: { repoId: string; onClo
       setBusy(false);
     }
   };
+
+  if (!fallback) return null;
 
   return (
     <Modal
@@ -69,6 +89,7 @@ export function FetchDialog({ repoId, onClose, onDone }: { repoId: string; onClo
           remoteOwnerRepo={ownerRepoFromUrl(options.remoteUrl)}
           canSave={!!repo?.settings.allowSavedCredentials && !!info?.encryptionAvailable}
           onChange={setAuth}
+          forceChoose={!!repo?.settings.signIn}
         />
       )}
     </Modal>

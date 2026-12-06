@@ -21,6 +21,8 @@ interface Props {
    * otherwise a merge). If the security scan flags anything, it still stops on the review.
    */
   direct?: boolean;
+  /** The saved sign-in failed with this message: offer every way to sign in. */
+  fallback?: string | null;
 }
 
 type Step = 'auth' | 'fetching' | 'review' | 'pulling' | 'result';
@@ -32,7 +34,7 @@ const STRATEGIES: [PullStrategy, 'ff' | 'merge' | 'rebase', string, string][] = 
 ];
 
 /** Pull = fetch → scan → review → explicit confirmation → integrate the exact reviewed commit. */
-export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
+export function PullDialog({ repoId, onClose, onDone, direct = false, fallback = null }: Props) {
   const { repos, info } = useApp();
   const repo = repos.find((r) => r.id === repoId);
   const [step, setStep] = useState<Step>('auth');
@@ -206,8 +208,10 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
               remoteOwnerRepo={ownerRepoFromUrl(options.remoteUrl)}
               canSave={!!repo?.settings.allowSavedCredentials && !!info?.encryptionAvailable}
               onChange={setAuth}
+              forceChoose={!!fallback}
             />
           )}
+          {fallback && <div className="banner warn small">{fallback}</div>}
           <div className="pl-safe">
             {direct ? '🛡 Fetches and updates your branch in one step; it stops for review only if the security scan flags something.' : '🛡 Your files stay untouched until you confirm the reviewed changes.'}
           </div>

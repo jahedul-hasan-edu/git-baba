@@ -49,7 +49,7 @@ import { commitSigningDefault, remoteAuthDefault } from '../../shared/authDefaul
 import { findPrivateKeyFor, inspectSshKey, parsePublicKey } from '../git/sshKeys';
 import { runGit } from '../git/runner';
 import { describeAuthOptions, resolveAuth, revokeWithRetry, type AuthPurpose } from '../github/authResolver';
-import { apiBaseForHost, parsePrivateKey, privateKeyFingerprint, validateApiBaseUrl } from '../github/GitHubService';
+import { apiBaseForHost, DEFAULT_API_BASE, parsePrivateKey, privateKeyFingerprint, validateApiBaseUrl } from '../github/GitHubService';
 import { ConfirmationError } from '../security/ConfirmationRegistry';
 import { maskToken, redactSecrets } from '../util/redact';
 import {
@@ -192,7 +192,7 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
   }
 
   /** The repository's saved "Sign in as" for push, pull, publish, merge, delete, deploy… as a concrete auth input. */
-  function configuredAuth(repo: RepoRecord): AuthInput {
+  function configuredAuth(repo: RepoRecord, remoteUrl: string): AuthInput {
     const si = repo.settings.signIn;
     const need = (message: string) => new AppError({ code: 'auth-required', title: 'Choose How to Sign In', message, actions: ['open-settings'] });
     if (!si) throw need(`Set "Sign in as" for ${repo.name} in Security & Access.`);
@@ -201,11 +201,11 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
       if (!repo.settings.sshKeyPath) throw need('No SSH key is set for this repository. Choose one in Security & Access.');
       return { method: 'ssh', keySource: 'file', keyHandle: 'saved' };
     }
-    const app = repo.settings.githubApp;
-    if (!app) throw need('No GitHub App is linked to this repository. Link one in Security & Access.');
-    if (!si.appKeyPath) throw need('Choose the App private key (.pem) from your key folder in Security & Access.');
+    if (!si.appKeyPath || !si.appId) throw need('Choose the App private key (.pem) from your key folder in Security & Access.');
+    const remote = parseRemoteUrl(remoteUrl);
+    if (!remote.owner || !remote.repo) throw need('This remote has no GitHub owner and repository for the App.');
     const { handle } = loadPem(si.appKeyPath);
-    return { method: 'github-app', appId: app.appId, owner: app.owner, repo: app.repo, installationId: app.installationId, keyHandle: handle };
+    return { method: 'github-app', appId: si.appId, owner: remote.owner, repo: remote.repo, keyHandle: handle };
   }
 
   /** Reads a .pem into the in-memory vault for one use (never stored). */
@@ -227,7 +227,7 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
   }
 
   async function authFor(repo: RepoRecord, remoteUrl: string, input: AuthInput, purpose: AuthPurpose) {
-    if (input.method === 'configured') input = configuredAuth(repo);
+    if (input.method === 'configured') input = configuredAuth(repo, remoteUrl);
     if (input.method === 'pat' && input.useAccount) return accountAuth(repo, remoteUrl, purpose);
     const resolved = await resolveAuth(authDeps, repo, remoteUrl, input, purpose);
     const parsedRemote = parseRemoteUrl(remoteUrl);
@@ -671,7 +671,8 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
           const g = asObject(s.signIn, 'signIn');
           const appKeyPath = g.appKeyPath ? asString(g.appKeyPath, 'App key', { max: 1024 }) : undefined;
           if (appKeyPath && !/\.pem$/i.test(appKeyPath)) throw new ValidationError('The App key must be a .pem file');
-          patch.signIn = { commit: asEnum(g.commit, 'commit sign-in', ['account', 'gpg'] as const), others: asEnum(g.others, 'sign-in', ['account', 'ssh', 'app'] as const), appKeyPath };
+          const appId = g.appId ? asNumericId(g.appId, 'App ID') : undefined;
+          patch.signIn = { commit: asEnum(g.commit, 'commit sign-in', ['account', 'gpg'] as const), others: asEnum(g.others, 'sign-in', ['account', 'ssh', 'app'] as const), appKeyPath, appId };
         }
       }
       if (s.apiBaseUrl !== undefined) patch.apiBaseUrl = s.apiBaseUrl ? validateApiBaseUrl(asLine(s.apiBaseUrl, 'API URL', { max: 300 })) : undefined;
@@ -1828,14 +1829,30 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
         const fileName = asOptionalString(p.fileName, 'fileName', { max: 255 }) ?? '';
         const slug = fileName.replace(/\.\d{4}-\d{2}-\d{2}\.private-key\.(pem|key)$/i, '').replace(/\.(pem|key)$/i, '').toLowerCase();
         if (/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug)) {
-          const res = await fetch(`${apiBase}/apps/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'git-baba' } }).catch(() => null);
-          if (res?.ok) {
+          // Public Apps answer anyone; a private App only its owner, so the added accounts' sign-ins are tried next.
+          const tokens: (string | null)[] = [null];
+          for (const a of ctx.accounts.list()) {
+            if ((a.apiBaseUrl ?? DEFAULT_API_BASE) !== apiBase) continue;
+            try {
+              const t = ctx.accountSecrets.get(a.id);
+              if (t) tokens.push(t);
+            } catch {
+              /* no usable sign-in */
+            }
+          }
+          for (const t of tokens) {
+            const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'git-baba' };
+            if (t) headers.Authorization = `Bearer ${t}`;
+            const res = await fetch(`${apiBase}/apps/${encodeURIComponent(slug)}`, { headers }).catch(() => null);
+            if (!res?.ok) continue;
             const data = (await res.json()) as { id?: number };
             if (data.id) {
               appId = String(data.id);
               source = 'file-name';
+              break;
             }
           }
+          tokens.length = 0;
         }
       }
       if (!appId) throw new AppError({ code: 'app-id-needed', title: 'App ID Needed', message: 'The App could not be recognised from the file name. Enter its App ID.' });
