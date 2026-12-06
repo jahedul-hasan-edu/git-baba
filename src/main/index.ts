@@ -231,6 +231,14 @@ function appMenus(theme?: string): Record<AppMenuId, Electron.MenuItemConstructo
       { label: 'Git Cheat Sheet', click: send('cheatsheet') },
       { label: 'Git Best Practices', click: send('practices') },
       { type: 'separator' },
+      {
+        // Starts a fresh copy once this one has shut down the usual way (open shells and windows close cleanly first).
+        label: 'Restart',
+        click: () => {
+          app.relaunch();
+          app.quit();
+        },
+      },
       { label: 'Exit', role: 'quit', accelerator: process.platform === 'darwin' ? 'Cmd+Q' : 'Alt+F4' },
     ],
     view: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }],
