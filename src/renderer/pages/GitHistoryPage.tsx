@@ -209,6 +209,33 @@ interface Props {
   };
 }
 
+/**
+ * The history last shown for each repository and query. Switching repositories remounts this page; with the cache it
+ * paints the previous list (and selection) at once, then re-reads only if HEAD or a branch or tag moved since —
+ * which is what a commit, push, pull, merge or any other write does.
+ */
+interface HistCache {
+  commits: GraphCommit[];
+  hasMore: boolean;
+  mainRef: string | null;
+  tips: string | null;
+  selected: string | null;
+}
+const histCache = new Map<string, HistCache>();
+/** The query key last shown per repository (for the first paint, before the query is known). */
+const lastKeyOf = new Map<string, string>();
+const HIST_CACHE_MAX = 24;
+function putHist(key: string, repoId: string, entry: HistCache) {
+  histCache.delete(key);
+  histCache.set(key, entry);
+  lastKeyOf.set(repoId, key);
+  while (histCache.size > HIST_CACHE_MAX) histCache.delete(histCache.keys().next().value as string);
+}
+const lastHist = (repoId: string) => {
+  const k = lastKeyOf.get(repoId);
+  return k ? histCache.get(k) : undefined;
+};
+
 export function GitHistoryPage({ workspace }: Props = {}) {
   const { activeRepo, revision, bump, toast, showError } = useApp();
   const repoId = activeRepo!.id;
@@ -272,7 +299,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       /* per-viewer convenience */
     }
   };
-  const [commits, setCommits] = useState<GraphCommit[]>([]);
+  const [commits, setCommits] = useState<GraphCommit[]>(() => lastHist(repoId)?.commits ?? []);
   /** Branch runs folded away in the commit list, by the hash of the run's first commit. */
   const [foldedRuns, setFoldedRuns] = useState<Set<string>>(new Set());
   /** For every commit: the run of consecutive commits made on the same branch that it belongs to. */
@@ -295,10 +322,10 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       else n.add(h);
       return n;
     });
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(() => lastHist(repoId)?.hasMore ?? false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => lastHist(repoId)?.selected ?? null);
   const [details, setDetails] = useState<CommitDetails | null>(null);
   const [showInfo, setShowInfo] = useState(false);
   const [compareMode, setCompareMode] = useState(false);
@@ -327,7 +354,9 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [dropOn, setDropOn] = useState<string | null>(null);
   const pair = slots.filter((h): h is string => !!h);
   const [comparison, setComparison] = useState<CompareResult | null>(null);
-  const [mainRef, setMainRef] = useState<string | null>(null);
+  const [mainRef, setMainRef] = useState<string | null>(() => lastHist(repoId)?.mainRef ?? null);
+  /** Which query the shown list belongs to: the cache is only written under the key its list was read for. */
+  const [shownKey, setShownKey] = useState<string | null>(() => lastKeyOf.get(repoId) ?? null);
   const [menu, setMenu] = useState<{ x: number; y: number; commit: GraphCommit } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // In the Changes workspace the right panel (working changes / commit details) is pinned: always a sidebar, never hidden.
@@ -449,6 +478,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     return { scope: (ref ? 'ref' : kind) as HistoryScope, ref, author: author || undefined, sinceDays: sinceDays ?? undefined, search: search || undefined, limit: 300, worktrees };
   }, [scope, author, sinceDays, search, navMode]);
 
+  const cacheKey = `${repoId}|${JSON.stringify(query)}`;
   /** Bumped by every new query: answers to an older one are dropped instead of overwriting the list. */
   const loadSeq = useRef(0);
   /** HEAD and ref positions the shown list was read at: a refresh with the same tips has nothing new. */
@@ -474,13 +504,14 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         const labels = r.commits.length ? await call('graph:decorate', { repoId, hashes: r.commits.map((c) => c.hash) }).catch(() => ({}) as Record<string, never>) : {};
         if (seq !== loadSeq.current) return;
         const page = r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c));
+        // The tips go with the list they were read for (already settled: they were asked for before the log).
+        const t = tips ? await tips : undefined;
+        if (seq !== loadSeq.current) return;
+        if (t !== undefined) shownTips.current = t;
         setCommits((c) => (append ? [...c, ...page] : page));
+        if (!append) setShownKey(cacheKey);
         setHasMore(r.hasMore);
         setMainRef(r.mainRef);
-        if (tips) {
-          const t = await tips;
-          if (seq === loadSeq.current) shownTips.current = t;
-        }
       } catch (err) {
         if (seq === loadSeq.current) setError(toFriendly(err));
       } finally {
@@ -516,6 +547,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       if (reading.current || seq !== loadSeq.current) return;
       const next = r.commits.map((c) => (labels[c.hash] ? { ...c, ...labels[c.hash] } : c));
       shownTips.current = tips;
+      const e = histCache.get(cacheKey);
+      if (e) e.tips = tips;
       setCommits((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next));
       setHasMore(r.hasMore);
       setMainRef(r.mainRef);
@@ -531,10 +564,33 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     }
   }, [repoId, query]);
 
-  // A new query (repository, scope, filters) reads the history afresh, with its placeholder.
+  // A new query (repository, scope, filters) reads the history afresh, with its placeholder — unless this repository
+  // already showed it: then the cached list is put back and only re-read when a ref moved (refresh is tip-gated).
   useEffect(() => {
+    const c = histCache.get(cacheKey);
+    if (c && c.tips) {
+      ++loadSeq.current;
+      reading.current = false;
+      setCommits(c.commits);
+      setShownKey(cacheKey);
+      setSelected((s) => (s && c.commits.some((x) => x.hash === s) ? s : c.selected));
+      setHasMore(c.hasMore);
+      setMainRef(c.mainRef);
+      setError(null);
+      setLoading(false);
+      shownTips.current = c.tips;
+      void refresh();
+      return;
+    }
     void load(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
+  // Keep the cache in step with what is shown (list, labels, selection).
+  useEffect(() => {
+    if (loading || error || shownKey !== cacheKey) return;
+    putHist(cacheKey, repoId, { commits, hasMore, mainRef, tips: shownTips.current, selected });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [commits, hasMore, mainRef, selected, loading, error, shownKey]);
   // Everything else that bumps the revision only refreshes it quietly.
   const seenRevision = useRef(revision);
   useEffect(() => {

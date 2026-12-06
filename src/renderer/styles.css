@@ -7865,3 +7865,7 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 .gs-ib.primary { border-color: transparent; background: var(--violet, #8b5cf6); color: #fff; }
 .gs-ib.primary:hover:not(:disabled) { filter: brightness(1.1); background: var(--violet, #8b5cf6); }
 .gs-ib:disabled { opacity: .45; cursor: default; }
+
+/* Clone: the account's repositories as a dropdown, with a reload button beside it. */
+.cl-pick { display: flex; gap: 6px; align-items: stretch; }
+.cl-pick > :first-child { flex: 1; min-width: 0; }

@@ -15,10 +15,12 @@ import { useApp } from '../state/AppState';
 import { ConfirmDialog } from './ConfirmDialog';
 
 import { Select } from '../components/Select';
-import { Hourglass } from '../components/Hourglass';
+import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
 type HttpsAuth = 'account' | 'system' | 'connection';
+type ListedRepo = RemoteRepoEntry & { cloneUrl?: string };
+const ADD = '__add';
 
 interface Target {
   host: string;
@@ -127,11 +129,10 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
   const [enterpriseHost, setEnterpriseHost] = useState('');
   const [typedRepository, setTypedRepository] = useState(initialRepository ?? '');
   // GitHub.com tab: browse the account's repositories instead of typing one.
-  const [remoteRepos, setRemoteRepos] = useState<RemoteRepoEntry[] | null>(null);
+  const [remoteRepos, setRemoteRepos] = useState<ListedRepo[] | null>(null);
   const [loadingRepos, setLoadingRepos] = useState(false);
-  const [repoFilter, setRepoFilter] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
-  const repository = source === 'github' ? (picked ?? '') : typedRepository;
+  const [signIn, setSignIn] = useState<SignInDraft>({ commit: 'account', others: 'account' });
   const [destPath, setDestPath] = useState(readLastParent);
   const [destCheck, setDestCheck] = useState<DirectoryCheck | null>(null);
   const [folder, setFolder] = useState('');
@@ -180,6 +181,10 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
     },
     [everyAccount],
   );
+  /** An account was chosen: its repositories are listed to pick from (GitHub through its sign-in, others through their connection). */
+  const ghList = from.startsWith('gh:');
+  const connList = from.startsWith('conn:');
+  const repository = ghList ? (picked ?? '') : typedRepository;
   // Apply the starting choice once the accounts are known.
   const fromApplied = useRef(false);
   useEffect(() => {
@@ -188,6 +193,13 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
     fromApplied.current = true;
     pickFrom(from);
   }, [everyAccount, from, pickFrom]);
+
+  /** Accounts grouped by provider and server, like Create's "Create on". */
+  const fromGroups = useMemo(() => {
+    const g: Record<string, typeof everyAccount> = {};
+    for (const a of everyAccount) (g[`${providerInfo(a.provider).name} · ${a.host}${a.org ? `/${a.org}` : ''}`] ??= []).push(a);
+    return g;
+  }, [everyAccount]);
 
   const defaultHost = source === 'github' ? 'github.com' : source === 'enterprise' ? cleanHost(enterpriseHost) || null : null;
   const target = useMemo(() => parseTarget(repository, defaultHost), [repository, defaultHost]);
@@ -206,8 +218,8 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
   // Folder name follows the repository until the user edits it (always, on the GitHub.com tab).
   useEffect(() => {
-    if (!folderTouched || source === 'github') setFolder(target?.repo ?? '');
-  }, [target?.repo, folderTouched, source]);
+    if (!folderTouched || ghList || connList) setFolder(target?.repo ?? '');
+  }, [target?.repo, folderTouched, ghList, connList]);
 
   // Destination: the folder used last time, otherwise the drive root of this computer.
   useEffect(() => {
@@ -240,28 +252,35 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
   useEffect(() => {
     setRemoteRepos(null);
     setPicked(null);
-    setRepoFilter('');
-  }, [accountId, source]);
+    if (from.startsWith('conn:')) setTypedRepository('');
+  }, [accountId, source, from]);
+
+  // A remembered account signs in without typing (as when creating).
+  useEffect(() => {
+    if (ghList && account?.remembered) setCredential({ accountId: account.id, useRemembered: true });
+  }, [ghList, account?.id, account?.remembered]);
 
   const loadRepos = useCallback(async () => {
-    if (!credential) return;
+    const connId = from.startsWith('conn:') ? from.slice(5) : null;
+    if (!connId && !credential) return;
     setLoadingRepos(true);
     setError(null);
     try {
-      const res = await call('clone:listRepos', { credential });
-      setRemoteRepos(res.repos);
+      if (connId) setRemoteRepos(await call('providers:repos', { id: connId }));
+      else setRemoteRepos((await call('clone:listRepos', { credential: credential! })).repos);
     } catch (err) {
       setError(toFriendly(err));
     } finally {
       setLoadingRepos(false);
     }
-  }, [credential]);
+  }, [credential, from]);
 
   // A remembered credential needs no typing, so the list can load straight away.
   useEffect(() => {
-    if (source === 'github' && credential?.useRemembered && credential.accountId === accountId && remoteRepos === null && !loadingRepos) void loadRepos();
+    if (remoteRepos !== null || loadingRepos || locked) return;
+    if (connList || (ghList && credential?.useRemembered && credential.accountId === accountId)) void loadRepos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, credential?.useRemembered, credential?.accountId, accountId]);
+  }, [from, ghList, connList, credential?.useRemembered, credential?.accountId, accountId, remoteRepos]);
 
   useEffect(
     () =>
@@ -321,13 +340,14 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
   // Everything still missing, in the order the user meets it.
   const missing: { id: string; text: string }[] = [];
   if (source === 'enterprise' && !cleanHost(enterpriseHost)) missing.push({ id: 'host', text: 'Enterprise server address' });
-  if (source === 'github') {
-    if (!picked) missing.push({ id: 'repo', text: remoteRepos ? 'Pick a repository from the list' : 'Load and pick a repository' });
+  if (ghList || connList) {
+    if (!repository.trim()) missing.push({ id: 'repo', text: remoteRepos ? 'Pick a repository' : 'Sign in to list repositories' });
   } else if (!repository.trim()) missing.push({ id: 'repo', text: 'Repository' });
   else if (!target) missing.push({ id: 'repo', text: 'A valid repository (owner/name or a clone URL)' });
-  if (source !== 'github' && !folder.trim()) missing.push({ id: 'folder', text: 'Folder name' });
+  if (!ghList && !folder.trim()) missing.push({ id: 'folder', text: 'Folder name' });
   if (!state) {
     if (!destPath.trim()) missing.push({ id: 'dest', text: 'Destination folder' });
+    if (ghList && !signInReady(signIn)) missing.push({ id: 'signin', text: 'Sign in as' });
     else if (destCheck && destCheck.exists && !destCheck.isDirectory) missing.push({ id: 'dest', text: 'Destination is a file, not a folder' });
   }
   if (!auth) {
@@ -350,10 +370,8 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
   };
 
   const clonedKeys = useMemo(() => new Set(appRepos.filter((r) => r.github).map((r) => `${r.github!.owner}/${r.github!.repo}`.toLowerCase())), [appRepos]);
-  const available = useMemo(() => {
-    const q = repoFilter.trim().toLowerCase();
-    return (remoteRepos ?? []).filter((r) => !clonedKeys.has(r.fullName.toLowerCase()) && (!q || r.fullName.toLowerCase().includes(q) || (r.description ?? '').toLowerCase().includes(q)));
-  }, [remoteRepos, clonedKeys, repoFilter]);
+  const available = useMemo(() => (remoteRepos ?? []).filter((r) => !clonedKeys.has(r.fullName.toLowerCase())), [remoteRepos, clonedKeys]);
+  const listValue = ghList ? (picked ?? '') : (remoteRepos?.find((r) => r.cloneUrl === typedRepository)?.fullName ?? '');
 
   const authenticateAndClone = async () => {
     setAttempted(true);
@@ -380,6 +398,15 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
         let repo = next.repo;
         const want = from.startsWith('gh:') ? from.slice(3) : null;
         if (want && repo.github && repo.account?.id !== want) repo = await call('repo:setAccount', { repoId: repo.id, accountId: want }).catch(() => repo);
+        // The chosen sign-in for each action, saved as the repository's own (as when creating).
+        if (want) {
+          try {
+            if (signIn.others === 'ssh' && signIn.sshPub) await call('ssh:useForRepo', { repoId: repo.id, pubPath: signIn.sshPub });
+            await call('repo:updateSettings', { repoId: repo.id, settings: { signIn: { commit: signIn.commit, others: signIn.others, appKeyPath: signIn.others === 'app' ? signIn.appKeyPath : undefined, appId: signIn.others === 'app' ? signIn.appId : undefined } } });
+          } catch (err) {
+            toast(`Sign-in settings not saved: ${toFriendly(err).message}`, 'warning');
+          }
+        }
         toast(`Cloned ${repo.name}`);
         onCloned(repo);
       }
@@ -473,92 +500,81 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
       {showSetup && (
         <>
-          {/* 1. Where from */}
-          <div className="clone-section">
-            <div className="from-strip" role="radiogroup" aria-label="Clone from">
-              {everyAccount.map((a) => (
-                <button
-                  key={a.key}
-                  role="radio"
-                  aria-checked={from === a.key}
-                  className={`from-chip ${from === a.key ? 'on' : ''}`}
-                  onClick={() => pickFrom(a.key)}
-                  disabled={locked}
-                  title={`${providerInfo(a.provider).name} · ${a.host}${a.org ? `/${a.org}` : ''}`}
-                  style={{ ['--pc' as string]: providerInfo(a.provider).color }}
-                >
-                  <ProviderMono id={a.provider} size={16} />
-                  <span className="ellipsis">{a.login}</span>
-                  {a.host !== 'github.com' && a.host !== providerInfo(a.provider).host && <span className="from-host">{a.host}</span>}
-                </button>
+          {/* Same layout as Create: where from, its sign-in, the repository, how to sign in, where to save. */}
+          <div className="field">
+            <label>Clone from</label>
+            <Select
+              kind="account"
+              value={from}
+              onChange={(e) => (e.target.value === ADD ? openAccountsHub() : pickFrom(e.target.value))}
+              disabled={locked}
+              aria-label="Clone from"
+            >
+              {Object.entries(fromGroups).map(([group, list]) => (
+                <optgroup key={group} label={group}>
+                  {list.map((a) => (
+                    <option key={a.key} value={a.key} data-desc={a.kind === 'github' ? (accounts?.accounts.find((x) => x.id === a.id)?.remembered ? 'Signed in' : 'Sign in once') : 'Connected'}>
+                      {a.login}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
-              <button role="radio" aria-checked={from === 'url'} className={`from-chip url ${from === 'url' ? 'on' : ''}`} onClick={() => pickFrom('url')} disabled={locked}>
-                🔗 Any URL
-              </button>
-              <button className="from-add" onClick={() => openAccountsHub()} disabled={locked} title="Add an account" aria-label="Add an account">
-                ＋
-              </button>
+              <optgroup label="Other">
+                <option value="url" data-icon="🔗">
+                  Any URL
+                </option>
+              </optgroup>
+              <option value={ADD} data-icon="＋">
+                Add account…
+              </option>
+            </Select>
+          </div>
+
+          {ghList && account && !account.remembered && (
+            <div className={`field ${flag('auth') ? 'invalid' : ''}`}>
+              <label>Sign in · {account.login}</label>
+              <AccountCredentialFields key={`${authKey}-${account.id}`} account={account} encryptionAvailable={!!accounts?.encryptionAvailable} purpose="list and clone your repositories" onChange={onCred} />
             </div>
+          )}
 
-            {source === 'github' ? (
-              <div className={`field ${flag('repo') ? 'invalid' : ''}`}>
-                {hostAccounts.length === 0 ? (
-                  <div className="banner info small">
-                    <span className="icon">ℹ</span>
-                    <div>
-                      No GitHub.com account yet — <a onClick={() => pickFrom('url')}>paste a URL</a> instead.
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="repo-browse-auth">
-                      {account && <AccountCredentialFields key={`${authKey}-${account.id}`} account={account} encryptionAvailable={!!accounts?.encryptionAvailable} purpose="list and clone your repositories" onChange={onCred} />}
-                      <div className="row mt">
-                        <button className="btn" onClick={() => void loadRepos()} disabled={!credential || credential.accountId !== accountId || loadingRepos || locked}>
-                          {loadingRepos ? 'Loading…' : remoteRepos ? <><Hourglass /> Reload repositories</> : 'Load my repositories'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {remoteRepos && (
-                      <div className="repo-browser">
-                        <input value={repoFilter} onChange={(e) => setRepoFilter(e.target.value)} placeholder={`Filter ${available.length} repositories…`} spellCheck={false} disabled={locked} />
-                        <div className="repo-browser-list" role="listbox">
-                          {available.length === 0 && (
-                            <div className="small muted pad">
-                              {remoteRepos.length === 0 ? 'No repositories found for this account.' : repoFilter ? 'No repositories match.' : 'Every repository of this account is already cloned.'}
-                            </div>
-                          )}
-                          {available.map((r) => (
-                            <div
-                              key={r.fullName}
-                              role="option"
-                              aria-selected={picked === r.fullName}
-                              className={`repo-row ${picked === r.fullName ? 'selected' : ''}`}
-                              onClick={() => !locked && setPicked(r.fullName)}
-                            >
-                              <div className="grow" style={{ minWidth: 0 }}>
-                                <div className="row" style={{ gap: 6 }}>
-                                  <strong className="ellipsis">{r.fullName}</strong>
-                                  {r.private && <span className="badge warn">private</span>}
-                                  {r.fork && <span className="badge">fork</span>}
-                                  {r.archived && <span className="badge">archived</span>}
-                                </div>
-                                {r.description && <div className="small muted ellipsis">{r.description}</div>}
-                              </div>
-                              {r.updatedAt && <span className="small muted nowrap">{timeAgo(r.updatedAt)}</span>}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-                
+          {ghList || connList ? (
+            <div className={`field ${flag('repo') ? 'invalid' : ''}`}>
+              <label>Repository</label>
+              <div className="cl-pick">
+                <Select
+                  searchable
+                  value={listValue}
+                  onChange={(e) => {
+                    const r = remoteRepos?.find((x) => x.fullName === e.target.value);
+                    if (!r) return;
+                    if (ghList) setPicked(r.fullName);
+                    else setTypedRepository(r.cloneUrl ?? '');
+                  }}
+                  disabled={locked || !remoteRepos}
+                  placeholder={loadingRepos ? 'Loading repositories…' : remoteRepos ? (available.length ? `Choose from ${available.length} repositories` : 'Nothing left to clone') : 'Sign in to list repositories'}
+                  aria-label="Repository"
+                >
+                  {available.map((r) => (
+                    <option key={r.fullName} value={r.fullName} data-icon={r.private ? '🔒' : '🌐'} data-desc={[r.description, r.fork ? 'fork' : '', r.archived ? 'archived' : '', r.updatedAt ? timeAgo(r.updatedAt) : ''].filter(Boolean).join(' · ') || undefined}>
+                      {r.fullName}
+                    </option>
+                  ))}
+                </Select>
+                <button
+                  className="btn icon"
+                  onClick={() => void loadRepos()}
+                  disabled={locked || loadingRepos || (ghList && (!credential || credential.accountId !== accountId))}
+                  title={remoteRepos ? 'Reload repositories' : 'Load repositories'}
+                  aria-label="Load repositories"
+                >
+                  {loadingRepos ? '…' : '↻'}
+                </button>
               </div>
-            ) : (
-              <>
+              {ghList && hostAccounts.length === 0 && <Req show>No account for this server.</Req>}
+            </div>
+          ) : (
                 <div className={`field ${flag('repo') ? 'invalid' : ''}`}>
+                  <label>Repository</label>
                   <input
                     value={typedRepository}
                     onChange={(e) => setTypedRepository(e.target.value)}
@@ -582,45 +598,50 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                     </div>
                   )}
                 </div>
-              </>
-            )}
+          )}
 
-            <div className={`field ${flag('dest') || flag('folder') ? 'invalid' : ''}`}>
-              <label>Save to</label>
-              <div className="clone-dest">
-                <span className="clone-dest-ico" aria-hidden>📁</span>
-                <input
-                  className="clone-dest-parent mono"
-                  value={state?.summary.destination ? nodeParent(state.summary.destination) : destPath}
-                  onChange={(e) => setDestPath(e.target.value)}
-                  placeholder="C:\\Workspace"
-                  spellCheck={false}
-                  disabled={locked}
-                />
-                <span className="clone-dest-sep">/</span>
-                <input
-                  className="clone-dest-folder mono"
-                  value={folder}
-                  onChange={(e) => {
-                    setFolder(e.target.value);
-                    setFolderTouched(true);
-                  }}
-                  placeholder="folder"
-                  spellCheck={false}
-                  disabled={locked || source === 'github'}
-                  style={{ width: `${Math.min(28, Math.max(7, folder.length + 2))}ch` }}
-                />
-                <button className="clone-dest-btn" onClick={browse} disabled={locked} title="Choose folder">
-                  …
-                </button>
-              </div>
-              {destCheck && !state && destCheck.exists && !destCheck.isDirectory && <div className="field-hint">That path is a file.</div>}
-              {destCheck && !state && !destCheck.exists && destPath.trim() && <div className="small text-warn mt-xs">New folder — will be created.</div>}
+          {ghList && account && (
+            <div className={`field ${flag('signin') ? 'invalid' : ''}`}>
+              <label>Sign in as</label>
+              <SignInAs value={signIn} onChange={setSignIn} account={account.login} />
             </div>
+          )}
+
+          <div className={`field ${flag('dest') || flag('folder') ? 'invalid' : ''}`}>
+            <label>Save to</label>
+            <div className="clone-dest">
+              <span className="clone-dest-ico" aria-hidden>📁</span>
+              <input
+                className="clone-dest-parent mono"
+                value={state?.summary.destination ? nodeParent(state.summary.destination) : destPath}
+                onChange={(e) => setDestPath(e.target.value)}
+                placeholder="C:\\Workspace"
+                spellCheck={false}
+                disabled={locked}
+              />
+              <span className="clone-dest-sep">/</span>
+              <input
+                className="clone-dest-folder mono"
+                value={folder}
+                onChange={(e) => {
+                  setFolder(e.target.value);
+                  setFolderTouched(true);
+                }}
+                placeholder="folder"
+                spellCheck={false}
+                disabled={locked || ghList}
+                style={{ width: `${Math.min(28, Math.max(7, folder.length + 2))}ch` }}
+              />
+              <button className="clone-dest-btn" onClick={browse} disabled={locked} title="Choose folder">
+                …
+              </button>
+            </div>
+            {destCheck && !state && destCheck.exists && !destCheck.isDirectory && <div className="field-hint">That path is a file.</div>}
+            {destCheck && !state && !destCheck.exists && destPath.trim() && <div className="small text-warn mt-xs">New folder — will be created.</div>}
           </div>
 
           {/* 2. How to authenticate */}
-          {local ? (
+          {from !== 'url' ? null : local ? (
             <div className="banner info small">
               <span className="icon">📁</span>
               <div>Local folder — no sign-in needed.</div>
@@ -770,6 +791,17 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
           </div>
           )}
 
+
+          <div className={`cr-preview ${missing.length ? '' : 'ready'}`}>
+            <span className="cr-preview-ico" aria-hidden>
+              {local ? '📁' : available.find((r) => r.fullName === listValue)?.private ? '🔒' : '🌐'}
+            </span>
+            <span className="grow ellipsis">
+              <strong>{target ? (local ? target.repo : `${target.owner}/${target.repo}`) : 'repository'}</strong>
+              <span className="mono small muted"> → {destPath ? `${destPath.replace(/[\\/]+$/, '')}\\${folder || 'folder'}` : 'folder'}</span>
+            </span>
+            <span className={`cr-preview-dot ${missing.length ? '' : 'ok'}`} />
+          </div>
         </>
       )}
 
