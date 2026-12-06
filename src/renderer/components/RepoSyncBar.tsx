@@ -12,6 +12,7 @@ import { requestNewBranch } from '../pages/changes/CleanSlate';
 import { requestQuickMerge } from '../services/quickMerge';
 import { requestAddWorktree, useNavMode } from '../services/navMode';
 import type { WorktreeInfo } from '../../shared/types';
+import { prefGet, prefSet } from '../services/repoPrefs';
 
 /** Opens the branch picker in the repository bar. */
 export const OPEN_BRANCH_PICKER = 'gb:open-branch-picker';
@@ -37,7 +38,7 @@ type PullMode = 'direct' | 'review';
 const PULL_MODE_KEY = 'gb.pullMode';
 const readPullMode = (): PullMode => {
   try {
-    return localStorage.getItem(PULL_MODE_KEY) === 'review' ? 'review' : 'direct';
+    return prefGet(PULL_MODE_KEY) === 'review' ? 'review' : 'direct';
   } catch {
     return 'direct';
   }
@@ -97,7 +98,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const choosePull = (m: PullMode) => {
     setPullMode(m);
     try {
-      localStorage.setItem(PULL_MODE_KEY, m);
+      prefSet(PULL_MODE_KEY, m);
     } catch {
       /* not remembered */
     }

@@ -13,6 +13,7 @@ import { ADD_WORKTREE_EVENT, setNavMode, useNavMode } from '../services/navMode'
 import { useApp, type RepoTab } from '../state/AppState';
 import { requestNewBranch } from './changes/CleanSlate';
 import { AddWorktreeDialog } from './workspace/WorktreePanel';
+import { prefGet, prefSet } from '../services/repoPrefs';
 
 const COLLAPSE_KEY = 'gb.repoNav.collapsed';
 const OPEN_KEY = 'gb.repoNav.open';
@@ -57,7 +58,7 @@ function Ico({ d, size = 15 }: { d: ReactNode; size?: number }) {
 
 const read = <T,>(k: string, d: T): T => {
   try {
-    const v = localStorage.getItem(k);
+    const v = prefGet(k);
     return v === null ? d : (JSON.parse(v) as T);
   } catch {
     return d;
@@ -65,7 +66,7 @@ const read = <T,>(k: string, d: T): T => {
 };
 const write = (k: string, v: unknown) => {
   try {
-    localStorage.setItem(k, JSON.stringify(v));
+    prefSet(k, JSON.stringify(v));
   } catch {
     /* per-viewer convenience */
   }
@@ -81,9 +82,18 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const [sshOpen, setSshOpen] = useState(false);
   const repoId = activeRepo!.id;
   const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
-  const [open, setOpen] = useState<Record<Section, boolean>>(() => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(OPEN_KEY, {}) }));
+  // Each repository keeps its own expanded sections.
+  const openKey = `${OPEN_KEY}.${repoId}`;
+  const readOpen = (k: string): Record<Section, boolean> => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(k, {}) });
+  const [openState, setOpenState] = useState(() => ({ key: openKey, v: readOpen(openKey) }));
+  const open = openState.key === openKey ? openState.v : readOpen(openKey);
+  const setOpen = (f: (o: Record<Section, boolean>) => Record<Section, boolean>) =>
+    setOpenState((st) => {
+      const v = f(st.key === openKey ? st.v : readOpen(openKey));
+      write(openKey, v);
+      return { key: openKey, v };
+    });
   useEffect(() => write(COLLAPSE_KEY, collapsed), [collapsed]);
-  useEffect(() => write(OPEN_KEY, open), [open]);
   // Settings pages: Secrets is offered only to a repository admin on GitHub.
   const settingsSection = useSettingsSection();
   const { ghKey } = useApp();

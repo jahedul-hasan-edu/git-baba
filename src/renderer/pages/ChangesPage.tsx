@@ -18,6 +18,7 @@ import { CommitComposer, type CommitAction } from './changes/CommitComposer';
 import { CleanSlate } from './changes/CleanSlate';
 import { EmptyChanges } from './changes/EmptyChanges';
 import { HunkDiff, type PartialAction } from './changes/HunkDiff';
+import { prefGet, prefSet } from '../services/repoPrefs';
 
 interface Props {
   status: RepoStatus | null;
@@ -71,7 +72,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
   const [treeView, setTreeView] = useState(() => {
     if (tree) return true;
     try {
-      return localStorage.getItem(VIEW_KEY) === 'grouped';
+      return prefGet(VIEW_KEY) === 'grouped';
     } catch {
       return false;
     }
@@ -86,7 +87,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
 
   useEffect(() => {
     try {
-      localStorage.setItem(VIEW_KEY, treeView ? 'grouped' : 'flat');
+      prefSet(VIEW_KEY, treeView ? 'grouped' : 'flat');
     } catch {
       /* convenience only */
     }

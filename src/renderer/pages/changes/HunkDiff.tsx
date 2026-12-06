@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileChange, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
+import { prefGet, prefSet } from '../../services/repoPrefs';
 
 type Sel = Map<number, Set<number>>;
 export type PartialAction = 'stage' | 'unstage' | 'discard';
@@ -27,7 +28,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
   // Unified (default) and Side by side are read-only; Interactive picks lines and hunks to stage.
   const [view, setView] = useState<'unified' | 'split' | 'interactive'>(() => {
     try {
-      const v = localStorage.getItem(VIEW_KEY);
+      const v = prefGet(VIEW_KEY);
       return v === 'split' || v === 'interactive' ? v : 'unified';
     } catch {
       return 'unified';
@@ -55,7 +56,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
   useEffect(() => setSel(new Map()), [diff]);
   useEffect(() => {
     try {
-      localStorage.setItem(VIEW_KEY, view);
+      prefSet(VIEW_KEY, view);
     } catch {
       /* convenience only */
     }

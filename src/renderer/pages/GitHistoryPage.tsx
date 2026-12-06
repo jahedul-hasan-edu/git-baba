@@ -24,6 +24,7 @@ import { Modal } from '../components/Modal';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { onCompareRequest } from '../services/compareRequest';
 import { useNavMode } from '../services/navMode';
+import { prefGet, prefSet } from '../services/repoPrefs';
 
 const ROW_H = 58;
 /** One-line commit rows. */
@@ -246,7 +247,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [scope, setScopeRaw] = useState<string>(() => {
     if (!ws) return 'current';
     try {
-      const s = localStorage.getItem('gb.ws.scope');
+      const s = prefGet('gb.ws.scope');
       return s === 'current' || s === 'all' || s === 'remotes' || s === 'tags' ? s : 'all';
     } catch {
       return 'all';
@@ -256,7 +257,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     setScopeRaw(s);
     if (ws && !s.startsWith('ref:'))
       try {
-        localStorage.setItem('gb.ws.scope', s);
+        prefSet('gb.ws.scope', s);
       } catch {
         /* per-viewer convenience */
       }
@@ -282,7 +283,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   // Branch Explorer lanes the query bar hides or isolates, and what the Explorer reports back.
   const [bxHidden, setBxHidden] = useState<Set<string>>(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem('gb.bx.hidden') ?? '[]') as string[]);
+      return new Set(JSON.parse(prefGet('gb.bx.hidden') ?? '[]') as string[]);
     } catch {
       return new Set();
     }
@@ -294,7 +295,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     setBxHidden(h);
     setBxSolo(solo);
     try {
-      localStorage.setItem('gb.bx.hidden', JSON.stringify([...h]));
+      prefSet('gb.bx.hidden', JSON.stringify([...h]));
     } catch {
       /* per-viewer convenience */
     }
@@ -336,7 +337,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [graphView, setGraphViewRaw] = useState<'lanes' | 'explorer'>(() => {
     try {
       // Explorer is the default; "lanes" only when the user picked it.
-      return localStorage.getItem('gb.graph.view2') === 'lanes' ? 'lanes' : 'explorer';
+      return prefGet('gb.graph.view2') === 'lanes' ? 'lanes' : 'explorer';
     } catch {
       return 'explorer';
     }
@@ -344,7 +345,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const setGraphView = (v: 'lanes' | 'explorer') => {
     setGraphViewRaw(v);
     try {
-      localStorage.setItem('gb.graph.view2', v);
+      prefSet('gb.graph.view2', v);
     } catch {
       /* per-viewer convenience */
     }
@@ -364,7 +365,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [placement, setPlacement] = useState<'sidebar' | 'modal'>(() => {
     if (pinned) return 'sidebar';
     try {
-      return localStorage.getItem('gb.history.placement') === 'modal' ? 'modal' : 'sidebar';
+      return prefGet('gb.history.placement') === 'modal' ? 'modal' : 'sidebar';
     } catch {
       return 'sidebar';
     }
@@ -372,7 +373,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [paneW, setPaneW] = useState<number>(() => {
     try {
       // The workspace keeps the graph wider by default: the rail already takes room on the left.
-      const saved = Number(localStorage.getItem(ws ? 'gb.ws.paneW' : 'gb.history.paneW')) || (ws ? 36 : 54);
+      const saved = Number(prefGet(ws ? 'gb.ws.paneW' : 'gb.history.paneW')) || (ws ? 36 : 54);
       // A width saved before the Changes panel's narrower range still lands inside it.
       return ws ? Math.max(30, Math.min(42, saved)) : saved;
     } catch {
@@ -391,7 +392,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(ws ? 'gb.ws.paneW' : 'gb.history.paneW', String(Math.round(paneW)));
+      prefSet(ws ? 'gb.ws.paneW' : 'gb.history.paneW', String(Math.round(paneW)));
     } catch {
       /* per-viewer convenience */
     }
@@ -1138,7 +1139,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 setSideOpen(v === 'sidebar');
                 setModalOpen(v === 'modal' && !!(selected || comparison || (ws && wip)));
                 try {
-                  localStorage.setItem('gb.history.placement', v);
+                  prefSet('gb.history.placement', v);
                 } catch {
                   /* per-viewer convenience */
                 }
