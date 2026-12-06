@@ -9,6 +9,7 @@ import { requestRailAction, type RailAction } from '../services/railActions';
 import { BranchPickerPanel, toPickerItems } from './BranchPicker';
 import { relTime } from './github/common';
 import { requestNewBranch } from '../pages/changes/CleanSlate';
+import { requestQuickMerge } from '../services/quickMerge';
 import { requestAddWorktree, useNavMode } from '../services/navMode';
 import type { WorktreeInfo } from '../../shared/types';
 
@@ -325,6 +326,22 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
                     ＋ Create branch
                   </button>
                 )}
+                <button
+                  onClick={() => {
+                    setBranchOpen(false);
+                    requestQuickMerge({ source: st?.branch ?? undefined });
+                  }}
+                  title="Merge this branch into another — or open a pull request"
+                >
+                  ⤵ Merge
+                </button>
+                <button
+                  disabled={dirty === 0 && !stashes?.length}
+                  onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
+                  title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
+                >
+                  📦 Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
+                </button>
               </div>
             }
           />

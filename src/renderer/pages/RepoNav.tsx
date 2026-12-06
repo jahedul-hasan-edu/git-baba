@@ -300,6 +300,9 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
                 )}
               </button>
             )}
+            <button className="rn-subitem" disabled={locked} onClick={() => setAdding(true)}>
+              Create worktree
+            </button>
           </div>
         )}
 
