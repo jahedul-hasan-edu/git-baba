@@ -1,6 +1,6 @@
 # Screenshots used by the main README
 
-Captured at 1920×1008 from a fictional demo repository (`acme-storefront`, authors Maya Chen / Leo Park / Sam Rivera, a local bare "origin") in an isolated app profile (`GG_USER_DATA_DIR`), so no real accounts, repositories or paths appear.
+Captured at 1920×1008 from fictional demo repositories (`acme-storefront`, `acme-api`, `design-tokens`; authors Maya Chen / Leo Park / Sam Rivera, local bare "origin" remotes) in an isolated app profile (`GG_USER_DATA_DIR`), so no real accounts, repositories or paths appear.
 
 | File | Shows |
 | --- | --- |

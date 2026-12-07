@@ -1,7 +1,7 @@
 {
   "name": "electron-git-manager",
   "productName": "Git Baba",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "A security-first desktop Git client: review, authenticate and confirm every commit, push and pull.",
   "main": "dist/main/main/index.js",
   "license": "MIT",
@@ -40,6 +40,7 @@
       "icon": "build/icon.png",
       "target": [
         "nsis",
+        "msi",
         "portable"
       ]
     },
@@ -51,6 +52,14 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Git Baba",
       "deleteAppDataOnUninstall": false,
+      "artifactName": "GitBaba-Setup-${version}.${ext}"
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Git Baba",
       "artifactName": "GitBaba-Setup-${version}.${ext}"
     },
     "portable": {
