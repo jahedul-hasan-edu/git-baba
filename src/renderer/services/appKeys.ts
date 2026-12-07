@@ -15,6 +15,8 @@ const read = () => {
 export interface KeyFile {
   fileName: string;
   path: string;
+  /** When the key file was created (or last changed, where creation is not recorded). */
+  createdAt?: string;
 }
 
 export function useAppKeyFolder() {

@@ -78,7 +78,6 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
   const [apps, setApps] = useState<RegisteredApp[]>([]);
   const [tokens, setTokens] = useState<InstallationTokenRecord[]>([]);
-  const [pickApps, setPickApps] = useState<Set<string>>(new Set());
   const [pickTokens, setPickTokens] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<null | { kind: 'keys'; ids: string[] } | { kind: 'tokens'; ids: string[] }>(null);
 
@@ -160,17 +159,6 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
 
 
-  /** Use a saved key: load it from secure storage and detect again. */
-  const useSaved = async (a: RegisteredApp) => {
-    try {
-      const k = await call('accounts:appKeyHandle', { id: a.id });
-      holdKey({ ...k, fileName: a.name || a.slug });
-      await detect({ ...k, fileName: a.name || a.slug }, a.appId);
-    } catch (err) {
-      setError(toFriendly(err));
-    }
-  };
-
   const preset = presetFor(scopes);
   const installed = !!app?.installationId;
   const canGenerate = !!key && !!app && installed && !!target && !!preset && !busy;
@@ -222,7 +210,6 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
         setError(toFriendly(err));
       }
     }
-    setPickApps(new Set());
     void loadApps();
     keysChanged();
     if (n) toast(`${n} saved key${n > 1 ? 's' : ''} removed`);
@@ -310,16 +297,31 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
           <span className="mono ellipsis">{app ? app.appName : detecting ? 'Checking…' : needsId ? 'App not recognised' : '—'}</span>
           <span className="muted">→</span>
           <span className="mono ellipsis grow">{target ? `${target.owner}/${target.repo}` : 'No GitHub repository'}</span>
-          {needsId && !app ? (
-            <span className="tk-appid">
-              <input value={typedId} onChange={(e) => setTypedId(e.target.value.replace(/\D/g, ''))} placeholder="App ID" inputMode="numeric" aria-label="App ID" autoFocus />
-              <button className="btn sm" disabled={!typedId || detecting} onClick={() => void detect(key, typedId)}>
-                Check
-              </button>
-            </span>
-          ) : app ? (
-            installed ? <span className="tk-st ok">✓ Installed</span> : <span className="tk-st warn">Not installed</span>
-          ) : null}
+          <span className="tk-appid">
+            <input
+              value={typedId}
+              onChange={(e) => setTypedId(e.target.value.replace(/D/g, ''))}
+              onKeyDown={(e) => e.key === 'Enter' && typedId && !detecting && void detect(key, typedId)}
+              placeholder={app ? `App ${app.appId}` : 'App ID'}
+              inputMode="numeric"
+              aria-label="App ID"
+              autoFocus={needsId && !app}
+            />
+            <button className="btn sm" disabled={!typedId || detecting} onClick={() => void detect(key, typedId)} title="Check this App ID: is the App installed on this repository?">
+              {detecting ? 'Checking…' : 'Check'}
+            </button>
+          </span>
+          {app && !detecting && (
+            installed ? (
+              <span className="tk-st ok" title={app.installationAccount ? `Installed on ${app.installationAccount}` : undefined}>
+                ✓ Installed on this repository
+              </span>
+            ) : (
+              <span className="tk-st warn" title="Install the App on this repository (or its organisation) on GitHub, then check again">
+                Not installed on this repository
+              </span>
+            )
+          )}
         </div>
       )}
 
@@ -333,38 +335,6 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
           );
         })}
       </div>
-
-      {apps.some((a) => a.hasKey) && (
-        <div className="tk-list">
-          <div className="tk-list-h">
-            <span title="Saved by an older version · remove them; keys are read from your folder now">Saved keys</span>
-            <span className="tk-n">{apps.length}</span>
-            <span className="grow" />
-            {pickApps.size > 0 && (
-              <button className="tk-link danger" onClick={() => setConfirm({ kind: 'keys', ids: [...pickApps] })}>
-                Remove {pickApps.size}
-              </button>
-            )}
-          </div>
-          {apps.map((a) => (
-            <div key={a.id} className={`tk-li ${pickApps.has(a.id) ? 'on' : ''}`}>
-              <button className={`tk-cb ${pickApps.has(a.id) ? 'on' : ''}`} onClick={() => setPickApps((s) => toggle(s, a.id))} aria-label={`Select ${a.name}`}>
-                {pickApps.has(a.id) && '✓'}
-              </button>
-              <button className="tk-li-main" onClick={() => void useSaved(a)} title="Use this key once" disabled={!a.hasKey}>
-                <strong className="mono ellipsis">{a.name || a.slug}</strong>
-                <span className="small muted">
-                  App {a.appId}
-                  {a.hasKey ? '' : ' · key unreadable'}
-                </span>
-              </button>
-              <button className="tk-x" onClick={() => setConfirm({ kind: 'keys', ids: [a.id] })} title="Remove this saved key" aria-label="Remove saved key">
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
 
       {activeTokens.length > 0 && (
         <div className="tk-list">

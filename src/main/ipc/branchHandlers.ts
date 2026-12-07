@@ -1021,7 +1021,17 @@ export function createBranchHandlers(ctx: AppContext, h: BranchHelpers): Handler
 
     'ssh:listKeys': async () => {
       const directory = sshDirectory();
-      const keys: SshLocalKey[] = listLocalPublicKeys(directory).map((k) => ({ ...h.matchResult(k.parsed, k.privatePath), publicKey: k.publicKey, pubPath: k.pubPath }));
+      const created = (file: string | null) => {
+        try {
+          if (!file) return null;
+          const s = fs.statSync(file);
+          // birthtime is the creation time where the file system records it; otherwise fall back to the last change.
+          return (s.birthtimeMs > 0 ? s.birthtime : s.mtime).toISOString();
+        } catch {
+          return null;
+        }
+      };
+      const keys: SshLocalKey[] = listLocalPublicKeys(directory).map((k) => ({ ...h.matchResult(k.parsed, k.privatePath), publicKey: k.publicKey, pubPath: k.pubPath, createdAt: created(k.privatePath ?? k.pubPath) }));
       return { directory, keys };
     },
 

@@ -324,7 +324,7 @@ export interface ApiMap {
   'github:loadKeyPath': { req: { path: string }; res: KeyHandleInfo };
   /** Folder that holds GitHub App private keys: only its path is remembered (by the renderer), never a key. */
   'github:pickKeyFolder': { req: void; res: string | null };
-  'github:listKeyFolder': { req: { folder: string }; res: { exists: boolean; files: { fileName: string; path: string }[] } };
+  'github:listKeyFolder': { req: { folder: string }; res: { exists: boolean; files: { fileName: string; path: string; createdAt?: string }[] } };
   /** Work out which App a loaded key belongs to (from the GitHub file name, or a typed App ID) and where it is installed. */
   'github:detectApp': { req: { keyHandle: string; fileName?: string; appId?: string; owner?: string; repo?: string; apiBaseUrl?: string }; res: DetectedApp };
   'github:validateApp': {

@@ -21,7 +21,12 @@ export function AppKeyFiles({ value, onPick }: { value: string | null; onPick: (
           {files.map((f) => (
             <button key={f.path} type="button" role="radio" aria-checked={value === f.path} className={`akf-file ${value === f.path ? 'on' : ''}`} onClick={() => onPick(f)} title={f.path}>
               <span className="akf-dot" />
-              <span className="mono ellipsis">{f.fileName}</span>
+              <span className="mono ellipsis grow">{f.fileName}</span>
+              {f.createdAt && (
+                <span className="akf-date" title={new Date(f.createdAt).toLocaleString()}>
+                  {new Date(f.createdAt).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
             </button>
           ))}
         </div>

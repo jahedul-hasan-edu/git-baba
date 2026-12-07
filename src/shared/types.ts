@@ -528,6 +528,8 @@ export interface PushPreview extends AuthContext {
 export interface SshLocalKey extends SshKeyMatch {
   publicKey: string;
   pubPath: string;
+  /** When the key was created (the key file's creation time; its last change when the system does not record creation). */
+  createdAt?: string | null;
 }
 
 export type SshKeyType = 'ed25519' | 'rsa' | 'ecdsa';

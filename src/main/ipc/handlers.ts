@@ -1794,16 +1794,19 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
       }
       const files = names
         .filter((n) => /\.pem$/i.test(n))
-        .map((n) => ({ fileName: n, path: path.join(folder, n) }))
-        .filter((f) => {
+        .map((n) => {
+          const p = path.join(folder, n);
           try {
-            const st = fs.statSync(f.path);
-            return st.isFile() && st.size <= 16_384;
+            const st = fs.statSync(p);
+            if (!st.isFile() || st.size > 16_384) return null;
+            // Creation time where the file system records it, otherwise the last change.
+            return { fileName: n, path: p, createdAt: (st.birthtimeMs > 0 ? st.birthtime : st.mtime).toISOString() };
           } catch {
-            return false;
+            return null;
           }
         })
-        .sort((a, b) => a.fileName.localeCompare(b.fileName));
+        .filter((f): f is { fileName: string; path: string; createdAt: string } => !!f)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
       return { exists: true, files };
     },
 

@@ -38,6 +38,16 @@ function Eye() {
   );
 }
 
+/** "3 days ago" for a date. */
+function ago(iso: string): string {
+  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (d < 1) return 'today';
+  if (d === 1) return 'yesterday';
+  if (d < 30) return `${d} days ago`;
+  if (d < 365) return `${Math.floor(d / 30)} month${d < 60 ? '' : 's'} ago`;
+  return `${Math.floor(d / 365)} year${d < 730 ? '' : 's'} ago`;
+}
+
 /** SSH keys on this computer: see each key (passphrase, on GitHub or not), copy / test / add it, or make a new one. */
 export function SshKeysModal({ onClose }: { onClose: () => void }) {
   const { toast, activeAccount } = useApp();
@@ -48,6 +58,9 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [upload, setUpload] = useState<SshLocalKey | null>(null);
   const [test, setTest] = useState<SshTestResult | 'busy' | null>(null);
+  /** Passphrase for testing a protected key: asked for before the test, and again when the test says it is needed or wrong. */
+  const [testPass, setTestPass] = useState('');
+  const [askPass, setAskPass] = useState(false);
 
   // New key form
   const [name, setName] = useState('');
@@ -62,9 +75,11 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
   const load = useCallback(async () => {
     try {
       const l = await call('ssh:listKeys');
-      setKeys(l.keys);
+      // Newest first; keys without a known date go last.
+      const sorted = [...l.keys].sort((x, y) => (y.createdAt ? Date.parse(y.createdAt) : 0) - (x.createdAt ? Date.parse(x.createdAt) : 0));
+      setKeys(sorted);
       setDir(l.directory);
-      return l.keys;
+      return sorted;
     } catch (err) {
       setError(toFriendly(err).message);
       setKeys([]);
@@ -122,9 +137,18 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
     }
   };
   const runTest = async (k: SshLocalKey) => {
+    // A protected key needs its passphrase first.
+    if (k.match?.encrypted && !testPass) {
+      setAskPass(true);
+      setTest(null);
+      return;
+    }
     setTest('busy');
     try {
-      setTest(await call('ssh:testConnection', { pubPath: k.pubPath }));
+      const r = await call('ssh:testConnection', { pubPath: k.pubPath, passphrase: testPass || undefined });
+      if (r.reason === 'passphrase-needed' || r.reason === 'passphrase-wrong') setAskPass(true);
+      else if (r.ok) setAskPass(false);
+      setTest(r);
     } catch (err) {
       setTest(null);
       setError(toFriendly(err).message);
@@ -169,7 +193,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
         <div className="skm-list">
           {keys === null && <div className="small muted skm-pad">Reading ~/.ssh…</div>}
           {keys?.map((k) => (
-            <button key={k.pubPath} className={`skm-item ${sel === k.pubPath ? 'on' : ''}`} onClick={() => (setSel(k.pubPath), setTest(null))} title={k.pubPath}>
+            <button key={k.pubPath} className={`skm-item ${sel === k.pubPath ? 'on' : ''}`} onClick={() => (setSel(k.pubPath), setTest(null), setTestPass(''), setAskPass(false))} title={k.pubPath}>
               <span className="skm-item-text">
                 <strong className="mono ellipsis">{nameOf(k)}</strong>
                 <span className="small muted">{typeOf(k)}</span>
@@ -257,6 +281,8 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
                 <span className={`skm-chip ${isOn(key) ? 'ok' : ''}`}>{onGitHub === null ? 'Checking GitHub…' : isOn(key) ? 'On GitHub' : 'Not on GitHub'}</span>
               </div>
               <dl className="skm-kv">
+                <dt>Created</dt>
+                <dd title={key.createdAt ? new Date(key.createdAt).toLocaleString() : undefined}>{key.createdAt ? `${new Date(key.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} · ${ago(key.createdAt)}` : 'Unknown'}</dd>
                 <dt>Fingerprint</dt>
                 <dd className="mono">{shortFingerprint(key.fingerprint)}</dd>
                 <dt>File</dt>
@@ -281,6 +307,29 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
                   </button>
                 )}
               </div>
+              {askPass && key.match && (
+                <form
+                  className="skm-pass"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (testPass) void runTest(key);
+                  }}
+                >
+                  <input
+                    type="password"
+                    autoFocus
+                    value={testPass}
+                    onChange={(e) => setTestPass(e.target.value)}
+                    placeholder="Key passphrase"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="Key passphrase"
+                  />
+                  <button className="btn sm primary" type="submit" disabled={!testPass || test === 'busy'}>
+                    {test === 'busy' ? 'Testing…' : 'Test'}
+                  </button>
+                </form>
+              )}
               {test && test !== 'busy' && <div className={`small skm-test ${test.ok ? 'ok' : 'bad'}`}>{test.ok ? `✓ Works — GitHub knows this key as ${test.login ?? 'you'}` : test.message}</div>}
             </>
           ) : null}
