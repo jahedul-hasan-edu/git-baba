@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RepoSummary } from '../../shared/types';
 import { useApp } from '../state/AppState';
-import { closeTab, moveTab, openTab, pruneTabs, requestRepoPicker, useRepoTabs } from '../services/repoTabs';
+import { closeTab, moveTab, openTab, pruneTabs, replaceTab, requestRepoPicker, useRepoTabs } from '../services/repoTabs';
 import { openAccountsHub } from '../services/accountsHub';
 import { hueOf } from '../dialogs/RepoActionDialogs';
 import { NotificationBell } from './NotificationBell';
@@ -30,13 +30,29 @@ export function RepoTabStrip() {
   // Whatever opens a repository (welcome page, worktree chips, …) gets a tab, next to the one you came from.
   const lastActive = useRef<string | null>(null);
   useEffect(() => {
-    if (current && byId.has(current)) openTab(current, lastActive.current);
+    if (current && byId.has(current)) {
+      // A repository and its worktrees share one tab: switching to a worktree reuses the repository's tab.
+      const family = (id: string) => byId.get(id)?.worktreeOf ?? id;
+      const mine = ids.find((id) => id !== current && family(id) === family(current));
+      if (mine && !ids.includes(current)) replaceTab(mine, current);
+      else openTab(current, lastActive.current);
+    }
     if (current) lastActive.current = current;
   }, [current, byId]);
 
   // Repositories removed from the app lose their tabs (once the list has loaded).
   useEffect(() => {
-    if (repos.length) pruneTabs(new Set(repos.map((r) => r.id)));
+    if (!repos.length) return;
+    pruneTabs(new Set(repos.map((r) => r.id)));
+    // Earlier versions opened worktrees as tabs of their own: keep one tab per repository family.
+    const fam = new Map(repos.map((r) => [r.id, r.worktreeOf ?? r.id]));
+    const groups = new Map<string, string[]>();
+    for (const id of ids) groups.set(fam.get(id) ?? id, [...(groups.get(fam.get(id) ?? id) ?? []), id]);
+    for (const members of groups.values()) {
+      if (members.length < 2) continue;
+      const keep = members.includes(current ?? '') ? current : members[0];
+      for (const id of members) if (id !== keep) closeTab(id);
+    }
   }, [repos]);
 
   const tabs = ids.map((id) => byId.get(id)).filter((r): r is RepoSummary => !!r);

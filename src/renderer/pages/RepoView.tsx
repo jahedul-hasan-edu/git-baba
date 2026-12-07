@@ -162,6 +162,8 @@ export function RepoView() {
   const st = status.data;
   const conflictCount = st?.conflicted.length ?? 0;
   const inOperation = !!st?.operation || !!switchSession.data;
+  // A revert is finished by committing from the Changes panel: no badge, banner or Conflicts page unless files conflict.
+  const reverting = st?.operation === 'revert';
 
   // GitHub keeps its own Pull Requests and Actions tabs. Other providers get their own names, and a tab only when
   // the provider has that feature (a plain Git server has neither).
@@ -208,7 +210,7 @@ export function RepoView() {
         createPortal(
       <div className="ah-deck">
         <RepoIdentity />
-        {st?.operation && <span className="badge danger">{st.operation} in progress</span>}
+        {st?.operation && !reverting && <span className="badge danger">{st.operation} in progress</span>}
         <RepoSyncBar
           repoId={repoId}
           isGitHub={!!activeRepo.github}
@@ -252,7 +254,7 @@ export function RepoView() {
               </button>
             </div>
           )}
-          {inOperation && repoTab !== 'conflicts' && (
+          {inOperation && !reverting && repoTab !== 'conflicts' && (
             <div className="banner warn">
               <span className="icon">⚠</span>
               <div className="grow">
@@ -275,7 +277,7 @@ export function RepoView() {
             pullsLabel={pullsLabel}
             pipelinesLabel={pipelinesLabel}
             conflictCount={conflictCount}
-            showConflicts={inOperation || conflictCount > 0}
+            showConflicts={(inOperation && !reverting) || conflictCount > 0}
             locked={locked}
             branch={st?.branch ?? null}
             extra={access && (pullsOff || actionsOff || !!access.pulls.why) ? <AccessNote access={access} onRecheck={() => loadAccess(true)} /> : null}
@@ -409,7 +411,7 @@ export function RepoView() {
 const visibilityCache = new Map<string, 'private' | 'public'>();
 
 function RepoIdentity() {
-  const { activeRepo, repos, selectRepo, ghKey } = useApp();
+  const { activeRepo, ghKey } = useApp();
   const [vis, setVis] = useState<'private' | 'public' | null>(null);
   const repoId = activeRepo?.id;
   const isGh = !!activeRepo?.github;
@@ -437,7 +439,6 @@ function RepoIdentity() {
     };
   }, [repoId, isGh, ghKey]);
   if (!activeRepo) return null;
-  const mainRepo = activeRepo.worktreeOf ? repos.find((r) => r.id === activeRepo.worktreeOf) : undefined;
   const remote = activeRepo.remoteUrl ?? activeRepo.identity;
   // The provider's logo stands in for the repository tile; a repository with no remote gets a folder.
   const provId = activeRepo.github ? 'github' : (activeRepo.provider?.id ?? null);
@@ -452,13 +453,7 @@ function RepoIdentity() {
           </h1>
         </div>
         <div className="deck-acts">
-          {mainRepo && (
-            <button className="deck-chip wt-of" onClick={() => selectRepo(mainRepo.id)} title={`This folder is a worktree of ${mainRepo.name}\nClick to go back to the main folder`}>
-              <span>🗂</span>
-              <span className="ellipsis">worktree of {mainRepo.name}</span>
-              <span className="deck-chip-go">↩</span>
-            </button>
-          )}
+          {/* A worktree needs no "worktree of …" chip: the Worktrees list in the sidebar shows where you are. */}
         </div>
       </div>
     </div>
