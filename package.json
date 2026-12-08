@@ -1,7 +1,7 @@
 {
   "name": "electron-git-manager",
   "productName": "Git Baba",
-  "version": "3.0.0",
+  "version": "4.0.1",
   "description": "A security-first desktop Git client: review, authenticate and confirm every commit, push and pull.",
   "main": "dist/main/main/index.js",
   "license": "MIT",
@@ -26,7 +26,7 @@
   "build": {
     "appId": "dev.gitbaba.app",
     "productName": "Git Baba",
-    "copyright": "Copyright \u00a9 2026 Git Baba",
+    "copyright": "Copyright © 2026 Git Baba",
     "directories": {
       "output": "release",
       "buildResources": "build"
