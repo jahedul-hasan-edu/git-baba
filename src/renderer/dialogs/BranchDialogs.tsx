@@ -32,6 +32,20 @@ const STATE_INFO: Record<SwitchFileState, { label: string; cls: string; help: st
   blocked: { label: 'exists on target', cls: 'warn', help: 'This untracked file of yours also exists on the target branch.' },
 };
 
+const svg = (d: ReactNode, size = 16) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
+const SWB_ICONS = {
+  carry: svg(<path d="M5 12h14M13 6l6 6-6 6" />),
+  reapply: svg(<><rect x="3" y="4" width="18" height="5" rx="1.5" /><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" /></>),
+  stash: svg(<><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></>),
+  commit: svg(<><circle cx="12" cy="12" r="3.5" /><path d="M3 12h5.5M15.5 12H21" /></>),
+  lock: svg(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, 15),
+  chevron: svg(<path d="M9 6l6 6-6 6" />, 15),
+};
+
 export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { repoId: string; target: string; kind: 'local' | 'remote'; onClose: () => void; onDone: () => void }) {
   const { toast, setRepoTab, selectRepo, showError } = useApp();
   /** Another worktree folder that already has this branch checked out (Git allows one folder per branch). */
@@ -115,132 +129,112 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
 
   if (preview && preview.files.length === 0 && !error) return <Modal title={`Switching to ${preview.target}`} onClose={onClose} locked><Spinner label="Switching…" /></Modal>;
 
-  const counts = (preview?.files ?? []).reduce<Record<SwitchFileState, number>>((acc, f) => ({ ...acc, [f.state]: acc[f.state] + 1 }), { safe: 0, merges: 0, conflict: 0, blocked: 0 });
-  const shown = (preview?.files ?? []).filter((f) => filter === 'all' || f.state === filter);
-  const options: { id: SwitchStrategy; title: string; body: ReactNode; disabled: string | null }[] = preview
+  const files = preview?.files ?? [];
+  const n = files.length;
+  /** First file that keeps a plain switch from working: named in the blocked row. */
+  const blocker = files.find((f) => f.state !== 'safe');
+  const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
+  const conflicts = files.filter((f) => f.state === 'conflict').length;
+  const rows: { id: SwitchStrategy | 'commit'; icon: ReactNode; title: string; hint: string; blocked: string | null }[] = preview
     ? [
-        {
-          id: 'carry',
-          title: 'Bring my changes along',
-          body: 'Plain switch. Your uncommitted files stay exactly as they are.',
-          disabled: preview.canCarry ? null : `Not possible: ${counts.merges + counts.conflict + counts.blocked} file(s) differ on ${preview.target} and Git would refuse to overwrite them.`,
-        },
+        { id: 'carry', icon: SWB_ICONS.carry, title: 'Bring changes as-is', hint: `Plain switch to ${preview.target}`, blocked: preview.canCarry ? null : `Blocked: ${blocker ? base(blocker.path) : 'a file'} differs on ${preview.target}` },
         {
           id: 'stash-apply',
-          title: 'Stash, switch and re-apply my changes',
-          body:
-            counts.conflict > 0 ? (
-              <>
-                Your changes are merged into {preview.target}. <strong>{counts.conflict} file(s) will conflict</strong> — you resolve them interactively in the Conflicts tab. A backup stash is kept until you finish, so you can undo at any time.
-              </>
-            ) : (
-              <>Your changes are merged into {preview.target}{counts.merges ? ` (${counts.merges} file(s) merge automatically)` : ''}. A backup stash protects them during the switch.</>
-            ),
-          disabled: preview.canReapply ? null : `Not possible automatically: ${counts.blocked} untracked file(s) also exist on ${preview.target}.`,
+          icon: SWB_ICONS.reapply,
+          title: 'Stash, switch & re-apply',
+          hint: conflicts ? `${conflicts} conflict${conflicts === 1 ? '' : 's'} to resolve on ${preview.target}` : `Your changes follow you to ${preview.target}`,
+          blocked: preview.canReapply ? null : `Blocked: ${files.filter((f) => f.state === 'blocked').length} untracked file(s) exist on ${preview.target}`,
         },
-        {
-          id: 'stash',
-          title: 'Stash my changes and switch',
-          body: <>Your changes are saved in a named stash and {preview.target} opens clean. Apply or pop the stash later from Branches & Stash.</>,
-          disabled: null,
-        },
+        { id: 'stash', icon: SWB_ICONS.stash, title: 'Stash & switch clean', hint: 'Changes wait in a stash', blocked: null },
+        { id: 'commit', icon: SWB_ICONS.commit, title: 'Commit first', hint: `Stay here and commit the ${n} file${n === 1 ? '' : 's'}`, blocked: null },
       ]
     : [];
-  const chosenDisabled = options.find((o) => o.id === strategy)?.disabled;
+  const pick = (id: SwitchStrategy | 'commit') => {
+    if (!preview || busy) return;
+    if (id === 'commit') {
+      onClose();
+      setRepoTab('changes');
+      return;
+    }
+    setStrategy(id);
+    void execute(preview, id);
+  };
 
   return (
     <Modal
-      title={preview ? `Switch ${preview.current ?? 'detached HEAD'} → ${preview.target}` : 'Switch branch'}
+      title={
+        <span className="swb-head">
+          Switch branch
+          <span className="swb-route">
+            {preview && (
+              <>
+                <code className="swb-ref">{preview.current ?? 'HEAD'}</code>
+                <span className="swb-arrow">→</span>
+              </>
+            )}
+            <code className="swb-ref to">{preview?.target ?? target}</code>
+          </span>
+        </span>
+      }
+      size="narrow"
       onClose={onClose}
       locked={busy}
-      size="wide"
       footer={
         <>
-          <button
-            className="btn ghost"
-            disabled={busy}
-            onClick={() => {
-              onClose();
-              setRepoTab('changes');
-            }}
-          >
-            Commit them first instead
-          </button>
+          <span className="small muted">{busy ? 'Switching…' : preview && !error ? 'Pick an action to switch' : ''}</span>
           <span className="spacer" />
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!preview || busy || !!chosenDisabled} onClick={() => preview && execute(preview, strategy)}>
-            {busy ? 'Switching…' : `Switch to ${preview?.target ?? target}`}
-          </button>
         </>
       }
     >
-      {error && <ErrorPanel error={error} />}
-      {!preview && !error && <Spinner label="Checking your uncommitted changes against the target branch…" />}
-      {preview && (
-        <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
-          <div>
-            <div className="banner warn small">
-              <span className="icon">⚠</span>
-              <div>
-                You have <strong>{preview.files.length} uncommitted file(s)</strong> on {preview.current ?? 'detached HEAD'}. Nothing is lost whichever option you choose — Git Baba checked how each file fares on{' '}
-                <strong>{preview.target}</strong> without changing anything.
-              </div>
-            </div>
-            <dl className="kv mb">
-              <dt>Target</dt>
-              <dd>
-                <span className="branch-pill">{preview.target}</span> <span className="mono small muted">{preview.targetOid.slice(0, 10)}</span> {preview.targetSubject}
-              </dd>
-              {preview.createsLocalFrom && (
-                <>
-                  <dt>Creates</dt>
-                  <dd>
-                    local branch {preview.target} tracking {preview.createsLocalFrom}
-                  </dd>
-                </>
-              )}
-            </dl>
-            <div className="row wrap mb" style={{ gap: 6 }}>
-              <button className={`chip-filter ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>
-                All {preview.files.length}
+      <div className="swb">
+        {error && <ErrorPanel error={error} />}
+        {!preview && !error && <Spinner label="Checking your changes…" />}
+        {preview && (
+          <>
+            <div className="swb-status">
+              <span className="swb-dot" />
+              <strong>
+                {n} uncommitted file{n === 1 ? '' : 's'}
+              </strong>
+              <span className="muted">· nothing is lost</span>
+              <button className="swb-show" onClick={() => setFilter(filter === 'all' ? 'safe' : 'all')}>
+                {filter === 'all' ? 'Show' : 'Hide'}
               </button>
-              {(Object.keys(STATE_INFO) as SwitchFileState[])
-                .filter((s) => counts[s] > 0)
-                .map((s) => (
-                  <button key={s} className={`chip-filter ${filter === s ? 'on' : ''}`} onClick={() => setFilter(s)} title={STATE_INFO[s].help}>
-                    <span className={`badge ${STATE_INFO[s].cls}`}>{STATE_INFO[s].label}</span> {counts[s]}
-                  </button>
+            </div>
+            {filter !== 'all' && (
+              <div className="swb-files">
+                {files.map((f) => (
+                  <div key={f.path} className="swb-file" title={STATE_INFO[f.state].help}>
+                    <span className="mono ellipsis grow">{f.path}</span>
+                    <span className={`badge ${STATE_INFO[f.state].cls}`}>{STATE_INFO[f.state].label}</span>
+                  </div>
                 ))}
+              </div>
+            )}
+            <div className="swb-opts">
+              {rows.map((o) => {
+                const rec = preview.recommended === o.id && !o.blocked;
+                const running = busy && strategy === o.id;
+                return (
+                  <button key={o.id} className={`swb-opt ${rec ? 'rec' : ''}`} disabled={!!o.blocked || busy} onClick={() => pick(o.id)} title={o.blocked ?? o.hint}>
+                    <span className="swb-ic">{o.icon}</span>
+                    <span className="swb-txt">
+                      <span className="swb-t">
+                        {o.title} {rec && <span className="swb-rec">Recommended</span>}
+                      </span>
+                      <span className="swb-h">{o.blocked ?? o.hint}</span>
+                    </span>
+                    <span className="swb-go">{o.blocked ? SWB_ICONS.lock : running ? <span className="spinner" /> : SWB_ICONS.chevron}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="card" style={{ maxHeight: 260, overflow: 'auto', padding: 6 }}>
-              {shown.map((f) => (
-                <div key={f.path} className="row small" style={{ padding: '3px 4px' }} title={STATE_INFO[f.state].help}>
-                  <span className="mono grow ellipsis">
-                    {f.path} {f.kind === 'untracked' ? <span className="muted">(new)</span> : f.staged ? <span className="muted">(staged)</span> : null}
-                  </span>
-                  <span className={`badge ${STATE_INFO[f.state].cls}`}>{STATE_INFO[f.state].label}</span>
-                </div>
-              ))}
-            </div>
-            {!preview.predictionAvailable && <div className="small muted mt">Conflict prediction is not available with this Git version; files changed on both sides are treated as possible conflicts.</div>}
-          </div>
-          <div>
-            <h3>How should your changes be handled?</h3>
-            {options.map((o) => (
-              <label key={o.id} className={`radio-card ${strategy === o.id ? 'selected' : ''}`} style={o.disabled ? { opacity: 0.55 } : undefined}>
-                <input type="radio" checked={strategy === o.id} disabled={!!o.disabled} onChange={() => setStrategy(o.id)} />
-                <div>
-                  <strong>{o.title}</strong> {preview.recommended === o.id && <span className="badge ok">recommended</span>}
-                  <div className="small muted">{o.disabled ?? o.body}</div>
-                </div>
-              </label>
-            ))}
-            {preview.files.some((f) => f.staged) && strategy !== 'carry' && <div className="small muted">Note: after re-applying, previously staged files are unstaged (their content is unchanged).</div>}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </Modal>
   );
 }

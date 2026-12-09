@@ -7877,3 +7877,33 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 /* GitHub App key files: created date on each, newest first. */
 .akf-file { display: flex; align-items: center; gap: 8px; }
 .akf-date { flex: none; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
+
+/* Switch branch: route chips, one status line, actions as rows (a click switches). */
+.swb { display: flex; flex-direction: column; gap: 14px; }
+.modal:has(.swb) { width: min(490px, 100%); border-radius: 16px; }
+.modal:has(.swb) > .modal-header { border-bottom: 0; padding: 18px 20px 4px; align-items: flex-start; }
+.modal:has(.swb) > .modal-body { padding: 12px 20px 18px; }
+.modal:has(.swb) > .modal-footer { padding: 14px 20px 16px; }
+.swb-head { display: flex; flex-direction: column; gap: 10px; font-size: 16px; font-weight: 600; }
+.swb-route { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+.swb-arrow { color: var(--muted, #8a8da3); font-size: 13px; }
+.swb-ref { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: rgba(124,108,255,.12); color: #c7c2ff; }
+.swb-status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.swb-dot { width: 7px; height: 7px; border-radius: 50%; background: #f5c451; margin-right: 4px; }
+.swb-show { margin-left: auto; background: none; border: 0; color: var(--accent, #8b7cff); font-weight: 600; cursor: pointer; padding: 2px 4px; }
+.swb-files { max-height: 160px; overflow: auto; border-radius: 8px; background: var(--bg-2, rgba(255,255,255,.03)); padding: 4px 6px; }
+.swb-file { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 3px 2px; }
+.swb-opts { display: flex; flex-direction: column; gap: 8px; }
+.swb-opt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 12px 9px 9px; border-radius: 10px; border: 1px solid transparent; background: rgba(255,255,255,.035); color: inherit; cursor: pointer; transition: background .12s, border-color .12s; }
+.swb-opt:hover:not(:disabled) { background: rgba(255,255,255,.07); }
+.swb-opt.rec { background: rgba(124,108,255,.14); border-color: rgba(124,108,255,.45); }
+.swb-opt.rec:hover:not(:disabled) { background: rgba(124,108,255,.2); }
+.swb-opt:disabled { cursor: default; opacity: .5; }
+.swb-ic { width: 36px; height: 36px; color: var(--muted, #8a8da3); flex: none; display: grid; place-items: center; border-radius: 8px; background: rgba(255,255,255,.06); font-size: 15px; }
+.swb-opt.rec .swb-ic { background: #7c6cff; color: #fff; }
+.swb-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.swb-t { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.swb-h { font-size: 12px; color: var(--muted, #8a8da3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swb-rec { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 5px; background: rgba(46,204,113,.16); color: #4ade80; }
+.swb-go { color: var(--muted, #8a8da3); flex: none; display: grid; place-items: center; }
+.swb-opt .swb-t, .swb-opt .swb-h { line-height: 1.3; }
