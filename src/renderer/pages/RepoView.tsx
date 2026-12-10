@@ -208,7 +208,6 @@ export function RepoView() {
         createPortal(
       <div className="ah-deck">
         <RepoIdentity />
-        {st?.operation && <span className="badge danger">{st.operation} in progress</span>}
         <RepoSyncBar
           repoId={repoId}
           isGitHub={!!activeRepo.github}
@@ -249,20 +248,6 @@ export function RepoView() {
                 onClick={() => void switchToOwner()}
               >
                 Switch to {otherAccount.login}
-              </button>
-            </div>
-          )}
-          {inOperation && repoTab !== 'conflicts' && (
-            <div className="banner warn">
-              <span className="icon">⚠</span>
-              <div className="grow">
-                {switchSession.data && !st?.operation
-                  ? `Your changes from ${switchSession.data.from ?? 'detached HEAD'} are being brought to ${switchSession.data.to}`
-                  : `A ${st?.operation} is in progress`}
-                {conflictCount ? ` with ${conflictCount} conflicted file(s)` : ''}.
-              </div>
-              <button className="btn sm" onClick={() => setRepoTab('conflicts')}>
-                Open conflict resolution
               </button>
             </div>
           )}
@@ -327,7 +312,9 @@ export function RepoView() {
           ) : (
           <>
           {repoTab === 'changes' && <WorkspacePage status={st} reload={status.reload} error={status.error} />}
-          {repoTab !== 'changes' && (
+          {/* Conflicts: the resolver here, its file tree in place of the Changes panel. */}
+          {repoTab === 'conflicts' && <ConflictsPage status={st} switchSession={switchSession.data ?? null} paneWidth={changesPaneWidth()} />}
+          {repoTab !== 'changes' && repoTab !== 'conflicts' && (
             // Every other page keeps the Changes panel (stage, commit) on the right; a file picked there opens in History.
             <div className="rn-split">
               <div className="rn-page">
@@ -335,7 +322,6 @@ export function RepoView() {
               {repoTab === 'pr' && <PullRequestPage />}
               {repoTab === 'pulls' && (other ? pullsLabel && <ProviderHub repo={activeRepo} status={st ?? null} kind="pulls" /> : <PullRequestsTab />)}
               {repoTab === 'actions' && (other ? pipelinesLabel && <ProviderHub repo={activeRepo} status={st ?? null} kind="pipelines" /> : <ActionsTab />)}
-              {repoTab === 'conflicts' && <ConflictsPage status={st} switchSession={switchSession.data ?? null} />}
               {repoTab === 'settings' && (
                 <div className="content">
                   <RepoSettingsShell />

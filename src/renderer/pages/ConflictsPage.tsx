@@ -1,47 +1,111 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { parseConflictMarkers, resolveConflicts, type ConflictChoice } from '../../shared/conflicts';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { parseConflictMarkers, resolveConflicts, type ConflictChoice, type ConflictSegment } from '../../shared/conflicts';
 import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '../../shared/types';
-import { KindIcon } from '../components/FileList';
 import { Modal, Spinner } from '../components/Modal';
 import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../dialogs/ConfirmDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 
+type Pick3 = 'ours' | 'theirs' | 'both';
+type Choices = Record<string, Record<number, Pick3>>;
 type OverviewFile = ConflictOverview['files'][number];
-
-/** Short, readable state of one file in the list. */
-function fileState(f: OverviewFile): { label: string; cls: string; help: string } {
-  if (f.state === 'resolved') return { label: 'resolved', cls: 'ok', help: 'Marked as resolved. Undo reopens the conflict.' };
-  if (f.changed && !f.hasMarkers) return { label: 'ready to mark', cls: 'info', help: 'A version was accepted and no markers remain. Mark it as resolved (or Undo).' };
-  if (f.changed) return { label: 'in progress', cls: 'warn', help: 'Some blocks are decided, others still have markers.' };
-  return { label: 'conflict', cls: 'danger', help: 'Not decided yet.' };
+/** A file in the tree: still conflicted, already resolved, or merged cleanly by Git. */
+interface TreeFile {
+  path: string;
+  kind: 'conflict' | 'resolved' | 'merged';
 }
 
-export function ConflictsPage({ status, switchSession = null }: { status: RepoStatus | null; switchSession?: SwitchSession | null }) {
+/** Block decisions are kept per repository until "Confirm merge" (they survive leaving the page). */
+const decisions = new Map<string, Choices>();
+
+const Svg = ({ d, size = 14 }: { d: ReactNode; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d}
+  </svg>
+);
+const IC = {
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  left: <path d="M15 6l-6 6 6 6" />,
+  right: <path d="M5 12h14M13 6l6 6-6 6" />,
+  more: (
+    <>
+      <circle cx="12" cy="5" r="1.2" />
+      <circle cx="12" cy="12" r="1.2" />
+      <circle cx="12" cy="19" r="1.2" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  folder: <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />,
+};
+
+const splitLines = (t: string) => (t === '' ? [] : t.replace(/\r?\n$/, '').split(/\r?\n/));
+
+interface Folder {
+  name: string;
+  path: string;
+  folders: Map<string, Folder>;
+  files: TreeFile[];
+}
+/** The same folder tree as History's files: single-child folder chains are squashed ("src/components"). */
+function buildTree(files: TreeFile[]): Folder {
+  const root: Folder = { name: '', path: '', folders: new Map(), files: [] };
+  for (const f of files) {
+    let node = root;
+    for (const part of f.path.split('/').slice(0, -1)) {
+      const path = node.path ? `${node.path}/${part}` : part;
+      let next = node.folders.get(part);
+      if (!next) node.folders.set(part, (next = { name: part, path, folders: new Map(), files: [] }));
+      node = next;
+    }
+    node.files.push(f);
+  }
+  const squash = (n: Folder): Folder => {
+    for (const [k, c] of n.folders) n.folders.set(k, squash(c));
+    if (n.path && n.files.length === 0 && n.folders.size === 1) {
+      const only = [...n.folders.values()][0];
+      return { ...only, name: `${n.name}/${only.name}` };
+    }
+    return n;
+  };
+  return squash(root);
+}
+/** Files in tree order (folders first, by name), for previous / next. */
+function treeOrder(n: Folder): TreeFile[] {
+  return [...[...n.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).flatMap(treeOrder), ...[...n.files].sort((a, b) => a.path.localeCompare(b.path))];
+}
+
+export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: { status: RepoStatus | null; switchSession?: SwitchSession | null; paneWidth?: number }) {
   const { activeRepo, showError, bump, toast, setRepoTab } = useApp();
   const repoId = activeRepo!.id;
+  const [overview, setOverview] = useState<ConflictOverview | null>(null);
+  const [contents, setContents] = useState<Record<string, ConflictFile>>({});
   const [selected, setSelected] = useState<string | null>(null);
-  const [file, setFile] = useState<ConflictFile | null>(null);
+  const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<string | null>(null);
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [continueOpen, setContinueOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
   const [undoOpen, setUndoOpen] = useState(false);
-  const [overview, setOverview] = useState<ConflictOverview | null>(null);
-  const [bulk, setBulk] = useState<'ours' | 'theirs' | null>(null);
-  const [lastAction, setLastAction] = useState<{ path: string; text: string } | null>(null);
+  const [menu, setMenu] = useState<'file' | 'op' | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  /** Blocks seen per file: a resolved file still counts its blocks in "x of y resolved". */
+  const seenBlocks = useRef<Record<string, number>>({});
+
+  const [choices, setChoicesState] = useState<Choices>(() => decisions.get(repoId) ?? {});
+  const setChoices = (f: (c: Choices) => Choices) =>
+    setChoicesState((c) => {
+      const next = f(c);
+      decisions.set(repoId, next);
+      return next;
+    });
 
   const conflicted = status?.conflicted ?? [];
   const op = status?.operation ?? null;
-  // Conflicts from re-applying uncommitted changes after a branch switch (no merge/rebase is running).
   const session = !op ? switchSession : null;
-  // The real names behind "current" and "incoming".
   const current = session ? session.to : (overview?.current ?? status?.branch ?? 'current');
-  const incoming = session ? `your changes from ${session.from ?? 'detached HEAD'}` : (overview?.incoming ?? 'incoming');
-  const labelOurs = (_l?: string) => current;
-  const labelTheirs = (_l?: string) => incoming;
+  const incoming = session ? (session.from ?? 'your changes') : (overview?.incoming ?? 'incoming');
 
   const loadOverview = useCallback(async () => {
     try {
@@ -50,81 +114,172 @@ export function ConflictsPage({ status, switchSession = null }: { status: RepoSt
       setOverview(null);
     }
   }, [repoId]);
-
-  // Reload names and file states whenever the repository status changes.
   useEffect(() => {
     void loadOverview();
   }, [loadOverview, status]);
 
-  const files = overview?.files ?? conflicted.map((c) => ({ path: c.path, state: 'conflicted' as const, conflictCode: c.conflictCode ?? null, changed: false, hasMarkers: true, canUndo: false }));
-  const open = files.filter((f) => f.state === 'conflicted');
-  const resolved = files.filter((f) => f.state === 'resolved');
-  const selectedInfo = files.find((f) => f.path === selected) ?? null;
+  const files: OverviewFile[] = overview?.files ?? conflicted.map((c) => ({ path: c.path, state: 'conflicted' as const, conflictCode: c.conflictCode ?? null, changed: false, hasMarkers: true, canUndo: false }));
+  const openFiles = files.filter((f) => f.state === 'conflicted');
+  const openKey = openFiles.map((f) => `${f.path}:${f.changed}:${f.hasMarkers}`).join('|');
 
+  // Every conflicted file is read up front: the counts ("6 left", "0 of 9") span all files.
+  const [reread, setReread] = useState(0);
   useEffect(() => {
-    if (!selected && files.length) setSelected((open[0] ?? files[0]).path);
-    if (selected && !files.some((f) => f.path === selected)) setSelected(open[0]?.path ?? files[0]?.path ?? null);
+    let live = true;
+    void Promise.all(openFiles.map((f) => call('conflict:get', { repoId, path: f.path }).then((c) => [f.path, c] as const).catch(() => null))).then((all) => {
+      if (!live) return;
+      const next: Record<string, ConflictFile> = {};
+      for (const e of all) if (e) next[e[0]] = e[1];
+      setContents(next);
+    });
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overview, conflicted.length]);
+  }, [repoId, openKey, reread]);
 
-  const loadFile = useCallback(async () => {
-    if (!selected || selectedInfo?.state === 'resolved') {
-      setFile(null);
-      return;
+  const segsOf = useMemo(() => {
+    const m: Record<string, ConflictSegment[]> = {};
+    for (const [p, c] of Object.entries(contents)) m[p] = parseConflictMarkers(c.content).filter((s): s is ConflictSegment => s.type === 'conflict');
+    return m;
+  }, [contents]);
+  /** Blocks to decide in a file; a file without markers (deleted on one side, binary) is one whole-file decision. */
+  const blocksOf = (p: string) => {
+    const c = contents[p];
+    if (!c) return seenBlocks.current[p] ?? 1;
+    const f = files.find((x) => x.path === p);
+    if (!c.hasMarkers || c.binary) return f?.changed ? 0 : 1;
+    return segsOf[p]?.length ?? 0;
+  };
+  for (const f of openFiles) if (contents[f.path]) seenBlocks.current[f.path] = Math.max(seenBlocks.current[f.path] ?? 0, blocksOf(f.path));
+  const decidedIn = (p: string) => Object.keys(choices[p] ?? {}).filter((k) => Number(k) < blocksOf(p)).length;
+  const fileDone = (p: string) => decidedIn(p) >= blocksOf(p);
+  const total = files.reduce((n, f) => n + (f.state === 'resolved' ? (seenBlocks.current[f.path] ?? 1) : blocksOf(f.path)), 0);
+  const done = files.reduce((n, f) => n + (f.state === 'resolved' ? (seenBlocks.current[f.path] ?? 1) : Math.min(decidedIn(f.path), blocksOf(f.path))), 0);
+  const left = total - done;
+  const loaded = openFiles.every((f) => contents[f.path]);
+
+  // Tree: conflicted (red until every block is decided), resolved and cleanly merged files (green).
+  const treeFiles: TreeFile[] = useMemo(() => {
+    const seen = new Set<string>();
+    const out: TreeFile[] = [];
+    for (const f of files) {
+      seen.add(f.path);
+      out.push({ path: f.path, kind: f.state === 'resolved' ? 'resolved' : 'conflict' });
     }
-    try {
-      setFile(await call('conflict:get', { repoId, path: selected }));
-      setEditor(null);
-    } catch (err) {
-      showError(err);
-    }
-  }, [repoId, selected, selectedInfo?.state, showError]);
+    if (op || session) for (const s of status?.staged ?? []) if (!seen.has(s.path)) (seen.add(s.path), out.push({ path: s.path, kind: 'merged' }));
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overview, status]);
+  const tree = useMemo(() => buildTree(treeFiles), [treeFiles]);
+  const ordered = useMemo(() => treeOrder(tree), [tree]);
+  const red = (f: TreeFile) => f.kind === 'conflict' && !fileDone(f.path);
 
   useEffect(() => {
-    void loadFile();
-  }, [loadFile]);
+    if (selected && ordered.some((f) => f.path === selected)) return;
+    setSelected((ordered.find((f) => f.kind === 'conflict') ?? ordered[0])?.path ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ordered]);
+  useEffect(() => setEditor(null), [selected]);
 
-  const segments = useMemo(() => (file ? parseConflictMarkers(file.content) : []), [file]);
-  const remaining = segments.filter((s) => s.type === 'conflict').length;
+  const sel = ordered.find((f) => f.path === selected) ?? null;
+  const selIdx = sel ? ordered.indexOf(sel) : -1;
+  const selInfo = files.find((f) => f.path === selected) ?? null;
+  const file = selected ? (contents[selected] ?? null) : null;
 
-  const run = async (fn: () => Promise<unknown>, success?: string, action?: { path: string; text: string }) => {
+  const decide = (p: string, i: number, v: Pick3) => setChoices((c) => ({ ...c, [p]: { ...(c[p] ?? {}), [i]: v } }));
+  const allOf = (p: string, v: Pick3) => Object.fromEntries(Array.from({ length: blocksOf(p) }, (_, i) => [i, v])) as Record<number, Pick3>;
+  const decideFile = (p: string, v: Pick3) => setChoices((c) => ({ ...c, [p]: allOf(p, v) }));
+  const decideAll = (v: 'ours' | 'theirs') =>
+    setChoices((c) => {
+      const next = { ...c };
+      for (const f of openFiles) next[f.path] = allOf(f.path, v);
+      return next;
+    });
+  const clearFile = (p: string) =>
+    setChoices((c) => {
+      const next = { ...c };
+      delete next[p];
+      return next;
+    });
+
+  const run = async (fn: () => Promise<unknown>, success?: string) => {
     setBusy(true);
     try {
       await fn();
       if (success) toast(success);
-      if (action) setLastAction(action);
     } catch (err) {
       showError(err);
     } finally {
       setBusy(false);
       bump();
+      setReread((n) => n + 1);
       await loadOverview();
-      await loadFile();
     }
   };
 
-  const undo = (path: string) =>
-    run(() => call('conflict:undo', { repoId, path }), `${path} is conflicted again — the original conflict was restored`, { path, text: 'Original conflict restored.' }).then(() => setSelected(path));
-
-  const markAll = () =>
+  /** Writes every decision, marks the files resolved, then finishes the merge / rebase / switch. */
+  const confirm = () =>
     run(async () => {
-      const r = await call('conflict:markAllResolved', { repoId });
-      toast(r.remaining.length ? `${r.resolved.length} marked resolved; ${r.remaining.length} still contain conflict markers` : `${r.resolved.length} file(s) marked resolved`, r.remaining.length ? 'warning' : 'success');
+      for (const f of openFiles) {
+        const c = contents[f.path];
+        if (!c) continue;
+        const ch = choices[f.path] ?? {};
+        if (c.hasMarkers && !c.binary) {
+          const map: Record<number, ConflictChoice> = {};
+          for (const [k, v] of Object.entries(ch)) map[Number(k)] = v;
+          await call('conflict:write', { repoId, path: f.path, content: resolveConflicts(c.content, map) });
+        } else if (!f.changed && (ch[0] === 'ours' || ch[0] === 'theirs')) {
+          await call('conflict:takeSide', { repoId, path: f.path, side: ch[0] });
+        }
+        await call('conflict:markResolved', { repoId, path: f.path });
+      }
+      decisions.delete(repoId);
+      setChoicesState({});
+      if (op) setContinueOpen(true);
+      else if (session) setFinishOpen(true);
+      else toast('All conflicts resolved');
     });
-  const markable = open.filter((f) => !f.hasMarkers);
 
-  const applyChoice = (choice: Record<number, ConflictChoice> | ConflictChoice) => {
-    const what = typeof choice === 'string' ? 'Kept both versions in every block.' : `Block ${Number(Object.keys(choice)[0]) + 1}: ${Object.values(choice)[0] === 'ours' ? `kept ${current}` : Object.values(choice)[0] === 'theirs' ? `took ${incoming}` : 'kept both'}.`;
-    return run(() => call('conflict:write', { repoId, path: file!.path, content: resolveConflicts(file!.content, choice) }), undefined, { path: file!.path, text: what });
+  const scroller = useRef<HTMLDivElement>(null);
+  const [pendingJump, setPendingJump] = useState<number | null>(null);
+  const jump = (i: number) => scroller.current?.querySelector(`[data-block="${i}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  useEffect(() => {
+    if (pendingJump === null || !file) return;
+    jump(pendingJump);
+    setPendingJump(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingJump, file]);
+  /** Next undecided block: in this file, else the first one in the next file that still has one. */
+  const firstOpen = (p: string) => {
+    for (let i = 0; i < blocksOf(p); i++) if (!choices[p]?.[i]) return i;
+    return -1;
+  };
+  const nextUnresolved = () => {
+    if (selected && sel?.kind === 'conflict') {
+      const i = firstOpen(selected);
+      if (i >= 0) return jump(i);
+    }
+    const start = Math.max(0, selIdx);
+    for (let k = 1; k <= ordered.length; k++) {
+      const f = ordered[(start + k) % ordered.length];
+      if (red(f)) {
+        setSelected(f.path);
+        setPendingJump(Math.max(0, firstOpen(f.path)));
+        return;
+      }
+    }
+  };
+  const step = (d: 1 | -1) => {
+    if (ordered.length) setSelected(ordered[(selIdx + d + ordered.length) % ordered.length].path);
   };
 
   if (!status) return <div className="content"><Spinner /></div>;
-
-  if (!op && conflicted.length === 0 && !session && resolved.length === 0) {
+  if (!op && conflicted.length === 0 && !session && files.length === 0) {
     return (
       <div className="content">
         <div className="empty">
-          ✓ No merge or rebase in progress and no conflicts.{' '}
+          ✓ No conflicts.{' '}
           <button className="btn sm" onClick={() => setRepoTab('changes')}>
             Back to changes
           </button>
@@ -132,303 +287,359 @@ export function ConflictsPage({ status, switchSession = null }: { status: RepoSt
       </div>
     );
   }
+  const opLabel = op ?? 'merge';
+  const confirmLabel = session ? 'Confirm & finish' : op && op !== 'merge' ? `Confirm ${op}` : 'Confirm merge';
 
-  const opLabel = op ?? 'operation';
-
-  return (
-    <div className="content flush">
-      <div className="split">
-        <div className="left">
-          {session ? (
-            <div style={{ padding: 12, borderBottom: '1px solid var(--border)' }}>
-              <h3>Bringing your changes to {session.to}</h3>
-              <p className="small muted">
-                {conflicted.length > 0
-                  ? `Your changes from ${session.from ?? 'detached HEAD'} overlap with ${session.to} in ${conflicted.length} file(s). Decide block by block, then mark each file resolved.`
-                  : 'All conflicts are resolved. Finish to keep the result as normal uncommitted changes.'}
-              </p>
-              <p className="small muted">
-                {session.stashExists ? '🛟 Your original changes are kept in a backup stash until you finish, so Undo is always possible.' : '⚠ The backup stash no longer exists — Undo is not available.'}
-              </p>
-              <div className="row">
-                <button className="btn primary" disabled={conflicted.length > 0 || busy} onClick={() => setFinishOpen(true)}>
-                  Finish…
-                </button>
-                <button className="btn" disabled={busy || !session.stashExists} onClick={() => setUndoOpen(true)}>
-                  Undo…
-                </button>
-              </div>
-            </div>
-          ) : op ? (
-            <div style={{ padding: 12, borderBottom: '1px solid var(--border)' }}>
-              <h3>{opLabel.charAt(0).toUpperCase() + opLabel.slice(1)} in progress</h3>
-              <p className="small muted">
-                {conflicted.length > 0
-                  ? `${conflicted.length} file(s) need your decision. Nothing is overwritten automatically.`
-                  : 'All conflicts are resolved. Continue to finish, or abort to restore the previous state.'}
-              </p>
-              <div className="row">
-                <button className="btn primary" disabled={conflicted.length > 0 || busy} onClick={() => setContinueOpen(true)}>
-                  Continue {opLabel}…
-                </button>
-                <button className="btn danger" disabled={busy} onClick={() => setConfirmAbort(true)}>
-                  Abort {opLabel}…
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div style={{ padding: 12, borderBottom: '1px solid var(--border)' }}>
-              <h3>Conflicted files</h3>
-              <p className="small muted">These conflicts came from applying a stash. Resolve each file and mark it resolved; the stash itself is kept until you drop it.</p>
-            </div>
-          )}
-          <div className="sides-bar">
-            <span className="side-chip ours" title="Current: what your working branch had">
-              <span className="dot-ours" /> Current <strong>{current}</strong>
+  // ---- Tree (right panel) ----
+  const fileRow = (f: TreeFile, depth: number) => (
+    <div
+      key={f.path}
+      className={`fx-file tn mc-file ${red(f) ? 'bad' : 'good'} ${selected === f.path ? 'on' : ''}`}
+      style={{ paddingLeft: 10 + depth * 16 }}
+      onClick={() => setSelected(f.path)}
+      title={f.kind === 'merged' ? `${f.path} · merged cleanly` : red(f) ? `${f.path} · conflict` : `${f.path} · ${f.kind === 'resolved' ? 'resolved' : 'decided'}`}
+    >
+      <span className="mc-dot" />
+      <span className="fx-name ellipsis grow">{f.path.split('/').pop()}</span>
+      {f.kind === 'conflict' && <span className="mc-n">{red(f) ? blocksOf(f.path) - decidedIn(f.path) : <Svg d={IC.check} size={12} />}</span>}
+    </div>
+  );
+  const toggleFolder = (p: string) =>
+    setCollapsed((s) => {
+      const x = new Set(s);
+      if (x.has(p)) x.delete(p);
+      else x.add(p);
+      return x;
+    });
+  const folderRows = (n: Folder, depth: number): ReactNode[] => {
+    const out: ReactNode[] = [];
+    [...n.folders.values()]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .forEach((c) => {
+        const closed = collapsed.has(c.path);
+        out.push(
+          <div key={`d:${c.path}`} className={`fx-folder ${depth ? 'tn' : ''}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleFolder(c.path)}>
+            <span className={`rn-caret ${closed ? '' : 'open'}`} aria-hidden>
+              ›
             </span>
-            <span className="muted">⇄</span>
-            <span className="side-chip theirs" title="Incoming: what is being brought in">
-              <span className="dot-theirs" /> Incoming <strong>{incoming}</strong>
+            <span className="chg-folder">
+              <Svg d={IC.folder} />
             </span>
-          </div>
+            <span className="chg-dir-name">{c.name}</span>
+          </div>,
+        );
+        if (!closed) out.push(...folderRows(c, depth + 1));
+      });
+    [...n.files].sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => out.push(fileRow(f, depth)));
+    return out;
+  };
 
-          {open.length > 0 && (
-            <div className="bulk-bar">
-              <div className="small muted mb">All {open.length} unresolved file(s) at once:</div>
-              <div className="row wrap" style={{ gap: 6 }}>
-                <button className="btn sm theirs-btn" disabled={busy} onClick={() => setBulk('theirs')} title={`Use ${incoming}'s version of every conflicted file`}>
-                  ⬇ Accept all incoming ({incoming})
+  const treePane = (
+    // Same frame as the Changes panel beside History: the Changes / Staged slot holds the conflict count and file navigation.
+    <aside className="rn-changes mc-pane" style={{ width: `${paneWidth}%` }}>
+      <div className="content flush ws-dock-wrap">
+        <div className="split cb-split ws-dock">
+          <div className="left cb-left chg">
+            <div className="chg-tabs mc-tabs">
+              <button className="mc-count" onClick={nextUnresolved} disabled={!left} title={left ? 'Go to the next unresolved conflict' : 'Every conflict is decided'}>
+                <Svg d={IC.left} />
+                Conflicts <span className={`chg-tab-n ${left ? 'bad' : 'ok'}`}>{left}</span>
+              </button>
+              <div className="mc-step">
+                <button onClick={() => step(-1)} disabled={ordered.length < 2} aria-label="Previous file" title="Previous file">
+                  <Svg d={IC.up} />
                 </button>
-                <button className="btn sm ours-btn" disabled={busy} onClick={() => setBulk('ours')} title={`Keep ${current}'s version of every conflicted file`}>
-                  ⬆ Keep all current ({current})
-                </button>
-                <button className="btn sm" disabled={busy || markable.length === 0} onClick={markAll} title="Mark every file without conflict markers as resolved">
-                  ✓ Mark {markable.length || 'all'} resolved
+                <span>{ordered.length ? `${selIdx + 1} of ${ordered.length}` : '0 of 0'}</span>
+                <button onClick={() => step(1)} disabled={ordered.length < 2} aria-label="Next file" title="Next file">
+                  <Svg d={IC.down} />
                 </button>
               </div>
             </div>
-          )}
 
-          <div className="file-section">
-            <div className="file-section-header">
-              Unresolved <span className={`badge ${open.length ? 'danger' : 'ok'}`}>{open.length}</span>
+            <div className="chg-filter mc-route" title={`${incoming} → ${current}`}>
+              <span className="mc-br in">{incoming}</span>
+              <span className="mc-arrow">
+                <Svg d={IC.right} size={12} />
+              </span>
+              <span className="mc-br">{current}</span>
+              <span className="grow" />
             </div>
-            {open.length === 0 && <div className="small muted" style={{ padding: '6px 12px' }}>Nothing left to decide.</div>}
-            {open.map((f) => {
-              const s = fileState(f);
-              return (
-                <div key={f.path} className={`file-row ${selected === f.path ? 'selected' : ''}`} onClick={() => setSelected(f.path)} title={s.help}>
-                  <KindIcon kind="conflicted" />
-                  <span className="path mono">
-                    <bdi>{f.path}</bdi>
-                  </span>
-                  <span className={`badge ${s.cls}`}>{s.label}</span>
-                  {f.changed && f.canUndo && (
-                    <button
-                      className="btn sm ghost icon-btn"
-                      title="Undo: restore the original conflict"
-                      disabled={busy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void undo(f.path);
-                      }}
-                    >
-                      ↶
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {resolved.length > 0 && (
-              <>
-                <div className="file-section-header">
-                  Resolved <span className="badge ok">{resolved.length}</span>
-                </div>
-                {resolved.map((f) => (
-                  <div key={f.path} className={`file-row ${selected === f.path ? 'selected' : ''}`} onClick={() => setSelected(f.path)}>
-                    <span className="text-ok">✓</span>
-                    <span className="path mono">
-                      <bdi>{f.path}</bdi>
-                    </span>
-                    <button
-                      className="btn sm ghost"
-                      title="Undo: reopen this conflict exactly as it was"
-                      disabled={busy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void undo(f.path);
-                      }}
-                    >
-                      ↶ Undo
-                    </button>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        </div>
 
-        <div className="right" style={{ padding: 16 }}>
-          {selectedInfo?.state === 'resolved' && (
-            <div className="card">
-              <div className="row mb">
-                <h2 className="grow mono" style={{ margin: 0 }}>
-                  {selectedInfo.path}
-                </h2>
-                <span className="badge ok">✓ resolved</span>
-              </div>
-              <p className="small">This file is marked as resolved and will be part of the result. Changed your mind? Undo reopens the conflict exactly as it was — markers and both versions included.</p>
-              <button className="btn" disabled={busy} onClick={() => undo(selectedInfo.path)}>
-                ↶ Undo — reopen this conflict
+            <div className="mc-bulk">
+              <button className="mc-accept in" disabled={busy || !openFiles.length || !loaded} onClick={() => decideAll('theirs')} title={`Use ${incoming} in every conflict`}>
+                Accept Incoming
+              </button>
+              <button className="mc-accept cur" disabled={busy || !openFiles.length || !loaded} onClick={() => decideAll('ours')} title={`Keep ${current} in every conflict`}>
+                Accept Current
               </button>
             </div>
-          )}
-          {!file && open.length > 0 && selectedInfo?.state !== 'resolved' && <Spinner />}
-          {file && (
-            <>
-              <div className="row mb">
-                <h2 className="grow mono" style={{ margin: 0 }}>
-                  {file.path}
-                </h2>
-                <span className={`badge ${remaining ? 'danger' : 'ok'}`}>{remaining ? `${remaining} conflict block(s) left` : 'no markers left'}</span>
-              </div>
-              <div className="card">
-                <dl className="kv">
-                  <dt>Conflict reason</dt>
-                  <dd>{file.explanation}</dd>
-                  <dt>
-                    <span className="dot-ours" /> Current
-                  </dt>
-                  <dd>
-                    <strong>{current}</strong>
-                  </dd>
-                  <dt>
-                    <span className="dot-theirs" /> Incoming
-                  </dt>
-                  <dd>
-                    <strong>{incoming}</strong>
-                  </dd>
-                </dl>
-              </div>
 
-              {lastAction?.path === file.path && selectedInfo?.changed && (
-                <div className="banner info small">
-                  <span className="icon">✎</span>
-                  <div className="grow">
-                    {lastAction.text} {remaining === 0 ? 'No conflict markers remain — mark it as resolved, or undo.' : `${remaining} block(s) still to decide.`}
-                  </div>
-                  {selectedInfo.canUndo && (
-                    <button className="btn sm" disabled={busy} onClick={() => undo(file.path)}>
-                      ↶ Undo
-                    </button>
-                  )}
-                  {remaining === 0 && (
-                    <button className="btn sm primary" disabled={busy} onClick={() => run(() => call('conflict:markResolved', { repoId, path: file.path }), `${file.path} marked as resolved`)}>
-                      ✓ Mark as resolved
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <div className="row wrap mb">
-                <button
-                  className="btn ours-btn"
-                  disabled={busy}
-                  onClick={() => run(() => call('conflict:takeSide', { repoId, path: file.path, side: 'ours' }), `Kept ${current}'s version of ${file.path}`, { path: file.path, text: `Kept ${current}'s version.` })}
-                >
-                  ⬆ Accept current ({current})
-                </button>
-                <button
-                  className="btn theirs-btn"
-                  disabled={busy}
-                  onClick={() => run(() => call('conflict:takeSide', { repoId, path: file.path, side: 'theirs' }), `Took ${incoming}'s version of ${file.path}`, { path: file.path, text: `Took ${incoming}'s version.` })}
-                >
-                  ⬇ Accept incoming ({incoming})
-                </button>
-                {file.hasMarkers && (
-                  <button className="btn" disabled={busy} onClick={() => applyChoice('both')}>
-                    Accept both (all blocks)
-                  </button>
-                )}
-                <button className="btn" disabled={busy || file.binary} onClick={() => setEditor(file.content)}>
-                  Open manual editor
-                </button>
-                {selectedInfo?.changed && selectedInfo.canUndo && (
-                  <button className="btn ghost" disabled={busy} onClick={() => undo(file.path)} title="Restore the original conflict of this file">
-                    ↶ Undo changes
-                  </button>
-                )}
-                <span className="spacer" />
-                <button className="btn primary" disabled={busy || remaining > 0} title={remaining > 0 ? 'Decide every conflict block first' : ''} onClick={() => run(() => call('conflict:markResolved', { repoId, path: file.path }), `${file.path} marked as resolved`)}>
-                  ✓ Mark as resolved
-                </button>
-              </div>
-
-              {file.binary && <div className="banner warn">Binary file — choose the current or incoming version.</div>}
-              {!file.binary && !file.hasMarkers && editor === null && !selectedInfo?.changed && (
-                <div className="banner info">
-                  <span className="icon">ℹ</span>
-                  <div>This file has no conflict markers ({file.conflictCode}: e.g. deleted on one side). Choose a whole-file action, or edit it, then mark it as resolved.</div>
-                </div>
-              )}
-
-              {editor !== null ? (
-                <div className="card">
-                  <h3>Manual editor</h3>
-                  <p className="small muted">Edit the final content. Remove every conflict marker line (&lt;&lt;&lt;&lt;&lt;&lt;&lt;, =======, &gt;&gt;&gt;&gt;&gt;&gt;&gt;) before saving.</p>
-                  <textarea className="code" rows={22} value={editor} onChange={(e) => setEditor(e.target.value)} spellCheck={false} />
-                  <div className="row mt">
-                    <button className="btn cancel" onClick={() => setEditor(null)}>
-                      Cancel
-                    </button>
-                    <button className="btn primary" disabled={busy} onClick={() => run(() => call('conflict:write', { repoId, path: file.path, content: editor }), 'Saved')}>
-                      Save file
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                segments.map((seg, i) =>
-                  seg.type === 'common' ? (
-                    <div key={i} className="common-text">
-                      {seg.text.length > 600 ? `${seg.text.slice(0, 300)}\n…\n${seg.text.slice(-300)}` : seg.text}
-                    </div>
-                  ) : (
-                    <div key={i} className="conflict-block">
-                      <div className="sides">
-                        <div className="side ours">
-                          <div className="side-label">Current · {labelOurs(seg.oursLabel)}</div>
-                          {seg.ours || <span className="muted">(empty)</span>}
-                        </div>
-                        <div className="side theirs">
-                          <div className="side-label">Incoming · {labelTheirs(seg.theirsLabel)}</div>
-                          {seg.theirs || <span className="muted">(empty)</span>}
-                        </div>
-                      </div>
-                      <div className="actions">
-                        <span className="small muted grow">Conflict {seg.index + 1}</span>
-                        <button className="btn sm ours-btn" disabled={busy} onClick={() => applyChoice({ [seg.index]: 'ours' })}>
-                          Accept current ({current})
-                        </button>
-                        <button className="btn sm theirs-btn" disabled={busy} onClick={() => applyChoice({ [seg.index]: 'theirs' })}>
-                          Accept incoming ({incoming})
-                        </button>
-                        <button className="btn sm" disabled={busy} onClick={() => applyChoice({ [seg.index]: 'both' })}>
-                          Accept both
-                        </button>
-                      </div>
-                    </div>
-                  ),
-                )
-              )}
-            </>
-          )}
-          {!file && conflicted.length === 0 && (
-            <div className="empty">
-              All files are resolved. Click <strong>{session ? 'Finish' : `Continue ${opLabel}`}</strong> to finish.
-            </div>
-          )}
+            <div className="mc-tree">{folderRows(tree, 0)}</div>
+          </div>
         </div>
       </div>
+    </aside>
+  );
+
+  // ---- Resolver (main area) ----
+  const dir = selected && selected.includes('/') ? selected.slice(0, selected.lastIndexOf('/') + 1) : '';
+  const base = selected ? selected.slice(dir.length) : '';
+  let body: ReactNode = null;
+  let lineCount = 0;
+  const note = (title: string, text: string, extra?: ReactNode) => (
+    <div className="mc-note">
+      <span className="mc-note-ic">
+        <Svg d={IC.check} size={16} />
+      </span>
+      <div className="grow">
+        <strong>{title}</strong>
+        <div className="small muted">{text}</div>
+      </div>
+      {extra}
+    </div>
+  );
+  if (sel && sel.kind !== 'conflict') {
+    body =
+      sel.kind === 'merged'
+        ? note('Merged cleanly', 'Git merged this file on its own: nothing to decide.')
+        : note(
+            'Resolved',
+            'Marked as resolved. Restore reopens the original conflict.',
+            selInfo?.canUndo && (
+              <button className="btn sm" disabled={busy} onClick={() => void run(() => call('conflict:undo', { repoId, path: sel.path }), 'Conflict reopened')}>
+                Restore conflict
+              </button>
+            ),
+          );
+  } else if (sel && !file) {
+    body = (
+      <div className="mc-note">
+        <Spinner label="Reading…" />
+      </div>
+    );
+  } else if (file && editor !== null) {
+    body = (
+      <div className="mc-editor">
+        <textarea className="code" value={editor} onChange={(e) => setEditor(e.target.value)} spellCheck={false} />
+        <div className="row">
+          <span className="small muted grow">Remove every &lt;&lt;&lt;&lt;&lt;&lt;&lt; ======= &gt;&gt;&gt;&gt;&gt;&gt;&gt; line, then save.</span>
+          <button className="btn cancel sm" onClick={() => setEditor(null)}>
+            Cancel
+          </button>
+          <button
+            className="btn primary sm"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await call('conflict:write', { repoId, path: file.path, content: editor });
+                clearFile(file.path);
+                setEditor(null);
+              }, 'Saved')
+            }
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    );
+  } else if (file && (!file.hasMarkers || file.binary)) {
+    body = selInfo?.changed
+      ? note('Edited', 'No conflict markers left: it is marked resolved on confirm.')
+      : (
+          <div className="mc-code-wrap">
+            <div className="mc-code" ref={scroller}>
+              <div className={`mc-bh ${choices[file.path]?.[0] ? 'done' : ''}`} data-block={0}>
+                <strong>Whole file</strong>
+                <span className="mc-l">{file.explanation}</span>
+                <span className="grow" />
+                <Seg value={choices[file.path]?.[0]} onPick={(x) => decide(file.path, 0, x)} both={false} />
+              </div>
+            </div>
+          </div>
+        );
+  } else if (file) {
+    // Lines are numbered as in the result with "current" kept; incoming lines carry no number.
+    let n = 0;
+    const rows: ReactNode[] = [];
+    const marks: { at: number; i: number; done: boolean }[] = [];
+    for (const seg of parseConflictMarkers(file.content)) {
+      if (seg.type === 'common') {
+        for (const l of splitLines(seg.text)) {
+          n++;
+          rows.push(
+            <div key={`c${n}`} className="mc-ln">
+              <span className="mc-no">{n}</span>
+              <span className="mc-tag" />
+              <code>{l || ' '}</code>
+            </div>,
+          );
+        }
+        continue;
+      }
+      const v = choices[file.path]?.[seg.index];
+      const ours = splitLines(seg.ours);
+      const theirs = splitLines(seg.theirs);
+      const from = n + 1;
+      marks.push({ at: rows.length, i: seg.index, done: !!v });
+      rows.push(
+        <div key={`h${seg.index}`} className={`mc-bh ${v ? 'done' : ''}`} data-block={seg.index}>
+          <strong>Conflict {seg.index + 1}</strong>
+          <span className="mc-l">{ours.length > 1 ? `L${from}–${from + ours.length - 1}` : `L${from}`}</span>
+          <span className={v ? 'mc-ok' : 'mc-warn'}>· {v ? (v === 'ours' ? 'Current' : v === 'theirs' ? 'Incoming' : 'Both') : 'Unresolved'}</span>
+          <span className="grow" />
+          <Seg value={v} onPick={(x) => decide(file.path, seg.index, x)} />
+        </div>,
+      );
+      if (!ours.length)
+        rows.push(
+          <div key={`o${seg.index}-e`} className={`mc-ln cur ${v === 'theirs' ? 'off' : ''}`}>
+            <span className="mc-no" />
+            <span className="mc-tag">current</span>
+            <code className="muted">(nothing)</code>
+          </div>,
+        );
+      ours.forEach((l, k) => {
+        n++;
+        rows.push(
+          <div key={`o${seg.index}-${k}`} className={`mc-ln cur ${v === 'theirs' ? 'off' : ''}`}>
+            <span className="mc-no">{n}</span>
+            <span className="mc-tag">{k === 0 ? 'current' : ''}</span>
+            <code>{l || ' '}</code>
+          </div>,
+        );
+      });
+      if (!theirs.length)
+        rows.push(
+          <div key={`t${seg.index}-e`} className={`mc-ln inc ${v === 'ours' ? 'off' : ''}`}>
+            <span className="mc-no" />
+            <span className="mc-tag">incoming</span>
+            <code className="muted">(nothing)</code>
+          </div>,
+        );
+      theirs.forEach((l, k) =>
+        rows.push(
+          <div key={`t${seg.index}-${k}`} className={`mc-ln inc ${v === 'ours' ? 'off' : ''}`}>
+            <span className="mc-no" />
+            <span className="mc-tag">{k === 0 ? 'incoming' : ''}</span>
+            <code>{l || ' '}</code>
+          </div>,
+        ),
+      );
+    }
+    lineCount = n;
+    const totalRows = rows.length || 1;
+    body = (
+      <div className="mc-code-wrap">
+        <div className="mc-code" ref={scroller}>
+          {rows}
+        </div>
+        <div className="mc-map" aria-hidden>
+          {marks.map((m) => (
+            <button key={m.i} className={`mc-mark ${m.done ? 'done' : ''}`} style={{ top: `${(m.at / totalRows) * 100}%` }} onClick={() => jump(m.i)} title={`Conflict ${m.i + 1}`} tabIndex={-1} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const blocksHere = selected && sel?.kind === 'conflict' ? blocksOf(selected) : 0;
+  const unresolvedHere = sel?.kind === 'conflict' && !!selected && !fileDone(selected);
+  const showChips = !!file?.hasMarkers && !file.binary && editor === null && sel?.kind === 'conflict';
+  const resolver = (
+    <div className="rn-page mc-page">
+      {sel ? (
+        <>
+          <div className="history-toolbar ws-toolbar mc-top">
+            <span className="mc-path" title={selected ?? ''}>
+              <span className="mc-dir"><bdi>{dir}</bdi></span>
+              <strong>{base}</strong>
+            </span>
+            {sel.kind === 'conflict' ? <span className={`mc-pill ${unresolvedHere ? 'warn' : 'ok'}`}>{unresolvedHere ? 'Unresolved' : 'Resolved'}</span> : <span className="mc-pill ok">{sel.kind === 'merged' ? 'Merged' : 'Resolved'}</span>}
+            {showChips && (
+              <span className="mc-chips">
+                {Array.from({ length: blocksHere }, (_, i) => (
+                  <button key={i} className={`mc-chip ${choices[selected!]?.[i] ? 'done' : ''}`} onClick={() => jump(i)} title={`Conflict ${i + 1}`}>
+                    {i + 1}
+                  </button>
+                ))}
+              </span>
+            )}
+            <span className="grow" />
+            <button className="mc-next" disabled={!left} onClick={nextUnresolved}>
+              Next unresolved <span className="mc-next-n">{left} left</span>
+              <span className="mc-next-go">
+                <Svg d={IC.right} size={13} />
+              </span>
+            </button>
+            {file && sel.kind === 'conflict' && (
+              <span className="mc-menu-host">
+                <button className="mc-ib" onClick={() => setMenu(menu === 'file' ? null : 'file')} aria-label="File actions">
+                  <Svg d={IC.more} />
+                </button>
+                {menu === 'file' && (
+                  <div className="mc-menu">
+                    <button onClick={() => (setMenu(null), decideFile(file.path, 'ours'))}>Current for this file</button>
+                    <button onClick={() => (setMenu(null), decideFile(file.path, 'theirs'))}>Incoming for this file</button>
+                    {file.hasMarkers && !file.binary && <button onClick={() => (setMenu(null), decideFile(file.path, 'both'))}>Both for this file</button>}
+                    {decidedIn(file.path) > 0 && <button onClick={() => (setMenu(null), clearFile(file.path))}>Clear my choices</button>}
+                    {!file.binary && <button onClick={() => (setMenu(null), setEditor(file.content))}>Edit manually</button>}
+                    {selInfo?.canUndo && (
+                      <button
+                        onClick={() => {
+                          setMenu(null);
+                          void run(async () => {
+                            await call('conflict:undo', { repoId, path: file.path });
+                            clearFile(file.path);
+                          }, 'Original conflict restored');
+                        }}
+                      >
+                        Restore original
+                      </button>
+                    )}
+                  </div>
+                )}
+              </span>
+            )}
+          </div>
+          {showChips && (
+            <div className="mc-legend">
+              <span className="mc-key cur">Current</span>
+              <span className="mc-key inc">Incoming</span>
+              <span className="grow" />
+              <span>Click a mark to jump</span>
+              <span>{lineCount} lines</span>
+            </div>
+          )}
+          {body}
+        </>
+      ) : (
+        <div className="mc-note">Nothing to show.</div>
+      )}
+      <div className="mc-foot">
+        {op ? (
+          <button className="mc-abort" disabled={busy} onClick={() => setConfirmAbort(true)}>
+            Abort {opLabel}
+          </button>
+        ) : session ? (
+          <button className="mc-abort" disabled={busy || !session.stashExists} onClick={() => setUndoOpen(true)}>
+            Undo switch
+          </button>
+        ) : null}
+        <span className="grow" />
+        <span className="mc-foot-n">
+          {done} of {total} conflict{total === 1 ? '' : 's'} resolved
+        </span>
+        <button className="mc-confirm" disabled={busy || left > 0 || !loaded} onClick={() => void confirm()}>
+          <Svg d={IC.check} /> {busy ? 'Working…' : confirmLabel}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="rn-split mc" onClick={(e) => menu && !(e.target as HTMLElement).closest('.mc-menu-host') && setMenu(null)}>
+      {resolver}
+      {treePane}
 
       {confirmAbort && (
         <ConfirmDialog
@@ -442,6 +653,7 @@ export function ConflictsPage({ status, switchSession = null }: { status: RepoSt
           onConfirm={async () => {
             try {
               await call('conflict:abort', { repoId, confirmed: true });
+              decisions.delete(repoId);
               toast(`${opLabel} aborted — repository restored`, 'info');
               setRepoTab('changes');
             } catch (err) {
@@ -449,24 +661,6 @@ export function ConflictsPage({ status, switchSession = null }: { status: RepoSt
             }
             setConfirmAbort(false);
             bump();
-          }}
-        />
-      )}
-      {bulk && (
-        <BulkAcceptDialog
-          side={bulk}
-          name={bulk === 'theirs' ? incoming : current}
-          files={open.map((f) => f.path)}
-          onClose={() => setBulk(null)}
-          onConfirm={(markResolved) => {
-            const side = bulk;
-            setBulk(null);
-            void run(async () => {
-              const r = await call('conflict:takeSideAll', { repoId, side, markResolved, confirmed: true });
-              const who = side === 'theirs' ? incoming : current;
-              if (r.skipped.length) toast(`${r.changed.length} file(s) now use ${who}'s version; ${r.skipped.length} could not be changed (${r.skipped[0].path}: ${r.skipped[0].reason})`, 'warning');
-              else toast(`${r.changed.length} file(s) now use ${who}'s version${markResolved ? ' and are marked resolved' : ''}. Undo is available per file.`);
-            });
           }}
         />
       )}
@@ -489,37 +683,21 @@ export function ConflictsPage({ status, switchSession = null }: { status: RepoSt
   );
 }
 
-function BulkAcceptDialog({ side, name, files, onClose, onConfirm }: { side: 'ours' | 'theirs'; name: string; files: string[]; onClose: () => void; onConfirm: (markResolved: boolean) => void }) {
-  const [markResolved, setMarkResolved] = useState(true);
+/** Current | Incoming | Both, for one block. */
+function Seg({ value, onPick, both = true }: { value?: Pick3; onPick: (v: Pick3) => void; both?: boolean }) {
+  const opts: [Pick3, string][] = [
+    ['ours', 'Current'],
+    ['theirs', 'Incoming'],
+  ];
+  if (both) opts.push(['both', 'Both']);
   return (
-    <Modal
-      title={side === 'theirs' ? `Accept All Incoming (${name})` : `Keep All Current (${name})`}
-      icon={side === 'theirs' ? '⬇' : '⬆'}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn cancel" onClick={onClose}>
-            Cancel
-          </button>
-          <button className={`btn primary ${side === 'theirs' ? 'theirs-btn' : 'ours-btn'}`} onClick={() => onConfirm(markResolved)}>
-            Use {name} for {files.length} file(s)
-          </button>
-        </>
-      }
-    >
-      <p>
-        Every unresolved file below gets <strong>{name}</strong>'s complete version. The other side's changes in these files are dropped{side === 'theirs' ? '' : ' from the result'}.
-      </p>
-      <div className="card small mono" style={{ maxHeight: 180, overflow: 'auto' }}>
-        {files.map((f) => (
-          <div key={f}>{f}</div>
-        ))}
-      </div>
-      <label className="check">
-        <input type="checkbox" checked={markResolved} onChange={(e) => setMarkResolved(e.target.checked)} /> Also mark them as resolved
-      </label>
-      <p className="small muted">Nothing is committed yet. Each file keeps an Undo (↶) that restores its original conflict, even after it was marked resolved.</p>
-    </Modal>
+    <span className="mc-seg" role="radiogroup">
+      {opts.map(([v, l]) => (
+        <button key={v} role="radio" aria-checked={value === v} className={value === v ? `on ${v}` : ''} onClick={() => onPick(v)}>
+          {l}
+        </button>
+      ))}
+    </span>
   );
 }
 

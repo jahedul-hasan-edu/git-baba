@@ -150,7 +150,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   }, []);
 
   // Ctrl+1…9 still jump to the pages, in sidebar order.
-  const pages: RepoTab[] = ['changes', ...(showConflicts ? (['conflicts'] as RepoTab[]) : []), 'code', ...(pullsLabel ? (['pulls'] as RepoTab[]) : []), ...(pipelinesLabel ? (['actions'] as RepoTab[]) : []), 'settings'];
+  const pages: RepoTab[] = [...(showConflicts ? (['conflicts'] as RepoTab[]) : []), 'changes', 'code', ...(pullsLabel ? (['pulls'] as RepoTab[]) : []), ...(pipelinesLabel ? (['actions'] as RepoTab[]) : []), 'settings'];
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -206,8 +206,8 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
           <Ico d={I.pane} size={16} />
         </button>
         <span className="rn-rail-sep" />
-        {rail('changes', 'Branch & Histories', I.history, () => go('changes'), tab === 'changes')}
         {showConflicts && rail('conflicts', 'Conflicts', I.warn, () => go('conflicts'), tab === 'conflicts')}
+        {rail('changes', 'Branch & Histories', I.history, () => go('changes'), tab === 'changes')}
         {rail('worktrees', 'Worktrees', I.worktree, () => (setCollapsed(false), setOpen((o) => ({ ...o, worktrees: true }))), false)}
         {rail('code', 'Code explorer', I.code, () => go('code'), tab === 'code')}
         {pullsLabel && rail('pulls', pullsLabel, I.pr, () => go('pulls'), tab === 'pulls')}
@@ -230,6 +230,9 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
       </div>
 
       <div className="rn-body">
+        {/* Merge conflicts: only while some exist (or an operation waits to be finished). */}
+        {showConflicts && navItem('conflicts', 'Conflicts', I.warn, { count: conflictCount, tone: 'danger' })}
+
         {/* Branches & History */}
         <button className={`rn-item rn-group ${tab === 'changes' && !inWt ? 'here' : ''}`} onClick={() => toggle('history')} aria-expanded={open.history}>
           <span className="rn-ico">
@@ -278,8 +281,6 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
             </button>
           </div>
         )}
-
-        {showConflicts && navItem('conflicts', 'Conflicts', I.warn, { count: conflictCount, tone: 'danger' })}
 
         {/* Worktrees */}
         <button className={`rn-item rn-group ${inWt && tab === 'changes' ? 'here' : ''}`} onClick={() => toggle('worktrees')} aria-expanded={open.worktrees}>
