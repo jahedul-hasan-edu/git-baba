@@ -6,6 +6,7 @@ import { BranchPicker, type PickerItem } from '../../components/BranchPicker';
 import { DiffViewer, type DiffBlameSource } from '../../components/DiffViewer';
 import { call, toFriendly } from '../../services/api';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { Snack } from '../../components/Snack';
 
 const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
 const colorOf = (name: string) => {
@@ -453,7 +454,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                 {tab === 'commits' ? (
                   <div className="cx-detail">
                     {fa?.status === 'loading' && <Skel />}
-                    {fa?.status === 'error' && <div className="banner danger small">{fa.error.message}</div>}
+                    {fa?.status === 'error' && <Snack kind="danger">{fa.error.message}</Snack>}
                     {fa?.status === 'ok' &&
                       (fa.data.commits.length === 0 ? (
                         <div className="cx-empty">
@@ -480,7 +481,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                 ) : (
                   <>
                     {(!view || view.status === 'loading') && <Skel />}
-                    {view?.status === 'error' && <div className="banner danger small cx-pad">{view.error.message}</div>}
+                    {view?.status === 'error' && <Snack kind="danger">{view.error.message}</Snack>}
                     {view?.status === 'ok' && (
                       <ChangesView
                         key={`${focused}|${target}|${lens}`}

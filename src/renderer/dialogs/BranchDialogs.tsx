@@ -18,6 +18,7 @@ import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { PublishChanges } from './PublishChanges';
 import { ChangesChoice, changesSummary } from './ChangesChoice';
+import { Snack } from '../components/Snack';
 
 export { MergeBranchesDialog } from './BranchMergeDialog';
 
@@ -181,13 +182,13 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       {preview && (
         <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
           <div>
-            <div className="banner warn small">
+            <Snack kind="warn">
               <span className="icon">⚠</span>
               <div>
                 You have <strong>{preview.files.length} uncommitted file(s)</strong> on {preview.current ?? 'detached HEAD'}. Nothing is lost whichever option you choose — Git Baba checked how each file fares on{' '}
                 <strong>{preview.target}</strong> without changing anything.
               </div>
-            </div>
+            </Snack>
             <dl className="kv mb">
               <dt>Target</dt>
               <dd>
@@ -404,7 +405,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
   if (result) {
     return (
       <Result title="Branch Published" ok onDone={onDone}>
-        <div className="banner ok">
+        <Snack kind="ok">
           <span className="icon">✓</span>
           <div>
             <strong>
@@ -422,7 +423,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             )}
             <div className="small">Authentication: {result.authDescription}</div>
           </div>
-        </div>
+        </Snack>
       </Result>
     );
   }
@@ -468,12 +469,12 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             </div>
 
             {preview.remoteTrackingExists && (
-              <div className="banner warn small">
+              <Snack kind="warn">
                 <span className="icon">⚠</span>
                 <div>
                   {preview.remote?.name}/{name} already exists (as of your last fetch). Publishing only succeeds if it is a fast-forward — nothing is overwritten.
                 </div>
-              </div>
+              </Snack>
             )}
 
             {asks && (
@@ -588,7 +589,7 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
   if (result) {
     return (
       <Result title="Branch Deleted" ok onDone={onDone}>
-        <div className="banner ok">
+        <Snack kind="ok">
           <span className="icon">✓</span>
           <div>
             {result.messages.map((m) => (
@@ -596,7 +597,7 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
             ))}
             {result.authDescription && <div className="small">Authentication: {result.authDescription}</div>}
           </div>
-        </div>
+        </Snack>
       </Result>
     );
   }
@@ -658,10 +659,10 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
               </label>
             )}
             {lostCommits > 0 && (
-              <div className="banner danger small">
+              <Snack kind="danger">
                 <span className="icon">⚠</span>
                 <div>{lostCommits} commit(s) exist only on what you are deleting and will no longer be on any branch.</div>
-              </div>
+              </Snack>
             )}
             {needsTyping && (
               <div className="field">

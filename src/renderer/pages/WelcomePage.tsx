@@ -9,6 +9,7 @@ import { CreateRepoWizard } from '../dialogs/CreateRepoWizard';
 import { useAddExisting } from '../dialogs/LinkAccountDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Snack } from '../components/Snack';
 
 type Detected = { kind: 'github' | 'url' | 'ssh' | 'folder'; label: string; url: string; provider?: ProviderId } | null;
 
@@ -99,12 +100,12 @@ export function WelcomePage() {
         </div>
 
         {info && !info.gitVersion && (
-          <div className="banner danger">
+          <Snack kind="danger">
             <span className="icon">⚠</span>
             <div>
               Git was not found. Install Git from <a onClick={() => void call('shell:openExternal', { url: 'https://git-scm.com/downloads' }).catch(() => undefined)}>git-scm.com</a> and restart the app.
             </div>
-          </div>
+          </Snack>
         )}
 
         <form

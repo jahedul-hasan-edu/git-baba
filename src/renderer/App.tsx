@@ -8,6 +8,7 @@ import { RepoSwitcher } from './components/RepoSwitcher';
 import { AddAccountDialog } from './dialogs/AddAccountDialog';
 import { TitleBar } from './components/TitleBar';
 import { RepoView } from './pages/RepoView';
+import { SNACK_ROOT_ID } from './components/Snack';
 import { WelcomePage } from './pages/WelcomePage';
 import { AppStateProvider, useApp } from './state/AppState';
 import { setPrefsRepo } from './services/repoPrefs';
@@ -62,6 +63,7 @@ function Main() {
       )}
       <GlobalErrorDialog />
       <div className="toasts">
+        <div id={SNACK_ROOT_ID} className="snack-root" />
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.kind}`} role="status">
             <span className="toast-ico" aria-hidden>

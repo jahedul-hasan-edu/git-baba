@@ -4,6 +4,7 @@ import { Spinner } from '../components/Modal';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Snack } from '../components/Snack';
 
 const norm = (p: string) => p.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -103,7 +104,7 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
 
   return (
     <div className="content mw">
-      <div className="banner warn">
+      <Snack kind="warn">
         <span className="icon">⚠</span>
         <div>
           <strong>This worktree's folder was deleted</strong>
@@ -122,7 +123,7 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
             </div>
           )}
         </div>
-      </div>
+      </Snack>
 
       <div className="mw-cards">
         <div className="mw-card is-pick">

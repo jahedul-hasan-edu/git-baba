@@ -6,6 +6,7 @@ import { FileDiffList, relative } from '../components/FileDiffList';
 import { Avatar, Skeleton } from '../components/github/common';
 import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
+import { Snack } from '../components/Snack';
 
 interface Props {
   repoId: string;
@@ -120,13 +121,13 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
           </div>
 
           {identical ? (
-            <div className="banner ok">
+            <Snack kind="ok">
               <span className="icon">✓</span>
               <div>
                 <strong>Nothing new on {data.branch}.</strong> Every commit of this branch is already in {data.base}
                 {data.behind ? `, which is ${data.behind} commit(s) further ahead` : ''}.
               </div>
-            </div>
+            </Snack>
           ) : (
             <>
               <div className="row mb">

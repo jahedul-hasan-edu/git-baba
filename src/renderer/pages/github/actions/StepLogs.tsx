@@ -5,6 +5,7 @@ import { call, toFriendly } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
 import { elapsed, RunIcon, runState } from './shared';
 import { Hourglass } from '../../../components/Hourglass';
+import { Snack } from '../../../components/Snack';
 
 type Step = WorkflowJob['steps'][number];
 
@@ -235,15 +236,15 @@ export function StepLogs({ repoId, runId, job, now }: Props) {
           {source.note ? ' The direct job log was not available.' : ''}
         </div>
       )}
-      {truncated && <div className="banner info small">Only the last 512 KB of this job’s log are shown — early steps may be incomplete.</div>}
+      {truncated && <Snack kind="info">Only the last 512 KB of this job’s log are shown — early steps may be incomplete.</Snack>}
       {note && text === null && !running && (
-        <div className="banner danger small">
+        <Snack kind="danger">
           <span className="icon">⚠</span>
           <div className="grow">Could not load this job’s log: {note}</div>
           <button className="btn sm" onClick={() => void load()}>
             <Hourglass /> Retry
           </button>
-        </div>
+        </Snack>
       )}
       {running && (
         <div className="logs-wait">

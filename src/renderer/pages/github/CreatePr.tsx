@@ -13,6 +13,7 @@ import { MergeBranchesDialog, PublishBranchDialog } from '../../dialogs/BranchDi
 import { PullRequestPage } from '../PullRequestPage';
 import { PrFixAssistant } from './PrFixAssistant';
 import { Hourglass } from '../../components/Hourglass';
+import { Snack } from '../../components/Snack';
 
 type Compare = ApiMap['gh:prCompare']['res'];
 
@@ -187,13 +188,13 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   if (legacy) {
     return (
       <div>
-        <div className="banner info" style={{ margin: '12px 18px 0' }}>
+        <Snack kind="info">
           <span className="icon">ℹ</span>
           <div className="grow">Creating with a GitHub App installation token or a personal access token (the original flow).</div>
           <button className="btn sm" onClick={() => setLegacy(false)}>
             Back
           </button>
-        </div>
+        </Snack>
         <PullRequestPage />
       </div>
     );
@@ -338,10 +339,10 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
         </span>
       </section>
 
-        {branches.length === 0 && <div className="banner warn small">No branches were found on GitHub. Push your branch first.</div>}
+        {branches.length === 0 && <Snack kind="warn">No branches were found on GitHub. Push your branch first.</Snack>}
         {compareError && <ErrorPanel error={compareError} onAction={() => setRecheck((n) => n + 1)} available={['retry']} />}
         {(compare?.problem || problemCode) && (
-          <div className={`banner ${problemCode === 'no-access' ? 'danger' : 'warn'}`}>
+          <Snack kind={problemCode === 'no-access' ? 'danger' : 'warn'}>
             <span className="icon">{problemCode === 'unrelated' ? '⑂' : '⚠'}</span>
             <div className="grow">
               <div className="row" style={{ gap: 6 }}>
@@ -373,7 +374,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
                 </button>
               </div>
             </div>
-          </div>
+          </Snack>
         )}
         {fix === 'bridge' && (
           <MergeBranchesDialog
@@ -406,7 +407,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           />
         )}
         {compare?.existingPr && (
-          <div className="banner warn">
+          <Snack kind="warn">
             <span className="icon">⚠</span>
             <div className="grow">
               A pull request already exists: <strong>#{compare.existingPr.number}</strong> {compare.existingPr.title}
@@ -414,11 +415,11 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             <button className="btn sm" onClick={() => onCreated(compare.existingPr!.number)}>
               View pull request
             </button>
-          </div>
+          </Snack>
         )}
         {error && !problemCode && <ErrorPanel error={error} />}
         {canTryCli && (
-          <div className="banner warn">
+          <Snack kind="warn">
             <span className="icon">🩺</span>
             <div className="grow">
               <strong>Git Baba can help you fix this.</strong> It checks your token and the GitHub CLI, then guides you step by step — asking only for what the fix needs.
@@ -426,7 +427,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             <button className="btn sm primary" onClick={() => setFixing(true)}>
               Fix this for me
             </button>
-          </div>
+          </Snack>
         )}
         {fixing && (
           <PrFixAssistant

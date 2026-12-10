@@ -24,6 +24,7 @@ import { MissingWorktree } from './MissingWorktree';
 import { MissingRepo } from './MissingRepo';
 import { RepoSettingsPage } from './RepoSettingsPage';
 import { prefGet } from '../services/repoPrefs';
+import { Snack } from '../components/Snack';
 
 // Screens load on demand (smaller start-up bundle).
 const WorkspacePage = lazy(() => import('./workspace/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
@@ -237,7 +238,7 @@ export function RepoView() {
         <>
           <div className="repo-banners">
           {otherAccount && repoTab === 'settings' && (
-            <div className="banner warn">
+            <Snack kind="warn">
               <span className="icon">⇄</span>
               <div className="grow">
                 <strong>This repository belongs to {otherAccount.login}.</strong>{' '}
@@ -249,7 +250,7 @@ export function RepoView() {
               >
                 Switch to {otherAccount.login}
               </button>
-            </div>
+            </Snack>
           )}
           </div>
           {/* The left sidebar replaces the Changes / Code / Pull Requests / Actions / Settings tab bar. */}

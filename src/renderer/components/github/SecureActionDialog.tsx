@@ -5,6 +5,7 @@ import { call, toFriendly } from '../../services/api';
 import { ErrorPanel } from '../ErrorPanel';
 import { Modal } from '../Modal';
 import { ApiAuthPicker } from './ApiAuthPicker';
+import { Snack } from '../Snack';
 
 interface Props {
   title: string;
@@ -75,10 +76,10 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
       {error && <ErrorPanel error={error} />}
       {children}
       {impact && (
-        <div className={`banner ${danger ? 'danger' : 'warn'} small`}>
+        <Snack kind={danger ? 'danger' : 'warn'}>
           <span className="icon">⚠</span>
           <div>{impact}</div>
-        </div>
+        </Snack>
       )}
       <h4 style={{ margin: '14px 0 8px' }}>Authenticate this change</h4>
       <ApiAuthPicker repoId={repoId} purpose={title.toLowerCase()} needs={needs} methods={methods} onChange={onAuth} />

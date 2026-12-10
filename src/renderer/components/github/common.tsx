@@ -6,6 +6,7 @@ import { useApp } from '../../state/AppState';
 import { AccountCredentialFields } from '../AccountCredentialFields';
 import { ErrorPanel } from '../ErrorPanel';
 import { Face } from './Face';
+import { Snack } from '../Snack';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -263,10 +264,10 @@ export { Skeleton } from '../Skeleton';
 
 export function Unavailable({ text }: { text: string }) {
   return (
-    <div className="banner info">
+    <Snack kind="info">
       <span className="icon">ℹ</span>
       <div>{text}</div>
-    </div>
+    </Snack>
   );
 }
 

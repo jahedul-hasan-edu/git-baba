@@ -7,6 +7,7 @@ import { call, toFriendly } from '../services/api';
 import { ownerRepoFromUrl } from '../services/format';
 import { useApp } from '../state/AppState';
 import { logError } from '../services/errorLog';
+import { Snack } from '../components/Snack';
 
 /** A one-line, human reason for the snackbar; the full story goes to Logs. */
 function pushProblem(e: FriendlyError): string {
@@ -193,7 +194,7 @@ export function PushDialog({ repoId, onClose, onDone }: Props) {
           </div>
           {/* Who pushes: the credential used for this push. */}
           <div className="pu-as">
-            {fallback && <div className="banner warn small">{fallback}</div>}
+            {fallback && <Snack kind="warn">{fallback}</Snack>}
             <AuthMethodPicker
               key={authKey}
               forceChoose={!!fallback}

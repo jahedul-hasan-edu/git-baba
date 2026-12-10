@@ -4,6 +4,7 @@ import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { DiffViewer } from './DiffViewer';
 import { Modal } from './Modal';
+import { Snack } from './Snack';
 
 export function relative(iso: string): string {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -115,7 +116,7 @@ export function FileDiffList({ repoId, files, diffs, atCommit, search }: { repoI
               ))}
             </pre>
           )}
-          {viewing.truncated && <div className="banner warn small">Only the first 1 MB is shown.</div>}
+          {viewing.truncated && <Snack kind="warn">Only the first 1 MB is shown.</Snack>}
         </Modal>
       )}
     </div>

@@ -4,6 +4,7 @@ import { call, toFriendly } from '../services/api';
 import { AppKeyFiles } from './AppKeyFiles';
 import { Select } from './Select';
 import { SshKeysModal } from './SshKeysModal';
+import { Snack } from './Snack';
 
 type Others = SignInConfig['others'];
 const OTHERS: [Others, string, string][] = [
@@ -122,8 +123,8 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
               {appState?.busy ? '…' : value.appChecked ? `✓ ${appState?.name ?? 'Verified'}` : 'Check'}
             </button>
           </div>
-          {appState?.error && <div className="banner warn small">{appState.error}</div>}
-          {appState?.installed === false && <div className="banner warn small">{appState.name} is not installed on this repository.</div>}
+          {appState?.error && <Snack kind="warn">{appState.error}</Snack>}
+          {appState?.installed === false && <Snack kind="warn">{appState.name} is not installed on this repository.</Snack>}
         </>
       )}
       {sshSetup && <SshKeysModal onClose={() => (setSshSetup(false), loadKeys())} />}

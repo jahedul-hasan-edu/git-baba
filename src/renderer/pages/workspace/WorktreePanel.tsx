@@ -3,6 +3,7 @@ import type { BranchInfo, WorktreeInfo } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { Modal } from '../../components/Modal';
 import { call } from '../../services/api';
+import { Snack } from '../../components/Snack';
 
 const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
 export const branchColor = (name: string) => {
@@ -170,7 +171,7 @@ export function AddWorktreeDialog(props: {
           </div>
         </div>
       )}
-      {error && <div className="banner danger small mt">{error}</div>}
+      {error && <Snack kind="danger">{error}</Snack>}
     </Modal>
   );
 }

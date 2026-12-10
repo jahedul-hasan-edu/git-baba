@@ -1,4 +1,5 @@
 import type { SecurityReport } from '../../shared/types';
+import { Snack } from './Snack';
 
 const STATUS_TEXT: Record<SecurityReport['status'], { label: string; cls: string; icon: string }> = {
   REVIEW_REQUIRED: { label: 'REVIEW REQUIRED', cls: 'danger', icon: '⛔' },
@@ -15,7 +16,7 @@ export function SecurityReportView({ report, onOpenFile }: { report: SecurityRep
   }
   return (
     <div>
-      <div className={`banner ${s.cls}`}>
+      <Snack kind={s.cls}>
         <span className="icon">{s.icon}</span>
         <div className="grow">
           <strong>Security Status: {s.label}</strong>
@@ -24,7 +25,7 @@ export function SecurityReportView({ report, onOpenFile }: { report: SecurityRep
             {report.scannedFiles} changed file(s) inspected{report.partial ? ' · some content could only be partially scanned' : ''}
           </div>
         </div>
-      </div>
+      </Snack>
 
       {report.flaggedFiles.length > 0 && (
         <div className="card">

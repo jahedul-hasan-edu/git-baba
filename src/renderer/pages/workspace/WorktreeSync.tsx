@@ -5,6 +5,7 @@ import { relative } from '../../components/FileDiffList';
 import { Modal } from '../../components/Modal';
 import { call } from '../../services/api';
 import { authorColor, initials } from '../history/graphStyle';
+import { Snack } from '../../components/Snack';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 export type SyncSource = 'base' | 'upstream';
@@ -309,10 +310,10 @@ export function SyncDialog(props: {
             </div>
           </div>
           {worktrees.some((w) => (w.changes ?? 0) > 0) && (
-            <div className="banner info small">
+            <Snack kind="info">
               <span className="icon">ℹ</span>
               <div>Uncommitted changes are set aside before updating and put back afterwards — nothing is lost.</div>
-            </div>
+            </Snack>
           )}
           <div className="small muted">
             Updates {what} into {single ? 'this worktree' : 'each selected worktree'}, in its own folder. Nothing is pushed.

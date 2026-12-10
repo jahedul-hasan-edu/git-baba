@@ -5,6 +5,7 @@ import { Modal } from '../../components/Modal';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { authorColor, initials } from '../history/graphStyle';
+import { Snack } from '../../components/Snack';
 
 interface Undone {
   /** Branch tip before the undo — redo moves the branch back here. */
@@ -302,7 +303,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
           }
         >
           {ask.preview.operation ? (
-            <div className="banner danger small">A {ask.preview.operation} is in progress. Finish or abort it first.</div>
+            <Snack kind="danger">A {ask.preview.operation} is in progress. Finish or abort it first.</Snack>
           ) : (
             <p>
               {ask.preview.leaving.length - ask.preview.unpushed.length} of these commit(s) already exist on a remote branch. Undoing them rewrites history there would need a force push. Prefer “Revert” in Git History for

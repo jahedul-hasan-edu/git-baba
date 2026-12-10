@@ -6,6 +6,7 @@ import { Modal, Spinner } from '../../components/Modal';
 import { CreateBranchFromCommitDialog } from '../../dialogs/CreateBranchFromCommitDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Snack } from '../../components/Snack';
 
 export type CommitAction =
   | 'cherry-pick'
@@ -57,7 +58,7 @@ function CommitStack({ commits, mark, max = 8 }: { commits: GraphCommit[]; mark?
 
 function ResultBanner({ r, onConflicts }: { r: HistoryActionResult; onConflicts: () => void }) {
   return (
-    <div className={`banner ${r.outcome === 'conflicts' ? 'warn' : 'ok'}`}>
+    <Snack kind={r.outcome === 'conflicts' ? 'warn' : 'ok'}>
       <span className="icon">{r.outcome === 'conflicts' ? '⚠' : '✓'}</span>
       <div className="grow">
         <strong>{r.message}</strong>
@@ -74,7 +75,7 @@ function ResultBanner({ r, onConflicts }: { r: HistoryActionResult; onConflicts:
           </button>
         )}
       </div>
-    </div>
+    </Snack>
   );
 }
 
@@ -254,8 +255,8 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
               <CommitLine c={commit} />
             </div>
           </div>
-          {sameAsHead && <div className="banner info small">The branch already points to this commit — choose another commit to reset to.</div>}
-          {preview.operation && <div className="banner danger small">A {preview.operation} is in progress. Finish or abort it first.</div>}
+          {sameAsHead && <Snack kind="info">The branch already points to this commit — choose another commit to reset to.</Snack>}
+          {preview.operation && <Snack kind="danger">A {preview.operation} is in progress. Finish or abort it first.</Snack>}
 
           <div className="ca-modes">
             {MODES.map((m) => (
@@ -399,10 +400,10 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
               <CommitLine c={commit} />
             </div>
           </div>
-          {p.upToDate && <div className="banner info small">{p.branch ?? 'HEAD'} already contains this commit — there is nothing to rebase.</div>}
-          {p.fastForward && !p.upToDate && <div className="banner ok small">Your branch has no commits of its own past this point: it simply moves forward. No commits are rewritten.</div>}
-          {dirty > 0 && <div className="banner danger small">You have {dirty} uncommitted change(s). Commit or stash them before rebasing.</div>}
-          {p.mergesDropped > 0 && <div className="banner warn small">{p.mergesDropped} merge commit(s) are flattened: their changes are kept, but the merge commits themselves are not recreated.</div>}
+          {p.upToDate && <Snack kind="info">{p.branch ?? 'HEAD'} already contains this commit — there is nothing to rebase.</Snack>}
+          {p.fastForward && !p.upToDate && <Snack kind="ok">Your branch has no commits of its own past this point: it simply moves forward. No commits are rewritten.</Snack>}
+          {dirty > 0 && <Snack kind="danger">You have {dirty} uncommitted change(s). Commit or stash them before rebasing.</Snack>}
+          {p.mergesDropped > 0 && <Snack kind="warn">{p.mergesDropped} merge commit(s) are flattened: their changes are kept, but the merge commits themselves are not recreated.</Snack>}
           {needsAck && (
             <label className="check">
               <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
@@ -456,13 +457,13 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
       }
     >
       <CommitLine c={commit} />
-      <div className="banner info small mt">
+      <Snack kind="info">
         <span className="icon">ℹ</span>
         <div>
           Your files will show the project exactly as it was at this commit. You will not be on any branch (<em>detached HEAD</em>): new commits made here are easy to lose unless you create a branch.
           Switch back to a branch any time from Branches.
         </div>
-      </div>
+      </Snack>
       <p className="small muted">Uncommitted changes are carried along when possible; Git refuses if they would be overwritten.</p>
       {error && <ErrorPanel error={error} />}
     </Modal>

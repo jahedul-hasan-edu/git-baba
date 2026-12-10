@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BranchChanges, FileDiff } from '../../shared/types';
 import { fileIcon } from '../pages/history/CommitFilesExplorer';
 import { call, toFriendly } from '../services/api';
+import { Snack } from '../components/Snack';
 
 /** 'all' = the whole file; otherwise hunk → chosen line indexes. */
 export type FilePick = 'all' | Map<number, Set<number>>;
@@ -115,7 +116,7 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
 
   const totalPicked = [...picks.entries()].reduce((n, [p, v]) => n + (diffs.get(p) ? pickedLines(diffs.get(p)!, v) : 0), 0);
 
-  if (error) return <div className="banner danger small">{error}</div>;
+  if (error) return <Snack kind="danger">{error}</Snack>;
   if (!data) return <div className="small muted mm-shimmer">Loading {source}’s own changes…</div>;
   if (!data.files.length) return <div className="mp-empty">{source} has no changes of its own on top of {base}.</div>;
 
@@ -181,9 +182,9 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
               </button>
             </div>
             {!lineSplittable(d) && (
-              <div className="banner info small" style={{ margin: 8 }}>
+              <Snack kind="info">
                 {d.binary ? 'Binary file' : d.truncated ? 'Very large diff' : 'Renamed file'} — it can only be brought over as a whole.
-              </div>
+              </Snack>
             )}
             <div className="pk-hunks">
               {d.hunks.map((h, hi) => {

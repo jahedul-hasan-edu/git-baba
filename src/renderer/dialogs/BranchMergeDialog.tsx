@@ -10,6 +10,7 @@ import type { MergeMethod } from '../../shared/github';
 import { METHOD_TEXT, MethodGlyph } from '../pages/github/MergeDialog';
 import { BranchAuth, Footer, Result, useAuthState } from './branchDialogParts';
 import { Hourglass } from '../components/Hourglass';
+import { Snack } from '../components/Snack';
 
 /** What each method does to the target, in local terms. */
 const LOCAL_METHOD: Record<MergeMethod, string> = {
@@ -213,13 +214,13 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
     const pe = result.pushError ? categorizeError(result.pushError) : null;
     return (
       <Result title={result.outcome === 'conflicts' ? 'Merge Needs Your Decisions' : ok ? 'Merge Complete' : 'Merged Locally — Publishing Failed'} ok={ok} onDone={onDone}>
-        <div className={`banner ${result.outcome === 'conflicts' || result.pushError ? 'warn' : 'ok'}`}>
+        <Snack kind={result.outcome === 'conflicts' || result.pushError ? 'warn' : 'ok'}>
           <span className="icon">{result.outcome === 'conflicts' ? '⚠' : '✓'}</span>
           <div>
             <strong>{result.message}</strong>
             {result.newOid && <div className="small mono muted">{result.bridge ?? target} @ {result.newOid.slice(0, 8)}</div>}
           </div>
-        </div>
+        </Snack>
         {result.outcome === 'conflicts' && (
           <>
             <div className="card small mono" style={{ maxHeight: 160, overflow: 'auto' }}>
@@ -379,7 +380,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
             </div>
           ) : (
               issues.map((i) => (
-                <div key={i.id} className={`banner ${i.severity === 'blocker' ? (i.fix === 'merge-anyway' && mergeAnyway ? 'warn' : 'danger') : i.severity === 'warning' ? 'warn' : 'info'} small`}>
+                <Snack key={i.id} kind={i.severity === 'blocker' ? (i.fix === 'merge-anyway' && mergeAnyway ? 'warn' : 'danger') : i.severity === 'warning' ? 'warn' : 'info'}>
                   <span className="icon">{i.severity === 'blocker' ? '⛔' : i.severity === 'warning' ? '⚠' : 'ℹ'}</span>
                   <div className="grow">
                     <div className="row" style={{ gap: 6 }}>
@@ -404,7 +405,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
                     )}
                     <div className="row mt">{fixButton(i)}</div>
                   </div>
-                </div>
+                </Snack>
               ))
             )}
           {preview.remote && (

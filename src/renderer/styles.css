@@ -8010,3 +8010,19 @@ div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra
 .mc-top .mc-menu-host { margin-right: -4px; }
 /* A banner above the layout pushes it down: the side panel then must not reach up into the repository bar. */
 .repo-banners:not(:empty) + .rn-layout .rn-changes { margin-top: 0; }
+
+/* Snackbars: notices that used to be inline banners, stacked with the toasts (above dialogs). */
+.toasts { z-index: 1200; max-height: calc(100vh - 32px); overflow-y: auto; }
+.snack-root { display: flex; flex-direction: column; gap: 8px; }
+.snack-root:empty { display: none; }
+.toast.snack { align-items: flex-start; width: 400px; max-width: calc(100vw - 32px); }
+.toast.snack-danger { border-left-color: var(--danger); }
+.toast.snack-danger .toast-ico { background: var(--danger); color: #2a0b0e; }
+.toast.snack .toast-ico { margin-top: 1px; }
+.snack-body { display: flex; flex-direction: column; gap: 6px; }
+.snack-body > .icon { display: none; }
+.snack-body .row, .snack-body > div { min-width: 0; }
+.snack-body .btn { align-self: flex-start; }
+.snack-body p { margin: 0; }
+.snack-x { flex: none; width: 22px; height: 22px; margin: -2px -6px 0 0; border: 0; border-radius: 5px; background: transparent; color: var(--text-3); font-size: 16px; line-height: 1; cursor: pointer; }
+.snack-x:hover { background: var(--bg-3); color: var(--text); }

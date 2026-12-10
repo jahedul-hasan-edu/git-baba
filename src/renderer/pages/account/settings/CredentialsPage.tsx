@@ -8,6 +8,7 @@ import { Modal } from '../../../components/Modal';
 import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
+import { Snack } from '../../../components/Snack';
 
 type Focus = 'accounts' | 'ssh' | 'gpg' | 'apps' | 'tokens' | 'pats' | 'oauth';
 
@@ -47,10 +48,10 @@ export function CredentialsPage() {
         ))}
       </div>
       {l && !l.encryptionAvailable && (
-        <div className="banner warn small">
+        <Snack kind="warn">
           <span className="icon">⚠</span>
           <div>No OS keychain — nothing is remembered here.</div>
-        </div>
+        </Snack>
       )}
 
       <div className="cred-detail">

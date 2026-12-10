@@ -16,6 +16,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 
 import { Select } from '../components/Select';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
+import { Snack } from '../components/Snack';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
 type HttpsAuth = 'account' | 'system' | 'connection';
@@ -642,10 +643,10 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
           {/* 2. How to authenticate */}
           {from !== 'url' ? null : local ? (
-            <div className="banner info small">
+            <Snack kind="info">
               <span className="icon">📁</span>
               <div>Local folder — no sign-in needed.</div>
-            </div>
+            </Snack>
           ) : (
           <div className="clone-section">
             <div className="proto-pills" role="radiogroup" aria-label="Authentication">
@@ -704,12 +705,12 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   </div>
                   {httpsAuth === 'account' &&
                     (hostAccounts.length === 0 ? (
-                      <div className="banner info small">
+                      <Snack kind="info">
                         <span className="icon">ℹ</span>
                         <div>
                           No account for <strong>{host ?? 'this server'}</strong> — use a <a onClick={() => setProtocol('pat')}>token</a> or <a onClick={() => setHttpsAuth('system')}>this computer</a>.
                         </div>
-                      </div>
+                      </Snack>
                     ) : source === 'github' ? (
                       <p className="small muted">
                         {credential && credential.accountId === accountId ? (
@@ -830,18 +831,18 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
             </div>
           )}
           {done && state.repo && (
-            <div className="banner ok">
+            <Snack kind="ok">
               <span className="icon">✓</span>
               <div>
                 <strong>{state.repo.name}</strong> cloned.
               </div>
-            </div>
+            </Snack>
           )}
           {state.phase === 'cancelled' && (
-            <div className="banner info">
+            <Snack kind="info">
               <span className="icon">ℹ</span>
               <div>Cancelled.{state.leftoverFolder ? ` Partial folder left at ${state.leftoverFolder}.` : ''}</div>
-            </div>
+            </Snack>
           )}
           <WorkflowSteps steps={state.steps} onReviewAuth={() => setAuthKey((k) => k + 1)} />
         </>

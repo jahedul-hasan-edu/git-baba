@@ -11,6 +11,7 @@ import { LabelGates } from './LabelGates';
 
 import { Select } from '../../../components/Select';
 import { Hourglass } from '../../../components/Hourglass';
+import { Snack } from '../../../components/Snack';
 const CHECK_ICON: Record<PrCheck['status'], [string, string, string]> = {
   passed: ['✓', 'ok', 'Passed'],
   failed: ['✕', 'danger', 'Failed'],
@@ -237,7 +238,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
 
       {logs && (
         <Modal title={`Logs — ${logs.name}`} size="wide" onClose={() => setLogs(null)} footer={<button className="btn" onClick={() => setLogs(null)}>Close</button>}>
-          {logs.truncated && <div className="banner info small">Only the last 512 KB are shown.</div>}
+          {logs.truncated && <Snack kind="info">Only the last 512 KB are shown.</Snack>}
           <pre className="log-view">{logs.text}</pre>
         </Modal>
       )}

@@ -6,6 +6,7 @@ import { relative } from '../components/FileDiffList';
 import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Snack } from '../components/Snack';
 
 interface Props {
   repoId: string;
@@ -122,7 +123,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
     const ok = result.outcome === 'done';
     return (
       <Modal title={ok ? 'Changes Brought Over' : 'Stopped on a Conflict'} icon={ok ? '🎯' : '⚠'} onClose={() => onDone(result)} footer={<button className="btn primary" onClick={() => onDone(result)}>Done</button>}>
-        <div className={`banner ${ok ? 'ok' : 'warn'}`}>
+        <Snack kind={ok ? 'ok' : 'warn'}>
           <span className="icon">{ok ? '✓' : '⚠'}</span>
           <div className="grow">
             <strong>{result.message}</strong>
@@ -134,7 +135,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
             {result.returnedTo && <div className="small">You are back on {result.returnedTo}.</div>}
             {result.backupRef && <div className="small muted">Previous tip of {target} saved as {result.backupRef.replace('refs/gitbaba/backups/', '')}.</div>}
           </div>
-        </div>
+        </Snack>
         {!ok && (
           <button
             className="btn primary mt"
@@ -228,14 +229,14 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
           </div>
 
           {locked ? (
-            <div className="banner info small">
+            <Snack kind="info">
               <span className="icon">✂</span>
               <div>
                 {initialCommits
                   ? `Only the commits you chose are brought into ${target}. Adjust the ticks below if needed — anything unticked stays out.`
                   : `Only the files and lines you chose are brought into ${target}, as one new commit. Adjust the selection below if needed — anything unticked stays out.`}
               </div>
-            </div>
+            </Snack>
           ) : (
           <div className="tp-modes">
             <button className={`tp-mode ${mode === 'commits' ? 'on' : ''}`} onClick={() => setMode('commits')}>
@@ -248,11 +249,11 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
             </button>
           </div>
           )}
-          {stale && <div className="banner warn small">⚠ {source} changed since you made your selection, so it was cleared to avoid applying the wrong changes. Choose again.</div>}
-          {p.operation && <div className="banner danger small">A {p.operation} is in progress. Finish or abort it first.</div>}
-          {p.dirty > 0 && <div className="banner danger small">You have {p.dirty} uncommitted change(s). Commit or stash them first — this needs to switch branches.</div>}
-          {p.commits.length === 0 && <div className="banner info small">{source} has no commits of its own on top of {base}.</div>}
-          {p.mergesSkipped > 0 && <div className="banner warn small">{p.mergesSkipped} merge commit(s) on {source} are skipped; only regular commits are replayed.</div>}
+          {stale && <Snack kind="warn">⚠ {source} changed since you made your selection, so it was cleared to avoid applying the wrong changes. Choose again.</Snack>}
+          {p.operation && <Snack kind="danger">A {p.operation} is in progress. Finish or abort it first.</Snack>}
+          {p.dirty > 0 && <Snack kind="danger">You have {p.dirty} uncommitted change(s). Commit or stash them first — this needs to switch branches.</Snack>}
+          {p.commits.length === 0 && <Snack kind="info">{source} has no commits of its own on top of {base}.</Snack>}
+          {p.mergesSkipped > 0 && <Snack kind="warn">{p.mergesSkipped} merge commit(s) on {source} are skipped; only regular commits are replayed.</Snack>}
 
           {mode === 'pick' && <PickChanges
               repoId={repoId}

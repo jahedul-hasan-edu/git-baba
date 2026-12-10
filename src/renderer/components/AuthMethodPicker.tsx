@@ -8,6 +8,7 @@ import { useApp } from '../state/AppState';
 import { remoteAuthDefault } from '../../shared/authDefaults';
 import { Face } from './github/Face';
 import type { RegisteredApp } from '../../shared/github';
+import { Snack } from './Snack';
 
 /** Same event the token window raises when saved App keys change. */
 const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -345,7 +346,7 @@ function AuthMethodChooser({ options, githubApp, remoteOwnerRepo, savedSshKey = 
     }
   };
 
-  if (options.length === 0) return <div className="banner warn">No sign-in method applies to this repository's remote.</div>;
+  if (options.length === 0) return <Snack kind="warn">No sign-in method applies to this repository's remote.</Snack>;
 
   const showAccount = accountReady || has('system');
   const showSsh = has('ssh');

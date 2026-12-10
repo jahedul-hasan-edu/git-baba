@@ -6,6 +6,7 @@ import { Modal } from './Modal';
 import { maskPublicKey } from './SshKeyFields';
 import { SecureActionDialog } from './github/SecureActionDialog';
 import { keyBody, keyFileNameProblem, passphraseStrength, shortFingerprint, suggestKeyFileName, takenKeyNames } from '../pages/account/settings/keyNames';
+import { Snack } from './Snack';
 
 const nameOf = (k: SshLocalKey) => k.pubPath.replace(/^.*[\\/]/, '').replace(/\.pub$/, '');
 const typeOf = (k: SshLocalKey) => {
@@ -186,7 +187,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="skm-main">
-          {error && <div className="banner danger small">{error}</div>}
+          {error && <Snack kind="danger">{error}</Snack>}
           {sel === 'new' ? (
             <>
               <h3 className="skm-h">New SSH key</h3>

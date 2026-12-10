@@ -7,6 +7,7 @@ import { Modal } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { AppKeyFiles } from '../components/AppKeyFiles';
+import { Snack } from '../components/Snack';
 
 /** Raised when the saved App keys change, so the "Sign in as" dropdown can reload them. */
 export const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -275,7 +276,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
   const body = (
     <div className="tk">
-      {error && <div className="banner danger small">{error.message}</div>}
+      {error && <Snack kind="danger">{error.message}</Snack>}
 
       {token ? (
         <div className="tk-result">

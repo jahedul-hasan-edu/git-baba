@@ -9,6 +9,7 @@ import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 
 import { Select } from '../components/Select';
+import { Snack } from '../components/Snack';
 export function PullRequestPage() {
   const { activeRepo, revision, info, showError } = useApp();
   const repoId = activeRepo!.id;
@@ -102,7 +103,7 @@ export function PullRequestPage() {
         {busy && !preview && <Spinner />}
 
         {result && (
-          <div className="banner ok">
+          <Snack kind="ok">
             <span className="icon">✓</span>
             <div className="grow">
               <strong>
@@ -112,22 +113,22 @@ export function PullRequestPage() {
                 <a onClick={() => call('shell:openExternal', { url: result.url }).catch(showError)}>{result.url}</a>
               </div>
             </div>
-          </div>
+          </Snack>
         )}
 
         {preview && !result && (
           <>
             {preview.blockers.map((b) => (
-              <div key={b} className="banner danger">
+              <Snack key={b} kind="danger">
                 <span className="icon">⛔</span>
                 <div>{b}</div>
-              </div>
+              </Snack>
             ))}
             {preview.warnings.map((w) => (
-              <div key={w} className="banner warn">
+              <Snack key={w} kind="warn">
                 <span className="icon">⚠</span>
                 <div>{w}</div>
-              </div>
+              </Snack>
             ))}
             <div className="card">
               <h3>

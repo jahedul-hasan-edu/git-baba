@@ -11,6 +11,7 @@ import { AddAccountDialog } from './AddAccountDialog';
 import { Select } from '../components/Select';
 import { githubHost } from '../hooks/useAllAccounts';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
+import { Snack } from '../components/Snack';
 
 type Stage = 'info' | 'summary' | 'workflow';
 const LOCAL = '__local';
@@ -406,20 +407,20 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       )}
 
       {s.incomplete && (
-        <div className={`banner ${cancelled ? 'info' : 'warn'}`}>
+        <Snack kind={cancelled ? 'info' : 'warn'}>
           <span className="icon">{cancelled ? 'ℹ' : '⚠'}</span>
           <div>
             {s.incomplete}
           </div>
-        </div>
+        </Snack>
       )}
       {done && (
-        <div className="banner ok">
+        <Snack kind="ok">
           <span className="icon">✓</span>
           <div>
             <strong>Created.</strong> Make the first commit in Changes.
           </div>
-        </div>
+        </Snack>
       )}
       <WorkflowSteps steps={s.steps} onReviewAuth={awaitingAuth ? () => setCredKey((k) => k + 1) : undefined} />
       </div>

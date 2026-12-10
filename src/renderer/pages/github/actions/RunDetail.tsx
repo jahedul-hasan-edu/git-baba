@@ -10,6 +10,7 @@ import { StepLogs } from './StepLogs';
 import { PipelineGraph, StepTimeline } from './PipelineGraph';
 import { elapsed, indexTags, RunIcon, runState, STATE_LABEL, TagChip, tagsForRun, useTicker } from './shared';
 import { Hourglass } from '../../../components/Hourglass';
+import { Snack } from '../../../components/Snack';
 
 const POLL_MS = 3000;
 
@@ -276,7 +277,7 @@ function LogViewer({ logs, onClose }: { logs: { name: string; text: string; trun
 
   return (
     <Modal title={`Logs — ${logs.name}`} size="wide" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
-      {logs.truncated && <div className="banner info small">Only the last 512 KB are shown.</div>}
+      {logs.truncated && <Snack kind="info">Only the last 512 KB are shown.</Snack>}
       <div className="row mb">
         <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the log…" spellCheck={false} />
         {q && <span className="small muted nowrap">{matches} match(es)</span>}

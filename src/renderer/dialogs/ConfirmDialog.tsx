@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Modal } from '../components/Modal';
+import { Snack } from '../components/Snack';
 
 interface Props {
   title: string;
@@ -54,13 +55,13 @@ export function ConfirmDialog({ title, explanation, impact, affected, confirmLab
       }
     >
       {danger && (
-        <div className="banner danger">
+        <Snack kind="danger">
           <span className="icon">⚠</span>
           <div>
             <strong>WARNING</strong>
             <div>{impact}</div>
           </div>
-        </div>
+        </Snack>
       )}
       <h4>What this does</h4>
       <div className="mb">{explanation}</div>

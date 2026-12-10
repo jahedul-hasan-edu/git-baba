@@ -4,6 +4,7 @@ import type { BlameInfo, DiffHunk, DiffLine, FileDiff } from '../../shared/types
 import { initials } from '../pages/history/graphStyle';
 import { call } from '../services/api';
 import { relative } from './FileDiffList';
+import { Snack } from './Snack';
 
 const RENDER_LIMIT = 3000;
 
@@ -182,7 +183,7 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
       </div>
       {diff.binary && <div className="empty">Binary file — contents cannot be shown as text.</div>}
       {!diff.binary && diff.hunks.length === 0 && <div className="empty">{diff.truncated ? 'File is too large to display.' : modeChange ? 'Only the file mode changed.' : 'No content changes.'}</div>}
-      {diff.truncated && diff.hunks.length > 0 && <div className="banner warn" style={{ margin: 10 }}>This diff is very large and was truncated.</div>}
+      {diff.truncated && diff.hunks.length > 0 && <Snack kind="warn">This diff is very large and was truncated.</Snack>}
       <table className={`diff ${oldB || newB ? 'blamed' : ''}`} onMouseMove={oldB || newB ? onMove : undefined} onMouseLeave={leave}>
         {mode === 'split' ? (
           <colgroup>

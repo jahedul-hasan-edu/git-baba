@@ -5,6 +5,7 @@ import { useApp } from '../state/AppState';
 import { ErrorPanel } from './ErrorPanel';
 import { Modal, Spinner } from './Modal';
 import { Hourglass } from './Hourglass';
+import { Snack } from './Snack';
 
 const KIND: Record<PushRuleReport['kind'], string> = {
   ruleset: 'Repository ruleset',
@@ -60,7 +61,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
 
   return (
     <div className="rules-panel">
-      <div className="banner danger">
+      <Snack kind="danger">
         <span className="icon">⛔</span>
         <div className="grow">
           <strong>GitHub refused this push — {report.violations.length} rule(s) not met.</strong>
@@ -73,15 +74,15 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
             Review rules on GitHub
           </button>
         )}
-      </div>
+      </Snack>
 
       {allLocalFixed && (
-        <div className="banner ok small">
+        <Snack kind="ok">
           <span className="icon">✓</span>
           <div className="grow">
             Everything that can be fixed locally is fixed{remoteRules.length ? ` (${remoteRules.length} rule(s) can only be checked by GitHub)` : ''}. Push again — GitHub validates the new commits and stays the final authority.
           </div>
-        </div>
+        </Snack>
       )}
 
       {report.violations.map((v, i) => {
@@ -180,7 +181,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
       {showRaw && <pre className="log-view mt">{report.raw.join('\n')}</pre>}
 
       {undo && (
-        <div className="banner info small mt">
+        <Snack kind="info">
           <span className="icon">↶</span>
           <div className="grow">
             Removed <span className="mono">{undo.path}</span> from your unpushed commits ({undo.rewritten} commit(s) recreated{undo.dropped ? `, ${undo.dropped} empty commit(s) dropped` : ''}). Your working copy of the file is unchanged.
@@ -201,7 +202,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
           >
             Undo
           </button>
-        </div>
+        </Snack>
       )}
 
       {drop && (
@@ -273,7 +274,7 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
             is changed by {preview.commits.length} of your {preview.totalUnpushed} unpushed commit(s). <strong>Do you want to undo its change?</strong>
           </p>
           {preview.commits.length === 0 ? (
-            <div className="banner info small">None of the unpushed commits change this file anymore — nothing to undo. Re-check and push again.</div>
+            <Snack kind="info">None of the unpushed commits change this file anymore — nothing to undo. Re-check and push again.</Snack>
           ) : (
             <>
               <div className="card small" style={{ maxHeight: 160, overflow: 'auto' }}>

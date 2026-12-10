@@ -3,6 +3,7 @@ import type { SavedSshKey, SshKeyInfo, SshKeyInput, SshKeyMatch, SshKeyType, Ssh
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Hourglass } from './Hourglass';
+import { Snack } from './Snack';
 
 interface Props {
   savedKey: SavedSshKey | null;
@@ -358,7 +359,7 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
           )}
 
           {busy && <div className="small muted">Finding the matching private key…</div>}
-          {matchError && <div className="banner danger small">{matchError}</div>}
+          {matchError && <Snack kind="danger">{matchError}</Snack>}
           {mode === 'manual' && match && !key && (
             <div className="ssk-bar warn">
               <span className="ssk-bar-ico">⚠</span>

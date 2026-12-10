@@ -16,6 +16,7 @@ import { ChecksSecurity } from './pr/ChecksSecurity';
 import { CommitsTimeline } from './pr/CommitsTimeline';
 import { MergeBar } from './pr/MergeStatusPanel';
 import { PrHero } from './pr/PrHero';
+import { Snack } from '../../components/Snack';
 
 /** Markdown body for descriptions and comments; links open in the browser, never in the app window. */
 function MdBody({ text, empty = 'No description provided.' }: { text: string; empty?: string }) {
@@ -514,13 +515,13 @@ function CommitModal({ repoId, oid, message, prUrl, onClose }: { repoId: string;
       <pre className="commit-body">{message}</pre>
       {!details && !error && <Spinner label="Loading commit from your local repository…" />}
       {error && (
-        <div className="banner info">
+        <Snack kind="info">
           <span className="icon">ℹ</span>
           <div className="grow">This commit is not in your local repository yet (fetch the branch to see its diff here).</div>
           <button className="btn sm" onClick={() => call('shell:openExternal', { url: `${prUrl}/commits/${oid}` }).catch(() => undefined)}>
             View on GitHub
           </button>
-        </div>
+        </Snack>
       )}
       {details && (
         <>

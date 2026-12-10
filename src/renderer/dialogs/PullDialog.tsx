@@ -11,6 +11,7 @@ import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
 import { ownerRepoFromUrl } from '../services/format';
 import { useApp } from '../state/AppState';
+import { Snack } from '../components/Snack';
 
 interface Props {
   repoId: string;
@@ -211,7 +212,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false, fallback =
               forceChoose={!!fallback}
             />
           )}
-          {fallback && <div className="banner warn small">{fallback}</div>}
+          {fallback && <Snack kind="warn">{fallback}</Snack>}
           <div className="pl-safe">
             {direct ? '🛡 Fetches and updates your branch in one step; it stops for review only if the security scan flags something.' : '🛡 Your files stay untouched until you confirm the reviewed changes.'}
           </div>

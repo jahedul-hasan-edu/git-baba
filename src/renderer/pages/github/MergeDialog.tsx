@@ -6,6 +6,7 @@ import { Modal, Spinner, Working } from '../../components/Modal';
 import { HoldToConfirm, ResultCard } from '../../components/ResultCard';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Snack } from '../../components/Snack';
 
 const ICON: Record<RequirementState, [string, string]> = {
   passed: ['✓', 'text-ok'],
@@ -212,8 +213,8 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
               @{report.headOid.slice(0, 7)}
             </span>
           </div>
-          {report.state === 'MERGED' && <div className="banner ok small">This pull request is already merged.</div>}
-          {report.state === 'CLOSED' && <div className="banner danger small">This pull request is closed. Reopen it before merging.</div>}
+          {report.state === 'MERGED' && <Snack kind="ok">This pull request is already merged.</Snack>}
+          {report.state === 'CLOSED' && <Snack kind="danger">This pull request is closed. Reopen it before merging.</Snack>}
 
           {/* Readiness: one compact meter; details on demand (open automatically when something failed). */}
           <button className={`mg-meter ${failed.length ? 'bad' : passed === total ? 'good' : 'mid'}`} onClick={() => setChecksOpen(!showChecks)} aria-expanded={showChecks}>

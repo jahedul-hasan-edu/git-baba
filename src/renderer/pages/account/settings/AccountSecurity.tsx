@@ -3,6 +3,7 @@ import { Modal } from "../../../components/Modal";
 import { openExternal } from "../../../components/github/SecureActionDialog";
 import { useApp } from "../../../state/AppState";
 import { AccountsPage } from "../../AccountsPage";
+import { Snack } from '../../../components/Snack';
 
 type HandOff = "rename" | "delete" | null;
 
@@ -128,14 +129,14 @@ function HandOffDialog({
         </>
       }
     >
-      <div className={`banner ${del ? "danger" : "warn"} small`}>
+      <Snack kind={del ? "danger" : "warn"}>
         <span className="icon">⚠</span>
         <div>
           For your security GitHub only allows this on github.com, where it
           re-asks for your password or passkey. Git Baba never handles it: it
           opens the right page after you have checked the points below.
         </div>
-      </div>
+      </Snack>
       <div className="checklist">
         {CHECKS[kind].map((c, i) => (
           <label key={c} className={`check-item ${ticks[i] ? "done" : ""}`}>

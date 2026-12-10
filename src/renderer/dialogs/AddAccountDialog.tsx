@@ -19,6 +19,7 @@ import { Modal, Spinner } from "../components/Modal";
 import { Select } from "../components/Select";
 import { call, toFriendly } from "../services/api";
 import { useApp } from "../state/AppState";
+import { Snack } from '../components/Snack';
 
 export type SignInMethod = "browser" | "pat" | "ssh";
 type Step = "choose" | SignInMethod | "done";
@@ -466,7 +467,7 @@ function BrowserStep({
   if (!cli.installed) {
     return (
       <div className="ax-step">
-        <div className="banner info small">
+        <Snack kind="info">
           <span className="icon">ℹ</span>
           <div>
             Browser sign-in uses the free <strong>GitHub CLI</strong> (gh),
@@ -477,7 +478,7 @@ function BrowserStep({
               2021), so the password is always typed on github.com.
             </div>
           </div>
-        </div>
+        </Snack>
         <div className="row">
           <button
             className="btn primary"
@@ -514,7 +515,7 @@ function BrowserStep({
             </li>
           </ol>
           {addingAnother && (
-            <div className="banner info small">
+            <Snack kind="info">
               <span className="icon">ℹ</span>
               <div>
                 Adding another account? {host} approves the code as whoever is
@@ -522,7 +523,7 @@ function BrowserStep({
                 avatar menu → <strong>Switch account</strong>, or open the code page in a
                 private window.
               </div>
-            </div>
+            </Snack>
           )}
           {usable.length > 0 && (
             <div className="ax-cli-quick">
