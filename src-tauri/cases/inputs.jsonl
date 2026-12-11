@@ -1,0 +1,4 @@
+// One request per line: {"channel": "...", "payload": ...}. `npm run record` runs each against
+// the original backend; `npm run gate` replays the answers for every channel Rust owns.
+{"channel":"app:info"}
+{"channel":"repo:list"}

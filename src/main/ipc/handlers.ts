@@ -1,4 +1,4 @@
-import { app, clipboard, dialog, shell, type BrowserWindow } from 'electron';
+import { app, clipboard, dialog, shell, type HostWindow as BrowserWindow } from '../host';
 import { detectProvider, providerInfo, type ProviderId } from '../../shared/providers';
 import { asHost, listConnectionRepos, verifyConnection } from '../providers/verify';
 import * as fs from 'node:fs';

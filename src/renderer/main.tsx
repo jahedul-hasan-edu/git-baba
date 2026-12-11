@@ -1,3 +1,5 @@
+// First: under Tauri this defines window.gitGuardian before any module uses it.
+import './services/bridge';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';

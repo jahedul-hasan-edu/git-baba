@@ -1,0 +1,82 @@
+pub mod git;
+mod host;
+mod ipc;
+pub mod js;
+pub mod ported;
+mod secrets;
+mod sidecar;
+
+use std::path::PathBuf;
+use tauri::{Emitter, Manager};
+
+/// Same folder as Electron's app.getPath('userData'), so both shells see one repository list.
+fn user_data_dir(app: &tauri::AppHandle) -> PathBuf {
+    if cfg!(debug_assertions) {
+        if let Ok(dir) = std::env::var("GG_USER_DATA_DIR") {
+            return PathBuf::from(dir);
+        }
+    }
+    app.path()
+        .config_dir()
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join("Git Baba")
+}
+
+fn sidecar_config(app: &tauri::AppHandle, key_b64: String) -> Option<sidecar::SidecarConfig> {
+    // Development: scripts/tauri-dev.cjs sets both. Packaged builds bundle them (Phase 4).
+    let runtime = std::env::var_os("GB_SIDECAR_RUNTIME")?;
+    let entry = std::env::var_os("GB_SIDECAR_ENTRY")?;
+    Some(sidecar::SidecarConfig {
+        runtime: runtime.into(),
+        entry: entry.into(),
+        user_data: user_data_dir(app),
+        key_b64,
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        dev_menus: cfg!(debug_assertions),
+    })
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let key = secrets::master_key();
+            let env = ported::Env {
+                version: env!("CARGO_PKG_VERSION").to_string(),
+                encryption_available: key.is_some(),
+            };
+            let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
+                Some(cfg) => match tauri::async_runtime::block_on(sidecar::Sidecar::spawn(handle.clone(), cfg)) {
+                    Ok(sc) => Some(sc),
+                    Err(e) => {
+                        eprintln!("git-baba: sidecar failed to start: {e}");
+                        None
+                    }
+                },
+                None => {
+                    eprintln!("git-baba: GB_SIDECAR_RUNTIME / GB_SIDECAR_ENTRY not set; unported channels are unavailable");
+                    None
+                }
+            };
+            app.manage(ipc::Backend { env, sidecar });
+            Ok(())
+        })
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            match id {
+                "app:restart" => app.restart(),
+                "app:exit" => app.exit(0),
+                _ => {
+                    if let Some(menu_id) = id.strip_prefix("gb:") {
+                        let _ = app.emit("gg:notify", serde_json::json!({ "type": "menu", "id": menu_id }));
+                    }
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![ipc::ipc_invoke])
+        .run(tauri::generate_context!())
+        .expect("error while running Git Baba");
+}

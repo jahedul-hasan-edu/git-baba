@@ -3,6 +3,7 @@ import { CHANNEL_PATTERN } from '../../shared/api';
 import type { Result } from '../../shared/types';
 import { toFriendlyError } from '../git/errors';
 import type { Handlers } from './handlers';
+import { recordCase } from './recorder';
 
 const OPERATION_NAMES: Record<string, string> = {
   'push:execute': 'Push',
@@ -26,24 +27,36 @@ function operationName(channel: string): string {
   return action.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 }
 
+/** Runs one handler and wraps the outcome in a Result; errors become friendly, redacted messages. */
+export async function runHandler(handlers: Handlers, channel: string, payload: unknown): Promise<Result<unknown>> {
+  const handler = (handlers as Record<string, ((p: unknown) => Promise<unknown>) | undefined>)[channel];
+  let res: Result<unknown>;
+  if (!CHANNEL_PATTERN.test(channel) || typeof handler !== 'function') {
+    res = { ok: false, error: { code: 'unknown-channel', title: 'Unknown Request', message: 'This request is not known to the application.', reasons: [], actions: [] } };
+  } else {
+    try {
+      res = { ok: true, data: await handler(payload) };
+    } catch (err) {
+      res = { ok: false, error: toFriendlyError(err, operationName(channel)) };
+    }
+  }
+  recordCase(channel, payload, res);
+  return res;
+}
+
 /**
  * Registers every handler behind a uniform guard: only the app's own window may
  * call, payloads go through per-handler validation, and errors are converted to
  * friendly, redacted messages — stack traces never cross the bridge.
  */
 export function registerIpc(ipcMain: IpcMain, handlers: Handlers, isTrustedSender: (e: IpcMainInvokeEvent) => boolean): void {
-  for (const [channel, handler] of Object.entries(handlers) as [string, (p: unknown) => Promise<unknown>][]) {
+  for (const channel of Object.keys(handlers)) {
     if (!CHANNEL_PATTERN.test(channel)) throw new Error(`Invalid channel name ${channel}`);
     ipcMain.handle(channel, async (event, payload: unknown): Promise<Result<unknown>> => {
       if (!isTrustedSender(event)) {
         return { ok: false, error: { code: 'forbidden', title: 'Request Blocked', message: 'This request did not come from the application window.', reasons: [], actions: [] } };
       }
-      try {
-        const data = await handler(payload);
-        return { ok: true, data };
-      } catch (err) {
-        return { ok: false, error: toFriendlyError(err, operationName(channel)) };
-      }
+      return runHandler(handlers, channel, payload);
     });
   }
 }

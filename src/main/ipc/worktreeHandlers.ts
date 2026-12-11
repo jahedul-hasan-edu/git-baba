@@ -1,4 +1,4 @@
-import { shell } from 'electron';
+import { shell } from '../host';
 import * as fs from 'node:fs';
 import type { ApiMap } from '../../shared/api';
 import type { RepoRecord, RepoSummary } from '../../shared/types';

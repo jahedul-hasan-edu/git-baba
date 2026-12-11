@@ -1,5 +1,6 @@
-import { app, BrowserWindow, ipcMain, Menu, Notification, safeStorage, session, shell, type IpcMainInvokeEvent } from 'electron';
-import { ProviderConnectionStore } from './providers/ConnectionStore';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, safeStorage, session, shell, type IpcMainInvokeEvent } from 'electron';
+import { setHost } from './host';
+import { startBackend } from './bootstrap';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -25,26 +26,28 @@ function migrateLegacyData(userData: string): void {
   }
 }
 import { fileURLToPath } from 'node:url';
-import { AccountSecretStore, AccountStore } from './accounts/AccountStore';
-import { AppRegistry } from './accounts/AppRegistry';
 import { AppContext } from './context';
 import type { AppMenuId } from '../shared/api';
-import { createHandlers } from './ipc/handlers';
-import { runGit } from './git/runner';
-import { setSshKeygenBinary, sshKeygenBinary } from './git/sshKeys';
-import { setGitExecPathForGpg } from './git/gpg';
 import { registerIpc } from './ipc/register';
 import { disposeTerminals } from './ipc/terminalHandlers';
-import { HistoryStore } from './repositories/HistoryStore';
-import { RepoStore } from './repositories/RepoStore';
-import { NotificationCenter, type ProviderWatch, type WatchedRepo } from './notifications/NotificationCenter';
-import { connectionAuth } from './github/authResolver';
-import { detectProvider } from '../shared/providers';
 import { desktopText } from './notifications/desktop';
-import { repoOwnerAccount } from './accounts/repoAccount';
-import { parseRemoteUrl } from './git/remoteUrl';
 import type { AppNotification } from '../shared/types';
-import { SecretStore, type Encryptor } from './repositories/SecretStore';
+import { type Encryptor } from './repositories/SecretStore';
+
+setHost({
+  clipboard: { readText: () => clipboard.readText(), writeText: (t) => clipboard.writeText(t), clear: () => clipboard.clear() },
+  dialog: {
+    showOpenDialog: (win, opts) => (win ? dialog.showOpenDialog(win as BrowserWindow, opts as Electron.OpenDialogOptions) : dialog.showOpenDialog(opts as Electron.OpenDialogOptions)),
+    showSaveDialog: (win, opts) => (win ? dialog.showSaveDialog(win as BrowserWindow, opts) : dialog.showSaveDialog(opts)),
+  },
+  shell: {
+    openExternal: (u) => shell.openExternal(u),
+    openPath: (p) => shell.openPath(p),
+    showItemInFolder: (p) => shell.showItemInFolder(p),
+    trashItem: (p) => shell.trashItem(p),
+  },
+  app: { quit: () => app.quit() },
+});
 
 const isDev = !app.isPackaged && process.argv.includes('--dev');
 const DEV_URL = 'http://127.0.0.1:5173';
@@ -279,137 +282,25 @@ app.whenReady().then(() => {
 
   const userData = app.getPath('userData');
   migrateLegacyData(userData);
-  ctx = new AppContext(
-    new RepoStore(path.join(userData, 'repositories.json')),
-    new SecretStore(path.join(userData, 'secrets'), electronEncryptor),
-    new HistoryStore(path.join(userData, 'history.json')),
-    path.join(userData, 'discard-backups'),
-    new AccountStore(path.join(userData, 'accounts.json')),
-    new AccountSecretStore(path.join(userData, 'secrets', 'accounts'), electronEncryptor),
-  );
-  // GitHub Apps registered at account level; repositories link to them instead of keeping their own key copy.
-  const appRegistry = new AppRegistry(path.join(userData, 'github-apps.json'), path.join(userData, 'secrets', 'apps'), electronEncryptor);
-  const repoStore = ctx.repos;
-  ctx.appRegistry = appRegistry;
-  ctx.providerConnections = new ProviderConnectionStore(path.join(userData, 'provider-connections.json'), path.join(userData, 'secrets', 'providers'), electronEncryptor);
-  ctx.secrets.linkedAppKey = (repoId) => {
-    const id = repoStore.get(repoId)?.settings.githubApp?.registryId;
-    return id ? appRegistry.getKey(id) : null;
-  };
-  // Live progress for clone / create-repository workflows (one fixed channel, main → renderer only).
-  ctx.progress = (event) => mainWindow?.webContents.send('gg:progress', event);
-  registerIpc(ipcMain, createHandlers(ctx, () => mainWindow, app.getVersion(), { popupMenu: popupAppMenu, devMenus: isDev }), isTrustedSender);
-  void runGit({ cwd: userData, args: ['--exec-path'] })
-    .then((r) => {
-      setSshKeygenBinary(sshKeygenBinary(r.stdout.trim()));
-      setGitExecPathForGpg(r.stdout.trim());
-    })
-    .catch(() => undefined);
+  const send = (channel: string, payload: unknown) => mainWindow?.webContents.send(channel, payload);
+  const backend = startBackend({
+    userData,
+    encryptor: electronEncryptor,
+    appVersion: app.getVersion(),
+    getWindow: () => mainWindow,
+    chrome: { popupMenu: popupAppMenu, devMenus: isDev },
+    send,
+    desktop: showDesktop,
+    desktopSupported: Notification.isSupported(),
+    // Unread count on the dock (macOS) / launcher (Linux Unity).
+    badge: (n) => {
+      if (process.platform !== 'win32') app.setBadgeCount(n);
+    },
+  });
+  ctx = backend.ctx;
+  registerIpc(ipcMain, backend.handlers, isTrustedSender);
   createWindow();
   mainWindow?.on('focus', () => mainWindow?.flashFrame(false));
-  // Accounts are remembered by default: adopt sign-ins this PC already has for accounts with none saved.
-  void ctx.sessions.rememberDetected().catch(() => undefined);
-
-  // Activity notifications for the repositories of every account and provider connection.
-  const appCtx = ctx;
-  const remoteCache = new Map<string, { at: number; url: string | null }>();
-  const originOf = async (repoId: string): Promise<string | null> => {
-    const hit = remoteCache.get(repoId);
-    if (hit && Date.now() - hit.at < 5 * 60_000) return hit.url;
-    const remotes = await appCtx.git(repoId).git.remotes().catch(() => []);
-    const r = remotes.find((x) => x.name === 'origin') ?? remotes[0];
-    const url = r?.pushUrl ?? null;
-    remoteCache.set(repoId, { at: Date.now(), url });
-    return url;
-  };
-  const center = new NotificationCenter({
-    file: path.join(userData, 'notifications.json'),
-    activeAccount: () => {
-      const id = appCtx.accounts.activeId();
-      const a = id ? appCtx.accounts.get(id) : undefined;
-      return a ? { id: a.id, login: a.login } : null;
-    },
-    // Every GitHub account is watched: the account in use follows the open repository, so all of them are yours.
-    accounts: () => appCtx.accounts.list().map((a) => ({ id: a.id, login: a.login })),
-    // GitLab, Bitbucket, Azure DevOps, Gitea, …: repositories whose server has a connection, read with its token.
-    providerWatches: async () => {
-      const store = appCtx.providerConnections;
-      const conns = store?.all() ?? [];
-      if (!store || conns.length === 0) return [];
-      const known = store.hostMap();
-      const out: ProviderWatch[] = [];
-      for (const repo of appCtx.repos.list()) {
-        if (!fs.existsSync(repo.path)) continue;
-        const url = await originOf(repo.id);
-        if (!url) continue;
-        const parsed = parseRemoteUrl(url);
-        if (parsed.isGitHub) continue;
-        const p = detectProvider(url, { resolvedHost: parsed.protocol === 'ssh' ? parsed.host : null, known });
-        if (!p || p.id === 'github') continue;
-        const c = conns.find((x) => x.provider === p.id && (x.provider === 'azure' ? (x.org ?? '').toLowerCase() === (p.org ?? '').toLowerCase() : x.host === p.host));
-        if (!c) continue;
-        // A repository and its worktrees share one remote: watch it once.
-        if (out.some((w) => w.provider === p.id && w.label.toLowerCase() === p.path.toLowerCase())) continue;
-        const git = appCtx.git(repo.id).git;
-        const remotes = await git.remotes().catch(() => []);
-        const remoteName = (remotes.find((x) => x.name === 'origin') ?? remotes[0])?.name ?? 'origin';
-        out.push({
-          repo,
-          accountId: `conn:${c.id}`,
-          login: c.username,
-          provider: p.id,
-          label: p.path,
-          refs: async () => {
-            const auth = connectionAuth({ connections: store }, parsed, url, c.id);
-            try {
-              return await git.lsRemoteRefs(remoteName, auth.git, auth.transportUrl);
-            } finally {
-              await auth.cleanup();
-            }
-          },
-          local: (branch) => git.trackingRef(remoteName, branch),
-        });
-      }
-      return out;
-    },
-    client: async (accountId) => {
-      const t = await appCtx.sessions.token(accountId).catch(() => null);
-      if (!t) return null;
-      try {
-        return appCtx.sessions.client(accountId).client;
-      } catch {
-        return null;
-      }
-    },
-    reposFor: async (accountId) => {
-      const out: WatchedRepo[] = [];
-      for (const repo of appCtx.repos.list()) {
-        if (!fs.existsSync(repo.path)) continue;
-        const url = await originOf(repo.id);
-        if (!url) continue;
-        const parsed = parseRemoteUrl(url);
-        if (!parsed.isGitHub || !parsed.owner || !parsed.repo) continue;
-        if (repoOwnerAccount(appCtx.accounts, repo, parsed)?.id !== accountId) continue;
-        // A repository and its worktrees share one GitHub repository: watch it once.
-        if (out.some((w) => w.owner.toLowerCase() === parsed.owner!.toLowerCase() && w.name.toLowerCase() === parsed.repo!.toLowerCase())) continue;
-        out.push({ repo, accountId, owner: parsed.owner, name: parsed.repo });
-      }
-      return out;
-    },
-    worktrees: async (repoPath) => {
-      const r = await runGit({ cwd: repoPath, args: ['worktree', 'list', '--porcelain'] }).catch(() => null);
-      return r ? r.stdout : null;
-    },
-    desktop: showDesktop,
-    emit: (feed) => {
-      mainWindow?.webContents.send('gg:notify', { type: 'feed', feed });
-      // Unread count on the dock (macOS) / launcher (Linux Unity).
-      if (process.platform !== 'win32') app.setBadgeCount(feed.unread);
-    },
-    desktopSupported: Notification.isSupported(),
-  });
-  appCtx.notifications = center;
-  center.start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

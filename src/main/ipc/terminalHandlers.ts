@@ -1,5 +1,5 @@
 import * as fs from 'node:fs';
-import type { BrowserWindow } from 'electron';
+import type { HostWindow as BrowserWindow } from '../host';
 import type { ApiMap } from '../../shared/api';
 import type { AppContext } from '../context';
 import { TerminalManager } from '../terminal/TerminalManager';

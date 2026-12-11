@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as nodePath from 'node:path';
-import { clipboard, dialog, type BrowserWindow } from 'electron';
+import { clipboard, dialog, type HostWindow as BrowserWindow } from '../host';
 import type { ApiMap } from '../../shared/api';
 import type { ResetMode } from '../../shared/types';
 import type { AppContext } from '../context';

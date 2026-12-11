@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as nodePath from 'node:path';
-import { clipboard, shell } from 'electron';
+import { clipboard, shell } from '../host';
 import type { ApiMap } from '../../shared/api';
 import type { AccountCredentialInput, AccountsState, AuthInput, CreateRepoInput, HistoryQuery, RepoSummary } from '../../shared/types';
 import { authenticateAccount, describeScopes, verifyToken } from '../accounts/accountAuth';
