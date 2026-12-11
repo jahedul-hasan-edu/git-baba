@@ -1,0 +1,4 @@
+{"channel":"git:stashList","req":{"repoId":"fixtureMain01"},"res":{"data":[{"index":0,"message":"On main: work in progress","ref":"stash@{0}"}],"ok":true}}
+{"channel":"git:stashList","req":{"repoId":"fixtureEmpty01"},"res":{"data":[],"ok":true}}
+{"channel":"git:stashList","req":{"repoId":"fixtureMissing01"},"res":{"error":{"actions":[],"code":"repo-missing","message":"The folder <fixtures>\\repos\\does-not-exist no longer exists. It may have been moved or deleted. Remove it from the app or add it again.","reasons":[],"title":"Repository Folder Missing"},"ok":false}}
+{"channel":"git:stashList","req":{"repoId":"fixtureBroken01"},"res":{"data":[],"ok":true}}

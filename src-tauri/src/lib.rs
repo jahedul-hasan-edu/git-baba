@@ -3,6 +3,7 @@ mod host;
 mod ipc;
 pub mod js;
 pub mod ported;
+pub mod redact;
 mod secrets;
 mod sidecar;
 
@@ -47,6 +48,7 @@ pub fn run() {
             let env = ported::Env {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 encryption_available: key.is_some(),
+                user_data: user_data_dir(&handle),
             };
             let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
                 Some(cfg) => match tauri::async_runtime::block_on(sidecar::Sidecar::spawn(handle.clone(), cfg)) {

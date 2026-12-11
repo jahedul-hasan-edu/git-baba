@@ -5,10 +5,16 @@
 const ISO_TIME = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})/g;
 const TEMP_DIR = /gb-record-[A-Za-z0-9]+/g;
 
-function normalize(v) {
-  if (Array.isArray(v)) return v.map(normalize);
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, normalize(x)]));
-  if (typeof v === 'string') return v.replace(ISO_TIME, '<time>').replace(TEMP_DIR, '<tmp>');
+/** `roots`: folders (the fixtures) whose path, in either slash style, becomes "<fixtures>". */
+function normalize(v, roots = []) {
+  if (Array.isArray(v)) return v.map((x) => normalize(x, roots));
+  // Keys sorted: key order may follow which concurrent step finished first.
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, normalize(x, roots)]));
+  if (typeof v === 'string') {
+    let s = v;
+    for (const r of roots) for (const form of new Set([r, r.replace(/\\/g, '/')])) s = s.split(form).join('<fixtures>');
+    return s.replace(ISO_TIME, '<time>').replace(TEMP_DIR, '<tmp>');
+  }
   return v;
 }
 

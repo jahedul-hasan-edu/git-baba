@@ -1,0 +1,4 @@
+{"channel":"git:branchOrigins","req":{"repoId":"fixtureMain01"},"res":{"data":{"hotfix":{"from":"main","source":"reflog"},"main":{"from":"hotfix","source":"inferred"}},"ok":true}}
+{"channel":"git:branchOrigins","req":{"repoId":"fixtureEmpty01"},"res":{"data":{},"ok":true}}
+{"channel":"git:branchOrigins","req":{"repoId":"unknownRepo01"},"res":{"error":{"actions":[],"code":"unknown-repo","message":"This repository is no longer in the app.","reasons":[],"title":"Repository Not Found"},"ok":false}}
+{"channel":"git:branchOrigins","req":{"repoId":"fixturePlain01"},"res":{"error":{"actions":[],"code":"not-a-repo","message":"The selected folder is not a Git repository.","reasons":[],"technical":"$ git status --porcelain=v2 --branch -z --untracked-files=all\nexit code: 128\nfatal: not a git repository (or any of the parent directories): .git","title":"Not a Git Repository"},"ok":false}}

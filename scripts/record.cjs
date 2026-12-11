@@ -13,6 +13,7 @@ const path = require('node:path');
 const readline = require('node:readline');
 const { root, runtime, entry } = require('./sidecar-env.cjs');
 const { normalize } = require('./normalize.cjs');
+const fixtures = require('./fixtures.cjs');
 
 const casesDir = path.join(root, 'src-tauri', 'cases');
 const inputsFile = path.join(casesDir, 'inputs.jsonl');
@@ -30,7 +31,11 @@ const inputs = fs
   .map((l) => JSON.parse(l));
 
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-record-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-record-'));
+// Fixture repositories the inputs refer to (ids in scripts/fixtures.cjs); paths become <fixtures>.
+const { userData } = fixtures.build(path.join(tmp, 'fx'));
+const fxRoot = path.join(tmp, 'fx');
+const norm = (v) => normalize(v, [fxRoot]);
 
 const child = spawn(runtime, [entry], {
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '' },
@@ -69,13 +74,13 @@ const call = (channel, payload) =>
   for (const input of inputs) {
     const a = await call(input.channel, input.payload);
     const b = await call(input.channel, input.payload);
-    if (JSON.stringify(normalize(a)) !== JSON.stringify(normalize(b))) {
+    if (JSON.stringify(norm(a)) !== JSON.stringify(norm(b))) {
       unstable++;
       console.warn(`unstable, left out: ${input.channel} ${JSON.stringify(input.payload ?? null)}`);
       continue;
     }
     if (!byChannel.has(input.channel)) byChannel.set(input.channel, []);
-    byChannel.get(input.channel).push({ channel: input.channel, req: input.payload ?? null, res: a });
+    byChannel.get(input.channel).push({ channel: input.channel, req: input.payload ?? null, res: norm(a) });
   }
   fs.mkdirSync(outDir, { recursive: true });
   for (const [channel, cases] of byChannel) {
@@ -84,5 +89,5 @@ const call = (channel, payload) =>
   const total = [...byChannel.values()].reduce((n, c) => n + c.length, 0);
   console.log(`recorded ${total} cases on ${byChannel.size} channels (${unstable} unstable) → ${path.relative(root, outDir)}`);
   child.stdin.end();
-  fs.rmSync(userData, { recursive: true, force: true });
+  fs.rmSync(tmp, { recursive: true, force: true });
 })();

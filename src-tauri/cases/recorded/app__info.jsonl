@@ -1,1 +1,1 @@
-{"channel":"app:info","req":null,"res":{"ok":true,"data":{"version":"4.0.1","platform":"win32","gitVersion":"git version 2.56.0.windows.2","encryptionAvailable":true}}}
+{"channel":"app:info","req":null,"res":{"data":{"encryptionAvailable":true,"gitVersion":"git version 2.56.0.windows.2","platform":"win32","version":"4.0.1"},"ok":true}}

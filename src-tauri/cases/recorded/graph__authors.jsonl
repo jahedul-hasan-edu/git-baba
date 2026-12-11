@@ -1,0 +1,4 @@
+{"channel":"graph:authors","req":{"repoId":"fixtureMain01"},"res":{"data":[{"commits":4,"email":"author@fixture.test","name":"Fixture Author"},{"commits":1,"email":"second@fixture.test","name":"Second Person"}],"ok":true}}
+{"channel":"graph:authors","req":{"repoId":"fixtureEmpty01"},"res":{"data":[],"ok":true}}
+{"channel":"graph:authors","req":{"repoId":"bad id!"},"res":{"error":{"actions":[],"code":"invalid-input","message":"repoId has an invalid format","reasons":[],"title":"Invalid Input"},"ok":false}}
+{"channel":"graph:authors","req":{"repoId":"fixturePlain01"},"res":{"data":[],"ok":true}}

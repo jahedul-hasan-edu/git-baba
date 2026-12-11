@@ -1472,6 +1472,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tokio",
  "trash",
+ "url",
 ]
 
 [[package]]

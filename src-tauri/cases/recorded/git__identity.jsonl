@@ -1,0 +1,4 @@
+{"channel":"git:identity","req":{"repoId":"fixtureMain01"},"res":{"data":{"commitGpgSign":false,"email":"author@fixture.test","gpgFormat":null,"name":"Fixture Author","signingKey":null},"ok":true}}
+{"channel":"git:identity","req":{"repoId":"fixtureEmpty01"},"res":{"data":{"commitGpgSign":false,"email":null,"gpgFormat":null,"name":null,"signingKey":null},"ok":true}}
+{"channel":"git:identity","req":{"repoId":"fixtureMissing01"},"res":{"error":{"actions":[],"code":"repo-missing","message":"The folder <fixtures>\\repos\\does-not-exist no longer exists. It may have been moved or deleted. Remove it from the app or add it again.","reasons":[],"title":"Repository Folder Missing"},"ok":false}}
+{"channel":"git:identity","req":{"repoId":"fixturePlain01"},"res":{"data":{"commitGpgSign":false,"email":null,"gpgFormat":null,"name":null,"signingKey":null},"ok":true}}

@@ -46,7 +46,8 @@ fn journal(channel: &str) {
             .append(true)
             .open(path)
         {
-            let _ = writeln!(f, "{channel}");
+            // One write per line, so concurrent calls never interleave.
+            let _ = f.write_all(format!("{channel}\n").as_bytes());
         }
     }
 }
