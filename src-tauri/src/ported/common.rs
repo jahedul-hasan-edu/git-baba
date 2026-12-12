@@ -6,24 +6,32 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 /// A FriendlyError, as `toFriendlyError` returns it for AppError / ValidationError.
-#[derive(Debug, Clone)]
+#[derive(Default, Debug, Clone)]
 pub struct Friendly {
     pub code: &'static str,
-    pub title: &'static str,
+    pub title: String,
     pub message: String,
+    pub actions: Vec<&'static str>,
+    /// Further fields of the error (`switchAccount`, `pushRules`, `technical`…).
+    pub extra: serde_json::Map<String, Value>,
 }
 
 impl Friendly {
     pub fn invalid(message: impl Into<String>) -> Self {
         Friendly {
             code: "invalid-input",
-            title: "Invalid Input",
+            title: "Invalid Input".into(),
             message: message.into(),
+            ..Default::default()
         }
     }
 
     pub fn to_json(&self) -> Value {
-        json!({ "code": self.code, "title": self.title, "message": self.message, "reasons": [], "actions": [] })
+        let mut v = json!({ "code": self.code, "title": self.title, "message": self.message, "reasons": [], "actions": self.actions });
+        for (k, x) in &self.extra {
+            v[k] = x.clone();
+        }
+        v
     }
 }
 
@@ -85,8 +93,12 @@ pub fn as_int(v: Option<&Value>, name: &str, min: i64, max: i64) -> Result<i64, 
 }
 
 pub struct Repo {
+    pub id: String,
+    pub name: Option<String>,
     pub path: String,
     pub run_hooks: bool,
+    /// The record's `settings` as stored.
+    pub settings: Value,
 }
 
 /// `ctx.repo(repoId)`: reads repositories.json fresh (the sidecar writes it atomically).
@@ -104,30 +116,41 @@ pub fn repo(user_data: &Path, repo_id: Option<&Value>) -> Result<Repo, Friendly>
     let Some(r) = found else {
         return Err(Friendly {
             code: "unknown-repo",
-            title: "Repository Not Found",
+            title: "Repository Not Found".into(),
             message: "This repository is no longer in the app.".into(),
+            ..Default::default()
         });
     };
     Ok(Repo {
+        id: id.clone(),
+        name: r["name"].as_str().map(str::to_string),
         path: r["path"].as_str().unwrap_or("").to_string(),
         run_hooks: r["settings"]["runHooks"].as_bool().unwrap_or(false),
+        settings: r["settings"].clone(),
     })
 }
 
 /// `ctx.git(repoId)`: the repository, which must still exist on disk.
 pub fn git(user_data: &Path, repo_id: Option<&Value>) -> Result<GitService, Friendly> {
+    git_repo(user_data, repo_id).map(|(_, g)| g)
+}
+
+/// `const { repo, git } = ctx.git(repoId)`.
+pub fn git_repo(user_data: &Path, repo_id: Option<&Value>) -> Result<(Repo, GitService), Friendly> {
     let r = repo(user_data, repo_id)?;
     if !Path::new(&r.path).exists() {
         return Err(Friendly {
             code: "repo-missing",
-            title: "Repository Folder Missing",
+            title: "Repository Folder Missing".into(),
             message: format!(
                 "The folder {} no longer exists. It may have been moved or deleted. Remove it from the app or add it again.",
                 r.path
             ),
+            ..Default::default()
         });
     }
-    Ok(GitService::new(r.path, r.run_hooks))
+    let g = GitService::new(r.path.clone(), r.run_hooks);
+    Ok((r, g))
 }
 
 /// Options of `asString` (src/main/util/validate.ts).
@@ -233,4 +256,71 @@ pub fn truthy(v: Option<&Value>) -> bool {
         Some(Value::String(s)) => !s.is_empty(),
         Some(_) => true,
     }
+}
+
+/// `ctx.recordOperation(repo, operation, status, summary)`.
+pub fn record_operation(
+    env: &super::Env,
+    repo: &Repo,
+    operation: &str,
+    status: &str,
+    summary: String,
+) {
+    if let Some(tx) = &env.op_log {
+        let _ = tx.send(json!({
+            "repoId": repo.id, "repoName": repo.name, "operation": operation, "status": status, "summary": summary,
+        }));
+    }
+}
+
+/// `asConfirmed(value)` (src/main/ipc/authInput.ts).
+pub fn as_confirmed(v: Option<&Value>) -> Result<(), Friendly> {
+    match v {
+        Some(Value::Bool(true)) => Ok(()),
+        Some(Value::Bool(false)) => Err(Friendly::invalid(
+            "This action requires explicit confirmation",
+        )),
+        _ => Err(Friendly::invalid("confirmed must be true or false")),
+    }
+}
+
+/// `new Date().toISOString().replace(/[:.]/g, '-')`: the original's backup folder stamp.
+pub fn backup_stamp() -> String {
+    crate::git::service::iso_millis(std::time::SystemTime::now()).replace([':', '.'], "-")
+}
+
+/// `asBoolean(value, name)`.
+pub fn as_boolean(v: Option<&Value>, name: &str) -> Result<bool, Friendly> {
+    v.and_then(Value::as_bool)
+        .ok_or_else(|| Friendly::invalid(format!("{name} must be true or false")))
+}
+
+/// `asLine(value, name, opts)`: a single-line string without control characters.
+pub fn as_line(v: Option<&Value>, name: &str, o: StrOpts) -> Result<String, Friendly> {
+    let s = as_string(v, name, o)?;
+    let control = s
+        .chars()
+        .any(|c| matches!(c, '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{7f}' | '\r' | '\n'));
+    if control {
+        return Err(Friendly::invalid(format!("{name} must be a single line")));
+    }
+    Ok(s)
+}
+
+/// `asBranchName(value, name)`.
+pub fn as_branch_name(v: Option<&Value>, name: &str) -> Result<String, Friendly> {
+    let s = as_line(
+        v,
+        name,
+        StrOpts {
+            max: 255,
+            ..Default::default()
+        },
+    )?;
+    if !crate::git::branches::is_valid_branch_name(&s) {
+        return Err(Friendly::invalid(format!(
+            "\"{s}\" is not a valid branch name"
+        )));
+    }
+    Ok(s)
 }

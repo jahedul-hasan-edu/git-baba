@@ -46,17 +46,33 @@ const reset = () => {
 // What a write is checked by: its answer, then these reads (default: the repository's status).
 const probesFor = (input) =>
   input.probes ?? (typeof input.payload?.repoId === 'string' ? [{ channel: 'git:status', payload: { repoId: input.payload.repoId } }] : []);
+// `before`: calls that set the case up (a review, a change made after it). The case's payload
+// may say "$confirmationId": the last confirmationId (or pull's reviewId) those calls returned.
+const withConfirmation = (payload, id) => JSON.parse(JSON.stringify(payload ?? null).split('"$confirmationId"').join(JSON.stringify(id ?? 'none')));
 const runWrite = async (input) => {
   reset();
-  const res = await call(input.channel, input.payload);
+  let confirmationId = null;
+  for (const b of input.before ?? []) {
+    const r = await call(b.channel, withConfirmation(b.payload, confirmationId));
+    const id = r?.data?.confirmationId ?? r?.data?.reviewId;
+    if (typeof id === 'string') confirmationId = id;
+  }
+  await call('history:clear'); // the original keeps its history in memory
+  const res = await call(input.channel, withConfirmation(input.payload, confirmationId));
   const after = [];
-  for (const p of probesFor(input)) after.push({ channel: p.channel, req: p.payload ?? null, res: await call(p.channel, p.payload) });
+  for (const p of probesFor(input)) {
+    const r = await call(p.channel, p.payload);
+    // History entries carry a random id; what matters is the entry itself.
+    if (p.channel === 'history:list' && Array.isArray(r?.data)) r.data = r.data.map(({ id, ...e }) => e);
+    after.push({ channel: p.channel, req: p.payload ?? null, res: r });
+  }
   reset();
   return { res, after };
 };
 
 const child = spawn(runtime, [entry], {
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '' },
+  // Fixed commit dates: commits made by a case get the same ids on every run (gate.rs does the same).
+  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
   stdio: ['pipe', 'pipe', 'inherit'],
 });
 const send = (m) => child.stdin.write(JSON.stringify(m) + '\n');
@@ -96,11 +112,13 @@ const call = (channel, payload) =>
     if (JSON.stringify(norm(a)) !== JSON.stringify(norm(b))) {
       unstable++;
       console.warn(`unstable, left out: ${input.channel} ${JSON.stringify(input.payload ?? null)}`);
+      if (process.env.GB_RECORD_DEBUG) console.warn(JSON.stringify(norm(a)) + '\n---\n' + JSON.stringify(norm(b)));
       continue;
     }
     if (!byChannel.has(input.channel)) byChannel.set(input.channel, []);
     const c = { channel: input.channel, req: input.payload ?? null, res: norm(a.res) };
     if (a.after) c.after = norm(a.after);
+    if (input.before) c.before = input.before;
     byChannel.get(input.channel).push(c);
   }
   fs.mkdirSync(outDir, { recursive: true });

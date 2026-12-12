@@ -49,6 +49,8 @@ pub struct RunOpts {
     /// Defaults to 2 minutes (the original's idle timeout).
     pub timeout: Option<Duration>,
     pub max_buffer: Option<usize>,
+    /// Credentials passed to this run (redacted from what an error shows).
+    pub secrets: Vec<String>,
 }
 
 /// An empty directory used as core.hooksPath so repository hooks never run unless enabled.
@@ -129,6 +131,28 @@ pub async fn run_git_bytes(
     args: &[&str],
     opts: RunOpts,
 ) -> Result<(Vec<u8>, i32), GitError> {
+    run_git_raw(cwd, args, opts)
+        .await
+        .map(|(out, _, code)| (out, code))
+}
+
+/// stdout and stderr of a successful run (push reports what it did on stderr).
+pub async fn run_git_output(
+    cwd: &Path,
+    args: &[&str],
+    opts: RunOpts,
+) -> Result<(String, String), GitError> {
+    run_git_raw(cwd, args, opts)
+        .await
+        .map(|(out, err, _)| (String::from_utf8_lossy(&out).into_owned(), err))
+}
+
+async fn run_git_raw(
+    cwd: &Path,
+    args: &[&str],
+    opts: RunOpts,
+) -> Result<(Vec<u8>, String, i32), GitError> {
+    let secrets: Vec<&str> = opts.secrets.iter().map(String::as_str).collect();
     let mut cmd = tokio::process::Command::new("git");
     cmd.args(base_config_args(opts.run_hooks))
         .args(args)
@@ -162,7 +186,7 @@ pub async fn run_git_bytes(
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 
-    let command = crate::redact::redact_secrets(&format!("git {}", args.join(" ")), &[]);
+    let command = crate::redact::redact_secrets(&format!("git {}", args.join(" ")), &secrets);
     let mut child = cmd.spawn().map_err(|e| GitError {
         exit_code: None,
         stderr: e.to_string(),
@@ -206,7 +230,7 @@ pub async fn run_git_bytes(
     if out.stdout.len() > max {
         return Err(GitError {
             exit_code: out.status.code(),
-            stderr: crate::redact::redact_secrets(&String::from_utf8_lossy(&out.stderr), &[]),
+            stderr: crate::redact::redact_secrets(&String::from_utf8_lossy(&out.stderr), &secrets),
             stdout: String::new(),
             command,
             unexpected: false,
@@ -230,12 +254,12 @@ pub async fn run_git_bytes(
         };
         return Err(GitError {
             exit_code: Some(code),
-            stderr: crate::redact::redact_secrets(&stderr, &[]),
-            stdout: crate::redact::redact_secrets(&stdout, &[]),
+            stderr: crate::redact::redact_secrets(&stderr, &secrets),
+            stdout: crate::redact::redact_secrets(&stdout, &secrets),
             command,
             message,
             unexpected: false,
         });
     }
-    Ok((out.stdout, code))
+    Ok((out.stdout, stderr, code))
 }

@@ -49,8 +49,9 @@ pub(crate) fn app(
 ) -> HistoryError {
     HistoryError::App(Friendly {
         code,
-        title,
+        title: title.into(),
         message: message.into(),
+        ..Default::default()
     })
 }
 

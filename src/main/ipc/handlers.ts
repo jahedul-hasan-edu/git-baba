@@ -51,6 +51,7 @@ import { runGit } from '../git/runner';
 import { describeAuthOptions, resolveAuth, revokeWithRetry, type AuthPurpose } from '../github/authResolver';
 import { apiBaseForHost, DEFAULT_API_BASE, parsePrivateKey, privateKeyFingerprint, validateApiBaseUrl } from '../github/GitHubService';
 import { ConfirmationError } from '../security/ConfirmationRegistry';
+import { portBridge } from '../portBridge';
 import { maskToken, redactSecrets } from '../util/redact';
 import {
   asBoolean,
@@ -272,6 +273,9 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
     }
     return resolved;
   }
+
+  portBridge.authFor = (repoId, remoteUrl, auth, purpose) => authFor(ctx.repo(repoId), remoteUrl, parseAuthInput(auth), purpose);
+  portBridge.secretsStatus = (repoId) => ctx.secrets.status(repoId);
 
   function matchResult(pub: { type: string; fingerprint: string; comment: string }, keyPath: string | null): SshKeyMatch {
     const searched = path.join(os.homedir(), '.ssh');

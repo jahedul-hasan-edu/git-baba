@@ -37,8 +37,45 @@ pub struct Backend {
     pub sidecar: Option<Arc<Sidecar>>,
 }
 
+/// Channels that share a one-time review id (ported/confirm.rs): a review and its confirm must be
+/// answered by the same side, so forcing one of them forces the whole group.
+const TOGETHER: &[&[&str]] = &[
+    &["commit:prepare", "commit:execute"],
+    &["push:prepare", "push:execute"],
+    &["pull:prepare", "pull:execute", "pull:cancel"],
+];
+
+fn forced(channel: &str, list: &[String]) -> bool {
+    let group = TOGETHER
+        .iter()
+        .find(|g| g.contains(&channel))
+        .copied()
+        .unwrap_or(&[]);
+    list.iter()
+        .any(|f| f == "*" || f == channel || group.contains(&f.as_str()))
+}
+
 fn rust_owns(channel: &str) -> bool {
-    ported::CHANNELS.contains(&channel) && !FORCED.iter().any(|f| f == "*" || f == channel)
+    ported::CHANNELS.contains(&channel) && !forced(channel, &FORCED)
+}
+
+#[cfg(test)]
+mod together_tests {
+    #[test]
+    fn forcing_a_review_forces_its_confirm() {
+        let list = vec!["commit:prepare".to_string()];
+        assert!(super::forced("commit:execute", &list));
+        assert!(super::forced("commit:prepare", &list));
+        assert!(!super::forced("git:stage", &list));
+        for group in super::TOGETHER {
+            for c in *group {
+                assert!(
+                    crate::ported::CHANNELS.contains(c),
+                    "{c} is grouped but not ported"
+                );
+            }
+        }
+    }
 }
 
 fn journal(channel: &str) {

@@ -187,6 +187,27 @@ pub fn locale_compare_base(a: &str, b: &str) -> Ordering {
     ka.cmp(kb)
 }
 
+/// `a.localeCompare(b)` (default sensitivity): base letters, then accents, then case, with
+/// lowercase first as ICU orders them.
+pub fn locale_compare(a: &str, b: &str) -> Ordering {
+    locale_compare_base(a, b)
+        .then_with(|| {
+            let accents = |s: &str| {
+                s.chars()
+                    .map(|c| {
+                        let l = c.to_lowercase().next().unwrap_or(c);
+                        fold_accent(l) != l
+                    })
+                    .collect::<Vec<_>>()
+            };
+            accents(a).cmp(&accents(b))
+        })
+        .then_with(|| {
+            let upper = |s: &str| s.chars().map(char::is_uppercase).collect::<Vec<_>>();
+            upper(a).cmp(&upper(b))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -221,5 +242,98 @@ mod tests {
         assert_eq!(locale_compare_base("_x", "-x"), Ordering::Less);
         assert_eq!(locale_compare_base("10", "9"), Ordering::Less);
         assert_eq!(locale_compare_base("é", "e"), Ordering::Equal);
+        assert_eq!(locale_compare("a", "A"), Ordering::Less);
+        assert_eq!(locale_compare("e", "é"), Ordering::Less);
+        assert_eq!(locale_compare("b", "A"), Ordering::Greater);
+    }
+}
+
+/// A JS regex source as a Rust regex with JS's meaning for `.`, `\s`, `\S`, `\d`, `\D`, `\w`, `\W`
+/// and `\b` (ASCII digits and words, JS whitespace), inside and outside character classes.
+/// `flags`: any of "i" and "m" ("g" only changes how the caller iterates).
+pub fn regex(src: &str, flags: &str) -> regex::Regex {
+    let out = regex_source(src, flags);
+    regex::Regex::new(&out).unwrap_or_else(|e| panic!("pattern {src}: {e}"))
+}
+
+/// The Rust pattern text for a JS regex source (see `regex`).
+pub fn regex_source(src: &str, flags: &str) -> String {
+    let mut out = String::new();
+    if flags.contains('i') || flags.contains('m') {
+        out.push_str("(?");
+        if flags.contains('i') {
+            out.push('i');
+        }
+        if flags.contains('m') {
+            out.push('m');
+        }
+        out.push(')');
+    }
+    let mut chars = src.chars().peekable();
+    let mut in_class = false;
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                let Some(n) = chars.next() else {
+                    out.push('\\');
+                    break;
+                };
+                let piece = match (n, in_class) {
+                    ('s', false) => format!("[{JS_SPACE_CLASS}]"),
+                    ('s', true) => JS_SPACE_CLASS.to_string(),
+                    ('S', false) => format!("[^{JS_SPACE_CLASS}]"),
+                    ('d', false) => "[0-9]".into(),
+                    ('d', true) => "0-9".into(),
+                    ('D', false) => "[^0-9]".into(),
+                    ('w', false) => "[A-Za-z0-9_]".into(),
+                    ('w', true) => "A-Za-z0-9_".into(),
+                    ('W', false) => "[^A-Za-z0-9_]".into(),
+                    ('b', false) => r"(?-u:\b)".into(),
+                    ('u', _) => {
+                        let hex: String = chars.by_ref().take(4).collect();
+                        format!("\\x{{{hex}}}")
+                    }
+                    (n, _) => format!("\\{n}"),
+                };
+                out.push_str(&piece);
+            }
+            '[' if !in_class => {
+                in_class = true;
+                out.push('[');
+                if chars.peek() == Some(&'^') {
+                    out.push(chars.next().unwrap());
+                }
+                // A leading ']' is a literal in JS too.
+            }
+            ']' if in_class => {
+                in_class = false;
+                out.push(']');
+            }
+            '[' if in_class => out.push_str(r"\["),
+            '.' if !in_class => out.push_str(JS_DOT),
+            '-' if in_class => out.push('-'),
+            '&' | '~' if in_class => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod regex_tests {
+    #[test]
+    fn js_classes() {
+        let r = super::regex(r"for (refs\/heads\/[^\s.]+(?:\.[^\s.]+)*)", "");
+        assert_eq!(
+            &r.captures("for refs/heads/a.b. x").unwrap()[1],
+            "refs/heads/a.b"
+        );
+        assert!(super::regex(r"\b[0-9a-f]{4}\b", "").is_match("x abcd y"));
+        assert!(!super::regex(r"^\d$", "").is_match("٣"));
+        assert!(super::regex(r"secret", "i").is_match("SECRET"));
+        assert!(super::regex(r"[\u200B-\u200D]", "").is_match("a\u{200C}b"));
     }
 }

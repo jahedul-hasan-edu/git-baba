@@ -6,7 +6,9 @@ mod locks;
 pub mod ported;
 pub mod redact;
 mod secrets;
+pub mod security;
 mod sidecar;
+pub mod ssh_key;
 
 use std::path::PathBuf;
 use tauri::{Emitter, Manager};
@@ -50,7 +52,10 @@ pub fn run() {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 encryption_available: key.is_some(),
                 user_data: user_data_dir(&handle),
+                op_log: None,
+                bridge: None,
             };
+            let mut env = env;
             let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
                 Some(cfg) => match tauri::async_runtime::block_on(sidecar::Sidecar::spawn(handle.clone(), cfg)) {
                     Ok(sc) => Some(sc),
@@ -64,6 +69,29 @@ pub fn run() {
                     None
                 }
             };
+            // Operations done in Rust go to the original's history (it owns that file).
+            if let Some(sc) = sidecar.clone() {
+                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
+                env.op_log = Some(tx);
+                tauri::async_runtime::spawn(async move {
+                    while let Some(op) = rx.recv().await {
+                        sc.record_operation(&op).await;
+                    }
+                });
+            }
+            // Sign-ins the original still holds (ported/auth.rs).
+            if let Some(sc) = sidecar.clone() {
+                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(serde_json::Value, tokio::sync::oneshot::Sender<serde_json::Value>)>();
+                env.bridge = Some(tx);
+                tauri::async_runtime::spawn(async move {
+                    while let Some((req, reply)) = rx.recv().await {
+                        let sc = sc.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = reply.send(sc.auth(req).await);
+                        });
+                    }
+                });
+            }
             app.manage(ipc::Backend { env, sidecar });
             Ok(())
         })

@@ -130,8 +130,9 @@ pub async fn decorate(payload: &Value, env: &Env) -> Outcome {
         _ => {
             return Outcome::Err(Friendly {
                 code: "invalid-input",
-                title: "Invalid Request",
+                title: "Invalid Request".into(),
                 message: "Up to 2000 commits at a time.".into(),
+                ..Default::default()
             })
         }
     };
@@ -166,8 +167,9 @@ pub async fn compare(payload: &Value, env: &Env) -> Outcome {
             None => {
                 return Outcome::Err(Friendly {
                     code: "invalid-revision",
-                    title: "Not Found",
+                    title: "Not Found".into(),
                     message: format!("{r} does not exist."),
+                    ..Default::default()
                 })
             }
         }

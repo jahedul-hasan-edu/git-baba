@@ -5,6 +5,8 @@
 //   Rust → here:  {t:'init', userData, key, version, secretsDir, devMenus}
 //                 {t:'call', id, channel, payload}
 //                 {t:'hostReply', id, ok, value?, error?}
+//                 {t:'op', repoId, operation, status, summary}      (history of operations done in Rust)
+//                 {t:'auth', id, req}                                (sign-ins Rust borrows; reply: result)
 //   here → Rust:  {t:'ready'} | {t:'result', id, res} | {t:'event', channel, payload}
 //                 {t:'host', id, method, args}
 
@@ -20,6 +22,10 @@ import { disposeTerminals } from './ipc/terminalHandlers';
 import type { Encryptor } from './repositories/SecretStore';
 import type { Handlers } from './ipc/handlers';
 import type { AppContext } from './context';
+import { portBridge } from './portBridge';
+import { buildGitAuthEnv } from './git/credentials';
+import { toFriendlyError } from './git/errors';
+import type { ResolvedAuth } from './github/authResolver';
 
 interface InitMsg {
   t: 'init';
@@ -124,7 +130,43 @@ function init(msg: InitMsg): void {
   write({ t: 'ready' });
 }
 
+// ---------------------------------------------------------------- sign-ins for the Rust port
+
+const resolvedAuth = new Map<string, ResolvedAuth>();
+
+async function authRequest(req: Record<string, unknown>): Promise<unknown> {
+  const operation = typeof req.operation === 'string' ? req.operation : 'Operation';
+  try {
+    if (req.op === 'secretsStatus' && typeof req.repoId === 'string') {
+      const s = portBridge.secretsStatus!(req.repoId);
+      return { ok: true, data: { pat: s.pat, githubAppKey: s.githubAppKey } };
+    }
+    if (req.op === 'resolve' && typeof req.repoId === 'string' && typeof req.remoteUrl === 'string') {
+      const purpose = req.purpose === 'fetch' || req.purpose === 'clone' || req.purpose === 'pr' ? req.purpose : 'push';
+      const resolved = await portBridge.authFor!(req.repoId, req.remoteUrl, req.auth, purpose);
+      const { env, secrets } = buildGitAuthEnv(resolved.git, { sshCommandConfigured: req.sshCommandConfigured === true });
+      const handle = crypto.randomBytes(18).toString('base64url');
+      resolvedAuth.set(handle, resolved);
+      return {
+        ok: true,
+        data: { handle, env, secrets: [...new Set([...resolved.secrets, ...secrets])], transportUrl: resolved.transportUrl ?? null, description: resolved.description },
+      };
+    }
+    if (req.op === 'cleanup' && typeof req.handle === 'string') {
+      const resolved = resolvedAuth.get(req.handle);
+      resolvedAuth.delete(req.handle);
+      if (resolved) await resolved.cleanup();
+      return { ok: true, data: { revoked: resolved?.revocation ? resolved.revocation.revoked : null } };
+    }
+    return { ok: false, error: { code: 'bridge', title: 'Invalid Request', message: 'Unknown sign-in request.', reasons: [], actions: [] } };
+  } catch (err) {
+    return { ok: false, error: toFriendlyError(err, operation) };
+  }
+}
+
 function shutdown(): void {
+  for (const r of resolvedAuth.values()) void r.cleanup().catch(() => undefined);
+  resolvedAuth.clear();
   backend?.ctx.notifications?.stop();
   backend?.ctx.vault.clear();
   backend?.ctx.sessions.endAll();
@@ -145,6 +187,20 @@ rl.on('line', (line) => {
     const id = msg.id;
     if (!backend) return write({ t: 'result', id, res: { ok: false, error: { code: 'bridge', title: 'Not Ready', message: 'The application is still starting.', reasons: [], actions: [] } } });
     void runHandler(backend.handlers, msg.channel, msg.payload).then((res) => write({ t: 'result', id, res }));
+    return;
+  }
+  if (msg.t === 'auth' && typeof msg.id === 'number' && msg.req && typeof msg.req === 'object') {
+    const id = msg.id;
+    if (!backend) return write({ t: 'result', id, res: { ok: false, error: { code: 'bridge', title: 'Not Ready', message: 'The application is still starting.', reasons: [], actions: [] } } });
+    void authRequest(msg.req as Record<string, unknown>).then((res) => write({ t: 'result', id, res }));
+    return;
+  }
+  // An operation done by the Rust port, for the history and the repository's last operation
+  // (both kept in memory here, so only this process writes them).
+  if (msg.t === 'op' && backend && typeof msg.operation === 'string' && typeof msg.summary === 'string') {
+    const status = msg.status === 'WARNING' || msg.status === 'CANCELLED' || msg.status === 'FAILED' ? msg.status : 'SUCCESS';
+    const repo = typeof msg.repoId === 'string' ? (backend.ctx.repos.get(msg.repoId) ?? null) : null;
+    backend.ctx.recordOperation(repo, msg.operation, status, msg.summary);
     return;
   }
   if (msg.t === 'hostReply' && typeof msg.id === 'number') {

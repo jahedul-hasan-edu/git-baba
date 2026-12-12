@@ -1,9 +1,15 @@
 //! Git: ported from src/main/git, one module at a time.
 
+pub mod branches;
 pub mod code;
+pub mod commit;
 pub mod errors;
 pub mod history;
 pub mod parsers;
+pub mod partial_patch;
+pub mod pull;
+pub mod push;
+pub mod push_rules;
 pub mod remote_url;
 pub mod runner;
 pub mod service;

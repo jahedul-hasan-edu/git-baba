@@ -15,6 +15,39 @@ function encode(v: unknown): unknown {
   return v;
 }
 
+/** Records calls of the named methods of a class (patched on its prototype, so `this` calls count too). */
+export function wrapMethods(unit: string, proto: Record<string, unknown>, names: string[]): void {
+  const dir = process.env.GB_RECORD_UNITS;
+  if (!dir) return;
+  const write = writer(dir, unit);
+  for (const name of names) {
+    const fn = proto[name] as (...a: unknown[]) => unknown;
+    proto[name] = function (this: unknown, ...args: unknown[]) {
+      const encoded = args.map((a) => encode(a === undefined ? null : a));
+      try {
+        const ret = fn.apply(this, args);
+        write({ fn: name, args: encoded, ret: encode(ret) });
+        return ret;
+      } catch (err) {
+        write({ fn: name, args: encoded, throws: err instanceof Error ? err.name : 'Error' });
+        throw err;
+      }
+    };
+  }
+}
+
+function writer(dir: string, unit: string): (rec: object) => void {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${unit}.${process.pid}.jsonl`);
+  const seen = new Set<string>();
+  return (rec: object) => {
+    const line = JSON.stringify(rec);
+    if (line.length > MAX_LINE || seen.has(line)) return;
+    seen.add(line);
+    fs.appendFileSync(file, line + '\n');
+  };
+}
+
 export function wrapModule<T extends Record<string, unknown>>(unit: string, mod: T): T {
   const dir = process.env.GB_RECORD_UNITS;
   if (!dir) return mod;

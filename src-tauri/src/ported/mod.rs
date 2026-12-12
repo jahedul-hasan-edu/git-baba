@@ -3,11 +3,18 @@
 //! To add a unit: write the handler, add its channel to `CHANNELS` and `dispatch`, add inputs to
 //! cases/inputs.jsonl, run `npm run record`, then `npm run gate`.
 
+mod accounts;
 mod app_info;
+pub mod auth;
+mod branches;
 mod code;
+mod commit;
 pub mod common;
+mod confirm;
 mod git_read;
 mod history;
+mod pull;
+mod push;
 mod staging;
 
 use common::Outcome;
@@ -22,6 +29,11 @@ pub struct Env {
     pub encryption_available: bool,
     /// The app's data folder (repositories.json and friends).
     pub user_data: PathBuf,
+    /// Where operations go for the history (`ctx.recordOperation`); the sidecar owns that log.
+    /// Each message: { repoId, repoName, operation, status, summary }.
+    pub op_log: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
+    /// Sign-ins the original still holds (auth.rs): None when there is no sidecar.
+    pub bridge: Option<auth::Bridge>,
 }
 
 /// Every channel Rust answers. Anything else goes to the Node sidecar.
@@ -59,6 +71,23 @@ pub const CHANNELS: &[&str] = &[
     "git:unstage",
     "git:stageAll",
     "git:unstageAll",
+    "git:discard",
+    "git:applySelection",
+    "git:stashPush",
+    "git:stashApply",
+    "git:stashDrop",
+    "git:createBranch",
+    "git:renameBranch",
+    "git:switchBranch",
+    "git:deleteBranch",
+    "commit:prepare",
+    "commit:execute",
+    "push:prepare",
+    "push:execute",
+    "git:fetch",
+    "pull:prepare",
+    "pull:execute",
+    "pull:cancel",
 ];
 
 /// Runs a ported channel. `None` = not ported, or the port hands this call to the original.
@@ -97,6 +126,23 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "git:unstage" => staging::unstage(payload, env).await,
         "git:stageAll" => staging::stage_all(payload, env).await,
         "git:unstageAll" => staging::unstage_all(payload, env).await,
+        "git:discard" => staging::discard(payload, env).await,
+        "git:applySelection" => staging::apply_selection(payload, env).await,
+        "git:stashPush" => staging::stash_push(payload, env).await,
+        "git:stashApply" => staging::stash_apply(payload, env).await,
+        "git:stashDrop" => staging::stash_drop(payload, env).await,
+        "git:createBranch" => branches::create(payload, env).await,
+        "git:renameBranch" => branches::rename(payload, env).await,
+        "git:switchBranch" => branches::switch(payload, env).await,
+        "git:deleteBranch" => branches::delete(payload, env).await,
+        "commit:prepare" => commit::prepare(payload, env).await,
+        "commit:execute" => commit::execute(payload, env).await,
+        "push:prepare" => push::prepare(payload, env).await,
+        "push:execute" => push::execute(payload, env).await,
+        "git:fetch" => pull::fetch(payload, env).await,
+        "pull:prepare" => pull::prepare(payload, env).await,
+        "pull:execute" => pull::execute(payload, env).await,
+        "pull:cancel" => pull::cancel(payload, env).await,
         "git:stashList" => git_read::stash_list(payload, env).await,
         _ => return None,
     };
