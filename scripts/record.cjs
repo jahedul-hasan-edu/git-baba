@@ -36,6 +36,24 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-record-'));
 const { userData } = fixtures.build(path.join(tmp, 'fx'));
 const fxRoot = path.join(tmp, 'fx');
 const norm = (v) => normalize(v, [fxRoot]);
+// Writes change the fixtures: each write case starts from (and leaves behind) a fresh copy.
+const pristine = path.join(tmp, 'fx-pristine');
+fs.cpSync(fxRoot, pristine, { recursive: true });
+const reset = () => {
+  fs.rmSync(fxRoot, { recursive: true, force: true });
+  fs.cpSync(pristine, fxRoot, { recursive: true });
+};
+// What a write is checked by: its answer, then these reads (default: the repository's status).
+const probesFor = (input) =>
+  input.probes ?? (typeof input.payload?.repoId === 'string' ? [{ channel: 'git:status', payload: { repoId: input.payload.repoId } }] : []);
+const runWrite = async (input) => {
+  reset();
+  const res = await call(input.channel, input.payload);
+  const after = [];
+  for (const p of probesFor(input)) after.push({ channel: p.channel, req: p.payload ?? null, res: await call(p.channel, p.payload) });
+  reset();
+  return { res, after };
+};
 
 const child = spawn(runtime, [entry], {
   env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '' },
@@ -72,15 +90,18 @@ const call = (channel, payload) =>
   const byChannel = new Map();
   let unstable = 0;
   for (const input of inputs) {
-    const a = await call(input.channel, input.payload);
-    const b = await call(input.channel, input.payload);
+    const run = input.write ? () => runWrite(input) : async () => ({ res: await call(input.channel, input.payload) });
+    const a = await run();
+    const b = await run();
     if (JSON.stringify(norm(a)) !== JSON.stringify(norm(b))) {
       unstable++;
       console.warn(`unstable, left out: ${input.channel} ${JSON.stringify(input.payload ?? null)}`);
       continue;
     }
     if (!byChannel.has(input.channel)) byChannel.set(input.channel, []);
-    byChannel.get(input.channel).push({ channel: input.channel, req: input.payload ?? null, res: norm(a) });
+    const c = { channel: input.channel, req: input.payload ?? null, res: norm(a.res) };
+    if (a.after) c.after = norm(a.after);
+    byChannel.get(input.channel).push(c);
   }
   fs.mkdirSync(outDir, { recursive: true });
   for (const [channel, cases] of byChannel) {

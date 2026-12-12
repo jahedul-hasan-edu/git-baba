@@ -1,0 +1,5 @@
+{"channel":"code:bytes","req":{"repoId":"fixtureMain01","ref":"main","path":"logo.bin"},"res":{"data":{"base64":"iVBORwABAgMA/w==","path":"logo.bin","size":10,"tooLarge":false},"ok":true}}
+{"channel":"code:bytes","req":{"repoId":"fixtureMain01","ref":"main","path":"missing.bin"},"res":{"error":{"actions":[],"code":"file-missing","message":"missing.bin does not exist at main.","reasons":[],"title":"File Not in This Commit"},"ok":false}}
+{"channel":"code:bytes","req":{"repoId":"fixtureMain01","ref":null,"path":"untracked dir/blob.bin"},"res":{"data":{"base64":"AQACAA==","path":"untracked dir/blob.bin","size":4,"tooLarge":false},"ok":true}}
+{"channel":"code:bytes","req":{"repoId":"fixtureMain01","local":true,"ref":"main","path":"nope.bin"},"res":{"error":{"actions":[],"code":"file-missing","message":"nope.bin is not in your working copy.","reasons":[],"title":"File Not Found"},"ok":false}}
+{"channel":"code:bytes","req":{"repoId":"fixtureMain01","path":"logo.bin"},"res":{"error":{"actions":[],"code":"invalid-input","message":"ref must be a string","reasons":[],"title":"Invalid Input"},"ok":false}}

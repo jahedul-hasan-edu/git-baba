@@ -40,9 +40,13 @@ impl From<Friendly> for HistoryError {
     }
 }
 
-type R<T> = Result<T, HistoryError>;
+pub(crate) type R<T> = Result<T, HistoryError>;
 
-fn app(code: &'static str, title: &'static str, message: impl Into<String>) -> HistoryError {
+pub(crate) fn app(
+    code: &'static str,
+    title: &'static str,
+    message: impl Into<String>,
+) -> HistoryError {
     HistoryError::App(Friendly {
         code,
         title,
@@ -53,7 +57,7 @@ fn app(code: &'static str, title: &'static str, message: impl Into<String>) -> H
 pub static OID_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^[0-9a-f]{40}([0-9a-f]{24})?$").unwrap());
 
-fn assert_oid(oid: &str) -> R<()> {
+pub(crate) fn assert_oid(oid: &str) -> R<()> {
     if OID_RE.is_match(oid) {
         Ok(())
     } else {
@@ -86,7 +90,8 @@ pub fn assert_revision(rev: &str) -> R<()> {
 
 /// `sanitizeRepoPaths(root, [p])` (src/main/util/paths.ts): a repository-relative path that stays
 /// inside the working tree and outside .git, in git's forward-slash form.
-pub fn sanitize_repo_path(rel: &str) -> R<String> {
+/// `resolveInsideRepo`: the path's normalized segments (`path.relative(root, full)`).
+pub fn resolve_inside_repo(rel: &str) -> R<Vec<String>> {
     let invalid = |m: &str| HistoryError::App(Friendly::invalid(m));
     let len = rel.encode_utf16().count();
     if len == 0 || len > 4096 || rel.contains('\0') {
@@ -118,6 +123,12 @@ pub fn sanitize_repo_path(rel: &str) -> R<String> {
     if parts.is_empty() {
         return Err(invalid("File path escapes the repository"));
     }
+    Ok(parts.into_iter().map(str::to_string).collect())
+}
+
+/// `sanitizeRepoPaths(root, [p])[0]`: checked, in git's forward-slash form.
+pub fn sanitize_repo_path(rel: &str) -> R<String> {
+    resolve_inside_repo(rel)?;
     Ok(rel.replace('\\', "/"))
 }
 
@@ -702,7 +713,11 @@ impl GitService {
         Ok(res)
     }
 
-    async fn stat_between(&self, from: &str, to: &str) -> Result<Vec<CommitStatFile>, GitError> {
+    pub(crate) async fn stat_between(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<CommitStatFile>, GitError> {
         let tail = ["-M", from, to, "--"];
         let num = [&["diff"][..], &SAFE_DIFF[..], &["--numstat", "-z"], &tail].concat();
         let names = [

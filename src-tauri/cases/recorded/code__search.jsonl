@@ -1,0 +1,6 @@
+{"channel":"code:search","req":{"repoId":"fixtureMain01","ref":"main","query":"login"},"res":{"data":{"files":["login.txt"],"hits":[{"line":1,"path":"login.txt","text":"login"},{"line":2,"path":"src/main.ts","text":"// TODO: login"}],"truncated":false},"ok":true}}
+{"channel":"code:search","req":{"repoId":"fixtureMain01","ref":"main","query":"ANSWER"},"res":{"data":{"files":[],"hits":[{"line":1,"path":"src/main.ts","text":"export const answer = 42;"}],"truncated":false},"ok":true}}
+{"channel":"code:search","req":{"repoId":"fixtureMain01","ref":"main","query":"x"},"res":{"error":{"actions":[],"code":"invalid-input","message":"search is required","reasons":[],"title":"Invalid Input"},"ok":false}}
+{"channel":"code:search","req":{"repoId":"fixtureMain01","ref":"main","query":"zzzz"},"res":{"data":{"files":[],"hits":[],"truncated":false},"ok":true}}
+{"channel":"code:search","req":{"repoId":"fixtureMain01","local":true,"query":"untracked"},"res":{"data":{"files":["untracked dir/blob.bin","untracked dir/note.md"],"hits":[{"line":1,"path":"untracked dir/note.md","text":"untracked"}],"truncated":false},"ok":true}}
+{"channel":"code:search","req":{"repoId":"fixtureMain01","local":true,"query":"two"},"res":{"data":{"files":[],"hits":[{"line":2,"path":"src/app.txt","text":"TWO"}],"truncated":false},"ok":true}}

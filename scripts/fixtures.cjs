@@ -74,6 +74,13 @@ function build(dir) {
   git(main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
   git(main, 'update-ref', 'refs/remotes/upstream/feature/login', 'feature/login');
   git(main, 'branch', '-q', '-u', 'origin/main');
+  // Code for the code browser: languages, a binary file, a vendored file; a linked worktree.
+  write(main, 'src/main.ts', 'export const answer = 42;\n// TODO: login\n');
+  write(main, 'vendor/lib.js', 'var vendored = 1;\n');
+  fs.writeFileSync(path.join(main, 'logo.bin'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 0, 255]));
+  git(main, 'add', '-A');
+  git(main, 'commit', '-q', '-m', 'Add code');
+  git(main, 'worktree', 'add', '-q', path.join(repos, 'main-wt'), 'hotfix');
   write(main, 'README.md', '# Fixture\n\nStashed line\n');
   git(main, 'stash', 'push', '-q', '-m', 'work in progress');
   write(main, 'src/app.txt', 'one\nTWO\nthree\nfour\n');
@@ -81,6 +88,7 @@ function build(dir) {
   git(main, 'add', 'staged.txt');
   git(main, 'mv', 'old name.txt', 'new name.txt');
   write(main, 'untracked dir/note.md', 'untracked\n');
+  fs.writeFileSync(path.join(main, 'untracked dir', 'blob.bin'), Buffer.from([1, 0, 2, 0]));
 
   // empty: no commits yet, one untracked file.
   const empty = path.join(repos, 'empty');

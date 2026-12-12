@@ -31,9 +31,10 @@ impl Friendly {
 /// `toFriendlyError` does (git/errors.rs). `Fallback` sends the call to the original instead.
 pub enum Outcome {
     Ok(Value),
+    /// The handler returned `undefined`: `{ ok: true }` with no `data`.
+    Done,
     Err(Friendly),
     Git(crate::git::runner::GitError),
-    #[allow(dead_code)]
     Fallback,
 }
 
@@ -193,5 +194,43 @@ pub fn as_enum(v: Option<&Value>, name: &str, allowed: &[&str]) -> Result<String
             "{name} must be one of: {}",
             allowed.join(", ")
         ))),
+    }
+}
+
+/// `asStringArray(value, name, maxItems)`: every item a string (untrimmed, at most 4096 long).
+pub fn as_string_array(
+    v: Option<&Value>,
+    name: &str,
+    max_items: usize,
+) -> Result<Vec<String>, Friendly> {
+    let a = v
+        .and_then(Value::as_array)
+        .ok_or_else(|| Friendly::invalid(format!("{name} must be a list")))?;
+    if a.len() > max_items {
+        return Err(Friendly::invalid(format!("{name} has too many items")));
+    }
+    a.iter()
+        .enumerate()
+        .map(|(i, x)| {
+            as_string(
+                Some(x),
+                &format!("{name}[{i}]"),
+                StrOpts {
+                    trim: false,
+                    ..Default::default()
+                },
+            )
+        })
+        .collect()
+}
+
+/// JS truthiness of a JSON value (`undefined` is `None`).
+pub fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
     }
 }

@@ -2,6 +2,7 @@ pub mod git;
 mod host;
 mod ipc;
 pub mod js;
+mod locks;
 pub mod ported;
 pub mod redact;
 mod secrets;

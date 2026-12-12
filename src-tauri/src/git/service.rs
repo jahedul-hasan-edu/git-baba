@@ -54,6 +54,10 @@ impl GitService {
         super::runner::run_git_full(&self.root, args, opts).await
     }
 
+    pub(crate) fn runs_hooks(&self) -> bool {
+        self.run_hooks
+    }
+
     pub(crate) fn root(&self) -> &Path {
         &self.root
     }

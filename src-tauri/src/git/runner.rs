@@ -118,6 +118,17 @@ pub async fn run_git_full(
     args: &[&str],
     opts: RunOpts,
 ) -> Result<(String, i32), GitError> {
+    run_git_bytes(cwd, args, opts)
+        .await
+        .map(|(out, code)| (String::from_utf8_lossy(&out).into_owned(), code))
+}
+
+/// `run_git` with stdout as raw bytes (the original's `raw: true`).
+pub async fn run_git_bytes(
+    cwd: &Path,
+    args: &[&str],
+    opts: RunOpts,
+) -> Result<(Vec<u8>, i32), GitError> {
     let mut cmd = tokio::process::Command::new("git");
     cmd.args(base_config_args(opts.run_hooks))
         .args(args)
@@ -226,5 +237,5 @@ pub async fn run_git_full(
             unexpected: false,
         });
     }
-    Ok((stdout, code))
+    Ok((out.stdout, code))
 }

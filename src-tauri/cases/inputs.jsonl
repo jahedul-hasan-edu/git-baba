@@ -141,3 +141,92 @@
 {"channel":"graph:compare","payload":{"repoId":"fixtureMain01","from":"0000000000000000000000000000000000000000","to":"main"}}
 {"channel":"graph:fileAt","payload":{"repoId":"fixturePlain01","hash":"0000000000000000000000000000000000000000","path":"notes.txt"}}
 {"channel":"graph:blame","payload":{"repoId":"fixturePlain01","rev":"HEAD","path":"notes.txt"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"unstaged","path":"src/app.txt"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"staged","path":"staged.txt"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"staged","path":"new name.txt"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"untracked","path":"untracked dir/note.md"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"untracked","path":"untracked dir/blob.bin"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"untracked","path":"untracked dir"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"untracked","path":"nope.txt"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"conflicted","path":"src/app.txt"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"unstaged","path":"README.md"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"weird","path":"README.md"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixtureMain01","area":"unstaged","path":"../x"}}
+{"channel":"git:diffFile","payload":{"repoId":"fixturePlain01","area":"unstaged","path":"notes.txt"}}
+{"channel":"history:worktrees","payload":{"repoId":"fixtureMain01"}}
+{"channel":"history:worktrees","payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"history:worktrees","payload":{"repoId":"fixturePlain01"}}
+{"channel":"graph:branchChanges","payload":{"repoId":"fixtureMain01","branch":"feature/login"}}
+{"channel":"graph:branchChanges","payload":{"repoId":"fixtureMain01","branch":"main","base":"feature/login"}}
+{"channel":"graph:branchChanges","payload":{"repoId":"fixtureMain01","branch":"hotfix","base":""}}
+{"channel":"graph:branchChanges","payload":{"repoId":"fixtureMain01","branch":"nope"}}
+{"channel":"graph:branchChanges","payload":{"repoId":"fixtureMain01","branch":"main","base":"nope"}}
+{"channel":"graph:branchChanges","payload":{"repoId":"fixtureEmpty01","branch":"trunk"}}
+{"channel":"graph:mergeForecast","payload":{"repoId":"fixtureMain01","branch":"feature/login","base":"main"}}
+{"channel":"graph:mergeForecast","payload":{"repoId":"fixtureMain01","branch":"main","base":"origin/main"}}
+{"channel":"graph:mergeForecast","payload":{"repoId":"fixtureMain01","branch":"nope","base":"main"}}
+{"channel":"graph:mergeForecast","payload":{"repoId":"fixtureMain01","branch":"main","base":"nope"}}
+{"channel":"graph:mergeForecast","payload":{"repoId":"fixtureMain01","branch":"main"}}
+{"channel":"code:info","payload":{"repoId":"fixtureMain01"}}
+{"channel":"code:info","payload":{"repoId":"fixtureMain01","ref":"v0.1"}}
+{"channel":"code:info","payload":{"repoId":"fixtureMain01","ref":"nope"}}
+{"channel":"code:info","payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureMain01","ref":"main"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureMain01","ref":"main","path":"src"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureMain01","ref":"main","path":"/src/"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureMain01","ref":"main","path":"missing"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureMain01","ref":"main","path":"../x"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureMain01","ref":"nope"}}
+{"channel":"code:tree","payload":{"repoId":"fixtureEmpty01","ref":"trunk"}}
+{"channel":"code:lastCommits","payload":{"repoId":"fixtureMain01","ref":"main","paths":["src/app.txt","README.md","missing.txt","src"]}}
+{"channel":"code:lastCommits","payload":{"repoId":"fixtureMain01","ref":"main","paths":["../x"]}}
+{"channel":"code:lastCommits","payload":{"repoId":"fixtureMain01","ref":"main","paths":"README.md"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","ref":"main","path":"src/main.ts"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","ref":"v0.1","path":"src/main.ts"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","ref":"main","path":"logo.bin"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","local":true,"path":"src/app.txt"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","local":true,"path":"src/../untracked dir/blob.bin"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","local":true,"path":"src"}}
+{"channel":"code:file","payload":{"repoId":"fixtureMain01","local":true,"path":"nope.txt"}}
+{"channel":"code:search","payload":{"repoId":"fixtureMain01","ref":"main","query":"login"}}
+{"channel":"code:search","payload":{"repoId":"fixtureMain01","ref":"main","query":"ANSWER"}}
+{"channel":"code:search","payload":{"repoId":"fixtureMain01","ref":"main","query":"x"}}
+{"channel":"code:search","payload":{"repoId":"fixtureMain01","ref":"main","query":"zzzz"}}
+{"channel":"code:search","payload":{"repoId":"fixtureMain01","local":true,"query":"untracked"}}
+{"channel":"code:search","payload":{"repoId":"fixtureMain01","local":true,"query":"two"}}
+{"channel":"code:bytes","payload":{"repoId":"fixtureMain01","ref":"main","path":"logo.bin"}}
+{"channel":"code:bytes","payload":{"repoId":"fixtureMain01","ref":"main","path":"missing.bin"}}
+{"channel":"code:bytes","payload":{"repoId":"fixtureMain01","ref":null,"path":"untracked dir/blob.bin"}}
+{"channel":"code:bytes","payload":{"repoId":"fixtureMain01","local":true,"ref":"main","path":"nope.bin"}}
+{"channel":"code:bytes","payload":{"repoId":"fixtureMain01","path":"logo.bin"}}
+{"channel":"code:fileHistory","payload":{"repoId":"fixtureMain01","path":"src/app.txt"}}
+{"channel":"code:fileHistory","payload":{"repoId":"fixtureMain01","ref":"feature/login","path":"README.md"}}
+{"channel":"code:fileHistory","payload":{"repoId":"fixtureMain01","path":"new name.txt"}}
+{"channel":"code:fileHistory","payload":{"repoId":"fixtureMain01","ref":"-bad","path":"README.md"}}
+// Writes ("write": true): each runs on a fresh copy of the fixtures, then git:status is recorded too.
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":["src/app.txt"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":["untracked dir/note.md","src/app.txt"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":["untracked dir"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":["src\\app.txt"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":[]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":["nope.txt"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":["../outside"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":[".git/config"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":"src/app.txt"}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureMain01","paths":[42]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixtureEmpty01","paths":["draft.txt"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"fixturePlain01","paths":["notes.txt"]}}
+{"channel":"git:stage","write":true,"payload":{"repoId":"unknownRepo01","paths":["x"]}}
+{"channel":"git:stageAll","write":true,"payload":{"repoId":"fixtureMain01"}}
+{"channel":"git:stageAll","write":true,"payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"git:stageAll","write":true,"payload":{"repoId":"fixturePlain01"}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureMain01","paths":["staged.txt"]}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureMain01","paths":["new name.txt","old name.txt"]}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureMain01","paths":["src/app.txt"]}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureMain01","paths":["nope.txt"]}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureMain01","paths":[]}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureMain01","paths":["/abs"]}}
+{"channel":"git:unstage","write":true,"payload":{"repoId":"fixtureEmpty01","paths":["draft.txt"]}}
+{"channel":"git:unstageAll","write":true,"payload":{"repoId":"fixtureMain01"}}
+{"channel":"git:unstageAll","write":true,"payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"git:unstageAll","write":true,"payload":{}}

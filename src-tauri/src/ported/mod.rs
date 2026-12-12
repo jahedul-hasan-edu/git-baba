@@ -4,9 +4,11 @@
 //! cases/inputs.jsonl, run `npm run record`, then `npm run gate`.
 
 mod app_info;
+mod code;
 pub mod common;
 mod git_read;
 mod history;
+mod staging;
 
 use common::Outcome;
 use serde_json::{json, Value};
@@ -42,6 +44,21 @@ pub const CHANNELS: &[&str] = &[
     "graph:compare",
     "graph:fileAt",
     "graph:blame",
+    "git:diffFile",
+    "history:worktrees",
+    "graph:branchChanges",
+    "graph:mergeForecast",
+    "code:info",
+    "code:tree",
+    "code:lastCommits",
+    "code:file",
+    "code:search",
+    "code:bytes",
+    "code:fileHistory",
+    "git:stage",
+    "git:unstage",
+    "git:stageAll",
+    "git:unstageAll",
 ];
 
 /// Runs a ported channel. `None` = not ported, or the port hands this call to the original.
@@ -65,11 +82,27 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "graph:compare" => history::compare(payload, env).await,
         "graph:fileAt" => history::file_at(payload, env).await,
         "graph:blame" => history::blame(payload, env).await,
+        "git:diffFile" => code::diff_file(payload, env).await,
+        "history:worktrees" => code::worktrees(payload, env).await,
+        "graph:branchChanges" => code::branch_changes(payload, env).await,
+        "graph:mergeForecast" => code::merge_forecast(payload, env).await,
+        "code:info" => code::info(payload, env).await,
+        "code:tree" => code::tree(payload, env).await,
+        "code:lastCommits" => code::last_commits(payload, env).await,
+        "code:file" => code::file(payload, env).await,
+        "code:search" => code::search(payload, env).await,
+        "code:bytes" => code::bytes(payload, env).await,
+        "code:fileHistory" => code::file_history(payload, env).await,
+        "git:stage" => staging::stage(payload, env).await,
+        "git:unstage" => staging::unstage(payload, env).await,
+        "git:stageAll" => staging::stage_all(payload, env).await,
+        "git:unstageAll" => staging::unstage_all(payload, env).await,
         "git:stashList" => git_read::stash_list(payload, env).await,
         _ => return None,
     };
     match outcome {
         Outcome::Ok(data) => Some(json!({ "ok": true, "data": data })),
+        Outcome::Done => Some(json!({ "ok": true })),
         Outcome::Err(e) => Some(json!({ "ok": false, "error": e.to_json() })),
         Outcome::Git(e) => Some(json!({
             "ok": false,

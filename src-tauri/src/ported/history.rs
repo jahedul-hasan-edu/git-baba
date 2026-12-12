@@ -19,7 +19,7 @@ static REF_RE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(&format!(r"^[^\-{ws}~^:?*\[\\][^{ws}~^:?*\[\\]*$")).unwrap()
 });
 
-fn as_ref(v: Option<&Value>, name: &str) -> Result<String, Friendly> {
+pub(super) fn as_ref(v: Option<&Value>, name: &str) -> Result<String, Friendly> {
     as_string(
         v,
         name,
@@ -52,7 +52,7 @@ macro_rules! try_out {
     };
 }
 
-fn finish<T: serde::Serialize>(r: Result<T, HistoryError>) -> Outcome {
+pub(super) fn finish<T: serde::Serialize>(r: Result<T, HistoryError>) -> Outcome {
     match r {
         Ok(v) => Outcome::Ok(serde_json::to_value(v).expect("serializable")),
         Err(HistoryError::App(f)) => Outcome::Err(f),

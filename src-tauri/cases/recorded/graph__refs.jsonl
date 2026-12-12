@@ -1,4 +1,4 @@
-{"channel":"graph:refs","req":{"repoId":"fixtureMain01"},"res":{"data":{"branches":["hotfix","main","feature/login"],"current":"main","remotes":["origin/main","upstream/feature/login"],"tags":["v0.1","v1.0"]},"ok":true}}
+{"channel":"graph:refs","req":{"repoId":"fixtureMain01"},"res":{"data":{"branches":["main","hotfix","feature/login"],"current":"main","remotes":["origin/main","upstream/feature/login"],"tags":["v0.1","v1.0"]},"ok":true}}
 {"channel":"graph:refs","req":{"repoId":"fixtureEmpty01"},"res":{"data":{"branches":[],"current":"trunk","remotes":[],"tags":[]},"ok":true}}
 {"channel":"graph:refs","req":{},"res":{"error":{"actions":[],"code":"invalid-input","message":"repoId must be a string","reasons":[],"title":"Invalid Input"},"ok":false}}
 {"channel":"graph:refs","req":{"repoId":"fixtureBroken01"},"res":{"error":{"actions":["retry"],"code":"git-failed","message":"Git reported an error. See Technical Details for the exact output.","reasons":[],"technical":"$ git status --porcelain=v2 --branch -z --untracked-files=all\nexit code: 128\nfatal: gitfile does not point to a valid repository: <fixtures>/repos/broken/.git","title":"Refs Failed"},"ok":false}}

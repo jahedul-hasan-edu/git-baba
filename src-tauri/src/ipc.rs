@@ -5,6 +5,8 @@
 //! Kill switch: GB_FORCE_SIDECAR="app:info,repo:list" (or "*") sends those channels back to
 //! the original without a rebuild. GB_FALLBACK_JOURNAL=<file> appends every channel that fell
 //! back, one per line: the port is finished when that file stays empty.
+//!
+//! Writes take the repository's lock here (locks.rs), so ported write handlers do not lock.
 
 use crate::ported::{self, Env};
 use crate::sidecar::{unavailable, Sidecar};
@@ -64,6 +66,8 @@ pub async fn ipc_invoke(
         }}));
     }
     let payload = payload.unwrap_or(Value::Null);
+    // Writes to one repository run one at a time, whichever side answers them.
+    let _lock = crate::locks::acquire(&channel, &payload).await;
     if rust_owns(&channel) {
         if let Some(res) = ported::dispatch(&channel, &payload, &state.env).await {
             return Ok(res);

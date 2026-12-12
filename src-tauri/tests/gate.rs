@@ -40,7 +40,8 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
 /// What must match: the data on success; only the error code on failure (messages may be reworded).
 fn comparable(res: &Value, roots: &[String]) -> Value {
     if res["ok"] == Value::Bool(true) {
-        serde_json::json!({ "ok": true, "data": normalize(&res["data"], roots) })
+        // `hasData`: a handler that returns nothing (undefined) sends no `data` at all.
+        serde_json::json!({ "ok": true, "hasData": res.get("data").is_some(), "data": normalize(&res["data"], roots) })
     } else {
         serde_json::json!({ "ok": false, "code": res["error"]["code"] })
     }
@@ -73,7 +74,33 @@ fn build_fixtures() -> PathBuf {
         .map(|s| s.success())
         .unwrap_or(false);
     assert!(ok, "could not build fixtures with {}", script.display());
+    let pristine = pristine_of(&dir);
+    let _ = std::fs::remove_dir_all(&pristine);
+    copy_dir(&dir, &pristine);
     dir
+}
+
+fn pristine_of(dir: &Path) -> PathBuf {
+    dir.with_file_name("gb-gate-fixtures-pristine")
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let target = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_dir(&e.path(), &target);
+        } else {
+            std::fs::copy(e.path(), &target).unwrap();
+        }
+    }
+}
+
+/// Writes change the fixtures: each write case starts from, and leaves behind, a fresh copy.
+fn reset(dir: &Path) {
+    std::fs::remove_dir_all(dir).expect("remove fixtures");
+    copy_dir(&pristine_of(dir), dir);
 }
 
 #[tokio::test]
@@ -97,6 +124,10 @@ async fn ported_channels_match_the_original() {
         }
         for (i, case) in cases.iter().enumerate() {
             total += 1;
+            let write = case.get("after").is_some();
+            if write {
+                reset(&fixtures);
+            }
             let Some(got) = dispatch(channel, &case["req"], &env).await else {
                 // A git failure the port hands to the original (its error mapping is not ported
                 // yet): the app answers right, but this must reach zero before the lift.
@@ -120,6 +151,23 @@ async fn ported_channels_match_the_original() {
                     truncate(&want.to_string()),
                     truncate(&got.to_string())
                 ));
+            }
+            // A write is also checked by what the repository looks like afterwards.
+            for (k, probe) in case["after"].as_array().into_iter().flatten().enumerate() {
+                let probe_channel = probe["channel"].as_str().unwrap_or("");
+                let got = dispatch(probe_channel, &probe["req"], &env).await;
+                let got = got.map(|g| comparable(&g, &roots));
+                let want = comparable(&probe["res"], &roots);
+                if got.as_ref() != Some(&want) {
+                    failures.push(format!(
+                        "{channel} case {i}, afterwards {probe_channel} ({k}):\n  expected {}\n  got      {}",
+                        truncate(&want.to_string()),
+                        truncate(&got.map_or("fallback".into(), |g| g.to_string()))
+                    ));
+                }
+            }
+            if write {
+                reset(&fixtures);
             }
         }
     }
