@@ -544,3 +544,76 @@ pub async fn use_for_signing(payload: &Value, env: &Env) -> Outcome {
     record_global(env, "Set commit signing key", summary);
     Outcome::Ok(res)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env(home: &Path) -> Env {
+        Env {
+            version: "0".into(),
+            encryption_available: true,
+            user_data: home.join("userData"),
+            op_log: None,
+            bridge: None,
+            home: Some(home.to_path_buf()),
+        }
+    }
+
+    /// A new key is listed, found again from its public key, and its passphrase checks out.
+    #[tokio::test]
+    async fn generated_keys_round_trip() {
+        let home = std::env::temp_dir().join(format!("gb-ssh-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let env = env(&home);
+        let Outcome::Ok(plain) = generate_key(
+            &json!({ "type": "ed25519", "fileName": "id_new", "comment": "me@test" }),
+            &env,
+        )
+        .await
+        else {
+            panic!("generating a key failed");
+        };
+        assert_eq!(plain["type"], "ssh-ed25519");
+        assert_eq!(plain["comment"], "me@test");
+        assert_eq!(plain["match"]["fileName"], "id_new");
+        assert_eq!(plain["match"]["encrypted"], false);
+        assert_eq!(plain["match"]["fingerprint"], plain["fingerprint"]);
+        assert!(plain["pubPath"].as_str().unwrap().ends_with("id_new.pub"));
+        let Outcome::Ok(locked) = generate_key(
+            &json!({ "type": "ed25519", "fileName": "id_locked", "passphrase": "secret-pass" }),
+            &env,
+        )
+        .await
+        else {
+            panic!("generating a protected key failed");
+        };
+        assert_eq!(locked["match"]["encrypted"], true);
+        let private = locked["match"]["path"].as_str().unwrap();
+        assert!(ssh_key::verify_passphrase(private, "secret-pass", &home_env(&env)).await);
+        assert!(!ssh_key::verify_passphrase(private, "wrong-pass", &home_env(&env)).await);
+        let Outcome::Ok(list) = list_keys(&Value::Null, &env).await else {
+            panic!("listing failed");
+        };
+        let names: Vec<&str> = list["keys"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| k["match"]["fileName"].as_str().unwrap())
+            .collect();
+        assert_eq!(names, ["id_locked", "id_new"]);
+        let Outcome::Ok(m) =
+            match_public_key(&json!({ "publicKey": plain["publicKey"] }), &env).await
+        else {
+            panic!("matching failed");
+        };
+        assert_eq!(m["match"]["fileName"], "id_new");
+        let Outcome::Err(e) =
+            generate_key(&json!({ "type": "rsa", "fileName": "id_new" }), &env).await
+        else {
+            panic!("an existing key was overwritten");
+        };
+        assert_eq!(e.code, "ssh-key-exists");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}

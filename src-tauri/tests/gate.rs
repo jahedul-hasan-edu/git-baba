@@ -445,9 +445,12 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
                         Some(normalize(&Value::Array(sent), &roots)),
                     )
                 } else {
-                    let got =
-                        dispatch(probe_channel, &with_fixtures(&probe["req"], &fixtures), &env)
-                            .await;
+                    let got = dispatch(
+                        probe_channel,
+                        &with_fixtures(&probe["req"], &fixtures),
+                        &env,
+                    )
+                    .await;
                     (
                         comparable(&probe["res"], &roots),
                         got.map(|g| comparable(&g, &roots)),
