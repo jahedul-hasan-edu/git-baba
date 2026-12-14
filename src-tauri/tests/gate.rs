@@ -9,6 +9,13 @@ use regex::Regex;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
+/// "$fixtures" in a request: this worker's fixtures folder (see record.cjs).
+fn with_fixtures(v: &Value, fixtures: &Path) -> Value {
+    let root = Value::from(fixtures.display().to_string()).to_string();
+    let text = v.to_string().replace("$fixtures", &root[1..root.len() - 1]);
+    serde_json::from_str(&text).unwrap()
+}
+
 /// Mirrors scripts/normalize.cjs: times, temp folders and the fixtures folder are replaced.
 fn normalize(v: &Value, roots: &[String]) -> Value {
     let iso =
@@ -24,7 +31,9 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
         Value::Object(o) => Value::Object(
             o.iter()
                 .map(|(k, x)| match x {
-                    Value::String(_) if k == "confirmationId" || k == "reviewId" => {
+                    Value::String(_)
+                        if k == "confirmationId" || k == "reviewId" || k == "handle" =>
+                    {
                         (k.clone(), Value::from("<id>"))
                     }
                     _ => (k.clone(), normalize(x, roots)),
@@ -202,6 +211,16 @@ async fn ported_channels_match_the_original() {
     // Fixed commit dates, as in the recording: commits made by a case get the same ids.
     std::env::set_var("GIT_AUTHOR_DATE", "2024-06-01T00:00:00Z");
     std::env::set_var("GIT_COMMITTER_DATE", "2024-06-01T00:00:00Z");
+    // An empty home, as the recording's (its fixture home has no global git settings): the
+    // user's own global settings never change an answer. SSH channels use their worker's home.
+    let home = std::env::temp_dir().join("gb-gate-home");
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(home.join(".gnupg")).unwrap();
+    // (Not USERPROFILE: Node's version manager needs the real one to build the fixtures. Git
+    // reads HOME and GIT_CONFIG_GLOBAL.)
+    std::env::set_var("HOME", &home);
+    std::env::set_var("GIT_CONFIG_GLOBAL", home.join(".gitconfig"));
+    std::env::set_var("GNUPGHOME", home.join(".gnupg"));
     // GB_GATE_ONLY=pull:,git:fetch replays only those channels (while porting; the gate runs all).
     let only: Vec<String> = std::env::var("GB_GATE_ONLY")
         .map(|v| v.split(',').map(str::to_string).collect())
@@ -219,9 +238,16 @@ async fn ported_channels_match_the_original() {
         if ["commit", "push", "pull"].contains(&prefix) {
             return prefix.to_string();
         }
+        // SSH cases check a repository's saved key with commit:prepare (a commit review).
+        if prefix == "ssh" {
+            return "commit".to_string();
+        }
         // The branch flows: one review kind each (switch, merge, publish, delete).
         for flow in ["switch", "merge", "publish", "delete"] {
-            if c.starts_with(&format!("git:{flow}")) && c != "git:switchBranch" && c != "git:deleteBranch" {
+            if c.starts_with(&format!("git:{flow}"))
+                && c != "git:switchBranch"
+                && c != "git:deleteBranch"
+            {
                 return flow.to_string();
             }
         }
@@ -323,6 +349,8 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
         op_log: Some(op_tx),
         // No original here: push cases use the methods resolved in Rust (none, system).
         bridge: None,
+        // SSH keys and global git settings of the fixtures, never the user's.
+        home: Some(fixtures.join("home")),
     };
     let mut failures = Vec::new();
     let mut fallbacks: Vec<String> = Vec::new();
@@ -357,7 +385,7 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
                     "\"$confirmationId\"",
                     &Value::from(id.clone().unwrap_or_else(|| "none".into())).to_string(),
                 );
-                serde_json::from_str(&text).unwrap()
+                with_fixtures(&serde_json::from_str(&text).unwrap(), &fixtures)
             };
             for b in case["before"].as_array().into_iter().flatten() {
                 let req = with_confirmation(&b["payload"], &confirmation);
@@ -417,7 +445,9 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
                         Some(normalize(&Value::Array(sent), &roots)),
                     )
                 } else {
-                    let got = dispatch(probe_channel, &probe["req"], &env).await;
+                    let got =
+                        dispatch(probe_channel, &with_fixtures(&probe["req"], &fixtures), &env)
+                            .await;
                     (
                         comparable(&probe["res"], &roots),
                         got.map(|g| comparable(&g, &roots)),

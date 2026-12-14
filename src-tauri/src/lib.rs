@@ -8,6 +8,7 @@ pub mod redact;
 mod secrets;
 pub mod security;
 mod sidecar;
+pub mod signing;
 pub mod ssh_key;
 
 use std::path::PathBuf;
@@ -54,6 +55,7 @@ pub fn run() {
                 user_data: user_data_dir(&handle),
                 op_log: None,
                 bridge: None,
+                home: None,
             };
             let mut env = env;
             let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {

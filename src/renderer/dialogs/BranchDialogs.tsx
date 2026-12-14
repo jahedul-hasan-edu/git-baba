@@ -11,7 +11,7 @@ import type {
   SwitchFileState,
   SwitchStrategy,
 } from '../../shared/types';
-import { BranchAuth, Footer, Result, useAuthState } from './branchDialogParts';
+import { Footer, Result, useAuthState } from './branchDialogParts';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
@@ -251,10 +251,10 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
 // ---------------------------------------------------------------------------
 
 export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDone }: { repoId: string; name: string; base: string; changes?: NewBranchChanges; onClose: () => void; onDone: () => void }) {
-  const { toast, repos } = useApp();
-  // "Sign in as" saved: publish without showing anything; the dialog is the fallback to choose another way.
-  const configured = !!repos.find((r) => r.id === repoId)?.settings.signIn;
-  const [fallback, setFallback] = useState(false);
+  const { toast } = useApp();
+  // Publishes with the configured sign-in, without showing anything once the changes are decided.
+  const configured = true;
+  const fallback = false;
   const silentStarted = useRef(false);
   const [preview, setPreview] = useState<BranchPublishPreview | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
@@ -266,7 +266,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
   /** What happens to uncommitted changes: asked first, before anything is published. */
   const [mode, setMode] = useState<NewBranchChanges>(changes ?? 'carry');
   const [stage, setStage] = useState<'changes' | 'publish'>(changes ? 'publish' : 'changes');
-  const { auth, authKey, onAuth, resetAuth } = useAuthState();
+  const { auth, resetAuth } = useAuthState();
 
   const load = useCallback(async () => {
     setError(null);
@@ -314,9 +314,12 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
       }
       setResult(r);
     } catch (err) {
-      setError(toFriendly(err));
-      if (silentRun) setFallback(true);
-      else if (input.method !== 'ssh') resetAuth();
+      const friendly = toFriendly(err);
+      if (silentRun) {
+        toast(`Publish didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+        return onClose();
+      }
+      setError(friendly);
       await load();
     } finally {
       setBusy(false);
@@ -533,7 +536,6 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             </label>
             )}
           </div>
-          <BranchAuth repoId={repoId} ctx={preview} remoteUrl={preview.remote?.url ?? null} authKey={authKey} onChange={onAuth} forceChoose={fallback} />
         </div>
       )}
     </Modal>
@@ -554,7 +556,7 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
   const [typed, setTyped] = useState('');
   const [sure, setSure] = useState(false);
   const [result, setResult] = useState<BranchDeleteResult | null>(null);
-  const { auth, authKey, onAuth, resetAuth } = useAuthState();
+  const { auth, resetAuth } = useAuthState();
 
   const load = useCallback(async () => {
     setError(null);
@@ -678,7 +680,6 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
             </label>
             <p className="small muted">Files in your working folder are not changed. The remote branch is deleted first; if the server refuses, nothing local is touched.</p>
           </div>
-          <BranchAuth repoId={repoId} ctx={preview} remoteUrl={remote?.url ?? null} authKey={authKey} onChange={onAuth} />
         </div>
       )}
     </Modal>

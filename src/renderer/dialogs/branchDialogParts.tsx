@@ -1,47 +1,16 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import type { AuthContext } from '../../shared/types';
-import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
+import type { ReactNode } from 'react';
 import { Modal } from '../components/Modal';
-import { ownerRepoFromUrl } from '../services/format';
-import { useApp } from '../state/AppState';
+import { CONFIGURED, type AuthSelection } from '../services/configuredAuth';
 
-/** Same authentication step as push: Unsigned / SSH / GitHub App installation token, chosen every time. */
-export function BranchAuth({ repoId, ctx, remoteUrl, authKey, onChange, hideTitle, asLabel, account, forceChoose }: { repoId: string; ctx: AuthContext; remoteUrl: string | null; authKey: number; onChange: (a: AuthSelection) => void; hideTitle?: boolean; asLabel?: string; account?: string | null; forceChoose?: boolean }) {
-  const { repos, info } = useApp();
-  const repo = repos.find((r) => r.id === repoId);
-  return (
-    <div>
-      {!hideTitle && <h3>Authentication</h3>}
-      <AuthMethodPicker
-        key={authKey}
-        options={ctx.authOptions}
-        githubApp={ctx.githubApp}
-        savedSshKey={ctx.savedSshKey}
-        repoId={repoId}
-        purpose="push"
-        remoteOwnerRepo={remoteUrl ? ownerRepoFromUrl(remoteUrl) : null}
-        canSave={!!repo?.settings.allowSavedCredentials && !!info?.encryptionAvailable}
-        onChange={onChange}
-        asLabel={asLabel}
-        account={account}
-        action="merge"
-        forceChoose={forceChoose}
-      />
-    </div>
-  );
-}
-
+/** Branch operations sign in with the repository's configured sign-in. */
 export function useAuthState() {
-  const [auth, setAuth] = useState<AuthSelection>({ input: null, summary: '' });
-  const [authKey, setAuthKey] = useState(0);
-  const onAuth = useCallback((a: AuthSelection) => setAuth(a), []);
-  return { auth, authKey, onAuth, resetAuth: () => setAuthKey((k) => k + 1) };
+  return { auth: CONFIGURED, resetAuth: () => undefined };
 }
 
 export function Footer({ auth, busy, disabled, label, busyLabel, onCancel, onRun, danger }: { auth: AuthSelection; busy: boolean; disabled: boolean; label: string; busyLabel: string; onCancel: () => void; onRun: () => void; danger?: boolean }) {
   return (
     <>
-      <span className={`pu-foot-auth grow ellipsis ${auth.input ? 'ok' : ''}`}>{auth.input ? <>✓ {auth.summary}</> : 'Pick how to sign in'}</span>
+      <span className="grow" />
       <button className="btn cancel" onClick={onCancel} disabled={busy}>
         Cancel
       </button>

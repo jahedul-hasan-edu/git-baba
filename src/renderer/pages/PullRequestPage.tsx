@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FileDiff, FriendlyError, PrPreview, PrResult } from '../../shared/types';
-import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
+import { CONFIGURED } from '../services/configuredAuth';
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { Spinner } from '../components/Modal';
@@ -11,7 +11,7 @@ import { useApp } from '../state/AppState';
 import { Select } from '../components/Select';
 import { Snack } from '../components/Snack';
 export function PullRequestPage() {
-  const { activeRepo, revision, info, showError } = useApp();
+  const { activeRepo, revision, showError } = useApp();
   const repoId = activeRepo!.id;
   const branches = useAsync(() => call('git:branches', { repoId }), [repoId, revision]);
   const [source, setSource] = useState('');
@@ -21,8 +21,7 @@ export function PullRequestPage() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [draft, setDraft] = useState(false);
-  const [auth, setAuth] = useState<AuthSelection>({ input: null, summary: '' });
-  const [authKey, setAuthKey] = useState(0);
+  const auth = CONFIGURED;
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<PrResult | null>(null);
@@ -64,7 +63,6 @@ export function PullRequestPage() {
     } catch (err) {
       setError(toFriendly(err));
     } finally {
-      setAuthKey((k) => k + 1);
       setBusy(false);
     }
   };
@@ -99,7 +97,7 @@ export function PullRequestPage() {
           <p className="small muted">Target branches come from your last fetch. Fetch first to make sure they are up to date.</p>
         </div>
 
-        {error && <ErrorPanel error={error} onAction={(a) => a === 'review-auth' && setAuthKey((k) => k + 1)} available={['review-auth']} />}
+        {error && <ErrorPanel error={error} />}
         {busy && !preview && <Spinner />}
 
         {result && (
@@ -187,23 +185,9 @@ export function PullRequestPage() {
                     <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> Create as draft
                   </label>
                 </div>
-                <div className="card">
-                  <h3>Authentication</h3>
-                  <AuthMethodPicker
-                    key={authKey}
-                    options={preview.authOptions}
-                    githubApp={preview.githubApp}
-                    savedSshKey={preview.savedSshKey}
-                    repoId={repoId}
-                    purpose="pr"
-                    remoteOwnerRepo={{ owner: preview.owner, repo: preview.repo }}
-                    canSave={!!activeRepo?.settings.allowSavedCredentials && !!info?.encryptionAvailable}
-                    onChange={setAuth}
-                  />
-                  <button className="btn primary block mt" onClick={create} disabled={busy || !title.trim() || !auth.input}>
-                    {busy ? 'Creating…' : 'Authenticate & Create Pull Request'}
-                  </button>
-                </div>
+                <button className="btn primary block mt" onClick={create} disabled={busy || !title.trim()}>
+                  {busy ? 'Creating…' : 'Create Pull Request'}
+                </button>
               </div>
             )}
           </>

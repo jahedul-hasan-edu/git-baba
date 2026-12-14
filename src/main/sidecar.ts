@@ -152,6 +152,18 @@ async function authRequest(req: Record<string, unknown>): Promise<unknown> {
         data: { handle, env, secrets: [...new Set([...resolved.secrets, ...secrets])], transportUrl: resolved.transportUrl ?? null, description: resolved.description },
       };
     }
+    // Only key file paths: the port never puts anything else in the vault.
+    if (req.op === 'vaultPut' && req.kind === 'ssh-key-path' && typeof req.value === 'string' && typeof req.ttlMs === 'number') {
+      return { ok: true, data: { handle: portBridge.vaultSshKeyPath!(req.value, Math.min(req.ttlMs, 8 * 60 * 60_000)) } };
+    }
+    if (req.op === 'repoSettings' && typeof req.repoId === 'string' && req.patch && typeof (req.patch as Record<string, unknown>).sshKeyPath === 'string') {
+      portBridge.setSshKeyPath!(req.repoId, (req.patch as Record<string, string>).sshKeyPath);
+      return { ok: true, data: {} };
+    }
+    if (req.op === 'gpgReset') {
+      portBridge.resetGpg!();
+      return { ok: true, data: {} };
+    }
     if (req.op === 'cleanup' && typeof req.handle === 'string') {
       const resolved = resolvedAuth.get(req.handle);
       resolvedAuth.delete(req.handle);

@@ -529,3 +529,57 @@
 {"channel": "git:deleteExecute", "write": true, "probes": [{"channel": "git:status", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "git:branches", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "git:stashList", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "history:list"}], "before": [{"channel": "git:deletePreview", "payload": {"repoId": "fixtureFlows001", "branch": "origin/gone", "kind": "remote"}}], "payload": {"repoId": "fixtureFlows001", "confirmationId": "$confirmationId", "confirmed": true, "auth": {"method": "none"}, "deleteLocal": true, "deleteRemote": false, "force": false}}
 {"channel": "git:deleteExecute", "write": true, "probes": [{"channel": "git:status", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "git:branches", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "git:stashList", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "history:list"}], "before": [{"channel": "git:deletePreview", "payload": {"repoId": "fixtureFlows001", "branch": "side", "kind": "local"}}], "payload": {"repoId": "fixtureFlows001", "confirmationId": "$confirmationId", "confirmed": false, "auth": {"method": "none"}, "deleteLocal": true, "deleteRemote": false, "force": false}}
 {"channel": "git:deleteExecute", "write": true, "probes": [{"channel": "git:status", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "git:branches", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "git:stashList", "payload": {"repoId": "fixtureFlows001"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureFlows001", "confirmationId": "AAAAAAAAAAAAAAAAAAAAAAAA", "confirmed": true, "auth": {"method": "none"}, "deleteLocal": true, "deleteRemote": false, "force": false}}
+{"channel": "ssh:listKeys"}
+{"channel": "ssh:signingConfig"}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICsMzbKYIfO1ovm7EI94+iCn6k8aDoOxdc137pqy9/3c plain@fixture.test\n"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBOj4EuOs1ZU/5Fe9NiZsxsw5b5abVG5ZKUP63Saq9aW locked@fixture.test\n"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIWpWg/BtRz/BfaCl9+/eWmXYM2fNwh9UiaQIO7o61AU lonely@fixture.test\n"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCww+aSqhZrxBeMINEfPGuDsr1liIIKlggRw6bDXa8z/MKlCfVd/5jDwsEOGO+TVv1ahovDcz85MYZD9gJUzvsU7Up4AOC1GC9D3+Ls0GKTsv9KqNau+H6etUnLzrfscMdy3RRSXiAJ6LoNf+d6Ww3brTEtSIhVLJPsBi52CVVL9ozHzrsgtYewGWP3D7eGytx6r708roTrgOfK9EJH3QLIccFr2UVP5mgF4yX19NM8BqIU2EDCcWuM18wtDgTww5Wv1eAgAj+mx6ZamjDFPft0NOrbNhdR4ZJJBNkiKAqykfBcl+qQA/Mtukv16MHNT2BKFYZhqEgRScjKXw6nOk+7 pem@fixture.test\n"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "# a comment\n\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICsMzbKYIfO1ovm7EI94+iCn6k8aDoOxdc137pqy9/3c plain@fixture.test  extra words\n"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACArDM2ymCHztaL5uxCPePogp+pPGg6DsXXNd+6asvf93AAAAJheu4gAXruI\nAAAAAAtzc2gtZWQyNTUxOQAAACArDM2ymCHztaL5uxCPePogp+pPGg6DsXXNd+6asvf93A\nAAAEAYDdO/Qaxsuq/cfGdTVxw7StY5REGgHaSaqYAIvrFzWisMzbKYIfO1ovm7EI94+iCn\n6k8aDoOxdc137pqy9/3cAAAAEnBsYWluQGZpeHR1cmUudGVzdAECAw==\n-----END OPENSSH PRIVATE KEY-----\n"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "not a key"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "ssh-rsa AAAAC3NzaC1lZDI1NTE5AAAAICsMzbKYIfO1ovm7EI94+iCn6k8aDoOxdc137pqy9/3c"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": "ssh-ed25519 !!!"}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": ""}}
+{"channel": "ssh:matchPublicKey", "payload": {"publicKey": 5}}
+{"channel": "ssh:matchPublicKey", "payload": {}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\lonely.pub"}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\swapped.pub"}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\locked.pub"}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\locked.pub", "passphrase": "wrong-pass"}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\locked.pub", "passphrase": ""}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\nope.pub"}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\junk.pub"}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": 5}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\locked.pub", "passphrase": 7}}
+{"channel": "ssh:testConnection", "payload": {"pubPath": "$fixtures\\home\\.ssh\\LOCKED.PUB"}}
+{"channel": "ssh:generateKey", "payload": {"type": "dsa", "fileName": "x"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "a b"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": ".hidden"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "x.pub"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "config2"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "known_hosts_x"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "k1", "comment": "two\nlines"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "k1", "passphrase": "abc"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "k1", "passphrase": 5}}
+{"channel": "ssh:generateKey", "payload": {"type": "rsa", "fileName": "plain"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ecdsa", "fileName": "lonely", "comment": "me"}}
+{"channel": "ssh:generateKey", "payload": {"type": "ed25519", "fileName": "swapped", "passphrase": "long enough"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureGitHub01", "pubPath": "$fixtures\\home\\.ssh\\plain.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureOrg0001"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureOrg0001"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureOrg0001", "pubPath": "$fixtures\\home\\.ssh\\locked.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureMain01"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureMain01"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureMain01", "pubPath": "$fixtures\\home\\.ssh\\pem.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureGitHub01", "pubPath": "$fixtures\\home\\.ssh\\lonely.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureGitHub01", "pubPath": "$fixtures\\home\\.ssh\\nope.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureGitHub01", "pubPath": "$fixtures\\home\\.ssh\\swapped.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "history:list"}], "payload": {"repoId": "fixtureMissing01", "pubPath": "$fixtures\\home\\.ssh\\plain.pub"}}
+{"channel": "ssh:useForRepo", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "commit:prepare", "payload": {"repoId": "fixtureGitHub01"}}, {"channel": "history:list"}], "payload": {"repoId": "fixtureGitHub01"}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "ssh", "pubPath": "$fixtures\\home\\.ssh\\plain.pub", "signAll": true, "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "ssh", "pubPath": "$fixtures\\home\\.ssh\\locked.pub", "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "ssh", "pubPath": "$fixtures\\home\\.ssh\\lonely.pub", "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "ssh", "pubPath": "$fixtures\\home\\.ssh\\plain.pub", "confirmed": false}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "pgp", "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "ssh", "pubPath": "$fixtures\\home\\.ssh\\plain.pub", "signAll": "yes", "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "gpg", "keyId": "xyz", "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "gpg", "keyId": "ABC", "confirmed": true}}
+{"channel": "ssh:useForSigning", "write": true, "probes": [{"channel": "ssh:signingConfig"}, {"channel": "ssh:listKeys"}, {"channel": "history:list"}], "payload": {"kind": "ssh", "pubPath": "$fixtures\\home\\.ssh\\nope.pub", "confirmed": true}}

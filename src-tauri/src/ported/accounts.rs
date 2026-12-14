@@ -24,6 +24,13 @@ fn load(env: &Env) -> Accounts {
     }
 }
 
+/// The active account's `apiBaseUrl`, if one is active (`ctx.accounts.get(activeId())`).
+pub(super) fn active_api_base(env: &Env) -> Option<String> {
+    let a = load(env);
+    let id = a.active_id()?;
+    a.get(id)?["apiBaseUrl"].as_str().map(str::to_string)
+}
+
 impl Accounts {
     fn get(&self, id: &str) -> Option<&Value> {
         self.list.iter().find(|a| a["id"].as_str() == Some(id))

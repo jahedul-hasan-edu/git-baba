@@ -3254,14 +3254,12 @@ button.cd-tile:hover { border-color: var(--accent); background: rgba(91, 140, 25
 :root[data-theme='light'] .qm-how { background: #fff; }
 
 /* ================= Push modal ================= */
-.pu { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .pu-route { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: radial-gradient(120% 160% at 0% 0%, rgba(91, 140, 255, 0.12), transparent 60%), var(--bg-2); }
 .pu-end { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pu-end.right { align-items: flex-end; }
 .pu-k { font-size: var(--fs-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
 .pu-branch { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 10px; border-radius: 999px; font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); background: rgba(91, 140, 255, 0.14); border: 1px solid rgba(91, 140, 255, 0.45); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pu-branch.remote { background: rgba(62, 207, 142, 0.12); border-color: rgba(62, 207, 142, 0.45); }
-.pu-new { padding: 0 6px; border-radius: 8px; font-family: var(--font-sans); font-size: var(--fs-xs); background: var(--ok); color: #fff; }
 .pu-wire { position: relative; height: 2px; margin-top: 16px; background: linear-gradient(90deg, rgba(91, 140, 255, 0.7), rgba(62, 207, 142, 0.7)); border-radius: 2px; }
 .pu-wire::after { content: ''; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid rgba(62, 207, 142, 0.9); }
 .pu-wire::before { content: ''; position: absolute; top: -3px; left: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pu-flow 2.2s ease-in-out infinite; }
@@ -3273,39 +3271,12 @@ button.cd-tile:hover { border-color: var(--accent); background: rgba(91, 140, 25
 .pu-chip.warn { color: var(--warn); border-color: rgba(245, 184, 74, 0.45); }
 .pu-chip.btn-chip { margin-left: auto; cursor: pointer; }
 .pu-chip.btn-chip:hover, .pu-chip.btn-chip.on { border-color: var(--accent); color: var(--text); }
-.pu-more { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: baseline; padding: 10px 14px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--border); font-size: var(--fs-xs); min-width: 0; }
-.pu-left { border-radius: 10px; border: 1px solid rgba(245, 184, 74, 0.4); background: rgba(245, 184, 74, 0.07); overflow: hidden; }
-.pu-left-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-.pu-left-ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--warn-bg); color: var(--warn); }
-.pu-left-list { max-height: 110px; overflow: auto; padding: 0 12px 8px 44px; color: var(--text-2); }
-.pu-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-@media (max-width: 860px) { .pu-cols { grid-template-columns: 1fr; } }
-.pu-card { min-width: 0; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-2); overflow: hidden; }
-.pu-card-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
-.pu-step { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--accent); background: rgba(91, 140, 255, 0.15); }
-.pu-step.done { color: #fff; background: var(--ok); }
-.pu-auth { padding: 12px; }
-.pu-files { max-height: 300px; overflow: auto; padding: 6px; }
-.pu-file { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; font-family: var(--font-mono); font-size: var(--fs-xs); min-width: 0; }
-.pu-file:hover { background: var(--bg-3); }
-.pu-foot-auth { font-size: var(--fs-xs); color: var(--text-3); }
-.pu-foot-auth.ok { color: var(--ok); }
-:root[data-theme='light'] .pu-card, :root[data-theme='light'] .pu-more { background: #fff; }
 @media (prefers-reduced-motion: reduce) { .pu-wire::before { animation: none; display: none; } }
 
 /* Outgoing commits: a timeline you can unwind */
-.pu .uc { margin: 0; border: 0; border-radius: 0; background: transparent; }
-.pu .uc-list { max-height: 300px; padding: 6px; }
-.pu .uc-row { padding: 8px 8px 8px 18px; gap: 10px; }
-.pu .uc-rail { left: 8px; }
-.pu .uc-row.tip .uc-avatar { box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 4px var(--accent); }
-.pu .uc-avatar { width: 26px; height: 26px; font-size: var(--fs-xs); }
-.pu .uc-subject { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 .uc-meta { display: flex; gap: 8px; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; }
 .uc-meta .mono { color: var(--text-2); }
 .uc-latest { padding: 0 6px; border-radius: 8px; background: rgba(91, 140, 255, 0.15); color: var(--accent); font-weight: var(--fw-semibold); }
-.pu .uc-undo { padding: 4px 10px; border-radius: 14px; }
-.pu .uc-row.covered .uc-undo { opacity: 1; border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
 .uc-more { padding: 4px 18px; }
 .uc-tip { padding: 8px 12px; border-top: 1px solid var(--border); }
 .uc-empty { display: flex; align-items: center; gap: 12px; padding: 18px 16px; }
@@ -4139,15 +4110,7 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .prc-type-menu .prc-type { grid-template-columns: 8px 64px 1fr; gap: 8px; }
 .prc-type-menu .prc-type::before { margin: 0; }
 
-/* Push dialog: "Push as" choices fit the panel, and the outgoing commits expand to show their files */
-.pu .mg-as { display: block; }
-.pu .mg-as > .small { display: block; margin-bottom: 6px; }
-.pu .mg-as .segmented { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); width: 100%; }
-.pu .mg-as .segmented button { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.pu .uc-row { flex-wrap: wrap; align-items: center; padding: 0 8px 0 10px; border: 1px solid transparent; margin-bottom: 4px; }
-.pu .uc-row:hover, .pu .uc-row.open { border-color: var(--border); background: var(--bg-3); }
-.pu .uc-row.open { background: var(--bg-2); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
 .uc-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; outline: none; }
 .uc-main:focus-visible { box-shadow: 0 0 0 2px var(--accent); border-radius: 6px; }
 .uc-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -4157,7 +4120,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .uc-stat b { font-weight: var(--fw-semibold); margin-left: 4px; }
 .uc-chev { flex: none; color: var(--text-3); font-size: var(--fs-lg); transition: transform 0.15s; }
 .uc-row.open .uc-chev { transform: rotate(90deg); color: var(--accent); }
-.pu .uc-undo { opacity: 0.6; margin-left: 6px; }
 .uc-drawer { flex: 1 1 100%; margin: 0 0 8px 36px; padding: 8px 10px; background: rgba(0, 0, 0, 0.12); border-radius: 8px; animation: cmp-in 0.15s ease-out; max-height: 220px; overflow-y: auto; }
 .uc-body { margin: 0 0 8px; white-space: pre-wrap; font-size: var(--fs-xs); color: var(--text-2); }
 .uc-file { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: var(--fs-xs); min-width: 0; }
@@ -4167,9 +4129,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .uc-bar .del { background: var(--danger); }
 :root[data-theme='light'] .uc-drawer { background: #f6f8fa; }
 
-/* Cards replace the timeline line in the push dialog. */
-.pu .uc-rail { display: none; }
-.pu .uc-row.covered { border-color: rgba(245, 184, 74, 0.45); }
 
 /* ===== Worktree drift: keep every worktree up to date with the branch it follows ===== */
 .wd-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
@@ -7079,35 +7038,6 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .ab-orb-l { font-size: 11px; }
 .app-header, .ah-deck { position: relative; }
 
-/* "Sign in as": one dropdown for the credential of an operation (AuthMethodPicker) */
-.sia { position: relative; display: flex; flex-direction: column; gap: 6px; }
-.sia-label { font-size: var(--fs-sm); color: var(--text-2); }
-.sia-trigger { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px 8px 10px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--bg-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-.sia-trigger:hover { border-color: var(--text-3); }
-.sia-trigger.open, .sia-trigger:focus-visible { outline: none; border-color: var(--violet); box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 22%, transparent); }
-.sia-tile { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-3); color: var(--text); }
-.sia-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: var(--lh-tight); }
-.sia-t { font-size: var(--fs-sm); font-weight: var(--fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sia-t.mono { font-family: var(--font-mono); }
-.sia-s { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sia-change { flex: none; font-size: var(--fs-sm); color: var(--text-3); }
-.sia-chev { flex: none; color: var(--text-2); transition: transform .15s; }
-.sia-trigger.open .sia-chev { transform: rotate(180deg); }
-.sia-pop { position: absolute; z-index: 60; left: 0; right: 0; top: calc(100% + 6px); max-height: 360px; overflow-y: auto; padding: 6px; border: 1px solid var(--border-2); border-radius: 12px; background: var(--bg-2); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
-.sia-anchor { position: relative; }
-.sia-h { padding: 10px 12px 4px; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
-.sia-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.sia-row:hover { background: var(--bg-3); }
-.sia-row.on { background: var(--bg-3); }
-.sia-ico { flex: none; width: 20px; display: grid; place-items: center; color: var(--text); }
-.sia-ok { flex: none; color: var(--text); font-size: var(--fs-sm); }
-.sia-link { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 2px; padding: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--violet-text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-.sia-link:hover { background: var(--bg-3); }
-.sia-extra { height: 34px; }
-.sia-keyfile { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px dashed var(--border-2); border-radius: 9px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; min-width: 0; }
-.sia-keyfile:hover { border-color: var(--violet); color: var(--text); }
-.sia-err { color: var(--danger); }
-:root[data-theme='light'] .sia-pop { box-shadow: 0 12px 32px rgba(15, 23, 42, .14); }
 
 /* Create GitHub App token modal (TokenPage) */
 .tk-head-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--violet) 18%, var(--bg-3)); color: var(--violet-text); vertical-align: middle; }
@@ -7281,8 +7211,6 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* Commit type chip: "feat(scope)" can be long — it truncates instead of pushing the summary out. */
 .cc2-type { max-width: 170px; white-space: nowrap; }
 
-/* Push dialog: the route, then who pushes. The credential menu is drawn in a portal (see AuthMethodPicker). */
-.pu-as { padding: 2px 2px 4px; }
 
 /* ---------- Logs: footer button and window ---------- */
 .ft-logs { position: relative; }
@@ -7775,7 +7703,6 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .akf-file.on .akf-dot { border-color: var(--violet, #8b5cf6); background: var(--violet, #8b5cf6); box-shadow: inset 0 0 0 2px var(--bg, #0b0e14); }
 .akf-empty { padding: 4px 10px; font-size: 12px; color: var(--text-muted, #9aa3b2); }
 .cr-auth-pick.top { align-items: flex-start; } .cr-auth-pick.top > .cr-auth-k { line-height: 32px; }
-div.sia-extra { display: flex; flex-direction: column; gap: 6px; } div.sia-extra > .sia-keyfile { align-self: flex-start; }
 .sia-saved { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border, #2a2f3a); font-size: 12px; }
 .sis .access-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .sis .access-head h3 { margin: 0; font-size: 13px; }
 

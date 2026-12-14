@@ -28,12 +28,14 @@ const inputs = fs
   .readFileSync(inputsFile, 'utf8')
   .split(/\r?\n/)
   .filter((l) => l.trim() && !l.trim().startsWith('//'))
-  .map((l) => JSON.parse(l));
+  .map((l) => JSON.parse(l))
+  // GB_RECORD_ONLY=ssh:,git:fetch records only those channels (the other channels' files are kept).
+  .filter((i) => !process.env.GB_RECORD_ONLY || process.env.GB_RECORD_ONLY.split(',').some((o) => i.channel.startsWith(o)));
 
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gb-record-'));
 // Fixture repositories the inputs refer to (ids in scripts/fixtures.cjs); paths become <fixtures>.
-const { userData } = fixtures.build(path.join(tmp, 'fx'));
+const { userData, home } = fixtures.build(path.join(tmp, 'fx'));
 const fxRoot = path.join(tmp, 'fx');
 const norm = (v) => normalize(v, [fxRoot]);
 // Writes change the fixtures: each write case starts from (and leaves behind) a fresh copy.
@@ -72,7 +74,8 @@ const runWrite = async (input) => {
 
 const child = spawn(runtime, [entry], {
   // Fixed commit dates: commits made by a case get the same ids on every run (gate.rs does the same).
-  env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
+  // The fixture home: SSH keys and global git settings are never the real ones.
+  env: { ...process.env, ...fixtures.homeEnv(home), ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
   stdio: ['pipe', 'pipe', 'inherit'],
 });
 const send = (m) => child.stdin.write(JSON.stringify(m) + '\n');
@@ -91,6 +94,8 @@ readline.createInterface({ input: child.stdout }).on('line', (line) => {
   if (m.t === 'host') send({ t: 'hostReply', id: m.id, ok: false, error: 'headless recording' });
 });
 
+// "$fixtures" in a request: the fixtures folder of this run (recorded as written; gate.rs does the same).
+const withFixtures = (payload) => JSON.parse(JSON.stringify(payload ?? null).split('$fixtures').join(JSON.stringify(fxRoot).slice(1, -1)));
 const call = (channel, payload) =>
   new Promise((resolve) => {
     const id = nextId++;
@@ -98,7 +103,7 @@ const call = (channel, payload) =>
       pending.delete(id);
       resolve(res);
     });
-    send({ t: 'call', id, channel, payload: payload ?? null });
+    send({ t: 'call', id, channel, payload: withFixtures(payload) });
   });
 
 (async () => {

@@ -303,6 +303,16 @@ function build(dir) {
   write(flows, 'a.txt', 'a-dirty\n');
   write(flows, 'new.txt', 'untracked\n');
 
+  // home: the home folder the original and the port run with (HOME, USERPROFILE, GIT_CONFIG_GLOBAL,
+  // GNUPGHOME), so SSH keys and global git settings are never the real ones. .ssh holds throw-away
+  // keys: plain, locked (passphrase), pem (RSA, PEM), lonely.pub (no private key), swapped (the
+  // .pub belongs to another key), junk.pub (not a key).
+  const home = path.join(dir, 'home');
+  const sshKeys = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-ssh-keys.json'), 'utf8')).files;
+  fs.mkdirSync(path.join(home, '.ssh'), { recursive: true });
+  fs.mkdirSync(path.join(home, '.gnupg'), { recursive: true });
+  for (const [name, text] of Object.entries(sshKeys)) fs.writeFileSync(path.join(home, '.ssh', name), text);
+
   const record = (id, name, p, extra = {}) => ({ id, name, path: p, addedAt: '2024-01-01T00:00:00.000Z', settings: { runHooks: false, allowSystemCredentials: false, allowSavedCredentials: false, ...extra } });
   fs.writeFileSync(
     path.join(userData, 'repositories.json'),
@@ -315,10 +325,13 @@ function build(dir) {
       2,
     ),
   );
-  return { userData, repos };
+  return { userData, repos, home };
 }
 
-module.exports = { build, IDS };
+/** The environment that points the original (or the port) at the fixture home. */
+const homeEnv = (home) => ({ HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), GNUPGHOME: path.join(home, '.gnupg') });
+
+module.exports = { build, IDS, homeEnv };
 
 if (require.main === module) {
   const dir = process.argv[2];

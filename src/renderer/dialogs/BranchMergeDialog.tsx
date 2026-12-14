@@ -8,7 +8,7 @@ import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import type { MergeMethod } from '../../shared/github';
 import { METHOD_TEXT, MethodGlyph } from '../pages/github/MergeDialog';
-import { BranchAuth, Footer, Result, useAuthState } from './branchDialogParts';
+import { Footer, Result, useAuthState } from './branchDialogParts';
 import { Hourglass } from '../components/Hourglass';
 import { Snack } from '../components/Snack';
 
@@ -84,7 +84,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
   const [result, setResult] = useState<BranchMergeResult | null>(null);
   const [method, setMethod] = useState<MergeMethod>('merge');
   const [message, setMessage] = useState('');
-  const { auth, authKey, onAuth, resetAuth } = useAuthState();
+  const { auth, resetAuth } = useAuthState();
 
   const load = useCallback(async () => {
     setError(null);
@@ -515,8 +515,6 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
           </div>
           )}
           {blockers.length > 0 && <div className="small text-danger">Fix the ⛔ item(s) above to continue.</div>}
-
-          <BranchAuth repoId={repoId} ctx={preview} remoteUrl={preview.remote?.url ?? null} authKey={authKey} onChange={onAuth} hideTitle asLabel="Merge as" account={preview.account?.login ?? null} />
         </div>
       )}
     </Modal>

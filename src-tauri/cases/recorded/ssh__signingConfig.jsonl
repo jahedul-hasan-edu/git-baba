@@ -1,0 +1,1 @@
+{"channel":"ssh:signingConfig","req":null,"res":{"data":{"commitGpgSign":false,"format":null,"gpgProgram":null,"signingKey":null},"ok":true}}

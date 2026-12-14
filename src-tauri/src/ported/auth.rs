@@ -339,7 +339,7 @@ fn intern(s: &str) -> &'static str {
     x
 }
 
-async fn ask(env: &Env, req: Value) -> Result<Value, Friendly> {
+pub(super) async fn ask(env: &Env, req: Value) -> Result<Value, Friendly> {
     let unavailable = || Friendly {
         code: "bridge",
         title: "Background Service Unavailable".into(),
@@ -537,6 +537,7 @@ mod tests {
             user_data: std::env::temp_dir(),
             op_log: None,
             bridge: Some(tx),
+            home: None,
         }
     }
 
@@ -617,6 +618,7 @@ mod tests {
             user_data: std::env::temp_dir(),
             op_log: None,
             bridge: None,
+            home: None,
         };
         let ok = resolve(
             &env,

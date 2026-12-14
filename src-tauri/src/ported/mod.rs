@@ -16,7 +16,9 @@ mod git_read;
 mod history;
 mod pull;
 mod push;
+mod ssh;
 mod staging;
+pub mod vault;
 
 use common::Outcome;
 use serde_json::{json, Value};
@@ -35,6 +37,9 @@ pub struct Env {
     pub op_log: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
     /// Sign-ins the original still holds (auth.rs): None when there is no sidecar.
     pub bridge: Option<auth::Bridge>,
+    /// The home folder for SSH keys and global git settings: None for the user's own. The gate
+    /// points it at its fixtures.
+    pub home: Option<PathBuf>,
 }
 
 /// Every channel Rust answers. Anything else goes to the Node sidecar.
@@ -101,6 +106,13 @@ pub const CHANNELS: &[&str] = &[
     "git:publishExecute",
     "git:deletePreview",
     "git:deleteExecute",
+    "ssh:listKeys",
+    "ssh:matchPublicKey",
+    "ssh:useForRepo",
+    "ssh:generateKey",
+    "ssh:testConnection",
+    "ssh:signingConfig",
+    "ssh:useForSigning",
 ];
 
 /// Runs a ported channel. `None` = not ported, or the port hands this call to the original.
@@ -168,6 +180,13 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "git:publishExecute" => branch_flows::publish_execute(payload, env).await,
         "git:deletePreview" => branch_flows::delete_preview(payload, env).await,
         "git:deleteExecute" => branch_flows::delete_execute(payload, env).await,
+        "ssh:listKeys" => ssh::list_keys(payload, env).await,
+        "ssh:matchPublicKey" => ssh::match_public_key(payload, env).await,
+        "ssh:useForRepo" => ssh::use_for_repo(payload, env).await,
+        "ssh:generateKey" => ssh::generate_key(payload, env).await,
+        "ssh:testConnection" => ssh::test_connection(payload, env).await,
+        "ssh:signingConfig" => ssh::signing_config(payload, env).await,
+        "ssh:useForSigning" => ssh::use_for_signing(payload, env).await,
         "git:stashList" => git_read::stash_list(payload, env).await,
         _ => return None,
     };

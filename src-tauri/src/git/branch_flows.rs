@@ -53,6 +53,25 @@ fn conflicted_paths(out: &str) -> Vec<String> {
 }
 
 impl GitService {
+    /// `setRemote`: points `name` at `url` (adds the remote when it does not exist).
+    pub async fn set_remote(&self, name: &str, url: &str) -> R<()> {
+        if !is_valid_remote_name(name) {
+            return Err(app(
+                "invalid-remote",
+                "Invalid Remote Name",
+                format!("\"{name}\" is not a valid remote name."),
+            ));
+        }
+        if let Err(reason) = validate_remote_url(url) {
+            return Err(app("invalid-url", "Invalid Remote URL", reason));
+        }
+        let existing = self.remotes().await?.iter().any(|r| r.name == name);
+        let verb = if existing { "set-url" } else { "add" };
+        self.git(&["remote", verb, "--", name, url], RunOpts::default())
+            .await?;
+        Ok(())
+    }
+
     async fn ok_codes(
         &self,
         args: &[&str],

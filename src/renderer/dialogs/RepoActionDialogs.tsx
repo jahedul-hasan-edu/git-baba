@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fontToken } from '../services/typeScale';
 import type { AuthContext, CommitDetails, FriendlyError, RepoContributor, RepoSummary, TagInfo } from '../../shared/types';
-import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
+import { CONFIGURED } from '../services/configuredAuth';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { FileDiffList } from '../components/FileDiffList';
 import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
-import { ownerRepoFromUrl, shortDate, timeAgo } from '../services/format';
-import { useApp } from '../state/AppState';
+import { shortDate, timeAgo } from '../services/format';
 
 import { Select } from '../components/Select';
 function initials(name: string): string {
@@ -289,10 +288,8 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
 // ---------------------------------------------------------------- remove
 
 export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { repo: RepoSummary; onClose: () => void; onRemoved: (remoteMissing: boolean, folderDeleted: boolean) => void; deleteFolder?: boolean }) {
-  const { info } = useApp();
   const [options, setOptions] = useState<(AuthContext & { remoteUrl: string | null }) | null>(null);
-  const [auth, setAuth] = useState<AuthSelection>({ input: null, summary: '' });
-  const [authKey, setAuthKey] = useState(0);
+  const auth = CONFIGURED;
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
@@ -318,7 +315,6 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
       onRemoved(!!r?.remoteMissing, !!r?.folderDeleted);
     } catch (err) {
       setError(toFriendly(err));
-      setAuthKey((k) => k + 1);
       setBusy(false);
     }
   };
@@ -345,27 +341,8 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
         <span className="pu-chip">🔑 Saved credentials forgotten</span>
         {deleteFolder ? <span className="pu-chip warn" title={repo.path}>🗑 Folder → Recycle Bin</span> : <span className="pu-chip ok" title={repo.path}>📁 Files stay on disk</span>}
       </div>
-      {error && <ErrorPanel error={error} onAction={() => setAuthKey((k) => k + 1)} available={['review-auth']} />}
-      {!options ? (
-        <Spinner />
-      ) : (
-        needsAuth && (
-          <div className="card" style={{ marginTop: 8 }}>
-            <h3 style={{ marginTop: 0 }} title={`Checked once, read-only, against ${options.remoteUrl}`}>🔐 Verify your access</h3>
-            <AuthMethodPicker
-              key={authKey}
-              options={options.authOptions}
-              githubApp={options.githubApp}
-              savedSshKey={options.savedSshKey}
-              repoId={repo.id}
-              purpose="fetch"
-              remoteOwnerRepo={ownerRepoFromUrl(options.remoteUrl)}
-              canSave={!!repo.settings.allowSavedCredentials && !!info?.encryptionAvailable}
-              onChange={setAuth}
-            />
-          </div>
-        )
-      )}
+      {error && <ErrorPanel error={error} onAction={() => void run()} available={['retry']} />}
+      {!options && <Spinner />}
       <label className="field">
         <span>
           Type <strong>{repo.name}</strong> to confirm

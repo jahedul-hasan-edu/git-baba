@@ -13,12 +13,12 @@ const STAMP = /\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z/g;
 function normalize(v, roots = []) {
   if (Array.isArray(v)) return v.map((x) => normalize(x, roots));
   // Keys sorted: key order may follow which concurrent step finished first.
-  // A review's one-time id is random.
+  // A review's one-time id and a vault handle are random.
   if (v && typeof v === 'object')
     return Object.fromEntries(
       Object.entries(v)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-        .map(([k, x]) => [k, (k === 'confirmationId' || k === 'reviewId') && typeof x === 'string' ? '<id>' : normalize(x, roots)]),
+        .map(([k, x]) => [k, (k === 'confirmationId' || k === 'reviewId' || k === 'handle') && typeof x === 'string' ? '<id>' : normalize(x, roots)]),
     );
   if (typeof v === 'string') {
     let s = v;

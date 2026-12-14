@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AuthContext, ErrorAction, FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy } from '../../shared/types';
-import { AuthMethodPicker, type AuthSelection } from '../components/AuthMethodPicker';
+import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy } from '../../shared/types';
 import { DiffViewer } from '../components/DiffViewer';
 import { Stepper } from '../components/Stepper';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -9,9 +8,9 @@ import { Modal, Spinner, Working } from '../components/Modal';
 import { MethodGlyph } from '../pages/github/MergeDialog';
 import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
-import { ownerRepoFromUrl } from '../services/format';
+import { logError } from '../services/errorLog';
+import { CONFIGURED } from '../services/configuredAuth';
 import { useApp } from '../state/AppState';
-import { Snack } from '../components/Snack';
 
 interface Props {
   repoId: string;
@@ -22,8 +21,6 @@ interface Props {
    * otherwise a merge). If the security scan flags anything, it still stops on the review.
    */
   direct?: boolean;
-  /** The saved sign-in failed with this message: offer every way to sign in. */
-  fallback?: string | null;
 }
 
 type Step = 'auth' | 'fetching' | 'review' | 'pulling' | 'result';
@@ -35,13 +32,10 @@ const STRATEGIES: [PullStrategy, 'ff' | 'merge' | 'rebase', string, string][] = 
 ];
 
 /** Pull = fetch → scan → review → explicit confirmation → integrate the exact reviewed commit. */
-export function PullDialog({ repoId, onClose, onDone, direct = false, fallback = null }: Props) {
-  const { repos, info } = useApp();
-  const repo = repos.find((r) => r.id === repoId);
+export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
+  const { toast } = useApp();
   const [step, setStep] = useState<Step>('auth');
-  const [options, setOptions] = useState<(AuthContext & { remoteUrl: string | null }) | null>(null);
-  const [auth, setAuth] = useState<AuthSelection>({ input: null, summary: '' });
-  const [authKey, setAuthKey] = useState(0);
+  const auth = CONFIGURED;
   const [preview, setPreview] = useState<PullPreview | null>(null);
   const [strategy, setStrategy] = useState<PullStrategy>('ff-only');
   const [ack, setAck] = useState(false);
@@ -49,12 +43,6 @@ export function PullDialog({ repoId, onClose, onDone, direct = false, fallback =
   const [selected, setSelected] = useState<FileDiff | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [result, setResult] = useState<PullResult | null>(null);
-
-  useEffect(() => {
-    call('repo:authOptions', { repoId, purpose: 'fetch' })
-      .then(setOptions)
-      .catch((err) => setError(toFriendly(err)));
-  }, [repoId]);
 
   const fetchAndReview = async () => {
     if (!auth.input) return;
@@ -82,11 +70,19 @@ export function PullDialog({ repoId, onClose, onDone, direct = false, fallback =
       }
       setStep('review');
     } catch (err) {
-      setError(toFriendly(err));
-      setAuthKey((k) => k + 1);
-      setStep('auth');
+      // Signs in with the configured sign-in only: a failure is a warning, not a choice.
+      const friendly = toFriendly(err);
+      logError('Pull', friendly);
+      toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+      onClose();
     }
   };
+
+  // Starts straight away with the configured sign-in.
+  useEffect(() => {
+    void fetchAndReview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cancel = async () => {
     if (preview && step === 'review') await call('pull:cancel', { repoId, reviewId: preview.reviewId }).catch(() => undefined);
@@ -178,7 +174,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false, fallback =
     <Modal title="Pull" icon="⬇" onClose={cancel} size="wide" locked={step === 'fetching' || step === 'pulling'} footer={footer} working={working}>
       <Stepper
         steps={[
-          { label: 'Sign in', detail: auth.summary ? auth.summary.slice(0, 28) : undefined },
+          { label: 'Sign in', detail: auth.summary },
           { label: 'Fetch & scan', detail: preview ? `${preview.commits.length} commit(s)` : undefined },
           { label: 'Review', detail: preview ? (preview.report.status === 'REVIEW_REQUIRED' ? 'flagged' : 'looks clean') : undefined },
           { label: 'Pull' },
@@ -192,27 +188,11 @@ export function PullDialog({ repoId, onClose, onDone, direct = false, fallback =
           setStep('auth');
         }}
       />
-      {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => a === 'review-auth' && setAuthKey((k) => k + 1)} available={['review-auth']} onSwitched={() => { setError(null); setAuthKey((k) => k + 1); }} />}
+      {error && <ErrorPanel error={error} onAction={(a) => a === 'retry' && void fetchAndReview()} available={['retry']} />}
 
       {(step === 'auth' || step === 'fetching') && (
         <div className="pl-auth">
-          {!options ? (
-            <Spinner />
-          ) : (
-            <AuthMethodPicker
-              key={authKey}
-              options={options.authOptions}
-              githubApp={options.githubApp}
-              savedSshKey={options.savedSshKey}
-              repoId={repoId}
-              purpose="fetch"
-              remoteOwnerRepo={ownerRepoFromUrl(options.remoteUrl)}
-              canSave={!!repo?.settings.allowSavedCredentials && !!info?.encryptionAvailable}
-              onChange={setAuth}
-              forceChoose={!!fallback}
-            />
-          )}
-          {fallback && <Snack kind="warn">{fallback}</Snack>}
+          {step === 'fetching' && <Spinner />}
           <div className="pl-safe">
             {direct ? '🛡 Fetches and updates your branch in one step; it stops for review only if the security scan flags something.' : '🛡 Your files stay untouched until you confirm the reviewed changes.'}
           </div>
