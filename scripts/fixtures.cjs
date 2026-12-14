@@ -8,7 +8,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001' };
+const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001' };
 
 function build(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -246,13 +246,70 @@ function build(dir) {
   localBranch('gone', 'origin/old');
   git(writer, 'push', '-q', 'origin', '--delete', 'old');
 
+  // flows: the branch review flows. Local remote with main (default), dev and feat; main is one
+  // commit behind origin/main. Branches from Base: feat (ahead, pushed), side (diverged), edits and
+  // clash (both change a.txt), hasnew (adds new.txt), orphan (no shared history); qa is checked out
+  // in the worktree flows-wt; origin/gone was deleted on the remote after it was fetched.
+  // stale tracks origin/main from Base (behind, can fast-forward). Uncommitted: a.txt changed,
+  // new.txt untracked.
+  const flowsRemote = bare('flows');
+  const flows = path.join(repos, 'flows');
+  fs.mkdirSync(flows);
+  git(flows, 'init', '-q', '-b', 'main');
+  git(flows, 'config', 'user.name', 'Fixture Author');
+  git(flows, 'config', 'user.email', 'author@fixture.test');
+  write(flows, 'a.txt', 'a1\n');
+  write(flows, 'b.txt', 'b\n');
+  git(flows, 'add', '-A');
+  git(flows, 'commit', '-q', '-m', 'Base');
+  const flowsBase = git(flows, 'rev-parse', 'HEAD').trim();
+  git(flows, 'remote', 'add', 'origin', flowsRemote);
+  git(flows, 'push', '-q', '-u', 'origin', 'main');
+  git(flows, 'branch', '-q', 'dev');
+  git(flows, 'push', '-q', '-u', 'origin', 'dev');
+  const flowsBranch = (name, file, text, message, from = flowsBase) => {
+    git(flows, 'checkout', '-q', '-b', name, from);
+    write(flows, file, text);
+    git(flows, 'add', '-A');
+    git(flows, 'commit', '-q', '-m', message);
+  };
+  flowsBranch('feat', 'f.txt', 'f\n', 'Feat');
+  git(flows, 'push', '-q', '-u', 'origin', 'feat');
+  flowsBranch('side', 's.txt', 's\n', 'Side');
+  flowsBranch('edits', 'a.txt', 'a-edits\n', 'Edit a');
+  flowsBranch('clash', 'a.txt', 'a-clash\n', 'Clash a');
+  flowsBranch('hasnew', 'new.txt', 'n\n', 'Add new');
+  flowsBranch('ahead', 'r.txt', 'r\n', 'Remote moves');
+  git(flows, 'push', '-q', 'origin', 'ahead:main');
+  git(flows, 'push', '-q', 'origin', 'ahead:gone');
+  git(flows, 'checkout', '-q', 'main');
+  git(flows, 'branch', '-q', '-D', 'ahead');
+  write(flows, 'm.txt', 'm\n');
+  git(flows, 'add', '-A');
+  git(flows, 'commit', '-q', '-m', 'Main moves');
+  git(flows, 'checkout', '-q', '--orphan', 'orphan');
+  git(flows, 'rm', '-rq', '--cached', '.');
+  for (const f of ['a.txt', 'b.txt', 'm.txt']) fs.rmSync(path.join(flows, f));
+  write(flows, 'z.txt', 'z\n');
+  git(flows, 'add', 'z.txt');
+  git(flows, 'commit', '-q', '-m', 'Unrelated');
+  git(flows, 'checkout', '-q', '-f', 'main');
+  git(flows, 'branch', '-q', 'qa', flowsBase);
+  git(flows, 'worktree', 'add', '-q', path.join(repos, 'flows-wt'), 'qa');
+  git(flows, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+  git(flowsRemote, 'update-ref', '-d', 'refs/heads/gone');
+  git(flows, 'branch', '-q', '--track', 'stale', 'origin/main');
+  git(flows, 'update-ref', 'refs/heads/stale', flowsBase);
+  write(flows, 'a.txt', 'a-dirty\n');
+  write(flows, 'new.txt', 'untracked\n');
+
   const record = (id, name, p, extra = {}) => ({ id, name, path: p, addedAt: '2024-01-01T00:00:00.000Z', settings: { runHooks: false, allowSystemCredentials: false, allowSavedCredentials: false, ...extra } });
   fs.writeFileSync(
     path.join(userData, 'repositories.json'),
     JSON.stringify(
       {
         version: 1,
-        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull)],
+        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows)],
       },
       null,
       2,

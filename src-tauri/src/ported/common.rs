@@ -43,6 +43,8 @@ pub enum Outcome {
     Done,
     Err(Friendly),
     Git(crate::git::runner::GitError),
+    /// A finished error value (a mapped git error with the handler's own message).
+    Error(Value),
     Fallback,
 }
 

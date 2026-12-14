@@ -39,7 +39,7 @@ fn invalid_branch(n: &str) -> HistoryError {
 }
 
 /// `branchClashError(name, clash)`: branch names work like folders.
-fn branch_clash_error(name: &str, clash: &str) -> HistoryError {
+pub(crate) fn branch_clash_error(name: &str, clash: &str) -> HistoryError {
     let parent = name.starts_with(&format!("{clash}/"));
     let message = if parent {
         let suggestion = format!("{clash}-{}", name[clash.len() + 1..].replace('/', "-"));
@@ -98,7 +98,7 @@ impl GitService {
         Ok(())
     }
 
-    async fn stash_all(&self, message: &str) -> R<String> {
+    pub(crate) async fn stash_all(&self, message: &str) -> R<String> {
         let before = self.try_rev_parse("refs/stash").await;
         self.git(
             &["stash", "push", "--include-untracked", "-m", message],
@@ -117,7 +117,7 @@ impl GitService {
     }
 
     /// Applies a stash by commit id; true when it stopped with conflicts (the stash is kept).
-    async fn stash_apply_commit(&self, oid: &str) -> R<bool> {
+    pub(crate) async fn stash_apply_commit(&self, oid: &str) -> R<bool> {
         assert_oid(oid)?;
         match self.git(&["stash", "apply", oid], RunOpts::default()).await {
             Ok(_) => Ok(false),
@@ -131,7 +131,7 @@ impl GitService {
         }
     }
 
-    async fn stash_drop_commit(&self, oid: &str) -> R<bool> {
+    pub(crate) async fn stash_drop_commit(&self, oid: &str) -> R<bool> {
         assert_oid(oid)?;
         let opts = RunOpts {
             ok_exit_codes: vec![1],

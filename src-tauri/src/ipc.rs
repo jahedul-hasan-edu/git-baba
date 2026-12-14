@@ -43,6 +43,10 @@ const TOGETHER: &[&[&str]] = &[
     &["commit:prepare", "commit:execute"],
     &["push:prepare", "push:execute"],
     &["pull:prepare", "pull:execute", "pull:cancel"],
+    &["git:switchPreview", "git:switchExecute"],
+    &["git:mergePreview", "git:mergeExecute"],
+    &["git:publishPreview", "git:publishExecute"],
+    &["git:deletePreview", "git:deleteExecute"],
 ];
 
 fn forced(channel: &str, list: &[String]) -> bool {

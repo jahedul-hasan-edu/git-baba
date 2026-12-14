@@ -16,6 +16,8 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
     let tmp = Regex::new(r"gb-record-[A-Za-z0-9]+").unwrap();
     // Backup folder stamps: toISOString() with ':' and '.' replaced by '-'.
     let stamp = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z").unwrap();
+    // git's transfer speed in progress output depends on load.
+    let rate = Regex::new(r"\d+(?:\.\d+)? (?:bytes|KiB|MiB|GiB)/s").unwrap();
     match v {
         Value::Array(a) => Value::Array(a.iter().map(|x| normalize(x, roots)).collect()),
         // A review's one-time id is random.
@@ -37,9 +39,12 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
                 }
             }
             Value::String(
-                tmp.replace_all(
-                    &stamp.replace_all(&iso.replace_all(&s, "<time>"), "<time>"),
-                    "<tmp>",
+                rate.replace_all(
+                    &tmp.replace_all(
+                        &stamp.replace_all(&iso.replace_all(&s, "<time>"), "<time>"),
+                        "<tmp>",
+                    ),
+                    "<rate>",
                 )
                 .into_owned(),
             )
@@ -206,16 +211,21 @@ async fn ported_channels_match_the_original() {
         .copied()
         .filter(|c| only.is_empty() || only.iter().any(|o| c.starts_with(o.as_str())))
         .collect();
-    // Channels run in parallel workers, each on its own fixtures. A review (commit, push, pull)
-    // is one per repository and kind across the process, so each of those families stays in one
-    // worker. Families are spread by weight: cases, writes counted triple.
+    // Channels run in parallel workers, each on its own fixtures. A review (commit, push, pull,
+    // branch switch / merge / publish / delete) is one per repository and kind across the process,
+    // so each of those families stays in one worker. Families are spread by weight: cases, writes counted triple.
     let family = |c: &str| -> String {
         let prefix = c.split(':').next().unwrap_or(c);
         if ["commit", "push", "pull"].contains(&prefix) {
-            prefix.to_string()
-        } else {
-            c.to_string()
+            return prefix.to_string();
         }
+        // The branch flows: one review kind each (switch, merge, publish, delete).
+        for flow in ["switch", "merge", "publish", "delete"] {
+            if c.starts_with(&format!("git:{flow}")) && c != "git:switchBranch" && c != "git:deleteBranch" {
+                return flow.to_string();
+            }
+        }
+        c.to_string()
     };
     let mut families: std::collections::BTreeMap<String, (usize, Vec<&'static str>)> =
         Default::default();

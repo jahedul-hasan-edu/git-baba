@@ -1,5 +1,6 @@
 //! Git: ported from src/main/git, one module at a time.
 
+pub mod branch_flows;
 pub mod branches;
 pub mod code;
 pub mod commit;

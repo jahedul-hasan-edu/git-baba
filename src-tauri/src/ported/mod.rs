@@ -6,6 +6,7 @@
 mod accounts;
 mod app_info;
 pub mod auth;
+mod branch_flows;
 mod branches;
 mod code;
 mod commit;
@@ -88,6 +89,18 @@ pub const CHANNELS: &[&str] = &[
     "pull:prepare",
     "pull:execute",
     "pull:cancel",
+    "git:switchPreview",
+    "git:switchExecute",
+    "git:switchSession",
+    "git:switchFinish",
+    "git:switchUndo",
+    "git:mergePreview",
+    "git:mergeExecute",
+    "git:fastForwardBranch",
+    "git:publishPreview",
+    "git:publishExecute",
+    "git:deletePreview",
+    "git:deleteExecute",
 ];
 
 /// Runs a ported channel. `None` = not ported, or the port hands this call to the original.
@@ -143,6 +156,18 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "pull:prepare" => pull::prepare(payload, env).await,
         "pull:execute" => pull::execute(payload, env).await,
         "pull:cancel" => pull::cancel(payload, env).await,
+        "git:switchPreview" => branch_flows::switch_preview(payload, env).await,
+        "git:switchExecute" => branch_flows::switch_execute(payload, env).await,
+        "git:switchSession" => branch_flows::switch_session(payload, env).await,
+        "git:switchFinish" => branch_flows::switch_finish(payload, env).await,
+        "git:switchUndo" => branch_flows::switch_undo(payload, env).await,
+        "git:mergePreview" => branch_flows::merge_preview(payload, env).await,
+        "git:mergeExecute" => branch_flows::merge_execute(payload, env).await,
+        "git:fastForwardBranch" => branch_flows::fast_forward_branch(payload, env).await,
+        "git:publishPreview" => branch_flows::publish_preview(payload, env).await,
+        "git:publishExecute" => branch_flows::publish_execute(payload, env).await,
+        "git:deletePreview" => branch_flows::delete_preview(payload, env).await,
+        "git:deleteExecute" => branch_flows::delete_execute(payload, env).await,
         "git:stashList" => git_read::stash_list(payload, env).await,
         _ => return None,
     };
@@ -157,6 +182,7 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
                 &e
             )
         })),
+        Outcome::Error(v) => Some(json!({ "ok": false, "error": v })),
         Outcome::Fallback => None,
     }
 }

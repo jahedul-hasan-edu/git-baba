@@ -400,6 +400,19 @@ pub struct Resolved {
     handle: Option<String>,
 }
 
+impl Resolved {
+    /// Credentials-free: git runs as configured, nothing to clean up.
+    pub fn local(description: impl Into<String>) -> Self {
+        Resolved {
+            env: vec![],
+            secrets: vec![],
+            transport_url: None,
+            description: description.into(),
+            handle: None,
+        }
+    }
+}
+
 /// `authFor(repo, remoteUrl, input, purpose)` with the git environment it leads to.
 #[allow(clippy::too_many_arguments)]
 pub async fn resolve(
