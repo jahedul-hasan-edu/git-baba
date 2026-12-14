@@ -131,8 +131,11 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const linkedOpen = wts.some((w) => w.current && !w.main);
   const inWt = navMode === 'worktree' || linkedOpen;
   useEffect(() => {
-    if (linkedOpen) setNavMode('worktree');
-  }, [linkedOpen]);
+    if (!linkedOpen) return;
+    setNavMode('worktree');
+    // In a linked worktree: Worktree open, Branch collapsed.
+    setOpen((o) => ({ ...o, worktrees: true, history: false }));
+  }, [linkedOpen, repoId]);
   const histOn = tab === 'changes';
 
   // A changed file open over the history: History is not the selected item then; clicking it closes the file.

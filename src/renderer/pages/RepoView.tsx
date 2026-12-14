@@ -396,7 +396,7 @@ export function RepoView() {
 const visibilityCache = new Map<string, 'private' | 'public'>();
 
 function RepoIdentity() {
-  const { activeRepo, repos, selectRepo, ghKey } = useApp();
+  const { activeRepo, ghKey } = useApp();
   const [vis, setVis] = useState<'private' | 'public' | null>(null);
   const repoId = activeRepo?.id;
   const isGh = !!activeRepo?.github;
@@ -424,7 +424,6 @@ function RepoIdentity() {
     };
   }, [repoId, isGh, ghKey]);
   if (!activeRepo) return null;
-  const mainRepo = activeRepo.worktreeOf ? repos.find((r) => r.id === activeRepo.worktreeOf) : undefined;
   const remote = activeRepo.remoteUrl ?? activeRepo.identity;
   // The provider's logo stands in for the repository tile; a repository with no remote gets a folder.
   const provId = activeRepo.github ? 'github' : (activeRepo.provider?.id ?? null);
@@ -438,15 +437,7 @@ function RepoIdentity() {
             <RepoSwitcherSlot visibility={vis} />
           </h1>
         </div>
-        <div className="deck-acts">
-          {mainRepo && (
-            <button className="deck-chip wt-of" onClick={() => selectRepo(mainRepo.id)} title={`This folder is a worktree of ${mainRepo.name}\nClick to go back to the main folder`}>
-              <span>🗂</span>
-              <span className="ellipsis">worktree of {mainRepo.name}</span>
-              <span className="deck-chip-go">↩</span>
-            </button>
-          )}
-        </div>
+        <div className="deck-acts" />
       </div>
     </div>
   );
