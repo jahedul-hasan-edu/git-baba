@@ -44,7 +44,7 @@ static HTTP: Lazy<std::sync::Mutex<std::collections::HashMap<Option<String>, req
 /// One HTTP client per trust setting. `ca`: tests only, the single CA to trust (the local
 /// stand-in); None: the system's trust store. Redirects are not followed (fetch `redirect: 'error'`)
 /// and no proxy is used (Node's fetch uses none either).
-fn http(ca: Option<&str>) -> Result<reqwest::Client, String> {
+pub(crate) fn http(ca: Option<&str>) -> Result<reqwest::Client, String> {
     // ring: aws-lc-rs (rustls' default, with post-quantum key exchange) needs cmake and nasm to build.
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -63,6 +63,36 @@ fn http(ca: Option<&str>) -> Result<reqwest::Client, String> {
     let c = b.build().map_err(|e| e.to_string())?;
     cache.insert(ca.map(str::to_string), c.clone());
     Ok(c)
+}
+
+/// The client for pre-signed download URLs: no credentials, redirects followed.
+fn download_http(ca: Option<&str>) -> Result<reqwest::Client, String> {
+    static CLIENTS: Lazy<
+        std::sync::Mutex<std::collections::HashMap<Option<String>, reqwest::Client>>,
+    > = Lazy::new(Default::default);
+    http(ca)?; // installs the TLS provider
+    let mut cache = CLIENTS.lock().unwrap();
+    if let Some(c) = cache.get(&ca.map(str::to_string)) {
+        return Ok(c.clone());
+    }
+    let mut b = reqwest::Client::builder().no_proxy().timeout(TIMEOUT);
+    if let Some(pem) = ca {
+        b = b.tls_certs_only([
+            reqwest::Certificate::from_pem(pem.as_bytes()).map_err(|e| e.to_string())?
+        ]);
+    }
+    let c = b.build().map_err(|e| e.to_string())?;
+    cache.insert(ca.map(str::to_string), c.clone());
+    Ok(c)
+}
+
+/// The last `max` UTF-16 units of a text, and whether anything was cut.
+pub fn keep_end(text: String, max: usize) -> (String, bool) {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    if units.len() <= max {
+        return (text, false);
+    }
+    (String::from_utf16_lossy(&units[units.len() - max..]), true)
 }
 
 /// `GitHubService.requestWithHeaders` for a GET with a personal token (`Authorization: token …`),
@@ -130,6 +160,7 @@ pub struct GitHubClient {
     api_base: String,
     token: String,
     http: reqwest::Client,
+    ca: Option<String>,
 }
 
 fn header(h: &reqwest::header::HeaderMap, name: &str) -> Option<String> {
@@ -155,6 +186,7 @@ impl GitHubClient {
             api_base: api_base.to_string(),
             token: token.to_string(),
             http,
+            ca: ca.map(str::to_string),
         })
     }
 
@@ -243,10 +275,24 @@ impl GitHubClient {
         body: Option<&Value>,
         action: Option<&str>,
     ) -> Result<reqwest::Response, Friendly> {
+        self.send_with(method, url, accept, body, action, false)
+            .await
+    }
+
+    /// `send`; `manual`: a redirect is the answer (`redirect: 'manual'`), not a failure.
+    async fn send_with(
+        &self,
+        method: &reqwest::Method,
+        url: &url::Url,
+        accept: Option<&str>,
+        body: Option<&Value>,
+        action: Option<&str>,
+        manual: bool,
+    ) -> Result<reqwest::Response, Friendly> {
         let mut attempt = 0;
         loop {
             let res = match self.request(method, url, accept, body).send().await {
-                Ok(r) if r.status().is_redirection() => Err(format!(
+                Ok(r) if r.status().is_redirection() && !manual => Err(format!(
                     "redirect to {}",
                     header(r.headers(), "location").unwrap_or_default()
                 )),
@@ -424,6 +470,19 @@ impl GitHubClient {
         max_items: usize,
         action: Option<&str>,
     ) -> Result<(Vec<Value>, bool), Friendly> {
+        self.paginate_key(path, query, max_items, action, None)
+            .await
+    }
+
+    /// `paginate` with `itemsKey`: the list is a field of each page (`{ workflows: [...] }`).
+    pub async fn paginate_key(
+        &self,
+        path: &str,
+        query: Vec<(&str, String)>,
+        max_items: usize,
+        action: Option<&str>,
+        items_key: Option<&str>,
+    ) -> Result<(Vec<Value>, bool), Friendly> {
         let mut items: Vec<Value> = Vec::new();
         let mut q = vec![("per_page", "100".to_string())];
         for (k, v) in query {
@@ -448,7 +507,11 @@ impl GitHubClient {
                     },
                 )
                 .await?;
-            if let Some(page) = res.data.as_array() {
+            let page = match items_key {
+                Some(k) => res.data.get(k),
+                None => Some(&res.data),
+            };
+            if let Some(page) = page.and_then(Value::as_array) {
                 items.extend(page.iter().cloned());
             }
             next = parse_next_link(res.headers.get("link").and_then(|v| v.to_str().ok()));
@@ -456,6 +519,126 @@ impl GitHubClient {
         let more = next.is_some() || items.len() > max_items;
         items.truncate(max_items);
         Ok((items, more))
+    }
+
+    /// The keys of a JSON object answer in the order GitHub sent them (`Object.keys`), which a
+    /// parsed `Value` does not keep.
+    pub async fn get_keys_in_order(&self, path: &str) -> Result<Vec<String>, Friendly> {
+        let url = self.build_url(path, &[])?;
+        let res = self
+            .send(&reqwest::Method::GET, &url, None, None, None)
+            .await?;
+        if !res.status().is_success() {
+            let e = self.to_error(res, "GET", &url).await;
+            return Err(map_github_error(&e, None));
+        }
+        let text = res.text().await.unwrap_or_default();
+        struct Keys(Vec<String>);
+        impl<'de> serde::Deserialize<'de> for Keys {
+            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+                struct V;
+                impl<'de> serde::de::Visitor<'de> for V {
+                    type Value = Keys;
+                    fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                        f.write_str("an object")
+                    }
+                    fn visit_map<A: serde::de::MapAccess<'de>>(
+                        self,
+                        mut m: A,
+                    ) -> Result<Keys, A::Error> {
+                        let mut out = Vec::new();
+                        while let Some((k, _)) = m.next_entry::<String, serde::de::IgnoredAny>()? {
+                            if !out.contains(&k) {
+                                out.push(k);
+                            }
+                        }
+                        Ok(Keys(out))
+                    }
+                }
+                d.deserialize_map(V)
+            }
+        }
+        Ok(serde_json::from_str::<Keys>(&text)
+            .map(|k| k.0)
+            .unwrap_or_default())
+    }
+
+    /// `downloadBytes`: a binary resource (a run-log archive). GitHub answers with a redirect to a
+    /// short-lived pre-signed URL on another host, fetched without credentials.
+    pub async fn download_bytes(
+        &self,
+        path: &str,
+        action: Option<&str>,
+        max_bytes: usize,
+    ) -> Result<Vec<u8>, Friendly> {
+        let url = self.build_url(path, &[])?;
+        let unavailable = |title: &str, message: String| Friendly {
+            code: "logs-unavailable",
+            title: title.into(),
+            message,
+            ..Default::default()
+        };
+        let res = self
+            .send_with(&reqwest::Method::GET, &url, None, None, action, true)
+            .await?;
+        let res = if res.status().is_redirection() {
+            let location = header(res.headers(), "location").unwrap_or_default();
+            if !location.starts_with("https://") {
+                return Err(unavailable(
+                    "Logs Unavailable",
+                    "GitHub did not provide a download location for these logs.".into(),
+                ));
+            }
+            let fetched = match download_http(self.ca.as_deref()) {
+                Ok(c) => c.get(&location).send().await.map_err(|e| e.to_string()),
+                Err(e) => Err(e),
+            };
+            let r = fetched.map_err(|e| {
+                unavailable(
+                    "Logs Download Failed",
+                    format!("GitHub's log storage could not be reached ({e}). Check proxy or firewall rules for *.blob.core.windows.net / *.actions.githubusercontent.com."),
+                )
+            })?;
+            if !r.status().is_success() {
+                return Err(unavailable(
+                    "Logs Download Failed",
+                    format!("GitHub's log storage answered HTTP {}. The download link may have expired — try again.", r.status().as_u16()),
+                ));
+            }
+            r
+        } else if !res.status().is_success() {
+            let e = self.to_error(res, "GET", &url).await;
+            return Err(map_github_error(&e, action));
+        } else {
+            res
+        };
+        let buf = res
+            .bytes()
+            .await
+            .map_err(|e| unavailable("Logs Download Failed", e.to_string()))?
+            .to_vec();
+        if buf.len() > max_bytes {
+            return Err(Friendly {
+                code: "too-large",
+                title: "Logs Too Large".into(),
+                message: "These logs are too large to show here. Open them on GitHub.".into(),
+                ..Default::default()
+            });
+        }
+        Ok(buf)
+    }
+
+    /// `downloadText`: keeps the end of a long log (that is where failures are).
+    pub async fn download_text(
+        &self,
+        path: &str,
+        max: usize,
+        action: Option<&str>,
+    ) -> Result<(String, bool), Friendly> {
+        let text =
+            String::from_utf8_lossy(&self.download_bytes(path, action, 64 * 1024 * 1024).await?)
+                .into_owned();
+        Ok(keep_end(text, max))
     }
 
     /// GraphQL query or mutation; GraphQL "errors" are explained like REST failures.

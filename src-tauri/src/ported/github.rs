@@ -18,6 +18,7 @@ use super::Env;
 use crate::git::remote_url::parse_remote_url;
 use crate::github::client::{GitHubClient, RequestOptions};
 use once_cell::sync::Lazy;
+use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -49,7 +50,7 @@ macro_rules! try_ctx {
     };
 }
 
-fn err(
+pub(super) fn err(
     code: &'static str,
     title: &str,
     message: impl Into<String>,
@@ -65,7 +66,7 @@ fn err(
 }
 
 /// `new URL(u).host`.
-fn host_of(u: &str) -> String {
+pub(super) fn host_of(u: &str) -> String {
     url::Url::parse(u)
         .ok()
         .map(|x| match (x.host_str(), x.port()) {
@@ -103,7 +104,19 @@ struct Session {
     login: String,
     api_base: String,
     token: String,
+    /// Classic OAuth scopes; None for fine-grained tokens (GitHub reports none).
+    scopes: Option<Vec<String>>,
     expires: Instant,
+}
+
+/// `sessions.status(id).scopes`.
+pub(super) fn session_scopes(account_id: &str) -> Option<Vec<String>> {
+    SESSIONS
+        .lock()
+        .unwrap()
+        .get(account_id)
+        .filter(|s| s.expires > Instant::now())
+        .and_then(|s| s.scopes.clone())
 }
 
 static SESSIONS: Lazy<Mutex<HashMap<String, Session>>> = Lazy::new(Default::default);
@@ -116,7 +129,7 @@ fn secret_file(env: &Env, account_id: &str) -> std::path::PathBuf {
 }
 
 /// `accountSecrets.get(id)`: the saved sign-in, or None (none saved, or it cannot be read).
-fn saved_token(env: &Env, account_id: &str) -> Option<String> {
+pub(super) fn saved_token(env: &Env, account_id: &str) -> Option<String> {
     let key = env.secrets_key.as_deref()?;
     crate::secrets::decrypt(key, &std::fs::read(secret_file(env, account_id)).ok()?)
 }
@@ -237,7 +250,7 @@ async fn sign_in_remembered(env: &Env, account_id: &str) -> Result<(), Friendly>
         .as_str()
         .unwrap_or(DEFAULT_API_BASE)
         .to_string();
-    let (verified, _scopes) = authenticated_user(env, &api_base, &token).await?;
+    let (verified, scopes) = authenticated_user(env, &api_base, &token).await?;
     if verified.to_lowercase() != login.to_lowercase() {
         return Err(err(
             "account-mismatch",
@@ -252,6 +265,7 @@ async fn sign_in_remembered(env: &Env, account_id: &str) -> Result<(), Friendly>
             login: verified,
             api_base,
             token,
+            scopes,
             expires: Instant::now() + SESSION_TTL,
         },
     );
@@ -309,13 +323,51 @@ fn invalidate(env: &Env, account_id: &str) -> Friendly {
     )
 }
 
+/// `isRejectedCredential`.
+pub(super) fn is_rejected(f: &Friendly) -> bool {
+    matches!(f.code, "session-expired" | "github-auth-failed")
+}
+
+/// `sessions.stillValid(id)`: Some(false) when GitHub rejects the session's token.
+async fn still_valid(env: &Env, account_id: &str) -> Option<bool> {
+    let (base, token) = {
+        let s = SESSIONS.lock().unwrap();
+        let x = s.get(account_id)?;
+        (x.api_base.clone(), x.token.clone())
+    };
+    match authenticated_user(env, &base, &token).await {
+        Ok(_) => Some(true),
+        Err(e) if is_rejected(&e) => Some(false),
+        Err(_) => None,
+    }
+}
+
+/// The wrapper around every GitHub handler: a failure GitHub gives for a rejected token, while
+/// the token really is rejected, signs the account out and asks to sign in again.
+pub async fn when_rejected(env: &Env, out: Outcome) -> Outcome {
+    let Outcome::Err(f) = &out else { return out };
+    if !is_rejected(f) {
+        return out;
+    }
+    let Some(id) = accounts::active_account(env).and_then(|a| a["id"].as_str().map(str::to_string))
+    else {
+        return out;
+    };
+    if still_valid(env, &id).await == Some(false) {
+        return Outcome::Err(invalidate(env, &id));
+    }
+    out
+}
+
 pub struct SessionClient {
     pub client: GitHubClient,
     pub login: String,
+    /// The account record (`accounts.get`).
+    pub account: Value,
 }
 
 /// `session(apiBase)`: the active account's session client.
-async fn session(env: &Env, api_base: Option<&str>) -> Result<SessionClient, Friendly> {
+pub(super) async fn session(env: &Env, api_base: Option<&str>) -> Result<SessionClient, Friendly> {
     let account_id =
         accounts::active_account(env).and_then(|a| a["id"].as_str().map(str::to_string));
     ensure(env, account_id.as_deref()).await?;
@@ -360,13 +412,14 @@ async fn session(env: &Env, api_base: Option<&str>) -> Result<SessionClient, Fri
     Ok(SessionClient {
         client: GitHubClient::new(&base, &token, env.github_ca.as_deref())?,
         login,
+        account,
     })
 }
 
 // ------------------------------------------------------------------ the GitHub CLI
 
 /// `runGh`: output (stdout and stderr together) and exit code; None when gh cannot start.
-async fn run_gh(args: &[&str], cwd: &str) -> Option<(Option<i32>, String)> {
+pub(super) async fn run_gh(args: &[&str], cwd: &str) -> Option<(Option<i32>, String)> {
     let mut cmd = tokio::process::Command::new("gh");
     cmd.args(args)
         .current_dir(cwd)
@@ -391,6 +444,29 @@ async fn run_gh(args: &[&str], cwd: &str) -> Option<(Option<i32>, String)> {
     }
 }
 
+/// `cliStatus`: installed, signed in to `host`, as whom, and which version (never reads its token).
+pub(super) async fn cli_status(cwd: &str, host: &str) -> Value {
+    let v = match run_gh(&["--version"], cwd).await {
+        Some((Some(0), out)) => out,
+        _ => {
+            return json!({ "installed": false, "loggedIn": false, "login": null, "version": null })
+        }
+    };
+    static VERSION: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"gh version ([A-Za-z0-9_.-]+)").unwrap());
+    static ACCOUNT: Lazy<Regex> = Lazy::new(|| Regex::new(r"account (\S+)").unwrap());
+    static AS: Lazy<Regex> = Lazy::new(|| Regex::new(r"as (\S+)").unwrap());
+    let version = VERSION.captures(&v).map(|c| c[1].to_string());
+    let s = run_gh(&["auth", "status", "--hostname", host], cwd).await;
+    let login = s.as_ref().and_then(|(_, out)| {
+        ACCOUNT
+            .captures(out)
+            .or_else(|| AS.captures(out))
+            .map(|c| c[1].replace(['(', ')'], ""))
+    });
+    json!({ "installed": true, "loggedIn": matches!(s, Some((Some(0), _))), "login": login, "version": version })
+}
+
 /// `cliStatus`: whether gh is installed and signed in to `host` (never reads its token).
 async fn cli_logged_in(cwd: &str, host: &str) -> bool {
     match run_gh(&["--version"], cwd).await {
@@ -411,7 +487,20 @@ pub struct RepoCtx {
     pub name: String,
     pub client: GitHubClient,
     pub login: String,
+    pub api_base: String,
     pub via: &'static str,
+    /// The signed-in account whose token `client` uses.
+    pub account: Value,
+}
+
+/// The GitHub CLI's name for the server of an API base (`--hostname`, `--repo host/o/n`).
+pub(super) fn cli_host(api_base: &str) -> String {
+    let api_host = host_of(api_base);
+    if api_host == "api.github.com" {
+        "github.com".to_string()
+    } else {
+        api_host
+    }
 }
 
 /// repo id|login → ("token" or "gh", when decided).
@@ -419,7 +508,7 @@ type TransportCache = HashMap<String, (&'static str, Instant)>;
 static TRANSPORTS: Lazy<Mutex<TransportCache>> = Lazy::new(Default::default);
 
 /// `repoCtx`: owner/name of the repository's GitHub remote and the client to use for it.
-async fn repo_ctx(env: &Env, payload: &Value) -> Result<RepoCtx, Outcome> {
+pub(super) async fn repo_ctx(env: &Env, payload: &Value) -> Result<RepoCtx, Outcome> {
     let p = as_object(payload).map_err(Outcome::Err)?.clone();
     let (repo, git) = git_repo(&env.user_data, p.get("repoId")).map_err(Outcome::Err)?;
     let remotes = git.remotes().await.map_err(Outcome::Git)?;
@@ -444,7 +533,7 @@ async fn repo_ctx(env: &Env, payload: &Value) -> Result<RepoCtx, Outcome> {
         .as_str()
         .map(str::to_string)
         .unwrap_or_else(|| api_base_for_host(parsed.as_ref().and_then(|x| x.host.as_deref())));
-    let (client, login, via) = transport(env, &repo, &owner, &name, &api_base).await?;
+    let (client, login, via, account) = transport(env, &repo, &owner, &name, &api_base).await?;
     Ok(RepoCtx {
         p,
         repo,
@@ -452,7 +541,9 @@ async fn repo_ctx(env: &Env, payload: &Value) -> Result<RepoCtx, Outcome> {
         name,
         client,
         login,
+        api_base,
         via,
+        account,
     })
 }
 
@@ -473,7 +564,7 @@ async fn transport(
     owner: &str,
     name: &str,
     api_base: &str,
-) -> Result<(GitHubClient, String, &'static str), Outcome> {
+) -> Result<(GitHubClient, String, &'static str, Value), Outcome> {
     let s = session(env, Some(api_base)).await;
     let api_host = host_of(api_base);
     let host = if api_host == "api.github.com" {
@@ -493,7 +584,7 @@ async fn transport(
                 return Err(Outcome::Fallback);
             }
             if let Ok(s) = s {
-                return Ok((s.client, s.login, "token"));
+                return Ok((s.client, s.login, "token", s.account));
             }
         }
     }
@@ -516,7 +607,7 @@ async fn transport(
                 .unwrap()
                 .insert(key, ("token", Instant::now()));
             let sc = s.map_err(Outcome::Err)?;
-            return Ok((sc.client, sc.login, "token"));
+            return Ok((sc.client, sc.login, "token", sc.account));
         }
     }
     if cli_logged_in(&repo.path, &host).await {
@@ -527,18 +618,18 @@ async fn transport(
         return Err(Outcome::Fallback);
     }
     match s {
-        Ok(sc) => Ok((sc.client, sc.login, "token")),
+        Ok(sc) => Ok((sc.client, sc.login, "token", sc.account)),
         Err(e) => Err(Outcome::Err(e)),
     }
 }
 
 /// `asNum`: GitHub ids and numbers (any safe integer from 1).
-fn as_num(v: Option<&Value>, name: &str) -> Result<i64, Friendly> {
+pub(super) fn as_num(v: Option<&Value>, name: &str) -> Result<i64, Friendly> {
     as_int(v, name, 1, MAX_SAFE)
 }
 
 /// `permissionsFrom`.
-fn permissions_from(level: Option<&str>) -> Value {
+pub(super) fn permissions_from(level: Option<&str>) -> Value {
     let l = level.unwrap_or("NONE").to_uppercase();
     let rank = match l.as_str() {
         "READ" => 1,
@@ -551,7 +642,7 @@ fn permissions_from(level: Option<&str>) -> Value {
     json!({ "level": l, "canTriage": rank >= 2, "canWrite": rank >= 3, "canAdmin": rank >= 5 })
 }
 
-fn repo_path(owner: &str, name: &str) -> String {
+pub(super) fn repo_path(owner: &str, name: &str) -> String {
     format!(
         "/repos/{}/{}",
         encode_uri_component(owner),
@@ -609,19 +700,19 @@ pub async fn context(payload: &Value, env: &Env) -> Outcome {
     }))
 }
 
-const CHECK_CONTEXTS: &str = r#"
+pub(super) const CHECK_CONTEXTS: &str = r#"
   contexts(first: 100) { nodes { __typename
     ... on CheckRun { id databaseId name status conclusion startedAt completedAt detailsUrl isRequired(pullRequestNumber: $number) checkSuite { workflowRun { databaseId workflow { name } } } }
     ... on StatusContext { id context state targetUrl createdAt description isRequired(pullRequestNumber: $number) }
   } }"#;
 
 /// `value ?? null`.
-fn or_null(v: &Value) -> Value {
+pub(super) fn or_null(v: &Value) -> Value {
     v.clone()
 }
 
 /// `!!v`.
-fn truthy(v: &Value) -> bool {
+pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -679,7 +770,7 @@ pub fn map_check(n: &Value) -> Value {
 }
 
 /// `String(v)`.
-fn js_string(v: &Value) -> String {
+pub(crate) fn js_string(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Null => "null".into(),
@@ -860,6 +951,14 @@ pub async fn pr_files(payload: &Value, env: &Env) -> Outcome {
 
 static METADATA: Lazy<Mutex<HashMap<String, (Instant, Value)>>> = Lazy::new(Default::default);
 
+/// `invalidate(r, login)`: the next metadata read asks GitHub again (a label was created).
+pub(super) fn invalidate_metadata(login: &str, owner: &str, name: &str) {
+    METADATA
+        .lock()
+        .unwrap()
+        .remove(&format!("{login}:{owner}/{name}").to_lowercase());
+}
+
 /// `branchesByRecentCommit`: branch names, most recently committed first (up to 500).
 async fn branches_by_recent_commit(
     client: &GitHubClient,
@@ -905,14 +1004,16 @@ async fn branches_by_recent_commit(
 pub async fn pr_metadata(payload: &Value, env: &Env) -> Outcome {
     let c = try_ctx!(repo_ctx(env, payload).await);
     let key = format!("{}:{}/{}", c.login, c.owner, c.name).to_lowercase();
-    let refresh = match c.p.get("refresh") {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(_) => return Outcome::Err(Friendly::invalid("refresh must be true or false")),
-    };
-    if let Some((at, data)) = METADATA.lock().unwrap().get(&key) {
+    let cached = METADATA.lock().unwrap().get(&key).cloned();
+    if let Some((at, data)) = cached {
+        // `asOptionalBoolean(p.refresh)`: checked only when there is a cached answer, as the original.
+        let refresh = match c.p.get("refresh") {
+            None => false,
+            Some(Value::Bool(b)) => *b,
+            Some(_) => return Outcome::Err(Friendly::invalid("refresh must be true or false")),
+        };
         if !refresh && at.elapsed() < METADATA_TTL {
-            return Outcome::Ok(data.clone());
+            return Outcome::Ok(data);
         }
     }
     let base = repo_path(&c.owner, &c.name);
@@ -986,7 +1087,7 @@ pub async fn repo_tags(payload: &Value, env: &Env) -> Outcome {
 }
 
 /// `String(v)` where a missing field is `undefined`.
-fn js_string_or_undefined(v: &Value) -> String {
+pub(super) fn js_string_or_undefined(v: &Value) -> String {
     if v.is_null() {
         "undefined".into()
     } else {
@@ -1052,6 +1153,26 @@ pub async fn remote_ahead(payload: &Value, env: &Env) -> Outcome {
         Value::Null
     };
     Outcome::Ok(json!({ "upstream": upstream, "incoming": incoming }))
+}
+
+/// `repoHost`: the repository and the GitHub CLI's name for its server.
+pub(super) async fn repo_host(env: &Env, payload: &Value) -> Result<(Repo, String), Outcome> {
+    let p = as_object(payload).map_err(Outcome::Err)?;
+    let (repo, git) = git_repo(&env.user_data, p.get("repoId")).map_err(Outcome::Err)?;
+    let remotes = git.remotes().await.map_err(Outcome::Git)?;
+    let remote = remotes
+        .iter()
+        .find(|r| r.name == "origin")
+        .or(remotes.first());
+    let parsed = remote.and_then(|r| parse_remote_url(&r.fetch_url, &["github.com"]));
+    let api_base = match repo.settings["apiBaseUrl"].as_str() {
+        Some(a) => a.to_string(),
+        None => match &parsed {
+            Some(x) if x.is_git_hub => api_base_for_host(x.host.as_deref()),
+            _ => DEFAULT_API_BASE.to_string(),
+        },
+    };
+    Ok((repo, cli_host(&api_base)))
 }
 
 #[cfg(test)]

@@ -160,10 +160,39 @@ async function authRequest(req: Record<string, unknown>): Promise<unknown> {
       portBridge.setSshKeyPath!(req.repoId, (req.patch as Record<string, string>).sshKeyPath);
       return { ok: true, data: {} };
     }
+    if (req.op === 'unlinkApp' && typeof req.repoId === 'string') {
+      portBridge.unlinkApp!(req.repoId);
+      return { ok: true, data: {} };
+    }
     // A GitHub session for an account with no saved sign-in: the original adopts this PC's own (GitHub CLI,
     // Git's credential store) and saves it, which the Rust port then reads. Failures mean "not signed in".
     if (req.op === 'sessionEnsure' && typeof req.accountId === 'string') {
       await backend?.ctx.sessions.ensure(req.accountId).catch(() => undefined);
+      return { ok: true, data: {} };
+    }
+    // State this process still owns, told by the port's GitHub operations (src-tauri/src/ported/github_ops.rs).
+    if (req.op === 'accountUpsert' && typeof req.login === 'string') {
+      const method = req.method === 'browser' || req.method === 'ssh' ? req.method : 'token';
+      const orgs = Array.isArray(req.orgs) ? req.orgs.filter((o): o is string => typeof o === 'string') : [];
+      portBridge.accountUpsert!(req.login, typeof req.name === 'string' ? req.name : null, orgs, typeof req.apiBaseUrl === 'string' ? req.apiBaseUrl : undefined, method);
+      return { ok: true, data: {} };
+    }
+    if (req.op === 'accountSecretSave' && typeof req.accountId === 'string' && typeof req.token === 'string') {
+      portBridge.accountSecretSave!(req.accountId, req.token);
+      return { ok: true, data: {} };
+    }
+    if (req.op === 'vaultTakeKey' && typeof req.handle === 'string') {
+      return { ok: true, data: { pem: portBridge.vaultTakeKey!(req.handle) } };
+    }
+    if (req.op === 'savedAppKey' && typeof req.repoId === 'string') {
+      return { ok: true, data: { pem: portBridge.savedAppKey!(req.repoId) } };
+    }
+    if (req.op === 'tokenTrack' && typeof req.token === 'string') {
+      portBridge.tokenTrack!(req.token, req);
+      return { ok: true, data: {} };
+    }
+    if (req.op === 'tokenResult' && typeof req.token === 'string') {
+      portBridge.tokenResult!(req.token, req.ok === true);
       return { ok: true, data: {} };
     }
     if (req.op === 'gpgReset') {

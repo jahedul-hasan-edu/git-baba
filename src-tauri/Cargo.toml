@@ -36,6 +36,12 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # Saved sign-ins: the sidecar's "GB1" AES-256-GCM secret files (secrets.rs).
 aes-gcm = "0.10"
+# Run-log archives (github/zip.rs): raw deflate.
+flate2 = "1"
+# GitHub App JWTs (github/service.rs): RS256 with the App's PKCS#1 / PKCS#8 private key.
+rsa = { version = "0.9", features = ["sha2", "pem"] }
+# Actions secrets (ported/github_admin.rs): libsodium sealed boxes, which GitHub requires.
+crypto_box = { version = "0.9", features = ["seal", "std"] }
 
 [profile.release]
 codegen-units = 1

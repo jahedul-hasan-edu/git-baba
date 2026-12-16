@@ -11,6 +11,19 @@ export const portBridge: {
   vaultSshKeyPath?: (keyPath: string, ttlMs: number) => string;
   /** `ctx.repos.updateSettings(repoId, { sshKeyPath })`: this process owns repositories.json. */
   setSshKeyPath?: (repoId: string, keyPath: string) => void;
+  /** A GitHub App linked to the old repository cannot authenticate the new one (`git:setRemote`). */
+  unlinkApp?: (repoId: string) => void;
   /** `resetGpgLocation()`: gpg.program may have changed. */
   resetGpg?: () => void;
+  /** `ctx.accounts.upsert(...)` after the port verified an account's token (organisations refreshed). */
+  accountUpsert?: (login: string, name: string | null, orgs: string[], apiBaseUrl: string | undefined, method: 'token' | 'browser' | 'ssh') => void;
+  /** `ctx.accountSecrets.save(...)`: a token the port verified, remembered like a sign-in. */
+  accountSecretSave?: (accountId: string, token: string) => void;
+  /** `ctx.vault.take(handle, 'private-key')`: an App key loaded in a dialog. */
+  vaultTakeKey?: (handle: string) => string | null;
+  /** `ctx.secrets.getGitHubAppKey(repoId)`: the App key saved for a repository. */
+  savedAppKey?: (repoId: string) => string | null;
+  /** `ctx.tokens.track` / `setResult`: the session list of installation tokens. */
+  tokenTrack?: (token: string, meta: Record<string, unknown>) => void;
+  tokenResult?: (token: string, revoked: boolean) => void;
 } = {};

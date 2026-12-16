@@ -13,6 +13,7 @@ pub mod partial_patch;
 pub mod pull;
 pub mod push;
 pub mod push_rules;
+pub mod remote_ops;
 pub mod remote_url;
 pub mod runner;
 pub mod service;

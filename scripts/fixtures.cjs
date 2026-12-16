@@ -21,7 +21,7 @@ const encryptSecret = (plain) => {
   return Buffer.concat([Buffer.from('GB1'), iv, c.getAuthTag(), ct]);
 };
 
-const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001', hist: 'fixtureHist0001', drop: 'fixtureDrop0001', conf: 'fixtureConf0001', confb: 'fixtureConfB001', ghs: 'fixtureGhStand1', ghgone: 'fixtureGhGone01' };
+const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001', hist: 'fixtureHist0001', drop: 'fixtureDrop0001', conf: 'fixtureConf0001', confb: 'fixtureConfB001', ghs: 'fixtureGhStand1', ghgone: 'fixtureGhGone01', ghlock: 'fixtureGhLock01' };
 
 function build(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -434,6 +434,10 @@ function build(dir) {
   };
   const ghs = ghRepo('ghs', 'standco/widgets');
   const ghgone = ghRepo('ghgone', 'standco/gone');
+  // ghlock: GitHub refuses its pull requests over GraphQL but not over REST (standco/locked).
+  const ghlock = ghRepo('ghlock', 'standco/locked');
+  // A local branch to open pull requests from (gh:prCompare checks which branches exist here).
+  git(ghs, 'branch', 'feature');
 
   // home: the home folder the original and the port run with (HOME, USERPROFILE, GIT_CONFIG_GLOBAL,
   // GNUPGHOME), so SSH keys and global git settings are never the real ones. .ssh holds throw-away
@@ -451,7 +455,7 @@ function build(dir) {
     JSON.stringify(
       {
         version: 1,
-        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows), record(IDS.hist, 'hist', hist), record(IDS.drop, 'drop', drop), record(IDS.conf, 'conf', conf), record(IDS.confb, 'confb', confb), record(IDS.ghs, 'ghs', ghs, { apiBaseUrl: STANDIN.apiBase }), record(IDS.ghgone, 'ghgone', ghgone, { apiBaseUrl: STANDIN.apiBase })],
+        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows), record(IDS.hist, 'hist', hist), record(IDS.drop, 'drop', drop), record(IDS.conf, 'conf', conf), record(IDS.confb, 'confb', confb), record(IDS.ghs, 'ghs', ghs, { apiBaseUrl: STANDIN.apiBase }), record(IDS.ghgone, 'ghgone', ghgone, { apiBaseUrl: STANDIN.apiBase }), record(IDS.ghlock, 'ghlock', ghlock, { apiBaseUrl: STANDIN.apiBase })],
       },
       null,
       2,

@@ -282,6 +282,28 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
     ctx.repos.updateSettings(ctx.repo(repoId).id, { sshKeyPath: keyPath });
   };
   portBridge.resetGpg = () => resetGpgLocation();
+  portBridge.unlinkApp = (repoId) => {
+    ctx.repos.updateSettings(ctx.repo(repoId).id, { githubApp: undefined });
+  };
+  portBridge.accountUpsert = (login, name, orgs, apiBaseUrl, method) => void ctx.accounts.upsert(login, name, orgs, apiBaseUrl, method);
+  portBridge.accountSecretSave = (accountId, token) => {
+    if (ctx.accountSecrets.available() && ctx.accounts.get(accountId)) ctx.accountSecrets.save(accountId, token);
+  };
+  portBridge.vaultTakeKey = (handle) => ctx.vault.take(handle, 'private-key');
+  portBridge.savedAppKey = (repoId) => ctx.secrets.getGitHubAppKey(ctx.repo(repoId).id);
+  portBridge.tokenTrack = (token, meta) => {
+    const m = meta as { apiBase?: unknown; appId?: unknown; repositories?: unknown; permissions?: unknown; expiresAt?: unknown; purpose?: unknown };
+    ctx.tokens.track(token, {
+      source: 'operation',
+      apiBase: String(m.apiBase ?? ''),
+      appId: typeof m.appId === 'string' ? m.appId : null,
+      repositories: Array.isArray(m.repositories) ? m.repositories.map(String) : [],
+      permissions: m.permissions && typeof m.permissions === 'object' ? (m.permissions as Record<string, string>) : {},
+      expiresAt: typeof m.expiresAt === 'string' ? m.expiresAt : null,
+      purpose: typeof m.purpose === 'string' ? m.purpose : null,
+    });
+  };
+  portBridge.tokenResult = (token, revoked) => ctx.tokens.setResult(token, revoked);
 
   function matchResult(pub: { type: string; fingerprint: string; comment: string }, keyPath: string | null): SshKeyMatch {
     const searched = path.join(os.homedir(), '.ssh');
