@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
-import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy } from '../../shared/types';
+import { useEffect, useMemo, useState } from 'react';
+import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy, SecurityFinding } from '../../shared/types';
 import { DiffViewer } from '../components/DiffViewer';
-import { Stepper } from '../components/Stepper';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ResultCard } from '../components/ResultCard';
 import { Modal, Spinner, Working } from '../components/Modal';
@@ -39,10 +38,39 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
   const [preview, setPreview] = useState<PullPreview | null>(null);
   const [strategy, setStrategy] = useState<PullStrategy>('ff-only');
   const [ack, setAck] = useState(false);
-  const [tab, setTab] = useState<'security' | 'commits' | 'files'>('security');
+  const [tab, setTab] = useState<'security' | 'commits' | 'files'>('commits');
   const [selected, setSelected] = useState<FileDiff | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [result, setResult] = useState<PullResult | null>(null);
+  /** Files each incoming commit touches, to show a finding on the commit that brought it in. */
+  const [commitFiles, setCommitFiles] = useState<Map<string, Set<string>>>(new Map());
+
+  useEffect(() => {
+    if (!preview || !preview.report.findings.length) return;
+    let live = true;
+    const repo = repoId;
+    void Promise.all(
+      preview.commits.slice(0, 200).map((c) =>
+        call('graph:commit', { repoId: repo, hash: c.hash })
+          .then((d) => [c.hash, new Set(d.files.flatMap((f) => (f.oldPath ? [f.path, f.oldPath] : [f.path])))] as const)
+          .catch(() => [c.hash, new Set<string>()] as const),
+      ),
+    ).then((rows) => live && setCommitFiles(new Map(rows)));
+    return () => {
+      live = false;
+    };
+  }, [preview, repoId]);
+
+  // Newest commit that touches the file gets the finding; if none is known, the newest commit does.
+  const findingsByCommit = useMemo(() => {
+    const out = new Map<string, SecurityFinding[]>();
+    if (!preview || !preview.commits.length) return out;
+    for (const f of preview.report.findings) {
+      const hit = preview.commits.find((c) => commitFiles.get(c.hash)?.has(f.file)) ?? preview.commits[0];
+      out.set(hit.hash, [...(out.get(hit.hash) ?? []), f]);
+    }
+    return out;
+  }, [preview, commitFiles]);
 
   const fetchAndReview = async () => {
     if (!auth.input) return;
@@ -53,7 +81,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
       setPreview(p);
       const strat: PullStrategy = p.canFastForward ? 'ff-only' : 'merge';
       setStrategy(strat);
-      setTab(p.report.status === 'NO_ISSUES_DETECTED' ? 'files' : 'security');
+      setTab('commits');
       setSelected(p.files[0] ?? null);
       // Direct pull: integrate straight away unless the scan flagged something.
       if (direct && p.report.status === 'NO_ISSUES_DETECTED') {
@@ -134,29 +162,49 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
     );
   }
 
+  const flags = preview?.report.findings.length ?? 0;
+  const busy = step === 'fetching' || step === 'pulling';
+
   const footer =
     step === 'auth' || step === 'fetching' ? (
       <>
+        <span className="grow" />
         <button className="btn cancel" onClick={onClose} disabled={step === 'fetching'}>
           Cancel
         </button>
         <button className="btn primary" onClick={fetchAndReview} disabled={!auth.input || step === 'fetching'}>
-          {direct ? '⬇ Pull' : <>Fetch &amp; review →</>}
+          {direct ? 'Pull' : 'Fetch & review'}
         </button>
       </>
     ) : (
       <>
+        {preview && !preview.upToDate && (
+          <div className="prx-methods" role="radiogroup" aria-label="How to bring the changes in">
+            {STRATEGIES.map(([value, glyph, label, desc]) => {
+              const off = value === 'ff-only' && !preview.canFastForward;
+              return (
+                <button key={value} role="radio" aria-checked={strategy === value} className={`prx-method ${strategy === value ? 'on' : ''}`} disabled={off || busy} title={off ? 'Your branch has its own new commits' : desc} onClick={() => setStrategy(value)}>
+                  <MethodGlyph m={glyph} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <span className="grow" />
         {needsAck && (
-          <label className="check grow">
-            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-            <span>I reviewed the flagged changes</span>
+          <label className="prx-ack">
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} disabled={busy} />
+            <span>
+              Reviewed {flags} flag{flags === 1 ? '' : 's'}
+            </span>
           </label>
         )}
         <button className="btn cancel" onClick={cancel} disabled={step === 'pulling'}>
           Cancel
         </button>
         <button className={`btn ${preview?.report.status === 'REVIEW_REQUIRED' ? 'danger solid' : 'primary'}`} onClick={pull} disabled={step === 'pulling' || (needsAck && !ack) || !preview || preview.upToDate}>
-          ⬇ Pull
+          Pull
         </button>
       </>
     );
@@ -170,24 +218,36 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
   const status = preview?.report.status;
   const dot = status === 'REVIEW_REQUIRED' ? 'danger' : status === 'REVIEW_RECOMMENDED' ? 'warn' : '';
 
+  const title = preview ? (
+    <span className="prx-title">
+      Pull <code className="prx-up">{preview.upstream}</code> into <span className="prx-br">{preview.branch}</span>
+    </span>
+  ) : (
+    'Pull'
+  );
+
+  // Fetch & scan → Review → Pull, as three bars.
+  const phase = { auth: 0, fetching: 0, review: 1, pulling: 2, result: 3 }[step];
+  const bars: [string, string | undefined][] = [
+    ['Fetch & scan', phase > 0 ? 'done' : step === 'fetching' ? 'running' : undefined],
+    ['Review', undefined],
+    ['Pull', step === 'pulling' ? 'running' : undefined],
+  ];
+  const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
   return (
-    <Modal title="Pull" icon="⬇" onClose={cancel} size="wide" locked={step === 'fetching' || step === 'pulling'} footer={footer} working={working}>
-      <Stepper
-        steps={[
-          { label: 'Sign in', detail: auth.summary },
-          { label: 'Fetch & scan', detail: preview ? `${preview.commits.length} commit(s)` : undefined },
-          { label: 'Review', detail: preview ? (preview.report.status === 'REVIEW_REQUIRED' ? 'flagged' : 'looks clean') : undefined },
-          { label: 'Pull' },
-        ]}
-        current={{ auth: 0, fetching: 1, review: 2, pulling: 3, result: 4 }[step]}
-        busy={step === 'fetching' || step === 'pulling'}
-        failed={error && step === 'auth' ? 0 : undefined}
-        canSelect={(i) => step === 'review' && i === 0}
-        onSelect={() => {
-          setAck(false);
-          setStep('auth');
-        }}
-      />
+    <Modal title={title} onClose={cancel} size="wide" locked={busy} footer={footer} working={working}>
+      <div className="prx-steps">
+        {bars.map(([label, detail], i) => (
+          <div key={label} className={`prx-step ${i < phase ? 'done' : i === phase ? 'on' : ''} ${error && i === 0 ? 'failed' : ''}`}>
+            <span className="prx-bar" />
+            <span className="prx-label">
+              {label}
+              {detail && <> · {detail}</>}
+            </span>
+          </div>
+        ))}
+      </div>
       {error && <ErrorPanel error={error} onAction={(a) => a === 'retry' && void fetchAndReview()} available={['retry']} />}
 
       {(step === 'auth' || step === 'fetching') && (
@@ -200,30 +260,13 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
       )}
 
       {(step === 'review' || step === 'pulling') && preview && (
-        <div className="pl">
+        <div className="pl prx">
           {preview.upToDate ? (
             <div className="bm-ready small">
               <span className="text-ok">✓</span> Already up to date — {preview.branch} has everything from {preview.upstream}.
             </div>
           ) : (
             <>
-              <div className="pu-route">
-                <div className="pu-end">
-                  <span className="pu-k">From</span>
-                  <span className="pu-branch remote" title={preview.targetOid}>
-                    ☁ {preview.upstream}
-                  </span>
-                </div>
-                <div className="pu-wire">
-                  <span className="pu-wire-label">
-                    {preview.commits.length} commit{preview.commits.length === 1 ? '' : 's'} · {preview.files.length} file{preview.files.length === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className="pu-end right">
-                  <span className="pu-k">Into</span>
-                  <span className="pu-branch">⎇ {preview.branch}</span>
-                </div>
-              </div>
               {(preview.localChangeCount > 0 || preview.unrelated) && (
                 <div className="pu-chips">
                   {preview.localChangeCount > 0 && (
@@ -239,31 +282,60 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
                 </div>
               )}
 
-              <div className="pl-tabs" role="tablist">
-                <button role="tab" className={`pl-tab ${tab === 'security' ? 'on' : ''}`} onClick={() => setTab('security')}>
-                  <span className={`pl-dot ${dot}`} /> Security <span className="pl-n">{preview.report.findings.length}</span>
+              <div className="prx-tabs" role="tablist">
+                <button role="tab" aria-selected={tab === 'commits'} className={`prx-tab ${tab === 'commits' ? 'on' : ''}`} onClick={() => setTab('commits')}>
+                  Commits {preview.commits.length}
                 </button>
-                <button role="tab" className={`pl-tab ${tab === 'commits' ? 'on' : ''}`} onClick={() => setTab('commits')}>
-                  Commits <span className="pl-n">{preview.commits.length}</span>
+                <button role="tab" aria-selected={tab === 'files'} className={`prx-tab ${tab === 'files' ? 'on' : ''}`} onClick={() => setTab('files')}>
+                  Files {preview.files.length}
                 </button>
-                <button role="tab" className={`pl-tab ${tab === 'files' ? 'on' : ''}`} onClick={() => setTab('files')}>
-                  Files <span className="pl-n">{preview.files.length}</span>
+                <button role="tab" aria-selected={tab === 'security'} className={`prx-tab ${tab === 'security' ? 'on' : ''}`} onClick={() => setTab('security')}>
+                  {flags > 0 && <span className={`pl-dot ${dot}`} />} Security {flags}
                 </button>
               </div>
+
               {tab === 'security' && <SecurityReportView report={preview.report} onOpenFile={openFile} />}
               {tab === 'commits' && (
-                <table className="list">
-                  <tbody>
-                    {preview.commits.map((c) => (
-                      <tr key={c.hash}>
-                        <td className="mono small">{c.shortHash}</td>
-                        <td>{c.subject}</td>
-                        <td className="muted small">{c.author}</td>
-                        <td className="muted small">{new Date(c.date).toLocaleString()}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <ol className="prx-tl">
+                  {preview.commits.map((c, i) => {
+                    const found = findingsByCommit.get(c.hash) ?? [];
+                    return (
+                      <li key={c.hash} className={`prx-c ${i === 0 ? 'head' : ''} ${found.length ? 'flag' : ''}`}>
+                        <span className="prx-node" />
+                        <div className="prx-body">
+                          <div className="prx-row">
+                            <span className="prx-subj" title={`${c.subject}\n${c.author}`}>
+                              {c.subject}
+                            </span>
+                            <span className="prx-sha">{c.shortHash}</span>
+                          </div>
+                          {found.map((f, k) => (
+                            <div key={k} className="prx-find">
+                              <span className={`prx-sev ${f.severity}`}>{f.severity.toUpperCase()}</span>
+                              <span className="prx-find-t" title={f.reason}>
+                                {f.title} in{' '}
+                                <code>
+                                  {f.file}
+                                  {f.line != null && `:${f.line}`}
+                                </code>
+                              </span>
+                              <button className="prx-show" onClick={() => openFile(f.file)}>
+                                Show
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                        <span className="prx-date" title={new Date(c.date).toLocaleString()}>
+                          {fmtDate(c.date)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                  <li className="prx-c base">
+                    <span className="prx-node" />
+                    <span className="prx-yours">your {preview.branch}</span>
+                  </li>
+                </ol>
               )}
               {tab === 'files' && (
                 <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 10, minHeight: 300 }}>
@@ -287,19 +359,6 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
                   </div>
                 </div>
               )}
-
-              <div className="mg-methods" role="radiogroup" aria-label="How to bring the changes in">
-                {STRATEGIES.map(([value, glyph, label, desc]) => {
-                  const off = value === 'ff-only' && !preview.canFastForward;
-                  return (
-                    <button key={value} role="radio" aria-checked={strategy === value} className={`mg-method ${strategy === value ? 'on' : ''}`} disabled={off} title={off ? 'Your branch has its own new commits' : desc} onClick={() => setStrategy(value)}>
-                      <MethodGlyph m={glyph} />
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="small muted mg-method-desc">{STRATEGIES.find(([v]) => v === strategy)?.[3]}</div>
             </>
           )}
         </div>

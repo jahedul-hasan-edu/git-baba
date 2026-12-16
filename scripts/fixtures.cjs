@@ -8,7 +8,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001' };
+const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001', hist: 'fixtureHist0001', drop: 'fixtureDrop0001', conf: 'fixtureConf0001', confb: 'fixtureConfB001' };
 
 function build(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -303,6 +303,97 @@ function build(dir) {
   write(flows, 'a.txt', 'a-dirty\n');
   write(flows, 'new.txt', 'untracked\n');
 
+  // hist: clean, for the history actions. main: Base (a.txt) → Add b → Edit a; origin/main (GitHub
+  // URL, never fetched) is at "Add b". topic from Base: Add t → Clash a (edits a.txt too). mergy
+  // from "Add b" merges side (Base → Add s). Tag v1 at Base.
+  const hist = path.join(repos, 'hist');
+  fs.mkdirSync(hist);
+  git(hist, 'init', '-q', '-b', 'main');
+  git(hist, 'config', 'user.name', 'Fixture Author');
+  git(hist, 'config', 'user.email', 'author@fixture.test');
+  const histCommit = (file, text, message) => {
+    write(hist, file, text);
+    git(hist, 'add', '-A');
+    git(hist, 'commit', '-q', '-m', message);
+  };
+  histCommit('a.txt', 'a1\n', 'Base');
+  git(hist, 'tag', 'v1');
+  histCommit('b.txt', 'b\n', 'Add b');
+  git(hist, 'branch', 'mergy');
+  histCommit('a.txt', 'a2\n', 'Edit a');
+  git(hist, 'checkout', '-q', '-b', 'topic', 'v1');
+  histCommit('t.txt', 't\n', 'Add t');
+  histCommit('a.txt', 'a-topic\n', 'Clash a');
+  git(hist, 'checkout', '-q', '-b', 'side', 'v1');
+  histCommit('s.txt', 's\n', 'Add s');
+  git(hist, 'checkout', '-q', 'mergy');
+  git(hist, 'merge', '-q', '--no-ff', '-m', 'Merge side', 'side');
+  git(hist, 'checkout', '-q', 'main');
+  git(hist, 'remote', 'add', 'origin', 'https://github.com/octo/hist.git');
+  git(hist, 'update-ref', 'refs/remotes/origin/main', 'main~1');
+  // Copies of the fixtures get new creation times (git's ctime on Windows): without this, an index
+  // copied with them looks stale and `reset --keep` refuses, which a real repository never shows.
+  git(hist, 'config', 'core.trustctime', 'false');
+
+  // drop: unpushed commits to repair. origin/main (local remote) has Base (a.txt, secret.txt);
+  // unpushed: Add big (big.bin, c.txt) → Only big (big.bin) → Edit secret (secret.txt, d.txt) →
+  // Only secret (secret.txt). e.txt is staged.
+  const dropRemote = bare('drop');
+  const drop = path.join(repos, 'drop');
+  fs.mkdirSync(drop);
+  git(drop, 'init', '-q', '-b', 'main');
+  git(drop, 'config', 'user.name', 'Fixture Author');
+  git(drop, 'config', 'user.email', 'author@fixture.test');
+  const dropCommit = (files, message) => {
+    for (const [f, t] of Object.entries(files)) write(drop, f, t);
+    git(drop, 'add', '-A');
+    git(drop, 'commit', '-q', '-m', message);
+  };
+  dropCommit({ 'a.txt': 'a\n', 'secret.txt': 'token=old\n' }, 'Base');
+  git(drop, 'remote', 'add', 'origin', dropRemote);
+  git(drop, 'push', '-q', '-u', 'origin', 'main');
+  dropCommit({ 'big.bin': 'big one\n', 'c.txt': 'c\n' }, 'Add big');
+  dropCommit({ 'big.bin': 'big two\n' }, 'Only big');
+  dropCommit({ 'secret.txt': 'token=new\n', 'd.txt': 'd\n' }, 'Edit secret');
+  dropCommit({ 'secret.txt': 'token=newer\n' }, 'Only secret');
+  write(drop, 'e.txt', 'e\n');
+  git(drop, 'add', 'e.txt');
+  git(drop, 'config', 'core.trustctime', 'false');
+
+  // conf: stopped in a merge of "other" into main with every kind of conflict: a.txt (UU, text),
+  // both.txt (AA), gone.txt (UD: other deleted it), del.txt (DU: main deleted it), bin.dat (UU,
+  // binary); c.txt merged cleanly. confb: the same history, clean on main (for rebase, cherry-pick
+  // and revert conflicts started by a case).
+  const conflictRepo = (name, merge) => {
+    const r = path.join(repos, name);
+    fs.mkdirSync(r);
+    git(r, 'init', '-q', '-b', 'main');
+    git(r, 'config', 'user.name', 'Fixture Author');
+    git(r, 'config', 'user.email', 'author@fixture.test');
+    git(r, 'config', 'core.trustctime', 'false');
+    const commit = (files, removed, message) => {
+      for (const [f, t] of Object.entries(files)) write(r, f, t);
+      for (const f of removed) fs.rmSync(path.join(r, f));
+      git(r, 'add', '-A');
+      git(r, 'commit', '-q', '-m', message);
+    };
+    commit({ 'a.txt': 'one\ntwo\nthree\n', 'gone.txt': 'g\n', 'del.txt': 'd\n', 'bin.dat': 'bin\0base', 'c.txt': 'c\n' }, [], 'Base');
+    git(r, 'checkout', '-q', '-b', 'other');
+    commit({ 'a.txt': 'one\ntheirs\nthree\n', 'both.txt': 'theirs both\n', 'del.txt': 'd theirs\n', 'bin.dat': 'bin\0theirs', 'c.txt': 'c theirs\n' }, ['gone.txt'], 'Other');
+    git(r, 'checkout', '-q', 'main');
+    commit({ 'a.txt': 'one\nours\nthree\n', 'both.txt': 'ours both\n', 'gone.txt': 'g ours\n', 'bin.dat': 'bin\0ours' }, ['del.txt'], 'Main');
+    if (merge) {
+      try {
+        git(r, 'merge', '-q', '--no-edit', 'other');
+      } catch {
+        // stops on the conflicts
+      }
+    }
+    return r;
+  };
+  const conf = conflictRepo('conf', true);
+  const confb = conflictRepo('confb', false);
+
   // home: the home folder the original and the port run with (HOME, USERPROFILE, GIT_CONFIG_GLOBAL,
   // GNUPGHOME), so SSH keys and global git settings are never the real ones. .ssh holds throw-away
   // keys: plain, locked (passphrase), pem (RSA, PEM), lonely.pub (no private key), swapped (the
@@ -319,7 +410,7 @@ function build(dir) {
     JSON.stringify(
       {
         version: 1,
-        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows)],
+        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows), record(IDS.hist, 'hist', hist), record(IDS.drop, 'drop', drop), record(IDS.conf, 'conf', conf), record(IDS.confb, 'confb', confb)],
       },
       null,
       2,

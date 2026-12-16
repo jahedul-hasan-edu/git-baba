@@ -63,7 +63,11 @@ pub fn validate_remote_url(url: &str) -> Result<(), String> {
 pub struct CommitMeta {
     pub author_name: String,
     pub author_email: String,
+    /// `--date=raw`: seconds and zone, as git takes it back in GIT_AUTHOR_DATE.
+    pub author_date: String,
     pub subject: String,
+    /// The full message, ending in exactly one newline.
+    pub message: String,
     pub signed: bool,
 }
 
@@ -168,15 +172,20 @@ impl GitService {
         let mut f = out.split('\0');
         let author_name = f.next().unwrap_or("").to_string();
         let author_email = f.next().unwrap_or("").to_string();
-        let _date = f.next();
+        let author_date = f.next().unwrap_or("").to_string();
         let subject = f.next().unwrap_or("").to_string();
+        let rest = f.collect::<Vec<_>>().join("\0");
+        let message = format!("{}\n", rest.trim_end_matches('\n'));
+        let message = if rest.ends_with('\n') { message } else { rest };
         let raw = self.out(&["cat-file", "commit", oid]).await?;
         let header = raw.split("\n\n").next().unwrap_or("");
         static SIG: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?m)^gpgsig(-sha256)? ").unwrap());
         Ok(CommitMeta {
             author_name,
             author_email,
+            author_date,
             subject,
+            message,
             signed: SIG.is_match(header),
         })
     }

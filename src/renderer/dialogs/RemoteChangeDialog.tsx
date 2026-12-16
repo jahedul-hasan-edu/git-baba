@@ -5,7 +5,71 @@ import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 
-const LEVEL_ICON: Record<RemoteChangeCheck['checks'][number]['level'], string> = { ok: '✓', info: 'ℹ', warn: '⚠', error: '✕' };
+type End = NonNullable<RemoteChangeCheck['from']>;
+type Check = RemoteChangeCheck['checks'][number];
+
+const LEVEL_ICON: Record<Check['level'], string> = { ok: '✓', info: 'ℹ', warn: '⚠', error: '✕' };
+
+/** Short chip labels for the checks; the full sentence stays in the tooltip. */
+function chipLabel(c: Check): string {
+  const t = c.title;
+  if (t === 'Valid remote URL') return 'Valid URL';
+  if (t === 'A different repository') return 'Different repository';
+  if (t.startsWith('Could not reach')) return 'Not reachable';
+  if (t === 'The linked GitHub App will be unlinked') return 'App unlinked';
+  if (t === 'Not a GitHub remote') return 'Not GitHub';
+  return t;
+}
+
+/** A URL split around owner/repo, so the part that changes can be marked. */
+function split(e: End | null | undefined, url: string) {
+  if (e?.owner && e.repo) {
+    const key = `${e.owner}/${e.repo}`;
+    const i = url.toLowerCase().lastIndexOf(key.toLowerCase());
+    if (i >= 0) return { pre: url.slice(0, i), owner: url.slice(i, i + e.owner.length), repo: url.slice(i + e.owner.length + 1, i + key.length), post: url.slice(i + key.length) };
+  }
+  return null;
+}
+
+const same = (a?: string | null, b?: string | null) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+
+/** What the change does, in a few words, for the footer. */
+function summary(c: RemoteChangeCheck): string {
+  if (c.isNew) return 'New remote';
+  if (c.unchanged) return 'No change';
+  const f = c.from;
+  if (!f) return '';
+  const parts: string[] = [];
+  if (!same(f.host, c.to.host)) parts.push('Host');
+  if (!same(f.owner, c.to.owner)) parts.push('Owner');
+  if (!same(f.repo, c.to.repo)) parts.push('Repository');
+  if (!parts.length && f.protocol !== c.to.protocol) return `${f.protocol.toUpperCase()} → ${c.to.protocol.toUpperCase()}`;
+  if (!parts.length) return 'URL changes';
+  return `${parts.join(' & ')} change${parts.length === 1 ? 's' : ''}`;
+}
+
+function UrlLine({ kind, end, url, other }: { kind: 'del' | 'add'; end: End | null | undefined; url: string; other: End | null | undefined }) {
+  const p = split(end, url);
+  const ownerChanged = !!other && !same(end?.owner, other.owner);
+  const repoChanged = !!other && !same(end?.repo, other.repo);
+  const mark = (changed: boolean) => (changed ? (kind === 'del' ? 'rc-gone' : 'rc-new') : '');
+  return (
+    <div className={`rc-line ${kind}`}>
+      <span className="rc-sign">{kind === 'del' ? '−' : '+'}</span>
+      {p ? (
+        <span className="rc-url">
+          <span className="rc-dim">{p.pre}</span>
+          <span className={`rc-seg ${mark(ownerChanged)}`}>{p.owner}</span>
+          <span className="rc-dim">/</span>
+          <span className={`rc-seg ${mark(repoChanged)}`}>{p.repo}</span>
+          <span className="rc-dim">{p.post}</span>
+        </span>
+      ) : (
+        <span className={`rc-url ${kind === 'del' ? 'rc-gone' : ''}`}>{url}</span>
+      )}
+    </div>
+  );
+}
 
 /**
  * Validates a remote change before it is saved: URL format, credentials in the URL, same or different
@@ -42,65 +106,43 @@ export function RemoteChangeDialog({ repoId, name, url, onClose, onSaved }: { re
     }
   };
 
-  const warn = check?.checks.some((c) => c.level === 'warn');
-  const label = !check ? 'Checking…' : check.isNew ? `Add ${name}` : warn ? `Change ${name} anyway` : `Change ${name}`;
+  const verb = check?.isNew ? 'Add' : 'Change';
+  const toUrl = check?.to.url ?? url;
 
   return (
     <Modal
-      title={check?.isNew ? `Add remote ${name}` : `Change ${name}`}
+      title={`${verb} ${name}`}
       icon="☁"
+      size="narrow"
       onClose={onClose}
       locked={busy}
       footer={
         <>
-          <span className="spacer" />
+          <span className="rc-sum grow">{check ? summary(check) : ''}</span>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className={`btn ${warn ? 'attention' : 'primary'}`} disabled={!check?.ok || busy} onClick={() => void save()}>
-            {busy ? 'Saving…' : label}
+          <button className="btn primary" disabled={!check?.ok || check.unchanged || busy} onClick={() => void save()}>
+            {busy ? 'Saving…' : !check ? 'Checking…' : `${verb} ${name}`}
           </button>
         </>
       }
     >
       {error && <ErrorPanel error={error} />}
-      <div className="remote-diff">
-        <div className={`remote-end ${check?.from ? '' : 'empty'}`}>
-          <div className="small muted">{check?.isNew ? 'Not set' : 'Now'}</div>
-          {check?.from ? (
-            <>
-              <strong>{check.from.owner ? `${check.from.owner}/${check.from.repo}` : check.from.host ?? 'local'}</strong>
-              <div className="mono small">{check.from.url}</div>
-              <span className="badge">{check.from.protocol}</span>
-            </>
-          ) : (
-            <strong className="muted">—</strong>
-          )}
-        </div>
-        <span className="remote-arrow">→</span>
-        <div className="remote-end next">
-          <div className="small muted">After</div>
-          <strong>{check?.to.owner ? `${check.to.owner}/${check.to.repo}` : (check?.to.host ?? url)}</strong>
-          <div className="mono small">{check?.to.url ?? url}</div>
-          {check && <span className="badge info">{check.to.protocol}</span>}
-        </div>
+      <div className="rc-diff">
+        {check?.from && <UrlLine kind="del" end={check.from} url={check.from.url} other={check.to} />}
+        <UrlLine kind="add" end={check?.to} url={toUrl} other={check?.from} />
       </div>
-
       {!check && !error && <Spinner label="Checking…" />}
       {check && (
-        <ul className="check-list">
+        <div className="rc-chips">
           {check.checks.map((c, i) => (
-            <li key={i} className={`check-${c.level}`}>
-              <span className="check-ico">{LEVEL_ICON[c.level]}</span>
-              <div>
-                <strong>{c.title}</strong>
-                {c.level !== 'ok' && <div className="small muted">{c.detail}</div>}
-              </div>
-            </li>
+            <span key={i} className={`rc-chip ${c.level}`} title={`${c.title}\n${c.detail}`}>
+              <span aria-hidden>{LEVEL_ICON[c.level]}</span> {chipLabel(c)}
+            </span>
           ))}
-        </ul>
+        </div>
       )}
-
     </Modal>
   );
 }

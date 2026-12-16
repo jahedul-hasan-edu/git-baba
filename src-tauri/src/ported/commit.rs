@@ -63,13 +63,22 @@ pub async fn prepare(payload: &Value, env: &Env) -> Outcome {
     let p = try_out!(as_object(payload));
     let (repo, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
     try_out!(guard_account(env, &repo, &g, "commit").await);
-    build_preview(env, &repo, &g).await
+    build_preview(env, &repo, &g, "commit").await
 }
 
-async fn build_preview(env: &Env, repo: &Repo, g: &GitService) -> Outcome {
+/// `buildCommitPreview(repo, git, kind)`: "continue" (finishing a merge/rebase) skips the checks
+/// that only apply to a new commit.
+pub(super) async fn build_preview(
+    env: &Env,
+    repo: &Repo,
+    g: &GitService,
+    kind: &'static str,
+) -> Outcome {
     let status = try_git!(g.status().await);
     let st = &status.status;
-    if status.operation == Some("rebase") {
+    if kind != "commit" {
+        // no commit-only checks
+    } else if status.operation == Some("rebase") {
         return app(
             "rebase-in-progress",
             "Rebase in Progress",
@@ -108,7 +117,7 @@ async fn build_preview(env: &Env, repo: &Repo, g: &GitService) -> Outcome {
         "fileCount": st.staged.len(),
         "signingAllowed": options.iter().map(method).collect::<Vec<_>>(),
     });
-    let confirmation_id = confirm::create("commit", &repo.id, review);
+    let confirmation_id = confirm::create(kind, &repo.id, review);
     let mut out = Map::new();
     out.insert("confirmationId".into(), json!(confirmation_id));
     if let Some(n) = &repo.name {
@@ -165,30 +174,10 @@ pub async fn execute(payload: &Value, env: &Env) -> Outcome {
     }
 
     // verifyCommitReview
-    let id = try_out!(as_id(p.get("confirmationId"), "confirmationId"));
-    let review = try_out!(confirm::consume(&id, "commit", &repo.id));
-    let status = try_git!(g.status().await);
-    let fingerprint = try_git!(g.staged_fingerprint().await);
-    if review["fingerprint"].as_str() != Some(fingerprint.as_str())
-        || review["headOid"] != json!(status.status.head_oid)
-    {
-        return app(
-            "changed-since-review",
-            "Changes Modified Since Review",
-            "The staged files changed after you reviewed them. Review the commit again so you confirm exactly what will be committed.",
-            vec![],
-        );
-    }
-    let allowed = review["signingAllowed"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|m| m.as_str() == Some(signing.as_str()));
-    if !allowed {
-        return Outcome::Err(Friendly::invalid(
-            "That signing method is not available for this repository",
-        ));
-    }
+    let review = match verify_review(&repo, &g, "commit", p.get("confirmationId"), &signing).await {
+        Ok(r) => r,
+        Err(o) => return o,
+    };
     let file_count = review["fileCount"].as_u64().unwrap_or(0);
 
     let (name, email) = match &as_account {
@@ -277,4 +266,40 @@ pub async fn execute(payload: &Value, env: &Env) -> Outcome {
             Outcome::Git(e)
         }
     }
+}
+
+/// `verifyCommitReview`: the confirmation of `kind` exists, nothing staged and HEAD did not move,
+/// and the signing method was one offered.
+pub(super) async fn verify_review(
+    repo: &Repo,
+    g: &GitService,
+    kind: &'static str,
+    confirmation_id: Option<&Value>,
+    signing: &str,
+) -> Result<Value, Outcome> {
+    let id = as_id(confirmation_id, "confirmationId").map_err(Outcome::Err)?;
+    let review = confirm::consume(&id, kind, &repo.id).map_err(Outcome::Err)?;
+    let status = g.status().await.map_err(Outcome::Git)?;
+    let fingerprint = g.staged_fingerprint().await.map_err(Outcome::Git)?;
+    if review["fingerprint"].as_str() != Some(fingerprint.as_str())
+        || review["headOid"] != json!(status.status.head_oid)
+    {
+        return Err(app(
+            "changed-since-review",
+            "Changes Modified Since Review",
+            "The staged files changed after you reviewed them. Review the commit again so you confirm exactly what will be committed.",
+            vec![],
+        ));
+    }
+    let allowed = review["signingAllowed"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|m| m.as_str() == Some(signing));
+    if !allowed {
+        return Err(Outcome::Err(Friendly::invalid(
+            "That signing method is not available for this repository",
+        )));
+    }
+    Ok(review)
 }

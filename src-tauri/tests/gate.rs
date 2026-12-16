@@ -25,6 +25,9 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
     let stamp = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z").unwrap();
     // git's transfer speed in progress output depends on load.
     let rate = Regex::new(r"\d+(?:\.\d+)? (?:bytes|KiB|MiB|GiB)/s").unwrap();
+    // Backup refs named after the time.
+    let backup_stamp = Regex::new(r"(refs/gitbaba/backups/(?:reset|rebase)-)\d{14}").unwrap();
+    let backup_ms = Regex::new(r"(refs/gitbaba/backup/[A-Za-z0-9._-]+/)\d{10,}").unwrap();
     match v {
         Value::Array(a) => Value::Array(a.iter().map(|x| normalize(x, roots)).collect()),
         // A review's one-time id is random.
@@ -47,16 +50,17 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
                     s = s.replace(&form, "<fixtures>");
                 }
             }
-            Value::String(
-                rate.replace_all(
+            let s = rate
+                .replace_all(
                     &tmp.replace_all(
                         &stamp.replace_all(&iso.replace_all(&s, "<time>"), "<time>"),
                         "<tmp>",
                     ),
                     "<rate>",
                 )
-                .into_owned(),
-            )
+                .into_owned();
+            let s = backup_stamp.replace_all(&s, "${1}<stamp>").into_owned();
+            Value::String(backup_ms.replace_all(&s, "${1}<stamp>").into_owned())
         }
         other => other.clone(),
     }
@@ -380,15 +384,23 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
             }
             // Set-up calls (`before`), and "$confirmationId" in the request: see record.cjs.
             let mut confirmation: Option<String> = None;
-            let with_confirmation = |v: &Value, id: &Option<String>| -> Value {
-                let text = v.to_string().replace(
-                    "\"$confirmationId\"",
-                    &Value::from(id.clone().unwrap_or_else(|| "none".into())).to_string(),
-                );
-                with_fixtures(&serde_json::from_str(&text).unwrap(), &fixtures)
-            };
+            let mut backup: Option<String> = None;
+            let with_confirmation =
+                |v: &Value, id: &Option<String>, bk: &Option<String>| -> Value {
+                    let text = v
+                        .to_string()
+                        .replace(
+                            "\"$confirmationId\"",
+                            &Value::from(id.clone().unwrap_or_else(|| "none".into())).to_string(),
+                        )
+                        .replace(
+                            "\"$backupRef\"",
+                            &Value::from(bk.clone().unwrap_or_else(|| "none".into())).to_string(),
+                        );
+                    with_fixtures(&serde_json::from_str(&text).unwrap(), &fixtures)
+                };
             for b in case["before"].as_array().into_iter().flatten() {
-                let req = with_confirmation(&b["payload"], &confirmation);
+                let req = with_confirmation(&b["payload"], &confirmation, &backup);
                 let r = dispatch(b["channel"].as_str().unwrap_or(""), &req, &env).await;
                 let data = r.as_ref().map(|r| &r["data"]);
                 if let Some(id) =
@@ -396,9 +408,12 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
                 {
                     confirmation = Some(id.to_string());
                 }
+                if let Some(bk) = data.and_then(|d| d["backupRef"].as_str()) {
+                    backup = Some(bk.to_string());
+                }
             }
             while op_rx.try_recv().is_ok() {}
-            let req = with_confirmation(&case["req"], &confirmation);
+            let req = with_confirmation(&case["req"], &confirmation, &backup);
             let Some(got) = dispatch(channel, &req, &env).await else {
                 // A git failure the port hands to the original (its error mapping is not ported
                 // yet): the app answers right, but this must reach zero before the lift.

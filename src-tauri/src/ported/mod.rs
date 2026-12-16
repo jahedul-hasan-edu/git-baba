@@ -12,8 +12,10 @@ mod code;
 mod commit;
 pub mod common;
 mod confirm;
+mod conflicts;
 mod git_read;
 mod history;
+mod history_actions;
 mod pull;
 mod push;
 mod ssh;
@@ -113,6 +115,32 @@ pub const CHANNELS: &[&str] = &[
     "ssh:testConnection",
     "ssh:signingConfig",
     "ssh:useForSigning",
+    "history:cherryPick",
+    "history:revert",
+    "history:resetPreview",
+    "history:reset",
+    "history:undoReset",
+    "history:rebasePreview",
+    "history:rebase",
+    "history:checkout",
+    "history:createTag",
+    "history:addWorktree",
+    "history:remoteUrl",
+    "push:dropFilePreview",
+    "push:dropFile",
+    "push:undoDropFile",
+    "push:recheck",
+    "conflict:get",
+    "conflict:write",
+    "conflict:takeSide",
+    "conflict:markResolved",
+    "conflict:overview",
+    "conflict:takeSideAll",
+    "conflict:markAllResolved",
+    "conflict:undo",
+    "conflict:prepareContinue",
+    "conflict:continue",
+    "conflict:abort",
 ];
 
 /// Runs a ported channel. `None` = not ported, or the port hands this call to the original.
@@ -187,6 +215,32 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "ssh:testConnection" => ssh::test_connection(payload, env).await,
         "ssh:signingConfig" => ssh::signing_config(payload, env).await,
         "ssh:useForSigning" => ssh::use_for_signing(payload, env).await,
+        "history:cherryPick" => history_actions::cherry_pick(payload, env).await,
+        "history:revert" => history_actions::revert(payload, env).await,
+        "history:resetPreview" => history_actions::reset_preview(payload, env).await,
+        "history:reset" => history_actions::reset(payload, env).await,
+        "history:undoReset" => history_actions::undo_reset(payload, env).await,
+        "history:rebasePreview" => history_actions::rebase_preview(payload, env).await,
+        "history:rebase" => history_actions::rebase(payload, env).await,
+        "history:checkout" => history_actions::checkout(payload, env).await,
+        "history:createTag" => history_actions::create_tag(payload, env).await,
+        "history:addWorktree" => history_actions::add_worktree(payload, env).await,
+        "history:remoteUrl" => history_actions::remote_url(payload, env).await,
+        "push:dropFilePreview" => history_actions::drop_file_preview(payload, env).await,
+        "push:dropFile" => history_actions::drop_file(payload, env).await,
+        "push:undoDropFile" => history_actions::undo_drop_file(payload, env).await,
+        "push:recheck" => history_actions::recheck(payload, env).await,
+        "conflict:get" => conflicts::get(payload, env).await,
+        "conflict:write" => conflicts::write(payload, env).await,
+        "conflict:takeSide" => conflicts::take_side(payload, env).await,
+        "conflict:markResolved" => conflicts::mark_resolved(payload, env).await,
+        "conflict:overview" => conflicts::overview(payload, env).await,
+        "conflict:takeSideAll" => conflicts::take_side_all(payload, env).await,
+        "conflict:markAllResolved" => conflicts::mark_all_resolved(payload, env).await,
+        "conflict:undo" => conflicts::undo(payload, env).await,
+        "conflict:prepareContinue" => conflicts::prepare_continue(payload, env).await,
+        "conflict:continue" => conflicts::continue_(payload, env).await,
+        "conflict:abort" => conflicts::abort(payload, env).await,
         "git:stashList" => git_read::stash_list(payload, env).await,
         _ => return None,
     };

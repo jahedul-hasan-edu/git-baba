@@ -40,27 +40,40 @@ const fxRoot = path.join(tmp, 'fx');
 const norm = (v) => normalize(v, [fxRoot]);
 // Writes change the fixtures: each write case starts from (and leaves behind) a fresh copy.
 const pristine = path.join(tmp, 'fx-pristine');
-fs.cpSync(fxRoot, pristine, { recursive: true });
+// Keep mtimes, as the gate's copy does, so the copied index stays fresh like a real repository's.
+fs.cpSync(fxRoot, pristine, { recursive: true, preserveTimestamps: true });
 const reset = () => {
-  fs.rmSync(fxRoot, { recursive: true, force: true });
-  fs.cpSync(pristine, fxRoot, { recursive: true });
+  // Retries: on Windows a file another program has just opened (a virus scan) is briefly locked.
+  try {
+    fs.rmSync(fxRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (e) {
+    if (!process.env.GB_RECORD_TRACE) throw e;
+    // Which programs were started lately (one of them holds the folder).
+    spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.CreationDate -gt (Get-Date).AddMinutes(-3) } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | Format-List"], { stdio: 'inherit' });
+    throw e;
+  }
+  fs.cpSync(pristine, fxRoot, { recursive: true, preserveTimestamps: true });
 };
 // What a write is checked by: its answer, then these reads (default: the repository's status).
 const probesFor = (input) =>
   input.probes ?? (typeof input.payload?.repoId === 'string' ? [{ channel: 'git:status', payload: { repoId: input.payload.repoId } }] : []);
 // `before`: calls that set the case up (a review, a change made after it). The case's payload
 // may say "$confirmationId": the last confirmationId (or pull's reviewId) those calls returned.
-const withConfirmation = (payload, id) => JSON.parse(JSON.stringify(payload ?? null).split('"$confirmationId"').join(JSON.stringify(id ?? 'none')));
+// "$backupRef": the last backupRef they returned (undo of a removed file).
+const withConfirmation = (payload, id, backup) =>
+  JSON.parse(JSON.stringify(payload ?? null).split('"$confirmationId"').join(JSON.stringify(id ?? 'none')).split('"$backupRef"').join(JSON.stringify(backup ?? 'none')));
 const runWrite = async (input) => {
   reset();
   let confirmationId = null;
+  let backupRef = null;
   for (const b of input.before ?? []) {
-    const r = await call(b.channel, withConfirmation(b.payload, confirmationId));
+    const r = await call(b.channel, withConfirmation(b.payload, confirmationId, backupRef));
     const id = r?.data?.confirmationId ?? r?.data?.reviewId;
     if (typeof id === 'string') confirmationId = id;
+    if (typeof r?.data?.backupRef === 'string') backupRef = r.data.backupRef;
   }
   await call('history:clear'); // the original keeps its history in memory
-  const res = await call(input.channel, withConfirmation(input.payload, confirmationId));
+  const res = await call(input.channel, withConfirmation(input.payload, confirmationId, backupRef));
   const after = [];
   for (const p of probesFor(input)) {
     const r = await call(p.channel, p.payload);
@@ -111,6 +124,7 @@ const call = (channel, payload) =>
   const byChannel = new Map();
   let unstable = 0;
   for (const input of inputs) {
+    if (process.env.GB_RECORD_TRACE) console.warn(`case: ${input.channel} ${JSON.stringify(input.payload ?? null).slice(0, 200)}`);
     const run = input.write ? () => runWrite(input) : async () => ({ res: await call(input.channel, input.payload) });
     const a = await run();
     const b = await run();
