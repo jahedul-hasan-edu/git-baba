@@ -210,6 +210,77 @@ fn remove_file(p: &Path) {
     }
 }
 
+/// The local GitHub stand-in, stopped when the gate ends.
+struct StandIn(std::process::Child);
+
+impl StandIn {
+    fn start() -> Self {
+        let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("scripts")
+            .join("github-standin.cjs");
+        let mut child = std::process::Command::new("node")
+            .arg(&script)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            // Not the gate's own: a pipe reading the gate's output would wait for the stand-in too.
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("start the GitHub stand-in");
+        // It prints one line once it listens.
+        let mut line = String::new();
+        std::io::BufRead::read_line(
+            &mut std::io::BufReader::new(child.stdout.take().unwrap()),
+            &mut line,
+        )
+        .unwrap();
+        assert!(
+            line.contains("listening"),
+            "the GitHub stand-in did not start: {line}"
+        );
+        StandIn(child)
+    }
+}
+
+impl Drop for StandIn {
+    fn drop(&mut self) {
+        // The whole tree: `node` may be a launcher (a version manager's shim) with node under it.
+        #[cfg(windows)]
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &self.0.id().to_string(), "/T", "/F"])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn standin_ca() -> String {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("scripts")
+        .join("fixture-github-tls.json");
+    let tls: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    tls["ca"].as_str().unwrap().to_string()
+}
+
+/// base64(sha256("git-baba fixture secrets key")), as fixtures.cjs.
+fn fixture_secrets_key() -> String {
+    use base64::Engine;
+    use sha2::Digest;
+    base64::engine::general_purpose::STANDARD
+        .encode(sha2::Sha256::digest(b"git-baba fixture secrets key"))
+}
+
+/// `accounts:setActive` (AccountStore.setActive): the default account for new operations.
+fn set_active_account(user_data: &Path, id: &Value) {
+    let file = user_data.join("accounts.json");
+    let mut data: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    data["activeAccountId"] = id.clone();
+    std::fs::write(&file, serde_json::to_string_pretty(&data).unwrap()).unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn ported_channels_match_the_original() {
     // Fixed commit dates, as in the recording: commits made by a case get the same ids.
@@ -225,6 +296,17 @@ async fn ported_channels_match_the_original() {
     std::env::set_var("HOME", &home);
     std::env::set_var("GIT_CONFIG_GLOBAL", home.join(".gitconfig"));
     std::env::set_var("GNUPGHOME", home.join(".gnupg"));
+    // The GitHub CLI of the fixtures' home: not signed in, never the user's own login.
+    std::env::set_var("GH_CONFIG_DIR", home.join(".gh"));
+    std::env::remove_var("GH_TOKEN");
+    std::env::remove_var("GITHUB_TOKEN");
+    std::env::remove_var("GH_ENTERPRISE_TOKEN");
+    // No credential helper, as the recording (record.cjs NO_CREDENTIAL_HELPER).
+    std::env::set_var("GIT_CONFIG_COUNT", "1");
+    std::env::set_var("GIT_CONFIG_KEY_0", "credential.helper");
+    std::env::set_var("GIT_CONFIG_VALUE_0", "");
+    // GitHub channels talk to the local stand-in the recording used (scripts/github-standin.cjs).
+    let _standin = StandIn::start();
     // GB_GATE_ONLY=pull:,git:fetch replays only those channels (while porting; the gate runs all).
     let only: Vec<String> = std::env::var("GB_GATE_ONLY")
         .map(|v| v.split(',').map(str::to_string).collect())
@@ -245,6 +327,10 @@ async fn ported_channels_match_the_original() {
         // SSH cases check a repository's saved key with commit:prepare (a commit review).
         if prefix == "ssh" {
             return "commit".to_string();
+        }
+        // GitHub: the sessions, access checks and metadata the original keeps across cases.
+        if prefix == "gh" {
+            return "gh".to_string();
         }
         // The branch flows: one review kind each (switch, merge, publish, delete).
         for flow in ["switch", "merge", "publish", "delete"] {
@@ -355,6 +441,9 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
         bridge: None,
         // SSH keys and global git settings of the fixtures, never the user's.
         home: Some(fixtures.join("home")),
+        // The fixtures' saved sign-ins (fixtures.cjs SECRETS_KEY), and the stand-in's test CA.
+        secrets_key: Some(fixture_secrets_key()),
+        github_ca: Some(standin_ca()),
     };
     let mut failures = Vec::new();
     let mut fallbacks: Vec<String> = Vec::new();
@@ -400,6 +489,11 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
                     with_fixtures(&serde_json::from_str(&text).unwrap(), &fixtures)
                 };
             for b in case["before"].as_array().into_iter().flatten() {
+                // Not ported (accounts:*): what it changes, done here.
+                if b["channel"] == "accounts:setActive" {
+                    set_active_account(&env.user_data, &b["payload"]["accountId"]);
+                    continue;
+                }
                 let req = with_confirmation(&b["payload"], &confirmation, &backup);
                 let r = dispatch(b["channel"].as_str().unwrap_or(""), &req, &env).await;
                 let data = r.as_ref().map(|r| &r["data"]);

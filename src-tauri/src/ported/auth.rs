@@ -538,6 +538,8 @@ mod tests {
             op_log: None,
             bridge: Some(tx),
             home: None,
+            secrets_key: None,
+            github_ca: None,
         }
     }
 
@@ -619,6 +621,8 @@ mod tests {
             op_log: None,
             bridge: None,
             home: None,
+            secrets_key: None,
+            github_ca: None,
         };
         let ok = resolve(
             &env,

@@ -35,7 +35,6 @@ const same = (a?: string | null, b?: string | null) => (a ?? '').toLowerCase() =
 
 /** What the change does, in a few words, for the footer. */
 function summary(c: RemoteChangeCheck): string {
-  if (c.isNew) return 'New remote';
   if (c.unchanged) return 'No change';
   const f = c.from;
   if (!f) return '';
@@ -76,28 +75,41 @@ function UrlLine({ kind, end, url, other }: { kind: 'del' | 'add'; end: End | nu
  * repository, protocol switch, account and GitHub App consequences, and whether the remote answers with
  * the current Git setup. Nothing changes until the user confirms.
  */
-export function RemoteChangeDialog({ repoId, name, url, onClose, onSaved }: { repoId: string; name: string; url: string; onClose: () => void; onSaved: () => void }) {
+export function RemoteChangeDialog({ repoId, name, url: initialUrl, onClose, onSaved }: { repoId: string; name: string; url: string; onClose: () => void; onSaved: () => void }) {
   const { toast } = useApp();
+  const [url, setUrl] = useState(initialUrl);
   const [check, setCheck] = useState<RemoteChangeCheck | null>(null);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Checked as you type (debounced): nothing is saved until confirmed.
+  const n = name;
+  const u = url.trim();
   useEffect(() => {
+    setCheck(null);
+    setError(null);
+    if (!n || !u) return setChecking(false);
     let live = true;
-    call('git:checkRemoteChange', { repoId, name, url })
-      .then((c) => live && setCheck(c))
-      .catch((err) => live && setError(toFriendly(err)));
+    setChecking(true);
+    const t = window.setTimeout(() => {
+      call('git:checkRemoteChange', { repoId, name: n, url: u })
+        .then((c) => live && setCheck(c))
+        .catch((err) => live && setError(toFriendly(err)))
+        .finally(() => live && setChecking(false));
+    }, 400);
     return () => {
       live = false;
+      window.clearTimeout(t);
     };
-  }, [repoId, name, url]);
+  }, [repoId, n, u]);
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await call('git:setRemote', { repoId, name, url });
-      toast(check?.isNew ? `Remote ${name} added` : `${name} now points to ${check?.to.owner ? `${check.to.owner}/${check.to.repo}` : url}`);
+      await call('git:setRemote', { repoId, name: n, url: u });
+      toast(`${n} now points to ${check?.to.owner ? `${check.to.owner}/${check.to.repo}` : u}`);
       onSaved();
     } catch (err) {
       setError(toFriendly(err));
@@ -106,12 +118,12 @@ export function RemoteChangeDialog({ repoId, name, url, onClose, onSaved }: { re
     }
   };
 
-  const verb = check?.isNew ? 'Add' : 'Change';
-  const toUrl = check?.to.url ?? url;
+  const title = `Change ${name}`;
+  const ready = !!check?.ok && !check.unchanged && !checking && !busy;
 
   return (
     <Modal
-      title={`${verb} ${name}`}
+      title={title}
       icon="☁"
       size="narrow"
       onClose={onClose}
@@ -122,19 +134,34 @@ export function RemoteChangeDialog({ repoId, name, url, onClose, onSaved }: { re
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!check?.ok || check.unchanged || busy} onClick={() => void save()}>
-            {busy ? 'Saving…' : !check ? 'Checking…' : `${verb} ${name}`}
+          <button className="btn primary" disabled={!ready} onClick={() => void save()}>
+            {busy ? 'Saving…' : title}
           </button>
         </>
       }
     >
-      {error && <ErrorPanel error={error} />}
-      <div className="rc-diff">
-        {check?.from && <UrlLine kind="del" end={check.from} url={check.from.url} other={check.to} />}
-        <UrlLine kind="add" end={check?.to} url={toUrl} other={check?.from} />
+      <div className="rc-form">
+        <input
+          className="rc-input mono"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && ready && void save()}
+          placeholder="https://… or git@…"
+          spellCheck={false}
+          autoFocus
+          onFocus={(e) => e.currentTarget.select()}
+          aria-label="Remote URL"
+        />
       </div>
-      {!check && !error && <Spinner label="Checking…" />}
-      {check && (
+      {error && <ErrorPanel error={error} />}
+      {check && !check.unchanged && (
+        <div className="rc-diff">
+          {check.from && <UrlLine kind="del" end={check.from} url={check.from.url} other={check.to} />}
+          <UrlLine kind="add" end={check.to} url={check.to.url} other={check.from} />
+        </div>
+      )}
+      {checking && <Spinner label="Checking…" />}
+      {check && !checking && (
         <div className="rc-chips">
           {check.checks.map((c, i) => (
             <span key={i} className={`rc-chip ${c.level}`} title={`${c.title}\n${c.detail}`}>

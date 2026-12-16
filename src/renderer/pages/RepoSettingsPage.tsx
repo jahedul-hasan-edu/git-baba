@@ -36,9 +36,6 @@ export function RepoSettingsPage({
         : Promise.resolve([] as RemoteInfo[]),
     [repoId, revision],
   );
-  const [remoteName, setRemoteName] = useState("origin");
-  const [remoteUrl, setRemoteUrl] = useState("");
-  const [editing, setEditing] = useState(false);
   const [pendingRemote, setPendingRemote] = useState<{
     name: string;
     url: string;
@@ -164,24 +161,6 @@ export function RepoSettingsPage({
 
           <Group
             title="Remotes"
-            action={
-              !editing && (
-                <button
-                  className="gs-link"
-                  onClick={() => {
-                    setEditing(true);
-                    setRemoteName(
-                      (remotes.data ?? []).some((r) => r.name === "origin")
-                        ? "upstream"
-                        : "origin",
-                    );
-                    setRemoteUrl("");
-                  }}
-                >
-                  + Add remote
-                </button>
-              )
-            }
           >
             {(remotes.data ?? []).map((r) => (
               <div key={r.name} className="gs-line">
@@ -198,13 +177,12 @@ export function RepoSettingsPage({
                 </span>
                 <button
                   className="gs-link"
-                  onClick={() => {
-                    setEditing(true);
-                    setRemoteName(r.name);
-                    setRemoteUrl(
-                      r.pushUrl.includes("[REDACTED]") ? "" : r.pushUrl,
-                    );
-                  }}
+                  onClick={() =>
+                    setPendingRemote({
+                      name: r.name,
+                      url: r.pushUrl.includes("[REDACTED]") ? "" : r.pushUrl,
+                    })
+                  }
                 >
                   Change
                 </button>
@@ -219,49 +197,8 @@ export function RepoSettingsPage({
                 )}
               </div>
             ))}
-            {remotes.data?.length === 0 && !editing && (
+            {remotes.data?.length === 0 && (
               <div className="gs-line muted small">No remotes yet.</div>
-            )}
-            {editing && (
-              <div className="gs-line gs-edit">
-                <input
-                  style={{ width: 120 }}
-                  value={remoteName}
-                  onChange={(e) => setRemoteName(e.target.value)}
-                  placeholder="origin"
-                  spellCheck={false}
-                />
-                <input
-                  className="grow"
-                  value={remoteUrl}
-                  onChange={(e) => setRemoteUrl(e.target.value)}
-                  placeholder="https://… or git@…"
-                  spellCheck={false}
-                  autoFocus
-                />
-                <button
-                  className="gs-ib primary"
-                  disabled={!remoteName.trim() || !remoteUrl.trim()}
-                  title={(remotes.data ?? []).some((r) => r.name === remoteName.trim()) ? "Check & change" : "Check & add"}
-                  aria-label={(remotes.data ?? []).some((r) => r.name === remoteName.trim()) ? "Check & change" : "Check & add"}
-                  onClick={() =>
-                    setPendingRemote({
-                      name: remoteName.trim(),
-                      url: remoteUrl.trim(),
-                    })
-                  }
-                >
-                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-                </button>
-                <button
-                  className="gs-ib"
-                  onClick={() => setEditing(false)}
-                  title="Cancel"
-                  aria-label="Cancel"
-                >
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
-              </div>
             )}
           </Group>
         </>
@@ -275,8 +212,6 @@ export function RepoSettingsPage({
           onClose={() => setPendingRemote(null)}
           onSaved={() => {
             setPendingRemote(null);
-            setEditing(false);
-            setRemoteUrl("");
             bump();
           }}
         />

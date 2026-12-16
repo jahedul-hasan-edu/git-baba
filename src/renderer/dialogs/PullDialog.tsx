@@ -42,6 +42,8 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
   const [selected, setSelected] = useState<FileDiff | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [result, setResult] = useState<PullResult | null>(null);
+  /** Stays hidden until the fetch shows there is something to review: an up-to-date pull never opens it. */
+  const [shown, setShown] = useState(false);
   /** Files each incoming commit touches, to show a finding on the commit that brought it in. */
   const [commitFiles, setCommitFiles] = useState<Map<string, Set<string>>>(new Map());
 
@@ -78,6 +80,13 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
     setError(null);
     try {
       const p = await call('pull:prepare', { repoId, auth: auth.input });
+      if (p.upToDate) {
+        await call('pull:cancel', { repoId, reviewId: p.reviewId }).catch(() => undefined);
+        toast(`Already up to date — ${p.branch} has everything from ${p.upstream}`);
+        onClose();
+        return;
+      }
+      setShown(true);
       setPreview(p);
       const strat: PullStrategy = p.canFastForward ? 'ff-only' : 'merge';
       setStrategy(strat);
@@ -108,6 +117,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
 
   // Starts straight away with the configured sign-in.
   useEffect(() => {
+    if (!direct) toast('Checking for changes…', 'info');
     void fetchAndReview();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -135,6 +145,8 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
     setTab('files');
     setSelected(preview?.files.find((f) => f.newPath === path || f.oldPath === path) ?? null);
   };
+
+  if (!shown) return null;
 
   const needsAck = !!preview && preview.report.status !== 'NO_ISSUES_DETECTED';
 

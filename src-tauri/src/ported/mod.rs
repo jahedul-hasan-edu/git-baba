@@ -14,6 +14,7 @@ pub mod common;
 mod confirm;
 mod conflicts;
 mod git_read;
+mod github;
 mod history;
 mod history_actions;
 mod pull;
@@ -42,6 +43,11 @@ pub struct Env {
     /// The home folder for SSH keys and global git settings: None for the user's own. The gate
     /// points it at its fixtures.
     pub home: Option<PathBuf>,
+    /// The master key (base64) of the sidecar's secret files: saved sign-ins. None without a keychain.
+    pub secrets_key: Option<String>,
+    /// Tests only: the one CA the GitHub client trusts (the gate's local stand-in), as PEM.
+    /// None in the app: the system's trust store.
+    pub github_ca: Option<String>,
 }
 
 /// Every channel Rust answers. Anything else goes to the Node sidecar.
@@ -141,6 +147,13 @@ pub const CHANNELS: &[&str] = &[
     "conflict:prepareContinue",
     "conflict:continue",
     "conflict:abort",
+    "gh:context",
+    "gh:prChecks",
+    "gh:prCommits",
+    "gh:prFiles",
+    "gh:prMetadata",
+    "gh:repoTags",
+    "gh:remoteAhead",
 ];
 
 /// Runs a ported channel. `None` = not ported, or the port hands this call to the original.
@@ -241,6 +254,13 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "conflict:prepareContinue" => conflicts::prepare_continue(payload, env).await,
         "conflict:continue" => conflicts::continue_(payload, env).await,
         "conflict:abort" => conflicts::abort(payload, env).await,
+        "gh:context" => github::context(payload, env).await,
+        "gh:prChecks" => github::pr_checks(payload, env).await,
+        "gh:prCommits" => github::pr_commits(payload, env).await,
+        "gh:prFiles" => github::pr_files(payload, env).await,
+        "gh:prMetadata" => github::pr_metadata(payload, env).await,
+        "gh:repoTags" => github::repo_tags(payload, env).await,
+        "gh:remoteAhead" => github::remote_ahead(payload, env).await,
         "git:stashList" => git_read::stash_list(payload, env).await,
         _ => return None,
     };

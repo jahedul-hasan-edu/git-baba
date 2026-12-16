@@ -7,8 +7,21 @@
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 
-const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001', hist: 'fixtureHist0001', drop: 'fixtureDrop0001', conf: 'fixtureConf0001', confb: 'fixtureConfB001' };
+// The local GitHub stand-in (scripts/github-standin.cjs) and the account that talks to it.
+const STANDIN = { port: 47321, apiBase: 'https://127.0.0.1:47321/api/v3', token: 'gbfix_standin_token_0001', account: 'acctStand001', login: 'standin' };
+// The secrets key the recorder and the gate run the app with (a fixture, never a real one).
+const SECRETS_KEY = crypto.createHash('sha256').update('git-baba fixture secrets key').digest('base64');
+/** The sidecar's secret format: "GB1" | iv(12) | tag(16) | ciphertext (AES-256-GCM). */
+const encryptSecret = (plain) => {
+  const iv = crypto.createHash('sha256').update(plain).digest().subarray(0, 12);
+  const c = crypto.createCipheriv('aes-256-gcm', Buffer.from(SECRETS_KEY, 'base64'), iv);
+  const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
+  return Buffer.concat([Buffer.from('GB1'), iv, c.getAuthTag(), ct]);
+};
+
+const IDS = { main: 'fixtureMain01', empty: 'fixtureEmpty01', missing: 'fixtureMissing01', plain: 'fixturePlain01', broken: 'fixtureBroken01', gh: 'fixtureGitHub01', org: 'fixtureOrg0001', noid: 'fixtureNoIdent1', push: 'fixturePush0001', ruled: 'fixtureRuled001', pull: 'fixturePull0001', flows: 'fixtureFlows001', hist: 'fixtureHist0001', drop: 'fixtureDrop0001', conf: 'fixtureConf0001', confb: 'fixtureConfB001', ghs: 'fixtureGhStand1', ghgone: 'fixtureGhGone01' };
 
 function build(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -136,11 +149,15 @@ function build(dir) {
   const keyFile = path.join(userData, 'keys', 'id_fixture');
   fs.mkdirSync(path.dirname(keyFile), { recursive: true });
   fs.writeFileSync(keyFile, `-----BEGIN OPENSSH PRIVATE KEY-----\n${keyBlob.toString('base64')}\n-----END OPENSSH PRIVATE KEY-----\n`);
-  const account = (id, login, name, orgs) => ({ id, login, name, orgs, addedAt: '2024-01-01T00:00:00.000Z', lastVerifiedAt: null, apiBaseUrl: 'https://api.github.com' });
+  const account = (id, login, name, orgs, apiBaseUrl = 'https://api.github.com') => ({ id, login, name, orgs, addedAt: '2024-01-01T00:00:00.000Z', lastVerifiedAt: null, apiBaseUrl });
+  // acctStand001 talks to the local stand-in only; its token is saved like a remembered sign-in.
   fs.writeFileSync(
     path.join(userData, 'accounts.json'),
-    JSON.stringify({ version: 1, activeAccountId: 'acctOcto0001', accounts: [account('acctOcto0001', 'octo', 'Octo Cat', []), account('acctSecond01', 'second', null, ['acme'])], signedOut: [] }, null, 2),
+    JSON.stringify({ version: 1, activeAccountId: 'acctOcto0001', accounts: [account('acctOcto0001', 'octo', 'Octo Cat', []), account('acctSecond01', 'second', null, ['acme']), account(STANDIN.account, STANDIN.login, 'Stand In', [], STANDIN.apiBase)], signedOut: [] }, null, 2),
   );
+  const accountSecrets = path.join(userData, 'secrets-tauri', 'accounts');
+  fs.mkdirSync(accountSecrets, { recursive: true });
+  fs.writeFileSync(path.join(accountSecrets, `${STANDIN.account}.bin`), encryptSecret(STANDIN.token));
 
   // push: a clone of a local bare remote: main is one commit ahead of origin/main; topic has no
   // upstream; feature tracks origin/main under another name; one untracked file.
@@ -394,6 +411,30 @@ function build(dir) {
   const conf = conflictRepo('conf', true);
   const confb = conflictRepo('confb', false);
 
+  // ghs: a GitHub repository (github.com/standco/widgets, never fetched) whose API is the stand-in;
+  // main tracks origin/main, which is one commit behind. ghgone: one the stand-in does not know.
+  const ghRepo = (name, slug) => {
+    const r = path.join(repos, name);
+    fs.mkdirSync(r);
+    git(r, 'init', '-q', '-b', 'main');
+    write(r, 'README.md', `# ${slug}\n`);
+    git(r, 'add', '-A');
+    git(r, 'commit', '-q', '-m', 'Start');
+    git(r, 'remote', 'add', 'origin', `https://github.com/${slug}.git`);
+    git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(r, 'config', 'branch.main.remote', 'origin');
+    git(r, 'config', 'branch.main.merge', 'refs/heads/main');
+    write(r, 'README.md', `# ${slug}\n\nMore.\n`);
+    git(r, 'commit', '-q', '-am', 'More');
+    git(r, 'branch', 'nowhere');
+    git(r, 'config', 'branch.nowhere.remote', 'origin');
+    git(r, 'config', 'branch.nowhere.merge', 'refs/heads/nowhere');
+    git(r, 'update-ref', 'refs/remotes/origin/nowhere', 'HEAD');
+    return r;
+  };
+  const ghs = ghRepo('ghs', 'standco/widgets');
+  const ghgone = ghRepo('ghgone', 'standco/gone');
+
   // home: the home folder the original and the port run with (HOME, USERPROFILE, GIT_CONFIG_GLOBAL,
   // GNUPGHOME), so SSH keys and global git settings are never the real ones. .ssh holds throw-away
   // keys: plain, locked (passphrase), pem (RSA, PEM), lonely.pub (no private key), swapped (the
@@ -410,7 +451,7 @@ function build(dir) {
     JSON.stringify(
       {
         version: 1,
-        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows), record(IDS.hist, 'hist', hist), record(IDS.drop, 'drop', drop), record(IDS.conf, 'conf', conf), record(IDS.confb, 'confb', confb)],
+        repos: [record(IDS.main, 'main', main), record(IDS.empty, 'empty', empty), record(IDS.missing, 'missing', path.join(repos, 'does-not-exist')), record(IDS.plain, 'plain', plain), record(IDS.broken, 'broken', broken), record(IDS.gh, 'gh', gh, { sshKeyPath: keyFile, commitSigning: 'signed' }), record(IDS.org, 'org', org), record(IDS.noid, 'noid', noid), record(IDS.push, 'push', push), record(IDS.ruled, 'ruled', ruled), record(IDS.pull, 'pull', pull), record(IDS.flows, 'flows', flows), record(IDS.hist, 'hist', hist), record(IDS.drop, 'drop', drop), record(IDS.conf, 'conf', conf), record(IDS.confb, 'confb', confb), record(IDS.ghs, 'ghs', ghs, { apiBaseUrl: STANDIN.apiBase }), record(IDS.ghgone, 'ghgone', ghgone, { apiBaseUrl: STANDIN.apiBase })],
       },
       null,
       2,
@@ -420,9 +461,10 @@ function build(dir) {
 }
 
 /** The environment that points the original (or the port) at the fixture home. */
-const homeEnv = (home) => ({ HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), GNUPGHOME: path.join(home, '.gnupg') });
+// GH_CONFIG_DIR: the GitHub CLI's sign-ins are the fixture home's (none), never the user's.
+const homeEnv = (home) => ({ HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), GNUPGHOME: path.join(home, '.gnupg'), GH_CONFIG_DIR: path.join(home, '.gh') });
 
-module.exports = { build, IDS, homeEnv };
+module.exports = { build, IDS, homeEnv, STANDIN, SECRETS_KEY };
 
 if (require.main === module) {
   const dir = process.argv[2];

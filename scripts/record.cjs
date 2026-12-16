@@ -6,7 +6,6 @@
 // out, with a note, instead of making the gate flaky.
 'use strict';
 const { spawn, spawnSync } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -81,14 +80,25 @@ const runWrite = async (input) => {
     if (p.channel === 'history:list' && Array.isArray(r?.data)) r.data = r.data.map(({ id, ...e }) => e);
     after.push({ channel: p.channel, req: p.payload ?? null, res: r });
   }
+  // `after`: steps that undo what the original keeps in memory across the reset (the active account).
+  for (const a of input.after ?? []) await call(a.channel, a.payload);
   reset();
   return { res, after };
 };
 
+// No credential helper: the original adopts sign-ins "this PC already has" (git credential fill for the
+// fixture accounts), which must never reach the user's own credential store. The gate sets the same.
+const NO_CREDENTIAL_HELPER = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: '' };
+
+// The local GitHub stand-in, and its throw-away CA for the original's fetch (NODE_EXTRA_CA_CERTS).
+const caFile = path.join(tmp, 'standin-ca.pem');
+fs.writeFileSync(caFile, JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-github-tls.json'), 'utf8')).ca);
+const standinReady = require('./github-standin.cjs').start();
+
 const child = spawn(runtime, [entry], {
   // Fixed commit dates: commits made by a case get the same ids on every run (gate.rs does the same).
   // The fixture home: SSH keys and global git settings are never the real ones.
-  env: { ...process.env, ...fixtures.homeEnv(home), ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
+  env: { ...process.env, ...fixtures.homeEnv(home), NODE_EXTRA_CA_CERTS: caFile, ...NO_CREDENTIAL_HELPER, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
   stdio: ['pipe', 'pipe', 'inherit'],
 });
 const send = (m) => child.stdin.write(JSON.stringify(m) + '\n');
@@ -120,7 +130,9 @@ const call = (channel, payload) =>
   });
 
 (async () => {
-  send({ t: 'init', userData, key: crypto.randomBytes(32).toString('base64'), version, secretsDir: 'secrets-tauri' });
+  const standin = await standinReady;
+  // The fixture secrets key: the saved sign-in of the stand-in's account is encrypted with it.
+  send({ t: 'init', userData, key: fixtures.SECRETS_KEY, version, secretsDir: 'secrets-tauri' });
   const byChannel = new Map();
   let unstable = 0;
   for (const input of inputs) {
@@ -147,5 +159,7 @@ const call = (channel, payload) =>
   const total = [...byChannel.values()].reduce((n, c) => n + c.length, 0);
   console.log(`recorded ${total} cases on ${byChannel.size} channels (${unstable} unstable) → ${path.relative(root, outDir)}`);
   child.stdin.end();
+  standin.closeAllConnections();
+  standin.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 })();

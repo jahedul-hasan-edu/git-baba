@@ -31,6 +31,11 @@ sha2 = "0.10"
 fancy-regex = "0.14"
 trash = "5"
 url = "2"
+# GitHub API (github/client.rs): rustls with the ring provider (aws-lc-rs needs cmake/nasm on mingw).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Saved sign-ins: the sidecar's "GB1" AES-256-GCM secret files (secrets.rs).
+aes-gcm = "0.10"
 
 [profile.release]
 codegen-units = 1

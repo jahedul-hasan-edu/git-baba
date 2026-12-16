@@ -22,3 +22,43 @@ pub fn master_key() -> Option<String> {
         Err(_) => None,
     }
 }
+
+/// Reads a secret file the sidecar wrote: "GB1" | iv(12) | tag(16) | ciphertext, AES-256-GCM
+/// with the master key (sidecar.ts `keyEncryptor`). None when the key or the data is wrong.
+pub fn decrypt(key_b64: &str, data: &[u8]) -> Option<String> {
+    use aes_gcm::aead::{Aead, KeyInit};
+    let key = STANDARD.decode(key_b64).ok().filter(|k| k.len() == 32)?;
+    if data.len() < 31 || &data[..3] != b"GB1" {
+        return None;
+    }
+    let cipher = aes_gcm::Aes256Gcm::new_from_slice(&key).ok()?;
+    let nonce = aes_gcm::Nonce::from_slice(&data[3..15]);
+    // aes-gcm expects the tag after the ciphertext.
+    let mut sealed = data[31..].to_vec();
+    sealed.extend_from_slice(&data[15..31]);
+    String::from_utf8(cipher.decrypt(nonce, sealed.as_slice()).ok()?).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_sidecar_format() {
+        use aes_gcm::aead::{Aead, KeyInit};
+        let key = [7u8; 32];
+        let cipher = aes_gcm::Aes256Gcm::new_from_slice(&key).unwrap();
+        let iv = [3u8; 12];
+        let sealed = cipher
+            .encrypt(aes_gcm::Nonce::from_slice(&iv), b"tok".as_slice())
+            .unwrap();
+        let (ct, tag) = sealed.split_at(sealed.len() - 16);
+        let file = [b"GB1".as_slice(), &iv, tag, ct].concat();
+        assert_eq!(
+            decrypt(&STANDARD.encode(key), &file).as_deref(),
+            Some("tok")
+        );
+        assert_eq!(decrypt(&STANDARD.encode([8u8; 32]), &file), None);
+        assert_eq!(decrypt(&STANDARD.encode(key), b"GB2"), None);
+    }
+}

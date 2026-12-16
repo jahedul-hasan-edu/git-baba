@@ -134,7 +134,7 @@ pub fn sanitize_repo_path(rel: &str) -> R<String> {
 }
 
 /// `Date.parse` for the ISO-8601 dates git prints (%aI, %cI); milliseconds since 1970.
-fn parse_iso_ms(s: &str) -> Option<f64> {
+pub(crate) fn parse_iso_ms(s: &str) -> Option<f64> {
     static ISO: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$")
             .unwrap()

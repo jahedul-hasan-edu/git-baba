@@ -557,6 +557,8 @@ mod tests {
             op_log: None,
             bridge: None,
             home: Some(home.to_path_buf()),
+            secrets_key: None,
+            github_ca: None,
         }
     }
 

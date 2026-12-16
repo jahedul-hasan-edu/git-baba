@@ -28,6 +28,12 @@ export function DirectPull({ repoId, onClose, onDone }: Props) {
       toast('Pulling…', 'info');
       try {
         const p = await call('pull:prepare', { repoId, auth: { method: 'configured' } });
+        if (p.upToDate) {
+          await call('pull:cancel', { repoId, reviewId: p.reviewId }).catch(() => undefined);
+          toast('Already up to date');
+          onClose();
+          return;
+        }
         if (p.report.status !== 'NO_ISSUES_DETECTED') {
           // The dialog runs its own fetch and shows the findings for review.
           await call('pull:cancel', { repoId, reviewId: p.reviewId }).catch(() => undefined);

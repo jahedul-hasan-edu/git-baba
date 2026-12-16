@@ -160,6 +160,12 @@ async function authRequest(req: Record<string, unknown>): Promise<unknown> {
       portBridge.setSshKeyPath!(req.repoId, (req.patch as Record<string, string>).sshKeyPath);
       return { ok: true, data: {} };
     }
+    // A GitHub session for an account with no saved sign-in: the original adopts this PC's own (GitHub CLI,
+    // Git's credential store) and saves it, which the Rust port then reads. Failures mean "not signed in".
+    if (req.op === 'sessionEnsure' && typeof req.accountId === 'string') {
+      await backend?.ctx.sessions.ensure(req.accountId).catch(() => undefined);
+      return { ok: true, data: {} };
+    }
     if (req.op === 'gpgReset') {
       portBridge.resetGpg!();
       return { ok: true, data: {} };

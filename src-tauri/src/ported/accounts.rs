@@ -24,6 +24,23 @@ fn load(env: &Env) -> Accounts {
     }
 }
 
+/// `ctx.accounts.activeId()`'s record.
+pub(super) fn active_account(env: &Env) -> Option<Value> {
+    let a = load(env);
+    let id = a.active_id()?.to_string();
+    a.get(&id).cloned()
+}
+
+/// `ctx.accounts.get(id)`.
+pub(super) fn account(env: &Env, id: &str) -> Option<Value> {
+    load(env).get(id).cloned()
+}
+
+/// `ctx.accounts.matchOwner(owner)?.account`.
+pub(super) fn match_owner(env: &Env, owner: &str) -> Option<Value> {
+    load(env).match_owner(owner).cloned()
+}
+
 /// The active account's `apiBaseUrl`, if one is active (`ctx.accounts.get(activeId())`).
 pub(super) fn active_api_base(env: &Env) -> Option<String> {
     let a = load(env);
@@ -97,8 +114,19 @@ pub async fn guard_account(
     what: &str,
 ) -> Result<(), Friendly> {
     let parsed = primary_remote(git).await;
+    assert_repo_account_active(env, repo, parsed.as_ref(), what)
+}
+
+/// `assertRepoAccountActive`: a repository that belongs to another added account needs that
+/// account to be the active one.
+pub(super) fn assert_repo_account_active(
+    env: &Env,
+    repo: &Repo,
+    parsed: Option<&ParsedRemote>,
+    what: &str,
+) -> Result<(), Friendly> {
     let accounts = load(env);
-    let Some(owner) = accounts.owner_of(repo, parsed.as_ref()) else {
+    let Some(owner) = accounts.owner_of(repo, parsed) else {
         return Ok(());
     };
     let active_id = accounts.active_id();

@@ -1,11 +1,12 @@
 pub mod git;
+pub mod github;
 mod host;
 mod ipc;
 pub mod js;
 mod locks;
 pub mod ported;
 pub mod redact;
-mod secrets;
+pub mod secrets;
 pub mod security;
 mod sidecar;
 pub mod signing;
@@ -56,6 +57,8 @@ pub fn run() {
                 op_log: None,
                 bridge: None,
                 home: None,
+                secrets_key: key.clone(),
+                github_ca: None,
             };
             let mut env = env;
             let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
