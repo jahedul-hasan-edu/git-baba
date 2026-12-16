@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { GitHubAccount, SignedOutAccount } from '../../shared/types';
 import type { Encryptor } from '../repositories/SecretStore';
-import { readJson, writeJson } from '../repositories/jsonFile';
+import { fileStamp, readJson, writeJson } from '../repositories/jsonFile';
 import { ID_PATTERN } from '../util/validate';
 
 interface AccountsFile {
@@ -22,11 +22,24 @@ const MAX_SIGNED_OUT = 50;
  * operations — it never changes how existing repositories authenticate.
  */
 export class AccountStore {
-  private data: AccountsFile;
+  private loaded!: AccountsFile;
+  private stamp = '';
 
   constructor(private readonly file: string) {
+    this.reload();
+  }
+
+  /** The accounts, reloaded when another process changed the file. */
+  private get data(): AccountsFile {
+    if (fileStamp(this.file) !== this.stamp) this.reload();
+    return this.loaded;
+  }
+
+  private reload(): void {
+    const file = this.file;
     const d = readJson<Partial<AccountsFile>>(file, {});
-    this.data = {
+    this.stamp = fileStamp(file);
+    this.loaded = {
       version: 1,
       activeAccountId: d.activeAccountId ?? null,
       accounts: Array.isArray(d.accounts) ? d.accounts : [],
@@ -35,7 +48,8 @@ export class AccountStore {
   }
 
   private save(): void {
-    writeJson(this.file, this.data);
+    writeJson(this.file, this.loaded);
+    this.stamp = fileStamp(this.file);
   }
 
   list(): GitHubAccount[] {

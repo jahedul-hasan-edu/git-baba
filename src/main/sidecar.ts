@@ -5,7 +5,6 @@
 //   Rust → here:  {t:'init', userData, key, version, secretsDir, devMenus}
 //                 {t:'call', id, channel, payload}
 //                 {t:'hostReply', id, ok, value?, error?}
-//                 {t:'op', repoId, operation, status, summary}      (history of operations done in Rust)
 //                 {t:'auth', id, req}                                (sign-ins Rust borrows; reply: result)
 //   here → Rust:  {t:'ready'} | {t:'result', id, res} | {t:'event', channel, payload}
 //                 {t:'host', id, method, args}
@@ -25,7 +24,7 @@ import type { AppContext } from './context';
 import { portBridge } from './portBridge';
 import { buildGitAuthEnv } from './git/credentials';
 import { toFriendlyError } from './git/errors';
-import type { ResolvedAuth } from './github/authResolver';
+import { revokeWithRetry, type ResolvedAuth } from './github/authResolver';
 
 interface InitMsg {
   t: 'init';
@@ -47,10 +46,14 @@ const pendingHost = new Map<number, { resolve: (v: unknown) => void; reject: (e:
 
 function hostCall<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
   const id = nextHostId++;
-  return new Promise<T>((resolve, reject) => {
+  const p = new Promise<T>((resolve, reject) => {
     pendingHost.set(id, { resolve: resolve as (v: unknown) => void, reject });
     write({ t: 'host', id, method, args });
   });
+  // Electron's clipboard/shell calls were synchronous, so some callers never await them: a
+  // failure must not become an unhandled rejection. Callers that await still see the error.
+  p.catch(() => undefined);
+  return p;
 }
 
 const fire = (method: string, ...args: unknown[]) => void hostCall(method, ...args).catch(() => undefined);
@@ -126,6 +129,11 @@ function init(msg: InitMsg): void {
     desktop: () => undefined,
     desktopSupported: false,
   });
+  // Rust owns history.json: entries made here are written there, before this call's answer.
+  backend.ctx.history.forward = (entry) => fire('history.add', entry);
+  // Rust polls and owns notifications.json unless the kill switch sends notify:* back here.
+  const forced = (process.env.GB_FORCE_SIDECAR ?? '').split(',').map((s) => s.trim());
+  if (!forced.some((f) => f === '*' || f.startsWith('notify:'))) backend.ctx.notifications?.stop();
   void backend.ctx.sessions.rememberDetected().catch(() => undefined);
   write({ t: 'ready' });
 }
@@ -141,6 +149,50 @@ async function authRequest(req: Record<string, unknown>): Promise<unknown> {
       const s = portBridge.secretsStatus!(req.repoId);
       return { ok: true, data: { pat: s.pat, githubAppKey: s.githubAppKey } };
     }
+    if (req.op === 'sessionEnd' && typeof req.accountId === 'string') {
+      backend?.ctx.sessions.end(req.accountId);
+      return { ok: true, data: {} };
+    }
+    if (req.op === 'registerPick' && typeof req.id === 'string' && typeof req.path === 'string' && typeof req.purpose === 'string') {
+      backend?.ctx.adoptPick(req.id, req.path, req.purpose as 'open' | 'create' | 'clone-parent');
+      return { ok: true, data: {} };
+    }
+    // The vault and the token list stay here while the sign-in resolver records tokens in them;
+    // Rust's channels read and change them through these.
+    if (req.op === 'vault' && backend) {
+      const v = backend.ctx.vault;
+      const kind = req.kind as Parameters<typeof v.get>[1];
+      const handle = typeof req.handle === 'string' ? req.handle : '';
+      if (req.action === 'put' && typeof req.value === 'string' && typeof req.ttlMs === 'number') {
+        const apiBase = typeof req.revokeApiBase === 'string' ? req.revokeApiBase : null;
+        const onExpire = apiBase ? (value: string) => void revokeWithRetry(backend!.ctx.githubFor(apiBase), value).then((ok) => backend!.ctx.tokens.setResult(value, ok)) : undefined;
+        const r = v.put(kind, req.value, req.ttlMs, { onExpire });
+        return { ok: true, data: r };
+      }
+      if (req.action === 'get') return { ok: true, data: { value: v.get(handle, kind) } };
+      if (req.action === 'take') return { ok: true, data: { value: v.take(handle, kind) } };
+      if (req.action === 'delete') {
+        v.delete(handle, req.fire !== false);
+        return { ok: true, data: {} };
+      }
+    }
+    if (req.op === 'tokens' && backend) {
+      const t = backend.ctx.tokens;
+      const id = typeof req.id === 'string' ? req.id : '';
+      if (req.action === 'list') return { ok: true, data: { list: t.list() } };
+      if (req.action === 'revocable') return { ok: true, data: { r: t.revocable(id) } };
+      if (req.action === 'record') {
+        t.record(id, req.revoked === true);
+        return { ok: true, data: {} };
+      }
+      if (req.action === 'activeIds') return { ok: true, data: { ids: t.activeIds() } };
+      if (req.action === 'clearFinished') return { ok: true, data: { n: t.clearFinished() } };
+    }
+    if (req.op === 'secretsForget' && typeof req.repoId === 'string') {
+      const kind = req.kind === 'pat' || req.kind === 'githubAppKey' ? req.kind : undefined;
+      backend?.ctx.secrets.forget(req.repoId, kind);
+      return { ok: true, data: {} };
+    }
     if (req.op === 'resolve' && typeof req.repoId === 'string' && typeof req.remoteUrl === 'string') {
       const purpose = req.purpose === 'fetch' || req.purpose === 'clone' || req.purpose === 'pr' ? req.purpose : 'push';
       const resolved = await portBridge.authFor!(req.repoId, req.remoteUrl, req.auth, purpose);
@@ -149,8 +201,15 @@ async function authRequest(req: Record<string, unknown>): Promise<unknown> {
       resolvedAuth.set(handle, resolved);
       return {
         ok: true,
-        data: { handle, env, secrets: [...new Set([...resolved.secrets, ...secrets])], transportUrl: resolved.transportUrl ?? null, description: resolved.description },
+        data: { handle, env, secrets: [...new Set([...resolved.secrets, ...secrets])], transportUrl: resolved.transportUrl ?? null, description: resolved.description, ...(purpose === 'pr' ? { apiToken: resolved.apiToken ?? null } : {}) },
       };
+    }
+    if (req.op === 'resolveClone' && typeof req.remoteUrl === 'string') {
+      const resolved = await portBridge.resolveClone!(req.remoteUrl, req.auth);
+      const { env, secrets } = buildGitAuthEnv(resolved.git);
+      const handle = crypto.randomBytes(18).toString('base64url');
+      resolvedAuth.set(handle, resolved);
+      return { ok: true, data: { handle, env, secrets: [...new Set([...resolved.secrets, ...secrets])], transportUrl: resolved.transportUrl ?? null, description: resolved.description } };
     }
     // Only key file paths: the port never puts anything else in the vault.
     if (req.op === 'vaultPut' && req.kind === 'ssh-key-path' && typeof req.value === 'string' && typeof req.ttlMs === 'number') {
@@ -159,6 +218,11 @@ async function authRequest(req: Record<string, unknown>): Promise<unknown> {
     if (req.op === 'repoSettings' && typeof req.repoId === 'string' && req.patch && typeof (req.patch as Record<string, unknown>).sshKeyPath === 'string') {
       portBridge.setSshKeyPath!(req.repoId, (req.patch as Record<string, string>).sshKeyPath);
       return { ok: true, data: {} };
+    }
+    // The Rust notification poller: each watched provider repository's remote branches and tags (the
+    // connection's token stays here).
+    if (req.op === 'providerWatchRefs') {
+      return { ok: true, data: { watches: (await backend?.ctx.notifications?.providerRefs()) ?? [] } };
     }
     if (req.op === 'unlinkApp' && typeof req.repoId === 'string') {
       portBridge.unlinkApp!(req.repoId);
@@ -242,14 +306,8 @@ rl.on('line', (line) => {
     void authRequest(msg.req as Record<string, unknown>).then((res) => write({ t: 'result', id, res }));
     return;
   }
-  // An operation done by the Rust port, for the history and the repository's last operation
-  // (both kept in memory here, so only this process writes them).
-  if (msg.t === 'op' && backend && typeof msg.operation === 'string' && typeof msg.summary === 'string') {
-    const status = msg.status === 'WARNING' || msg.status === 'CANCELLED' || msg.status === 'FAILED' ? msg.status : 'SUCCESS';
-    const repo = typeof msg.repoId === 'string' ? (backend.ctx.repos.get(msg.repoId) ?? null) : null;
-    backend.ctx.recordOperation(repo, msg.operation, status, msg.summary);
-    return;
-  }
+  // An operation done by the Rust port: Rust wrote its history entry; the repository's last
+  // operation is still kept in memory here, so only this process writes it.
   if (msg.t === 'hostReply' && typeof msg.id === 'number') {
     const p = pendingHost.get(msg.id);
     pendingHost.delete(msg.id);

@@ -97,6 +97,87 @@ impl GitService {
     }
 }
 
+impl GitService {
+    /// `probeRemote`: whether `url` answers with the current Git setup, never prompting; Ok((branches,
+    /// default branch)) or Err(the first lines git printed).
+    pub async fn probe_remote(&self, url: &str) -> Result<(usize, Option<String>), String> {
+        crate::git::push::validate_remote_url(url)?;
+        let mut env: Vec<(String, String)> = [
+            ("GIT_TERMINAL_PROMPT", "0"),
+            ("GCM_INTERACTIVE", "Never"),
+            ("GIT_ASKPASS", ""),
+            ("SSH_ASKPASS", ""),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        if self.get_config("core.sshCommand").await.is_none()
+            && std::env::var_os("GIT_SSH").is_none()
+            && std::env::var_os("GIT_SSH_COMMAND").is_none()
+        {
+            env.push((
+                "GIT_SSH_COMMAND".into(),
+                "ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10"
+                    .into(),
+            ));
+        }
+        let opts = crate::git::runner::RunOpts {
+            env,
+            ok_exit_codes: vec![1, 2, 128],
+            timeout: Some(std::time::Duration::from_secs(20)),
+            ..Default::default()
+        };
+        let failed = |stderr: &str| {
+            let line: Vec<&str> = stderr
+                .split('\n')
+                .map(crate::js::trim)
+                .filter(|l| !l.is_empty() && !l.to_lowercase().starts_with("warning:"))
+                .take(2)
+                .collect();
+            if line.is_empty() {
+                "The remote did not answer.".to_string()
+            } else {
+                line.join(" ")
+            }
+        };
+        let (out, err) = match crate::git::runner::run_git_output(
+            self.root(),
+            &["ls-remote", "--symref", "--", url],
+            opts,
+        )
+        .await
+        {
+            Ok(x) => x,
+            Err(e) => {
+                return Err(failed(if e.stderr.is_empty() {
+                    &e.message
+                } else {
+                    &e.stderr
+                }))
+            }
+        };
+        // ok_exit_codes hides the code: an answer without refs and with an error text failed.
+        if out.trim().is_empty() && err.to_lowercase().contains("fatal") {
+            return Err(failed(&err));
+        }
+        let lines: Vec<&str> = out
+            .split('\n')
+            .map(|l| l.strip_suffix('\r').unwrap_or(l))
+            .collect();
+        let head = lines
+            .iter()
+            .find(|l| l.starts_with("ref: "))
+            .and_then(|l| l.strip_prefix("ref: refs/heads/"))
+            .and_then(|l| l.strip_suffix("\tHEAD"))
+            .filter(|b| !b.chars().any(char::is_whitespace))
+            .map(str::to_string);
+        Ok((
+            lines.iter().filter(|l| l.contains("\trefs/heads/")).count(),
+            head,
+        ))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::parse_numstat;

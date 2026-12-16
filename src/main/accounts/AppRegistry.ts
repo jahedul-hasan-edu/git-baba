@@ -4,29 +4,47 @@ import * as path from 'node:path';
 import type { RegisteredApp } from '../../shared/github';
 import type { Encryptor } from '../repositories/SecretStore';
 import { ID_PATTERN } from '../util/validate';
+import { fileStamp } from '../repositories/jsonFile';
 
 /**
  * GitHub Apps registered once at account level (App ID, name, slug — not secret) with their private keys
  * encrypted by the OS keychain, one file per App. Repositories link to an App instead of storing their own copy.
  */
 export class AppRegistry {
-  private apps: RegisteredApp[] = [];
+  private loaded: RegisteredApp[] = [];
+  private stamp = '';
 
   constructor(
     private readonly file: string,
     private readonly keyDir: string,
     private readonly encryptor: Encryptor,
   ) {
+    this.reload();
+  }
+
+  /** The Apps, reloaded when another process (the Rust front door) changed the file. */
+  private get apps(): RegisteredApp[] {
+    if (fileStamp(this.file) !== this.stamp) this.reload();
+    return this.loaded;
+  }
+
+  private set apps(v: RegisteredApp[]) {
+    this.loaded = v;
+  }
+
+  private reload(): void {
     try {
-      this.apps = JSON.parse(fs.readFileSync(file, 'utf8')) as RegisteredApp[];
+      this.loaded = JSON.parse(fs.readFileSync(this.file, 'utf8')) as RegisteredApp[];
     } catch {
-      this.apps = [];
+      this.loaded = [];
     }
+    this.stamp = fileStamp(this.file);
   }
 
   private save(): void {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.apps, null, 2), { mode: 0o600 });
+    fs.writeFileSync(this.file, JSON.stringify(this.loaded, null, 2), { mode: 0o600 });
+    this.stamp = fileStamp(this.file);
   }
 
   private keyFile(id: string): string {

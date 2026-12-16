@@ -1,0 +1,5 @@
+{"channel":"git:changeStats","req":{"repoId":"fixtureMain01"},"res":{"data":{"staged":{"new name.txt":[1,0],"old name.txt":[0,1],"staged.txt":[1,0]},"unstaged":{"src/app.txt":[1,1]}},"ok":true}}
+{"channel":"git:changeStats","req":{"repoId":"fixtureEmpty01"},"res":{"data":{"staged":{},"unstaged":{}},"ok":true}}
+{"channel":"git:changeStats","req":{"repoId":"fixtureMissing01"},"res":{"error":{"actions":[],"code":"repo-missing","message":"The folder <fixtures>\\repos\\does-not-exist no longer exists. It may have been moved or deleted. Remove it from the app or add it again.","reasons":[],"title":"Repository Folder Missing"},"ok":false}}
+{"channel":"git:changeStats","req":{"repoId":"fixtureConf0001"},"res":{"data":{"staged":{"a.txt":[0,0],"bin.dat":[0,0],"both.txt":[0,0],"c.txt":[1,1],"del.txt":[0,0],"gone.txt":[0,0]},"unstaged":{"a.txt":[4,0],"bin.dat":[0,0],"both.txt":[4,0],"del.txt":[0,0],"gone.txt":[0,0]}},"ok":true}}
+{"channel":"git:changeStats","req":{"repoId":"fixtureDrop0001"},"res":{"data":{"staged":{"e.txt":[1,0]},"unstaged":{}},"ok":true}}

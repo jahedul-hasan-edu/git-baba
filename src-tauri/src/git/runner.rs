@@ -147,12 +147,8 @@ pub async fn run_git_output(
         .map(|(out, err, _)| (String::from_utf8_lossy(&out).into_owned(), err))
 }
 
-async fn run_git_raw(
-    cwd: &Path,
-    args: &[&str],
-    opts: RunOpts,
-) -> Result<(Vec<u8>, String, i32), GitError> {
-    let secrets: Vec<&str> = opts.secrets.iter().map(String::as_str).collect();
+/// The git command every run starts from: safe config, a cleaned environment, no window.
+fn git_command(cwd: &Path, args: &[&str], opts: &RunOpts) -> tokio::process::Command {
     let mut cmd = tokio::process::Command::new("git");
     cmd.args(base_config_args(opts.run_hooks))
         .args(args)
@@ -186,6 +182,16 @@ async fn run_git_raw(
     #[cfg(windows)]
     cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 
+    cmd
+}
+
+async fn run_git_raw(
+    cwd: &Path,
+    args: &[&str],
+    opts: RunOpts,
+) -> Result<(Vec<u8>, String, i32), GitError> {
+    let secrets: Vec<&str> = opts.secrets.iter().map(String::as_str).collect();
+    let mut cmd = git_command(cwd, args, &opts);
     let command = crate::redact::redact_secrets(&format!("git {}", args.join(" ")), &secrets);
     let mut child = cmd.spawn().map_err(|e| GitError {
         exit_code: None,
@@ -262,4 +268,111 @@ async fn run_git_raw(
         });
     }
     Ok((out.stdout, stderr, code))
+}
+
+/// A long network run (clone) whose stderr progress lines are reported as they come, that
+/// `cancel` stops, with an idle timeout that output keeps resetting.
+pub async fn run_git_streaming(
+    cwd: &Path,
+    args: &[&str],
+    opts: RunOpts,
+    on_progress: &(dyn Fn(String) + Send + Sync),
+    cancel: &tokio::sync::Notify,
+) -> Result<(), GitError> {
+    use tokio::io::AsyncReadExt;
+    let secrets: Vec<&str> = opts.secrets.iter().map(String::as_str).collect();
+    let mut cmd = git_command(cwd, args, &opts);
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let command = crate::redact::redact_secrets(&format!("git {}", args.join(" ")), &secrets);
+    let fail = |exit_code: Option<i32>, stderr: String, message: &str| GitError {
+        exit_code,
+        stderr,
+        stdout: String::new(),
+        command: command.clone(),
+        unexpected: false,
+        message: message.into(),
+    };
+    let mut child = cmd.spawn().map_err(|e| {
+        let m = if e.kind() == std::io::ErrorKind::NotFound {
+            "Git is not installed or not on PATH"
+        } else {
+            "Git could not be started"
+        };
+        fail(None, e.to_string(), m)
+    })?;
+    let mut stdout = child.stdout.take();
+    let mut stderr = child.stderr.take();
+    let idle = opts.timeout.unwrap_or(Duration::from_secs(120));
+    let mut err_text = String::new();
+    let mut pending = String::new();
+    let mut obuf = [0u8; 8192];
+    let mut ebuf = [0u8; 8192];
+    let (mut out_open, mut err_open) = (stdout.is_some(), stderr.is_some());
+    enum End {
+        Done,
+        Timeout,
+        Cancelled,
+    }
+    let end = loop {
+        if !out_open && !err_open {
+            break End::Done;
+        }
+        tokio::select! {
+            r = async { stdout.as_mut().unwrap().read(&mut obuf).await }, if out_open => {
+                if !matches!(r, Ok(n) if n > 0) { out_open = false; }
+            }
+            r = async { stderr.as_mut().unwrap().read(&mut ebuf).await }, if err_open => {
+                match r {
+                    Ok(n) if n > 0 => {
+                        let chunk = String::from_utf8_lossy(&ebuf[..n]).into_owned();
+                        if err_text.len() < 1024 * 1024 { err_text.push_str(&chunk); }
+                        pending.push_str(&chunk);
+                        let mut parts: Vec<String> = pending.split(['\r', '\n']).map(str::to_string).collect();
+                        pending = parts.pop().unwrap_or_default();
+                        for line in parts {
+                            let t = crate::js::trim(&line);
+                            if !t.is_empty() { on_progress(crate::redact::redact_secrets(t, &secrets)); }
+                        }
+                    }
+                    _ => err_open = false,
+                }
+            }
+            _ = tokio::time::sleep(idle) => break End::Timeout,
+            _ = cancel.notified() => break End::Cancelled,
+        }
+    };
+    let stderr_r = crate::redact::redact_secrets(&err_text, &secrets);
+    match end {
+        End::Timeout => {
+            let _ = child.kill().await;
+            Err(fail(None, String::new(), "Git operation timed out"))
+        }
+        End::Cancelled => {
+            let _ = child.kill().await;
+            let code = child.wait().await.ok().and_then(|s| s.code());
+            let mut e = fail(code, stderr_r, "Operation cancelled");
+            e.unexpected = false;
+            Err(e)
+        }
+        End::Done => {
+            let code = child.wait().await.ok().and_then(|s| s.code()).unwrap_or(-1);
+            if code == 0 {
+                return Ok(());
+            }
+            let last = crate::js::trim(&err_text)
+                .split('\n')
+                .next_back()
+                .unwrap_or("")
+                .to_string();
+            let message = if last.is_empty() {
+                format!("git exited with code {code}")
+            } else {
+                crate::redact::redact_secrets(&last, &secrets)
+            };
+            Err(fail(Some(code), stderr_r, &message))
+        }
+    }
 }

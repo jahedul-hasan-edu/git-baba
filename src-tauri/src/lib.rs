@@ -4,6 +4,7 @@ mod host;
 mod ipc;
 pub mod js;
 mod locks;
+pub mod notify;
 pub mod ported;
 pub mod redact;
 pub mod secrets;
@@ -11,6 +12,7 @@ pub mod security;
 mod sidecar;
 pub mod signing;
 pub mod ssh_key;
+pub mod stores;
 
 use std::path::PathBuf;
 use tauri::{Emitter, Manager};
@@ -59,6 +61,8 @@ pub fn run() {
                 home: None,
                 secrets_key: key.clone(),
                 github_ca: None,
+                host: Some(ported::HostHandle(handle.clone())),
+                dev_menus: cfg!(debug_assertions),
             };
             let mut env = env;
             let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
@@ -74,16 +78,6 @@ pub fn run() {
                     None
                 }
             };
-            // Operations done in Rust go to the original's history (it owns that file).
-            if let Some(sc) = sidecar.clone() {
-                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<serde_json::Value>();
-                env.op_log = Some(tx);
-                tauri::async_runtime::spawn(async move {
-                    while let Some(op) = rx.recv().await {
-                        sc.record_operation(&op).await;
-                    }
-                });
-            }
             // Sign-ins the original still holds (ported/auth.rs).
             if let Some(sc) = sidecar.clone() {
                 let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(serde_json::Value, tokio::sync::oneshot::Sender<serde_json::Value>)>();
@@ -96,6 +90,15 @@ pub fn run() {
                         });
                     }
                 });
+            }
+            // Activity notifications: Rust polls unless the kill switch sends notify:* to the sidecar.
+            if ipc::rust_owns("notify:feed") {
+                let h = handle.clone();
+                ported::notifications::set_emitter(move |v| {
+                    let _ = h.emit("gg:notify", v);
+                });
+                let poll_env = env.clone();
+                tauri::async_runtime::spawn(ported::notifications::run(poll_env));
             }
             app.manage(ipc::Backend { env, sidecar });
             Ok(())
@@ -113,6 +116,12 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![ipc::ipc_invoke])
-        .run(tauri::generate_context!())
-        .expect("error while running Git Baba");
+        .build(tauri::generate_context!())
+        .expect("error while running Git Baba")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Integrated terminals' shells end with the app.
+                ported::dispose_terminals();
+            }
+        });
 }

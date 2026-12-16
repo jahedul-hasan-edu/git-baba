@@ -155,9 +155,28 @@ function build(dir) {
     path.join(userData, 'accounts.json'),
     JSON.stringify({ version: 1, activeAccountId: 'acctOcto0001', accounts: [account('acctOcto0001', 'octo', 'Octo Cat', []), account('acctSecond01', 'second', null, ['acme']), account(STANDIN.account, STANDIN.login, 'Stand In', [], STANDIN.apiBase)], signedOut: [] }, null, 2),
   );
+  // Notifications: other people's activity, one already read, one of your own from an older version (dropped).
+  const note = (id, kind, at, extra = {}) => ({ id, kind, tone: 'info', action: `did ${kind}`, subject: `S ${id}`, at, accountId: 'acctOcto0001', accountLogin: 'octo', provider: 'github', repoId: 'fixtureGitHub01', repo: 'octo/app', read: false, own: false, ...extra });
+  fs.writeFileSync(
+    path.join(userData, 'notifications.json'),
+    JSON.stringify({
+      version: 1,
+      items: [note('n1', 'push', '2024-05-01T10:00:00.000Z'), note('n2', 'pr', '2024-05-03T10:00:00.000Z', { number: 4 }), note('n3', 'comment', '2024-05-02T10:00:00.000Z', { read: true }), note('n4', 'push', '2024-05-04T10:00:00.000Z', { own: true }), note('n5', 'push', '2024-05-05T10:00:00.000Z'), note('n6', 'review', '2024-05-06T10:00:00.000Z'), note('n7', 'pr', '2024-05-07T10:00:00.000Z', { accountId: 'conn:abc', provider: 'gitlab' })],
+      watch: { 'acctOcto0001:fixtureGitHub01': { since: '2024-05-01T00:00:00.000Z', runs: {} } },
+      prefs: { desktop: true, snoozeUntil: null, includeOwn: true },
+    }),
+  );
   const accountSecrets = path.join(userData, 'secrets-tauri', 'accounts');
   fs.mkdirSync(accountSecrets, { recursive: true });
   fs.writeFileSync(path.join(accountSecrets, `${STANDIN.account}.bin`), encryptSecret(STANDIN.token));
+  // A GitHub App registered at account level (the stand-in's test App), with its key saved.
+  const fixtureApp = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-github-app.json'), 'utf8'));
+  fs.writeFileSync(
+    path.join(userData, 'github-apps.json'),
+    JSON.stringify([{ appId: fixtureApp.appId, apiBase: STANDIN.apiBase, name: 'Fixture App', slug: 'fixture-app', owner: 'standco', htmlUrl: 'https://github.com/apps/fixture-app', permissions: { contents: 'write' }, events: [], id: 'appFixture01', addedAt: '2024-01-01T00:00:00.000Z', hasKey: true }], null, 2),
+  );
+  fs.mkdirSync(path.join(userData, 'secrets-tauri', 'apps'), { recursive: true });
+  fs.writeFileSync(path.join(userData, 'secrets-tauri', 'apps', 'appFixture01.bin'), encryptSecret(fixtureApp.privateKey));
 
   // push: a clone of a local bare remote: main is one commit ahead of origin/main; topic has no
   // upstream; feature tracks origin/main under another name; one untracked file.

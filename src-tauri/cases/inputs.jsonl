@@ -1287,3 +1287,446 @@
 {"channel": "git:setRemote", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureMain01"}}], "payload": {"repoId": "fixtureMain01", "name": "origin", "url": "--upload-pack=x"}}
 {"channel": "git:setRemote", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureMain01"}}], "payload": {"repoId": "fixtureMain01", "name": "origin"}}
 {"channel": "git:setRemote", "write": true, "probes": [{"channel": "git:remotes", "payload": {"repoId": "fixtureGitHub01"}}], "payload": {"repoId": "fixtureGitHub01", "name": "origin", "url": "https://github.com/octo/other.git"}}
+// providers: local checks only (no case reaches a real server)
+{"channel":"providers:connections"}
+{"channel":"providers:connections","payload":{"x":1}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":null}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":"x"}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"github","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"codecommit","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","token":""}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","token":"a b"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","token":"a\nb"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":"not a host","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":"http://bad_host/","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitea","host":"-x.com","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":5,"token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":"a.com","token":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":"a.com","token":"t","username":7}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"gitlab","host":"a.com","token":"t","email":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"azure","token":"t","org":"-bad"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"azure","token":"t","org":"a b"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"azure","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"bitbucket","token":"t"}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"bitbucket","token":"t","username":""}}
+{"channel":"providers:connect","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"provider":"azure","token":"t","org":""}}
+{"channel":"providers:repos","payload":null}
+{"channel":"providers:repos","payload":{}}
+{"channel":"providers:repos","payload":{"id":"short"}}
+{"channel":"providers:repos","payload":{"id":"abcdefgh1234"}}
+{"channel":"providers:repos","payload":{"id":7}}
+{"channel":"providers:remove","write":true,"probes":[{"channel":"providers:connections"}],"payload":null}
+{"channel":"providers:remove","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"id":"abcdefgh1234"}}
+{"channel":"providers:remove","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"id":"abcdefgh1234","confirmed":false}}
+{"channel":"providers:remove","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"id":"abcdefgh1234","confirmed":true}}
+{"channel":"providers:remove","write":true,"probes":[{"channel":"providers:connections"}],"payload":{"id":"bad id","confirmed":true}}
+// notifications: feed, pages, read, clear, preferences (no refresh: that asks the servers)
+{"channel":"notify:feed"}
+{"channel":"notify:feed","payload":{"x":1}}
+{"channel":"notify:page"}
+{"channel":"notify:page","payload":null}
+{"channel":"notify:page","payload":{}}
+{"channel":"notify:page","payload":{"offset":0,"limit":5}}
+{"channel":"notify:page","payload":{"offset":2,"limit":2}}
+{"channel":"notify:page","payload":{"offset":0,"limit":0}}
+{"channel":"notify:page","payload":{"offset":6,"limit":10}}
+{"channel":"notify:page","payload":{"offset":-1,"limit":5}}
+{"channel":"notify:page","payload":{"offset":0,"limit":101}}
+{"channel":"notify:page","payload":{"offset":1.5,"limit":5}}
+{"channel":"notify:page","payload":{"offset":"0","limit":5}}
+{"channel":"notify:page","payload":{"offset":0,"limit":100,"kinds":["push"]}}
+{"channel":"notify:page","payload":{"offset":0,"limit":100,"kinds":["pr","review",7]}}
+{"channel":"notify:page","payload":{"offset":0,"limit":100,"kinds":[]}}
+{"channel":"notify:page","payload":{"offset":0,"limit":100,"kinds":"push"}}
+{"channel":"notify:page","payload":{"offset":100001,"limit":1}}
+{"channel":"notify:markAllRead","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}]}
+{"channel":"notify:clear","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}]}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"desktop":false}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"desktop":"yes"}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"snoozeUntil":null}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"snoozeUntil":"2999-01-01T00:00:00Z"}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"snoozeUntil":"2000-01-01T00:00:00.000Z"}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"snoozeUntil":"not a date"}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"snoozeUntil":5}}
+{"channel":"notify:setPrefs","write":true,"probes":[{"channel":"notify:page","payload":{"offset":0,"limit":100}}],"payload":{"desktop":true,"snoozeUntil":"2999-06-01T12:30:00.000Z"}}
+// worktrees: list, add, remove, lock, prune, sync, followed branch
+{"channel":"git:worktrees","payload":{"repoId":"fixtureMain01"}}
+{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}}
+{"channel":"git:worktrees","payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"git:worktrees","payload":{"repoId":"fixtureMissing01"}}
+{"channel":"git:worktrees","payload":{"repoId":"fixtureHist0001"}}
+{"channel":"git:worktrees","payload":{"repoId":"nope00000000"}}
+{"channel":"git:worktrees","payload":null}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-a","create":true,"branch":"newb","base":"origin/dev"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-b","create":true,"branch":"newc"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-c","create":false,"branch":"dev"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-d","create":false,"branch":"qa"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-e","create":true,"branch":"feat"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"wt-rel","create":true,"branch":"x1"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos","create":true,"branch":"x2"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-f","create":true,"branch":"a..b"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-g","create":true,"branch":"x3","base":"-x"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-h","create":true,"branch":"x4","base":"has space"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-i","branch":"x5"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"  $fixtures\\wt-j  ","create":true,"branch":"x6","base":"  main  "}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-k\nx","create":true,"branch":"x7"}}
+{"channel":"git:worktreeAdd","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\wt-l","create":true,"branch":"x8","base":"nosuchref"}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","confirmed":true}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt"}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","confirmed":false}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows","confirmed":true}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\nowhere","confirmed":true}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","confirmed":true,"force":true}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","path":"$fixtures\\repos\\main-wt","confirmed":true}}
+{"channel":"git:worktreeRemove","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","path":"$FIXTURES\\REPOS\\MAIN-WT","confirmed":true}}
+{"channel":"git:worktreeLock","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","lock":true,"reason":"on a usb stick"}}
+{"channel":"git:worktreeLock","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","lock":true}}
+{"channel":"git:worktreeLock","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","lock":false}}
+{"channel":"git:worktreeLock","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows","lock":true}}
+{"channel":"git:worktreeLock","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt"}}
+{"channel":"git:worktreeLock","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","lock":true,"reason":"a\nb"}}
+{"channel":"git:worktreePrune","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001"}}
+{"channel":"git:worktreePrune","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01"}}
+{"channel":"git:worktreePrune","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureEmpty01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\repos\\flows-wt"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\repos\\flows-wt","source":"upstream"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\repos\\flows-wt","mode":"rebase"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\repos\\flows","source":"upstream"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\repos\\flows","source":"upstream","mode":"rebase","onConflict":"keep"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\repos\\flows"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","confirmed":true,"path":"$fixtures\\repos\\main-wt"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","confirmed":true,"path":"$fixtures\\nowhere"}}
+{"channel":"git:worktreeSync","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":"dev"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":null}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":""}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":"origin/feat"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":"qa"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":"a..b"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt","base":"  dev  "}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureFlows001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows","base":"dev"}}
+{"channel":"git:worktreeSetBase","write":true,"probes":[{"channel":"git:worktrees","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","path":"$fixtures\\repos\\main-wt","base":"main"}}
+{"channel":"git:worktreeRestoreInfo","payload":{"repoId":"fixtureFlows001","branch":"qa"}}
+{"channel":"git:worktreeRestoreInfo","payload":{"repoId":"fixtureMain01","branch":"main"}}
+{"channel":"git:worktreeRestoreInfo","payload":{"repoId":"fixtureFlows001"}}
+{"channel":"git:worktreeRestoreInfo","payload":{"repoId":"nope00000000","branch":"x"}}
+{"channel":"repo:list","payload":{}}
+{"channel":"repo:summary","payload":{"repoId":"fixtureMain01"}}
+{"channel":"repo:summary","payload":{"repoId":"fixtureGhStand1"}}
+{"channel":"repo:summary","payload":{"repoId":"fixtureMissing01"}}
+{"channel":"repo:summary","payload":{"repoId":"fixtureBroken01"}}
+{"channel":"repo:summary","payload":{"repoId":"unknownRepo01"}}
+{"channel":"repo:setFavorite","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","favorite":true}}
+{"channel":"repo:setFavorite","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","favorite":false}}
+{"channel":"repo:setFavorite","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","favorite":"yes"}}
+{"channel":"repo:contributors","payload":{"repoId":"fixtureMain01"}}
+{"channel":"repo:contributors","payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"repo:forgetSecrets","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01"}}
+{"channel":"repo:forgetSecrets","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","kind":"pat"}}
+{"channel":"repo:forgetSecrets","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","kind":"bad"}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"runHooks":true,"patUsername":"bob","remoteAuth":"ssh","commitSigning":null}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"actionAuth":{"push":"pat","prMerge":"session"},"apiBaseUrl":"https://ghe.example.com/api/v3/"}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"signIn":{"commit":"account","others":"app","appKeyPath":"C:/k/app.pem","appId":"123"}}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"githubApp":{"appId":42,"owner":"octo","repo":"app","installationId":""}}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"allowSavedCredentials":false,"githubApp":null,"signIn":null}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"sshKeyPath":"C:/x"}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"apiBaseUrl":"http://x.com"}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":{"signIn":{"commit":"account","others":"app","appKeyPath":"a.txt"}}}}
+{"channel":"repo:updateSettings","write":true,"probes":[{"channel":"repo:list","payload":{}}],"payload":{"repoId":"fixtureMain01","settings":"x"}}
+{"channel":"accounts:list","payload":{}}
+{"channel":"accounts:add","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"token":"gbfix_standin_token_0001","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"accounts:add","write":true,"before":[{"channel":"accounts:signOut","payload":{"accountId":"acctStand001"}}],"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"token":"gbfix_standin_token_0001","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"accounts:add","payload":{"token":"has space"}}
+{"channel":"accounts:add","payload":{"token":"abc","apiBaseUrl":"ftp://example.com"}}
+{"channel":"accounts:add","payload":{"token":"gbfix_wrong_token","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"accounts:add","payload":{}}
+{"channel":"accounts:authenticate","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"credential":{"accountId":"acctStand001","useRemembered":true}}}
+{"channel":"accounts:authenticate","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"credential":{"accountId":"acctStand001","token":"gbfix_standin_token_0001"}}}
+{"channel":"accounts:authenticate","payload":{"credential":{"accountId":"acctStand001","token":"gbfix_other_token_0002"}}}
+{"channel":"accounts:authenticate","payload":{"credential":{"accountId":"unknownAcct1","useRemembered":true}}}
+{"channel":"accounts:authenticate","payload":{"credential":{"accountId":"acctSecond01","useRemembered":true}}}
+{"channel":"accounts:authenticate","payload":{}}
+{"channel":"accounts:setActive","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":"acctSecond01"}}
+{"channel":"accounts:setActive","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":null}}
+{"channel":"accounts:setActive","payload":{"accountId":"unknownAcct1"}}
+{"channel":"accounts:setActive","payload":{"accountId":"bad id!"}}
+{"channel":"accounts:remove","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":"acctSecond01","confirmed":true}}
+{"channel":"accounts:remove","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":"acctOcto0001","confirmed":true}}
+{"channel":"accounts:remove","payload":{"accountId":"acctSecond01","confirmed":false}}
+{"channel":"accounts:remove","payload":{"accountId":"acctSecond01"}}
+{"channel":"accounts:signOut","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":"acctStand001"}}
+{"channel":"accounts:signOut","payload":{"accountId":"unknownAcct1"}}
+{"channel":"accounts:forgetCredential","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":"acctStand001"}}
+{"channel":"accounts:forgetCredential","payload":{"accountId":""}}
+{"channel":"session:status","write":true,"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}],"payload":{}}
+{"channel":"session:status","write":true,"payload":{"accountId":"acctStand001"}}
+{"channel":"session:status","write":true,"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}],"payload":null}
+{"channel":"session:status","payload":{"accountId":"bad id!"}}
+{"channel":"session:signIn","write":true,"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"credential":{"accountId":"acctStand001","useRemembered":true}}}
+{"channel":"session:signIn","payload":{"credential":{"accountId":"acctStand001","token":"gbfix_wrong_token"}}}
+{"channel":"session:signOut","write":true,"before":[{"channel":"session:signIn","payload":{"credential":{"accountId":"acctStand001","useRemembered":true}}}],"probes":[{"channel":"accounts:list","payload":{}}],"payload":{"accountId":"acctStand001"}}
+{"channel":"session:signOut","payload":{"accountId":"unknownAcct1"}}
+{"channel":"app:copyText","payload":{"text":"hello"}}
+{"channel":"app:copyText","payload":{"text":"ghp_abcdefghijklmnopqrstuvwxyz"}}
+{"channel":"app:copyText","payload":{}}
+{"channel":"app:readClipboard","payload":{}}
+{"channel":"app:menus","payload":{}}
+{"channel":"app:menuPopup","payload":{"menu":"file","x":1,"y":2,"theme":"dark"}}
+{"channel":"app:menuPopup","payload":{"menu":"edit"}}
+{"channel":"app:menuPopup","payload":{"menu":"help","theme":"neon"}}
+{"channel":"app:titleBar","payload":{"color":"#112233","symbolColor":"#ffffff"}}
+{"channel":"app:titleBar","payload":{"color":"red"}}
+{"channel":"shell:openExternal","payload":{"url":"https://github.com/octo/app"}}
+{"channel":"shell:openExternal","payload":{"url":"http://github.com/octo/app"}}
+{"channel":"shell:openExternal","payload":{"url":"https://evil.example/x"}}
+{"channel":"shell:openExternal","payload":{"url":"not a url"}}
+{"channel":"shell:openExternal","payload":{"url":"https://eu-west-1.console.aws.amazon.com/codesuite"}}
+{"channel":"repo:openInEditor","payload":{"repoId":"fixtureMain01"}}
+{"channel":"repo:openInEditor","payload":{"repoId":"unknownRepo01"}}
+{"channel":"graph:reveal","payload":{"repoId":"fixtureMain01","path":""}}
+{"channel":"graph:reveal","payload":{"repoId":"fixtureMain01","path":"README.md"}}
+{"channel":"graph:reveal","payload":{"repoId":"fixtureMain01","path":"../outside"}}
+{"channel":"graph:reveal","payload":{"repoId":"fixtureMain01","path":".git/config"}}
+{"channel":"git:worktreeReveal","payload":{"repoId":"fixtureFlows001","path":"$fixtures\\repos\\flows-wt"}}
+{"channel":"git:worktreeReveal","payload":{"repoId":"fixtureFlows001","path":"C:\\not\\a\\worktree"}}
+{"channel":"dialog:pickDirectory","payload":{"purpose":"open"}}
+{"channel":"dialog:pickDirectory","payload":{"purpose":"elsewhere"}}
+{"channel":"history:pickWorktreeDir","payload":{"repoId":"fixtureMain01"}}
+{"channel":"history:copyPatch","payload":{"repoId":"fixtureMain01","hash":"391f1f5484f882b7ba6b26241766270664512843"}}
+{"channel":"history:copyPatch","payload":{"repoId":"fixtureMain01","hash":"abc"}}
+{"channel":"history:savePatch","payload":{"repoId":"fixtureMain01","hash":"391f1f5484f882b7ba6b26241766270664512843"}}
+{"channel":"code:writeFile","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","path":"notes/new.txt","create":true,"content":"hi\n"}}
+{"channel":"code:writeFile","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","path":"README.md","create":false,"content":"changed\n"}}
+{"channel":"code:writeFile","payload":{"repoId":"fixtureMain01","path":"README.md","create":true,"content":"x"}}
+{"channel":"code:writeFile","payload":{"repoId":"fixtureMain01","path":"nope/missing.txt","create":false,"content":"x"}}
+{"channel":"code:writeFile","payload":{"repoId":"fixtureMain01","path":".git/HEAD","create":false,"content":"x"}}
+{"channel":"code:deleteFile","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureMain01"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","path":"README.md","confirmed":true}}
+{"channel":"code:deleteFile","payload":{"repoId":"fixtureMain01","path":"README.md","confirmed":false}}
+{"channel":"code:deleteFile","payload":{"repoId":"fixtureMain01","path":"nope.txt","confirmed":true}}
+{"channel":"code:remoteImage","payload":{"url":"http://example.com/a.png"}}
+{"channel":"code:remoteImage","payload":{"url":"nope"}}
+{"channel":"code:remoteImage","payload":{"url":"https://u:p@example.com/a.png"}}
+{"channel":"ssh:pickKeyFile","payload":{}}
+{"channel":"ssh:pickKeyFile","payload":{"fingerprint":123}}
+{"channel":"ssh:loadPublicKeyFile","payload":{}}
+{"channel":"github:loadKeyFile","payload":{}}
+{"channel":"github:pickKeyFolder","payload":{}}
+{"channel":"github:listKeyFolder","payload":{"folder":"$fixtures"}}
+{"channel":"github:listKeyFolder","payload":{"folder":"$fixtures\\nope"}}
+{"channel":"github:listKeyFolder","payload":{}}
+{"channel":"github:loadKeyPath","payload":{"path":"$fixtures\\nope.pem"}}
+{"channel":"github:loadKeyPath","payload":{"path":"$fixtures\\notes.txt"}}
+{"channel":"github:putKey","payload":{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n"}}
+{"channel":"github:putKey","payload":{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nnot a key\n-----END RSA PRIVATE KEY-----\n"}}
+{"channel":"github:putKey","payload":{"privateKey":"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgcKB/xnE2JESBlHEv\nULlIUKt4DgxyFPkSSBi2XZe8goGhRANCAATVcksvdQErAcAT2soWtbB2lb7TMvs1\nzx/EMuUkC5g0WnoQ3RLuGv6JYDikbh8tlF2Y63oOiknD3Vl3zCqNtrDw\n-----END PRIVATE KEY-----\n"}}
+{"channel":"github:discardKey","payload":{"handle":"nohandle01"}}
+{"channel":"github:discardKey","payload":{}}
+{"channel":"github:validateApp","payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"github:validateApp","payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","owner":"standco","repo":"widgets"}}
+{"channel":"github:validateApp","payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","owner":"standco","repo":"nothere"}}
+{"channel":"github:validateApp","payload":{"appId":"9999","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"github:validateApp","payload":{"appId":"abc","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n"}}
+{"channel":"github:validateApp","payload":{"appId":"4242","keyHandle":"expiredHandle1","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"github:detectApp","payload":{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","fileName":"fixture-app.2024-01-02.private-key.pem"}}
+{"channel":"github:detectApp","payload":{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","fileName":"fixture-app.2024-01-02.private-key.pem","owner":"standco","repo":"widgets"}}
+{"channel":"github:detectApp","payload":{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","fileName":"unknown-app.pem"}}
+{"channel":"github:detectApp","payload":{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","appId":4242}}
+{"channel":"github:generateToken","write":true,"probes":[{"channel":"history:list"}],"payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","owner":"standco","repo":"widgets","preset":"contents-read","clearAfterSeconds":60}}
+{"channel":"github:generateToken","write":true,"probes":[{"channel":"history:list"}],"payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","owner":"standco","repo":"widgets","installationId":"77","preset":"push-and-pull-requests","clearAfterSeconds":60,"repoId":"fixtureGhStand1"}}
+{"channel":"github:generateToken","payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","owner":"standco","repo":"widgets","preset":"everything","clearAfterSeconds":60}}
+{"channel":"github:generateToken","payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3","owner":"standco","repo":"widgets","preset":"contents-read","clearAfterSeconds":5}}
+{"channel":"github:revealToken","payload":{"handle":"nohandle01"}}
+{"channel":"github:copyToken","payload":{"handle":"nohandle01","clearClipboardAfterSeconds":30}}
+{"channel":"github:copyToken","payload":{"handle":"nohandle01","clearClipboardAfterSeconds":1}}
+{"channel":"github:revokeToken","payload":{"handle":"nohandle01"}}
+{"channel":"github:discardToken","payload":{"handle":"nohandle01"}}
+{"channel":"github:tokenRevoke","payload":{"id":"nosuchtoken","confirmed":true}}
+{"channel":"github:tokenRevoke","payload":{"id":"bad id","confirmed":true}}
+{"channel":"github:tokenRevoke","payload":{"id":"x","confirmed":false}}
+{"channel":"github:tokenRevokeAll","payload":{}}
+{"channel":"gh:appsList","payload":{}}
+{"channel":"gh:appsAdd","write":true,"probes":[{"channel":"gh:appsList","payload":{}},{"channel":"history:list"}],"payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"gh:appsAdd","payload":{"appId":"9999","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"gh:appsAdd","payload":{"appId":"4242","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"gh:appsAdd","payload":{"appId":"4242","privateKey":"-----BEGIN RSA PRIVATE KEY-----\nMIIEogIBAAKCAQEAog7KMYrkPeC5FklIIYURSALF7bvdjG4+1PdJjkW0bal1NwZU\nvnKueam9QIGg0ya15jSgYbNX/Q34oBtRZ4fxnmuFcE70q1jtUOvY2/Es/5XV5TiN\nSXIe0fcn41n8kvywLuGYSCf8LWTwj30pdKvPREBZ8aRJW/T92ba4FQmq+9Aofyxg\naatmVUF36Wg5aLgxJTGTUFWQY8B3xLv+THjEslpF+cQ0bSXDJ+fNpQNVbhhY2wSg\nOj/H+pf5/PwC9s7EwG6I876xqr+E6Q03eNEdDj5ttcA/tdfSsmvctpqr3/qfZmgL\nFTB4T1Wr6l8xmXLoVZpVu8WODSCg67MRNh+dPQIDAQABAoIBAEDwmEmeFLRPFxw9\nJXB5OGGY6uPHQpKBoyAIMCuY9yJyo4v3N4JRxmTuhe4Rg/bZLk8fi51bFslLDfRq\nvgY0zbfj8kb8/MKlEgQ5Xl9Ul+mbi2kdblCeMIeG+S774mCsbZV7xWA01bMDHfsB\n9tjP+HCrMN/KK7Nzyz2xILcddq0NK7gTSAkd0MKI6v7E+rayk+EJ78xlR1JLBU27\npYnpf6ChU7jCt4L0JHHY/UeJ2v7fH88w1nzrRI2B4m+p28TMJnHZYr/jmbfDUL7O\nma5NTZbYwVw/VebQ89JABMtWiGKGC2bdWh8GJQ49N595V96YIEktic7EW7JLYQNT\n9Ig8E6kCgYEA0pJSGz+wfmjVNYTBWTFE2bdtWNTN4ojw5i2ugTkvDwF129YfOuAM\nb5FFQ1rSlq2dJxhPWm5+yWokJa5ot386SH+6OabFTWA2uXTdB0g97S4Y6YTviPLz\nYUULqi3D4W0x2uM2Tsq0ezlgsOCSB9dIq7Tvx/sUWMQl03OUoT3qaF8CgYEAxQUY\nf/WnmfTKLOlrOTzglzQUgRLioUi5ns0HBebJzUyYpnpgj6wjwz3CRLk1TUxm2oN6\nDCEq5qeg9nfTYhhr7ADCdTooQ3xgCyBI04Rlw0NClSlraXpv/PeBY36wMRVvFmLc\n4UVatVtXC8xIWCPC4XjHiNE5G/Qfjx1WN2QIj+MCgYAt1+VAQXFvU+t3J1vgyzUu\nIR0RReM8+otX0YI4Z/ay0aKTJd7OtpB+iaYGr/NBErMwG77K9VttBkqwWXQ63twV\nhJlKi+BQpC3F2od0WmoBBRQvYt2zdxE9kAamGiiXH2rHOMhOBxub6DYAzCN+yYPs\nvgumAie/25RQoM0u/YfXCQKBgFDwovwOw+gv9M82peJB7FKyBqpwQ8LWycs/l98I\nzWcWTLA4Hmtn4NlZCfKJ1CgJd0fWM9G/3owb2bjnyWPHfK7cMQdP+TKgaiSoAsNC\n5Tuu6i+1cHdI4bEfTXy+k0vW7mhX/T5e68EN4Vjrd90d8/YFVJQUwE2HoV9+QelH\no2zZAoGACYprkV/hyXe7j9zeu4codEm4DH3dD6fzvrQle20SRf7rCuYYa9+T2JnI\nl0oP9SefcptUngfieHX1N6LGqEzi3IyIQNGe7yalq6AygEglBPy9e2RgeZiFZUZI\nmJvACWMYPhJ8DWTCIoHSM2ABeVmRMYoueoOSpWvX/kuNbW5Hguo=\n-----END RSA PRIVATE KEY-----\n","apiBaseUrl":"http://insecure.example"}}
+{"channel":"gh:appsAdd","payload":{"appId":"4242","keyHandle":"expiredHandle1","apiBaseUrl":"https://127.0.0.1:47321/api/v3"}}
+{"channel":"gh:appsRemove","write":true,"probes":[{"channel":"gh:appsList","payload":{}},{"channel":"history:list"}],"payload":{"id":"appFixture01","confirmed":true}}
+{"channel":"gh:appsRemove","payload":{"id":"appFixture01","confirmed":false}}
+{"channel":"gh:appsRemove","write":true,"probes":[{"channel":"gh:appsList","payload":{}},{"channel":"history:list"}],"payload":{"id":"unknownApp01","confirmed":true}}
+{"channel":"gh:appsInstallations","payload":{"id":"appFixture01"}}
+{"channel":"gh:appsInstallations","payload":{"id":"unknownApp01"}}
+{"channel":"gh:appsInstallationRepos","payload":{"id":"appFixture01","installationId":77}}
+{"channel":"gh:appsInstallationRepos","payload":{"id":"appFixture01","installationId":"x"}}
+{"channel":"gh:adminAppStatus","payload":{"repoId":"fixtureGhStand1"},"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}],"write":true,"probes":[{"channel":"history:list"}]}
+{"channel":"gh:adminAppStatus","payload":{"repoId":"fixtureMain01"},"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}],"write":true,"probes":[{"channel":"history:list"}]}
+{"channel":"gh:adminLinkApp","write":true,"probes":[{"channel":"gh:adminAppStatus","payload":{"repoId":"fixtureGhStand1"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureGhStand1","registryId":"appFixture01"},"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}]}
+{"channel":"gh:adminLinkApp","payload":{"repoId":"fixtureGhStand1","registryId":"unknownApp01"},"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}],"write":true,"probes":[{"channel":"history:list"}]}
+{"channel":"gh:adminUnlinkApp","write":true,"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}},{"channel":"gh:adminLinkApp","payload":{"repoId":"fixtureGhStand1","registryId":"appFixture01"}}],"probes":[{"channel":"gh:adminAppStatus","payload":{"repoId":"fixtureGhStand1"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureGhStand1"}}
+{"channel":"gh:acctCredentials","payload":{}}
+{"channel":"accounts:appKeyHandle","payload":{"id":"appFixture01"}}
+{"channel":"accounts:appKeyHandle","payload":{"id":"unknownApp01"}}
+{"channel":"git:transplantPreview","payload":{"repoId":"fixtureHist0001","source":"topic","base":"main","target":"main"}}
+{"channel":"git:transplantPreview","payload":{"repoId":"fixtureFlows001","source":"feat","base":"main","target":"qa"}}
+{"channel":"git:transplantPreview","payload":{"repoId":"fixtureMain01","source":"origin/main","base":"v0.1","target":"hotfix"}}
+{"channel":"git:transplantPreview","payload":{"repoId":"fixtureHist0001","source":"nope","base":"main","target":"main"}}
+{"channel":"git:transplantPreview","payload":{"repoId":"fixtureHist0001","source":"--bad","base":"main","target":"main"}}
+{"channel":"git:transplant","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureHist0001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureHist0001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"],"returnToCurrent":true}}
+{"channel":"git:transplant","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureHist0001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f","de4adeec6d865cb180643de97dddca722e34906d"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":[]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"e7830b9eab9f565af646c6df87d79a105142507f","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"new-branch","newBranch":"bad..name","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"origin/main","into":"target","newBranch":"topic-to-main","expectedTarget":"e470401242c3a35b97169bd05b988ac945183909","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":false,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureHist0001","confirmed":true,"target":"main","into":"sideways","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplant","payload":{"repoId":"fixtureMain01","confirmed":true,"target":"main","into":"new-branch","newBranch":"topic-to-main","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","commits":["e7830b9eab9f565af646c6df87d79a105142507f"]}}
+{"channel":"git:transplantPick","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureHist0001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[{"path":"t.txt"}]}}
+{"channel":"git:transplantPick","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureHist0001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[{"path":"t.txt","hunks":[{"hunk":0}]}],"returnToCurrent":true}}
+{"channel":"git:transplantPick","write":true,"probes":[{"channel":"git:status","payload":{"repoId":"fixtureHist0001"}},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[{"path":"a.txt","hunks":[{"hunk":0,"lines":[1]}]}]}}
+{"channel":"git:transplantPick","payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[{"path":"b.txt"}]}}
+{"channel":"git:transplantPick","payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[]}}
+{"channel":"git:transplantPick","payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"   ","selection":[{"path":"t.txt"}]}}
+{"channel":"git:transplantPick","payload":{"repoId":"fixtureHist0001","confirmed":true,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[{"path":"../escape.txt"}]}}
+{"channel":"git:transplantPick","payload":{"repoId":"fixtureHist0001","confirmed":false,"source":"topic","base":"main","target":"main","into":"new-branch","newBranch":"pick-t","expectedTarget":"60a2f20202b0c1a62a023237dd171c1c64d69ff2","message":"Pick t","selection":[{"path":"t.txt"}]}}
+{"channel":"git:worktreeOpen","payload":{"repoId":"fixtureMain01","path":"C:\\not\\a\\worktree"}}
+{"channel":"git:worktreeOpen","payload":{"repoId":"fixtureMain01"}}
+{"channel":"git:worktreeRestore","payload":{"repoId":"fixtureMain01","branch":"hotfix","confirmed":true}}
+{"channel":"git:worktreeRestore","payload":{"repoId":"fixtureMain01","branch":"hotfix"}}
+{"channel":"repo:addExisting","payload":{"selectionId":"noSuchPick01"}}
+{"channel":"repo:addExisting","payload":{}}
+{"channel":"repo:relocate","payload":{"repoId":"fixtureMissing01","selectionId":"noSuchPick01"}}
+{"channel":"repo:relocate","payload":{"repoId":"nope","selectionId":"noSuchPick01"}}
+{"channel":"repo:create","payload":{"selectionId":"noSuchPick01","initialBranch":"main"}}
+{"channel":"repo:create","payload":{"selectionId":"noSuchPick01","folderName":"con","initialBranch":"main"}}
+{"channel":"repo:remove","payload":{"repoId":"fixtureMain01"}}
+{"channel":"repo:remove","write":true,"probes":[{"channel":"repo:list"},{"channel":"history:list"}],"payload":{"repoId":"fixtureFlows001"}}
+{"channel":"repo:remove","write":true,"probes":[{"channel":"repo:list"},{"channel":"history:list"}],"payload":{"repoId":"fixtureHist0001","deleteFolder":true}}
+{"channel":"repo:remove","write":true,"probes":[{"channel":"repo:list"},{"channel":"history:list"}],"payload":{"repoId":"fixtureMissing01"}}
+{"channel":"repo:remove","write":true,"probes":[{"channel":"repo:list"},{"channel":"history:list"}],"payload":{"repoId":"fixtureEmpty01","deleteFolder":"yes"}}
+{"channel":"repo:remove","payload":{"repoId":"unknownRepo1"}}
+{"channel":"repo:duplicate","payload":{"repoId":"fixtureHist0001","name":"main"}}
+{"channel":"repo:duplicate","payload":{"repoId":"fixtureHist0001","name":"bad/name"}}
+{"channel":"repo:duplicate","payload":{"repoId":"fixtureHist0001","name":"nul.txt"}}
+{"channel":"repo:duplicate","payload":{"repoId":"fixtureHist0001","name":"-x"}}
+{"channel":"repo:setAccount","write":true,"probes":[{"channel":"repo:list"},{"channel":"history:list"}],"payload":{"repoId":"fixtureMain01","accountId":"acctStand001"}}
+{"channel":"repo:setAccount","write":true,"probes":[{"channel":"repo:list"},{"channel":"history:list"}],"payload":{"repoId":"fixtureGitHub01","accountId":null}}
+{"channel":"repo:setAccount","payload":{"repoId":"fixtureMain01","accountId":"unknownAcct1"}}
+{"channel":"repo:setAccount","payload":{"repoId":"fixtureMain01","accountId":"bad id!"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureMain01","purpose":"push"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureMain01","purpose":"fetch"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureMain01","purpose":"pr"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureGitHub01","purpose":"push"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureGhStand1","purpose":"pr"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureFlows001","purpose":"fetch"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureEmpty01","purpose":"push"}}
+{"channel":"repo:authOptions","payload":{"repoId":"fixtureMain01","purpose":"clone"}}
+{"channel":"repo:cloneAuthOptions","payload":{"url":"https://github.com/octo/app.git"}}
+{"channel":"repo:cloneAuthOptions","payload":{"url":"git@github.com:octo/app.git"}}
+{"channel":"repo:cloneAuthOptions","payload":{"url":"https://gitlab.com/a/b.git"}}
+{"channel":"repo:cloneAuthOptions","payload":{"url":"C:\\repos\\x"}}
+{"channel":"repo:cloneAuthOptions","payload":{"url":"https://u:p@example.com/x.git"}}
+{"channel":"repo:cloneAuthOptions","payload":{"url":""}}
+{"channel":"repo:accessOverview","payload":{"repoId":"fixtureMain01"}}
+{"channel":"repo:accessOverview","payload":{"repoId":"fixtureGitHub01"}}
+{"channel":"repo:accessOverview","payload":{"repoId":"fixtureFlows001"}}
+{"channel":"repo:accessOverview","payload":{"repoId":"fixtureEmpty01"}}
+{"channel":"repo:accessOverview","payload":{"repoId":"fixtureGhStand1"}}
+{"channel":"repo:accessOverview","payload":{"repoId":"fixtureMissing01"}}
+{"channel":"gh:localGpg","payload":{}}
+{"channel":"gh:localGpgExport","payload":{"keyId":"xyz"}}
+{"channel":"gh:localGpgExport","payload":{"keyId":"ABCDEF1234567890"}}
+{"channel":"gh:localGpgExport","payload":{}}
+{"channel":"gh:localGpgGenerate","payload":{"name":"A <b>","email":"a@b.co","expiry":"1y"}}
+{"channel":"gh:localGpgGenerate","payload":{"name":"Ann","email":"not-an-email","expiry":"1y"}}
+{"channel":"gh:localGpgGenerate","payload":{"name":"Ann","email":"a@b.co","passphrase":"x\ny","expiry":"1y"}}
+{"channel":"gh:localGpgGenerate","payload":{"name":"Ann","email":"a@b.co","expiry":"5y"}}
+{"channel":"accounts:cliStatus","payload":{"apiBaseUrl":"http://insecure.example"}}
+{"channel":"accounts:browserLoginStart","payload":{"apiBaseUrl":"not a url"}}
+{"channel":"accounts:browserLoginFinish","payload":{"loginId":"login-gone-123"}}
+{"channel":"accounts:browserLoginFinish","payload":{"loginId":"BAD"}}
+{"channel":"accounts:browserLoginFinish","payload":{"loginId":"login-gone-123","accountId":"unknownAcct1"}}
+{"channel":"accounts:browserLoginCancel","payload":{"loginId":"login-gone-123"}}
+{"channel":"accounts:browserLoginCancel","payload":{"loginId":"nope"}}
+{"channel":"accounts:addFromCli","payload":{"login":"-bad-"}}
+{"channel":"accounts:addFromCli","payload":{"login":"octocat","accountId":"unknownAcct1"}}
+{"channel":"accounts:sshWhoAmI","payload":{"keyHandle":"expiredHandle1"}}
+{"channel":"accounts:sshWhoAmI","payload":{"keyHandle":"bad handle!"}}
+{"channel":"accounts:addSsh","payload":{"keyHandle":"expiredHandle1"}}
+{"channel":"accounts:addSsh","payload":{"apiBaseUrl":"ftp://x"}}
+{"channel":"gh:browserLoginWait","payload":{"loginId":"login-gone-123"}}
+{"channel":"gh:browserLoginWait","payload":{"loginId":"x"}}
+{"channel":"gh:browserLoginCancel","payload":{"loginId":"login-gone-123"}}
+{"channel":"gh:browserLoginStart","payload":{"repoId":"unknownRepo1"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureGhStand1","source":"nowhere","target":"main"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureGhStand1","source":"main","target":"main"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureGhStand1","source":"feature","target":"main"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureGhStand1","source":"main","target":"dev"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureMain01","source":"feature/login","target":"main"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureEmpty01","source":"a","target":"main"}}
+{"channel":"pr:prepare","payload":{"repoId":"fixtureGhStand1","source":"bad..name","target":"main"}}
+{"channel":"pr:create","write":true,"probes":[{"channel":"history:list"}],"payload":{"repoId":"fixtureGhStand1","source":"nowhere","target":"main","title":"Add things","body":"Body","draft":false,"auth":{"method":"pat","token":"gbfix_standin_token_0001"}}}
+{"channel":"pr:create","write":true,"probes":[{"channel":"history:list"}],"payload":{"repoId":"fixtureGhStand1","source":"exists","target":"main","title":"Add things","body":"Body","draft":false,"auth":{"method":"pat","token":"gbfix_standin_token_0001"}}}
+{"channel":"pr:create","payload":{"repoId":"fixtureGhStand1","source":"nowhere","target":"main","title":"Add things","body":"Body","draft":false,"auth":{"method":"ssh"}}}
+{"channel":"pr:create","payload":{"repoId":"fixtureGhStand1","source":"nowhere","target":"main","title":"","body":"Body","draft":false,"auth":{"method":"pat","token":"x"}}}
+{"channel":"pr:create","payload":{"repoId":"fixtureGhStand1","source":"nowhere","target":"main","title":"Add things","body":"Body","draft":"no","auth":{"method":"pat","token":"x"}}}
+{"channel":"pr:create","payload":{"repoId":"fixtureMain01","source":"nowhere","target":"main","title":"Add things","body":"Body","draft":false,"auth":{"method":"pat","token":"x"}}}
+{"channel":"pr:create","payload":{"repoId":"fixtureEmpty01","source":"nowhere","target":"main","title":"Add things","body":"Body","draft":false,"auth":{"method":"pat","token":"x"}}}
+{"channel":"pr:create","payload":{"repoId":"fixtureGhStand1","source":"nowhere","target":"main","title":"Add things","body":"Body","draft":false,"auth":{"method":"bogus"}}}
+{"channel":"clone:listRepos","payload":{"credential":{"accountId":"acctStand001","useRemembered":true}}}
+{"channel":"clone:listRepos","payload":{"credential":{"accountId":"unknownAcct1","useRemembered":true}}}
+{"channel":"clone:listRepos","payload":{}}
+{"channel":"clone:resolveFolder","payload":{"path":"$fixtures\\repos"}}
+{"channel":"clone:resolveFolder","payload":{"path":"\"$fixtures\\repos\\main\""}}
+{"channel":"clone:resolveFolder","payload":{"path":"$fixtures\\repos\\main\\README.md"}}
+{"channel":"clone:resolveFolder","payload":{"path":"$fixtures\\repos\\.\\main\\..\\hist"}}
+{"channel":"clone:resolveFolder","payload":{"path":"$fixtures\\repos\\nope"}}
+{"channel":"clone:resolveFolder","payload":{"path":"relative\\dir"}}
+{"channel":"clone:resolveFolder","payload":{"path":"$fixtures\\repos","register":"yes"}}
+{"channel":"clone:start","payload":{"input":{"selectionId":"noSuchPick01","repository":"octo/app"}}}
+{"channel":"clone:start","payload":{"input":"x"}}
+{"channel":"clone:start","payload":{}}
+{"channel":"clone:authenticate","payload":{"workflowId":"noSuchFlow01","auth":{"method":"system"}}}
+{"channel":"clone:authenticate","payload":{"workflowId":"bad"}}
+{"channel":"clone:cancel","payload":{"workflowId":"noSuchFlow01"}}
+{"channel":"clone:removeLeftover","payload":{"workflowId":"noSuchFlow01","confirmed":true}}
+{"channel":"clone:removeLeftover","payload":{"workflowId":"noSuchFlow01"}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":true,"name":"thing","visibility":"private"}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":"no","name":"thing","visibility":"private"}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":true,"name":"bad name","visibility":"private"}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":true,"name":"thing","visibility":"internal"}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":false,"name":"thing","visibility":"private","accountId":"acctStand001","owner":""}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":true,"name":"thing","visibility":"private","folderName":"aux"}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"noSuchPick01","localOnly":true,"name":"thing","visibility":"private","description":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}}
+{"channel":"create:start","payload":{"input":{"selectionId":"x","localOnly":true,"name":"thing","visibility":"private"}}}
+{"channel":"create:start","payload":{}}
+{"channel":"create:authenticate","payload":{"workflowId":"noSuchFlow01","credential":{"accountId":"acctStand001","useRemembered":true}}}
+{"channel":"create:authenticate","payload":{"workflowId":"noSuchFlow01"}}
+{"channel":"create:retry","payload":{"workflowId":"noSuchFlow01"}}
+{"channel":"create:fix","payload":{"workflowId":"noSuchFlow01","fixId":"init-nested"}}
+{"channel":"create:fix","payload":{"workflowId":"noSuchFlow01","fixId":"nuke"}}
+{"channel":"create:cancel","payload":{"workflowId":"noSuchFlow01"}}
+{"channel":"term:create","payload":{"repoId":"noSuchRepo01"}}
+{"channel":"term:create","payload":{}}
+{"channel":"term:write","payload":{"id":"t999999","data":"x"}}
+{"channel":"term:write","payload":{"id":"bad","data":"x"}}
+{"channel":"term:write","payload":{"id":"t1","data":5}}
+{"channel":"term:resize","payload":{"id":"t999999","cols":80,"rows":24}}
+{"channel":"term:resize","payload":{"id":"bad","cols":80,"rows":24}}
+{"channel":"term:resize","payload":{"id":"bad","cols":0,"rows":24}}
+{"channel":"term:kill","payload":{"id":"t999999"}}
+{"channel":"term:kill","payload":{"id":"zz"}}
+{"channel":"term:busy","payload":{}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"noSuchRepo01","appId":"1","saveKey":false,"validate":false}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureMain01","appId":"x","saveKey":false,"validate":false}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureHist0001","appId":"1","saveKey":false,"validate":false}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureHist0001","appId":"0","saveKey":false,"validate":false}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureHist0001","appId":"1","saveKey":"no","validate":false}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureHist0001","appId":"1","saveKey":false,"validate":true}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureHist0001","appId":"1","keyHandle":"bad handle!","saveKey":false,"validate":false}}
+{"channel":"repo:setupGitHubApp","payload":{"repoId":"fixtureHist0001","appId":"1","privateKey":"not a key","saveKey":false,"validate":true}}

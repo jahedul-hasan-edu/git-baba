@@ -65,7 +65,7 @@ fn as_sha(v: Option<&Value>) -> Result<String, Friendly> {
 }
 
 /// `asGitHubName`.
-fn as_github_name(v: &Value, name: &str) -> Result<String, Friendly> {
+pub(super) fn as_github_name(v: &Value, name: &str) -> Result<String, Friendly> {
     static NAME: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$").unwrap());
     as_line(

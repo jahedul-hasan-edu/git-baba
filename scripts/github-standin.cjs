@@ -342,7 +342,7 @@ function security(req, res, url, rest, next) {
             : null;
   if (rest === '/code-scanning/alerts') {
     const r = refusal(url.searchParams.get('tool_name'));
-    if (r) return r;
+    if (r !== null) return r;
     // The first alert's message repeats the query, so the recording shows what was asked.
     if (page === 1) return json(res, 200, [ALERT(1, { most_recent_instance: { ref: 'refs/heads/main', message: { text: `query ${url.search}` }, location: { path: 'src/db.ts', start_line: 10 } } }), ALERT(2, { rule: { id: 'js/unused-local-variable', tags: ['maintainability'], severity: 'note', description: 'Unused variable' }, most_recent_instance: null, tool: null, updated_at: undefined })], next(2));
     return json(res, 200, [ALERT(3, { state: 'dismissed', dismissed_reason: 'false positive', rule: { name: 'No id', tags: ['Style'], security_severity_level: 'low' } })]);
@@ -356,7 +356,7 @@ function security(req, res, url, rest, next) {
   }
   if (rest === '/dependabot/alerts') {
     const r = refusal(url.searchParams.get('ecosystem'));
-    if (r) return r;
+    if (r !== null) return r;
     if (url.searchParams.get('ecosystem') === 'disabled') return json(res, 403, { message: 'Dependabot alerts are disabled for this repository.' });
     if (page === 1) return json(res, 200, [DEP(1, { dependency: { package: { ecosystem: 'npm', name: `query ${url.search}` }, manifest_path: 'package-lock.json' } }), DEP(2, { security_advisory: { ghsa_id: 'GHSA-2', cvss: { score: null }, cvss_severities: { cvss_v4: { score: 9.1 } } }, security_vulnerability: null, dependency: null, updated_at: null })], next(2));
     return json(res, 200, [DEP(3, { state: 'dismissed', dismissed_reason: 'tolerable_risk', security_advisory: null })]);
@@ -411,6 +411,12 @@ function rest(req, res, url, raw) {
   const p = url.pathname.replace(/^\/api\/v3/, '');
   if (p === '/user') return json(res, 200, { login: STANDIN.login, name: 'Stand In', id: 1 }, { 'x-oauth-scopes': 'repo, workflow' });
   if (p === '/user/orgs') return json(res, 200, []);
+  // The repositories the clone dialog lists (one page).
+  if (p === '/user/repos' && req.method === 'GET')
+    return json(res, 200, [
+      { full_name: 'standco/widgets', owner: { login: 'standco' }, name: 'widgets', private: true, fork: false, archived: false, description: 'Widgets', pushed_at: '2024-05-01T00:00:00Z' },
+      { full_name: 'standin/notes', owner: { login: 'standin' }, name: 'notes', private: false, fork: true, archived: true, description: null, updated_at: '2024-04-01T00:00:00Z' },
+    ]);
   if (p === '/user' && req.method === 'PATCH') return /echo/.test(raw) ? echo(res, req, url, raw) : json(res, 200, { login: STANDIN.login });
   if (p === '/user/emails') return json(res, 200, [{ email: 'standin@example.com', verified: true, primary: true }, { email: 'old@example.com', verified: 0 }, { email: 'noreply@example.com' }]);
   if (p === '/user/keys' && req.method === 'GET')
@@ -467,7 +473,7 @@ function rest(req, res, url, raw) {
   const m = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(p);
   if (!m || m[1] !== OWNER || (m[2] !== NAME && m[2] !== 'locked')) return notFound(res);
   const rest = m[3] ?? '';
-  if (rest === '/installation') return m[2] === NAME ? json(res, 200, { id: APP.installationId, account: { login: OWNER } }) : notFound(res);
+  if (rest === '/installation') return m[2] === NAME ? json(res, 200, { id: APP.installationId, account: { login: OWNER }, target_type: 'Organization', repository_selection: 'selected', permissions: { contents: 'write', metadata: 'read', pull_requests: 'write' } }) : notFound(res);
   if (m[2] === NAME) {
     const mr = mergeRoutes(req, res, rest, raw);
     if (mr !== null) return mr;
@@ -888,8 +894,14 @@ function start(port = STANDIN.port) {
     const apiPath = url.pathname.replace(/^\/api\/v3/, '');
     const bad = () => json(res, 401, { message: 'Bad credentials', documentation_url: 'https://docs.github.com/rest' });
     // A GitHub App authenticates as itself with a JWT, only on its own endpoints.
-    if (apiPath.startsWith('/app/') || /^\/repos\/[^/]+\/[^/]+\/installation$/.test(apiPath)) {
+    // An App's public page answers anyone (github:detectApp finds the App ID from a key's file name).
+    if (apiPath.startsWith('/apps/') && req.method === 'GET') {
+      return apiPath === '/apps/fixture-app' ? json(res, 200, { id: Number(APP.appId), slug: 'fixture-app', name: 'Fixture App' }) : notFound(res);
+    }
+    if (apiPath === '/app' || apiPath.startsWith('/app/') || /^\/repos\/[^/]+\/[^/]+\/installation$/.test(apiPath)) {
       if (!validJwt(auth)) return bad();
+      if (apiPath === '/app') return json(res, 200, { id: Number(APP.appId), slug: 'fixture-app', name: 'Fixture App', owner: { login: OWNER } });
+      if (apiPath === '/app/installations') return json(res, 200, [{ id: Number(APP.installationId), account: { login: OWNER }, target_type: 'Organization', repository_selection: 'selected', permissions: { contents: 'write', metadata: 'read', pull_requests: 'write' } }]);
     } else if ([`Bearer ${OTHER_TOKEN}`, `token ${OTHER_TOKEN}`].includes(auth)) {
       if (apiPath === '/user') return json(res, 200, { login: 'someone-else', name: null, id: 2 }, { 'x-oauth-scopes': '' });
       if (apiPath === '/user/orgs') return json(res, 200, []);

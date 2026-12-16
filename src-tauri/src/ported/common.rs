@@ -268,9 +268,33 @@ pub fn record_operation(
     status: &str,
     summary: String,
 ) {
+    log_operation(
+        env,
+        Some(&repo.id),
+        repo.name.as_deref(),
+        operation,
+        status,
+        summary,
+    );
+}
+
+/// `ctx.recordOperation`: the history entry (Rust owns history.json), and the operation sent to the
+/// sidecar, which still keeps the repository's last operation.
+pub fn log_operation(
+    env: &super::Env,
+    repo_id: Option<&str>,
+    repo_name: Option<&str>,
+    operation: &str,
+    status: &str,
+    summary: String,
+) {
+    crate::stores::history::add(&env.user_data, repo_name, operation, status, &summary);
+    if let Some(id) = repo_id {
+        crate::stores::repos::set_last_operation(&env.user_data, id, operation, status);
+    }
     if let Some(tx) = &env.op_log {
         let _ = tx.send(json!({
-            "repoId": repo.id, "repoName": repo.name, "operation": operation, "status": status, "summary": summary,
+            "repoId": repo_id, "repoName": repo_name, "operation": operation, "status": status, "summary": summary,
         }));
     }
 }
@@ -325,4 +349,38 @@ pub fn as_branch_name(v: Option<&Value>, name: &str) -> Result<String, Friendly>
         )));
     }
     Ok(s)
+}
+
+/// A plain `Error` a handler threw, as `toFriendlyError` shows it: "<Operation> Failed".
+pub fn unexpected(channel: &str, technical: &str) -> Friendly {
+    let mut f = Friendly {
+        code: "unexpected",
+        title: format!("{} Failed", crate::git::errors::operation_name(channel)),
+        message: "Something unexpected went wrong.".into(),
+        actions: vec!["retry"],
+        ..Default::default()
+    };
+    f.extra.insert(
+        "technical".into(),
+        json!(crate::redact::redact_secrets(technical, &[])),
+    );
+    f
+}
+
+/// `fs.realpathSync.native`: the canonical path, without Windows' `\\?\` verbatim prefix.
+pub fn real_path(p: &str) -> Option<String> {
+    let c = std::fs::canonicalize(p).ok()?.display().to_string();
+    Some(match c.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => c.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(c),
+    })
+}
+
+/// `asObject(value, name)`.
+pub fn as_object_named<'a>(
+    v: Option<&'a Value>,
+    name: &str,
+) -> Result<&'a serde_json::Map<String, Value>, Friendly> {
+    v.and_then(Value::as_object)
+        .ok_or_else(|| Friendly::invalid(format!("{name} must be an object")))
 }

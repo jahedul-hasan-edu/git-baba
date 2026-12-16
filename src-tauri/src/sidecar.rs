@@ -72,6 +72,7 @@ impl Sidecar {
         .await?;
 
         let reader = me.clone();
+        let history_dir = cfg.user_data.clone();
         tauri::async_runtime::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
             while let Ok(Some(line)) = lines.next_line().await {
@@ -92,6 +93,18 @@ impl Sidecar {
                                 let _ = app.emit(ch, msg["payload"].clone());
                             }
                         }
+                    }
+                    // The history is written here, in order: an entry the sidecar made before
+                    // answering a call is in the file before that answer is read.
+                    Some("host") if msg["method"] == "history.add" => {
+                        if let Some(entry) = msg["args"].get(0).filter(|e| e.is_object()) {
+                            crate::stores::history::insert(&history_dir, entry.clone());
+                        }
+                        let id = msg["id"].as_u64().unwrap_or(0);
+                        let sc = reader.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = sc.write(&json!({ "t": "hostReply", "id": id, "ok": true, "value": null })).await;
+                        });
                     }
                     Some("host") => {
                         let (app, sc) = (app.clone(), reader.clone());
@@ -130,13 +143,6 @@ impl Sidecar {
         let mut stdin = self.stdin.lock().await;
         stdin.write_all(&line).await?;
         stdin.flush().await
-    }
-
-    /// Records an operation done by the port in the original's history (fire and forget).
-    pub async fn record_operation(&self, op: &Value) {
-        let mut msg = op.clone();
-        msg["t"] = json!("op");
-        let _ = self.write(&msg).await;
     }
 
     /// A sign-in request answered by the original (ported/auth.rs, src/main/sidecar.ts `auth`).

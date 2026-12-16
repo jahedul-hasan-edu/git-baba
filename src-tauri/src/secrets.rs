@@ -39,6 +39,20 @@ pub fn decrypt(key_b64: &str, data: &[u8]) -> Option<String> {
     String::from_utf8(cipher.decrypt(nonce, sealed.as_slice()).ok()?).ok()
 }
 
+/// Writes a secret in the sidecar's format (sidecar.ts `keyEncryptor.encrypt`).
+pub fn encrypt(key_b64: &str, plain: &str) -> Option<Vec<u8>> {
+    use aes_gcm::aead::{Aead, KeyInit};
+    let key = STANDARD.decode(key_b64).ok().filter(|k| k.len() == 32)?;
+    let cipher = aes_gcm::Aes256Gcm::new_from_slice(&key).ok()?;
+    let mut iv = [0u8; 12];
+    getrandom::getrandom(&mut iv).ok()?;
+    let sealed = cipher
+        .encrypt(aes_gcm::Nonce::from_slice(&iv), plain.as_bytes())
+        .ok()?;
+    let (ct, tag) = sealed.split_at(sealed.len() - 16);
+    Some([b"GB1".as_slice(), &iv, tag, ct].concat())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

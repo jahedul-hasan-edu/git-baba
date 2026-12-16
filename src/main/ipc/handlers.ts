@@ -292,9 +292,10 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
   portBridge.vaultTakeKey = (handle) => ctx.vault.take(handle, 'private-key');
   portBridge.savedAppKey = (repoId) => ctx.secrets.getGitHubAppKey(ctx.repo(repoId).id);
   portBridge.tokenTrack = (token, meta) => {
-    const m = meta as { apiBase?: unknown; appId?: unknown; repositories?: unknown; permissions?: unknown; expiresAt?: unknown; purpose?: unknown };
+    const m = meta as { source?: unknown; vaultHandle?: unknown; apiBase?: unknown; appId?: unknown; repositories?: unknown; permissions?: unknown; expiresAt?: unknown; purpose?: unknown };
     ctx.tokens.track(token, {
-      source: 'operation',
+      source: m.source === 'dialog' || m.source === 'token-page' ? m.source : 'operation',
+      vaultHandle: typeof m.vaultHandle === 'string' ? m.vaultHandle : null,
       apiBase: String(m.apiBase ?? ''),
       appId: typeof m.appId === 'string' ? m.appId : null,
       repositories: Array.isArray(m.repositories) ? m.repositories.map(String) : [],
@@ -2269,6 +2270,8 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
   };
 
   const placeholderRepo: RepoRecord = { id: 'pending-clone', name: '', path: '', addedAt: '', settings: { runHooks: false, allowSystemCredentials: true, allowSavedCredentials: false } };
+  const resolveCloneAuth = (url: string, auth: AuthInput) => (auth.method === 'pat' && auth.useAccount ? accountAuth(placeholderRepo, url, 'clone') : resolveAuth(authDeps, placeholderRepo, url, auth, 'clone'));
+  portBridge.resolveClone = (url, auth) => resolveCloneAuth(url, parseAuthInput(auth));
   return {
     ...core,
     ...createGitHubHandlers(ctx),
@@ -2279,7 +2282,7 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
     ...createBranchHandlers(ctx, { authFor, primaryRemote, savedSshKey, repoAccount, matchResult }),
     ...createExtraHandlers(ctx, {
       summarize,
-      resolveCloneAuth: (url, auth) => (auth.method === 'pat' && auth.useAccount ? accountAuth(placeholderRepo, url, 'clone') : resolveAuth(authDeps, placeholderRepo, url, auth, 'clone')),
+      resolveCloneAuth,
     }),
   };
 }

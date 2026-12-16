@@ -6,6 +6,8 @@ import type { ResolvedAuth, AuthPurpose } from './github/authResolver';
 export const portBridge: {
   /** `authFor` for a repository, with the renderer's auth input parsed again here. */
   authFor?: (repoId: string, remoteUrl: string, auth: unknown, purpose: AuthPurpose) => Promise<ResolvedAuth>;
+  /** The clone workflow's non-account sign-in (`resolveCloneAuth`), with the auth input parsed again here. */
+  resolveClone?: (remoteUrl: string, auth: unknown) => Promise<ResolvedAuth>;
   secretsStatus?: (repoId: string) => { pat: boolean; githubAppKey: boolean };
   /** `ctx.vault.put('ssh-key-path', …)`: a key file found by the port, redeemed here by sign-in. */
   vaultSshKeyPath?: (keyPath: string, ttlMs: number) => string;

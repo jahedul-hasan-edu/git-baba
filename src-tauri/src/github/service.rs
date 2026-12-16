@@ -218,6 +218,76 @@ impl Service {
         }
     }
 
+    /// `authenticate(appId, key)`: the App the key belongs to ({ id, slug, name, owner }).
+    pub async fn authenticate_app(
+        &self,
+        app_id: &str,
+        key: &RsaPrivateKey,
+    ) -> Result<Value, Friendly> {
+        let jwt = create_app_jwt(app_id, key, now_secs())?;
+        match self.request("GET", "/app", Auth::Bearer(&jwt), None).await {
+            Ok((a, _)) => Ok(json!({
+                "id": a.get("id").map(crate::ported::github::js_string).unwrap_or_else(|| "undefined".into()),
+                "slug": a.get("slug").cloned().unwrap_or(Value::Null),
+                "name": a.get("name").cloned().unwrap_or(Value::Null),
+                "owner": a["owner"]["login"].as_str().unwrap_or(""),
+            })),
+            Err(e) => Err(to_app_error(&e, Stage::Authenticate, None)),
+        }
+    }
+
+    fn installation_summary(i: &Value) -> Value {
+        json!({
+            "id": i.get("id").map(crate::ported::github::js_string).unwrap_or_else(|| "undefined".into()),
+            "account": i["account"]["login"].as_str().unwrap_or(""),
+            "targetType": i.get("target_type").cloned().unwrap_or(Value::Null),
+            "repositorySelection": i.get("repository_selection").cloned().unwrap_or(Value::Null),
+            "permissions": i.get("permissions").cloned().unwrap_or(Value::Null),
+        })
+    }
+
+    /// `getInstallations(appId, key)`.
+    pub async fn installations(
+        &self,
+        app_id: &str,
+        key: &RsaPrivateKey,
+    ) -> Result<Vec<Value>, Friendly> {
+        let jwt = create_app_jwt(app_id, key, now_secs())?;
+        match self
+            .request(
+                "GET",
+                "/app/installations?per_page=100",
+                Auth::Bearer(&jwt),
+                None,
+            )
+            .await
+        {
+            Ok((list, _)) => Ok(list
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(Self::installation_summary)
+                .collect()),
+            Err(e) => Err(to_app_error(&e, Stage::Installations, None)),
+        }
+    }
+
+    /// `getRepoInstallation(appId, key, owner, repo)`: the installation that covers owner/repo.
+    pub async fn repo_installation(
+        &self,
+        app_id: &str,
+        key: &RsaPrivateKey,
+        owner: &str,
+        repo: &str,
+    ) -> Result<Value, Friendly> {
+        let jwt = create_app_jwt(app_id, key, now_secs())?;
+        let path = format!("/repos/{}/{}/installation", enc(owner), enc(repo));
+        match self.request("GET", &path, Auth::Bearer(&jwt), None).await {
+            Ok((i, _)) => Ok(Self::installation_summary(&i)),
+            Err(e) => Err(to_app_error(&e, Stage::Installation, Some((owner, repo)))),
+        }
+    }
+
     /// `getRepoInstallation(...).id`.
     pub async fn repo_installation_id(
         &self,
@@ -262,6 +332,7 @@ impl Service {
             .await
         {
             Ok((res, _)) => Ok(InstallationToken {
+                installation_id: installation_id.clone(),
                 token: res
                     .get("token")
                     .map(crate::ported::github::js_string)
@@ -303,6 +374,7 @@ impl Service {
 
 pub struct InstallationToken {
     pub token: String,
+    pub installation_id: String,
     pub expires_at: Value,
     pub permissions: Value,
     pub repositories: Vec<Value>,
@@ -544,6 +616,34 @@ pub fn create_app_jwt(app_id: &str, key: &RsaPrivateKey, now: i64) -> Result<Str
             )
         })?;
     Ok(format!("{signing_input}.{}", b64url(&sig)))
+}
+
+/// `privateKeyFingerprint(key)`: SHA256 of the public key (SPKI DER), base64.
+pub fn private_key_fingerprint(key: &RsaPrivateKey) -> String {
+    use rsa::pkcs8::EncodePublicKey;
+    use sha2::Digest;
+    let der = key
+        .to_public_key()
+        .to_public_key_der()
+        .map(|d| d.as_bytes().to_vec())
+        .unwrap_or_default();
+    format!(
+        "SHA256:{}",
+        base64::engine::general_purpose::STANDARD.encode(sha2::Sha256::digest(der))
+    )
+}
+
+/// `maskToken(token)`.
+pub fn mask_token(token: &str) -> String {
+    let units: Vec<u16> = token.encode_utf16().collect();
+    if units.len() <= 8 {
+        return "••••••••".into();
+    }
+    format!(
+        "{}••••••••{}",
+        String::from_utf16_lossy(&units[..4]),
+        String::from_utf16_lossy(&units[units.len() - 4..])
+    )
 }
 
 #[cfg(test)]

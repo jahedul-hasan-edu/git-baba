@@ -60,9 +60,7 @@ fn or_null(v: Option<&Value>) -> Value {
 
 /// `ctx.recordOperation(null, …)`: an account-level entry of the history.
 pub(super) fn record_account_operation(env: &Env, operation: &str, status: &str, summary: String) {
-    if let Some(tx) = &env.op_log {
-        let _ = tx.send(json!({ "operation": operation, "status": status, "summary": summary }));
-    }
+    super::common::log_operation(env, None, None, operation, status, summary);
 }
 
 /// `keyTokenInfo(account)`: token kind (fine-grained tokens report no scopes) and the web host.

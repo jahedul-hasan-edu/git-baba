@@ -118,7 +118,7 @@ pub(super) fn parse_account_credential(v: Option<&Value>) -> Result<Credential, 
 }
 
 /// `hostForApiBase`: https://api.github.com → github.com; https://ghe.example.com/api/v3 → ghe.example.com.
-fn host_for_api_base(api_base: Option<&str>) -> String {
+pub(super) fn host_for_api_base(api_base: Option<&str>) -> String {
     let h = super::github::host_of(api_base.unwrap_or(DEFAULT_API_BASE));
     if h == "api.github.com" {
         "github.com".into()
@@ -129,6 +129,15 @@ fn host_for_api_base(api_base: Option<&str>) -> String {
 
 /// `ghAuthToken(home, host, login)`: the GitHub CLI's token for the account, if it has one.
 async fn gh_auth_token(env: &Env, host: &str, login: &str) -> Option<String> {
+    gh_auth_token_opt(env, host, Some(login)).await
+}
+
+/// `ghAuthToken(home, host, login?)`.
+pub(super) async fn gh_auth_token_opt(
+    env: &Env,
+    host: &str,
+    login: Option<&str>,
+) -> Option<String> {
     let cwd = env
         .home
         .clone()
@@ -158,16 +167,18 @@ async fn gh_auth_token(env: &Env, host: &str, login: &str) -> Option<String> {
                 .then_some(t)
         }
     };
-    let with_user = vec![
-        "auth".into(),
-        "token".into(),
-        "--hostname".into(),
-        host.to_string(),
-        "--user".into(),
-        login.to_string(),
-    ];
-    if let Some(t) = run(with_user).await {
-        return Some(t);
+    if let Some(login) = login {
+        let with_user = vec![
+            "auth".into(),
+            "token".into(),
+            "--hostname".into(),
+            host.to_string(),
+            "--user".into(),
+            login.to_string(),
+        ];
+        if let Some(t) = run(with_user).await {
+            return Some(t);
+        }
     }
     run(vec![
         "auth".into(),
@@ -191,6 +202,10 @@ fn credential_error(message: String) -> Friendly {
 pub(super) struct Authenticated {
     pub login: String,
     pub token: String,
+    /// `VerifiedAccount`: { login, name, orgs, scopes }.
+    pub verified: Value,
+    pub scopes: Option<Vec<String>>,
+    pub api_base: String,
 }
 
 /// `authenticateAccount`: the token must belong to the selected account.
@@ -234,7 +249,7 @@ pub(super) async fn authenticate_account(
         api_base.as_deref().unwrap_or(DEFAULT_API_BASE),
         env.github_ca.as_deref(),
     );
-    let (verified, name, _scopes) = gh.authenticated_user(&token).await?;
+    let (verified, name, scopes) = gh.authenticated_user(&token).await?;
     let orgs = gh.user_orgs(&token).await;
     if verified.to_lowercase() != login.to_lowercase() {
         return Err(err(
@@ -244,8 +259,7 @@ pub(super) async fn authenticate_account(
             vec!["review-auth"],
         ));
     }
-    // The original owns the account list and the keychain: refresh the organisations, and keep a
-    // newly verified token so the user stays signed in.
+    // Keep the (non-secret) organisation list fresh, and a newly verified token so the user stays signed in.
     let method = if input.use_cli {
         "browser"
     } else if account["method"] == json!("ssh") {
@@ -253,22 +267,29 @@ pub(super) async fn authenticate_account(
     } else {
         account["method"].as_str().unwrap_or("token")
     };
-    let orgs = if orgs.is_empty() {
+    let kept_orgs = if orgs.is_empty() {
         account["orgs"].clone()
     } else {
         json!(orgs)
     };
-    let _ = ask(env, json!({ "op": "accountUpsert", "login": verified, "name": name, "orgs": orgs, "apiBaseUrl": api_base, "method": method })).await;
+    let name = json!(name);
+    accounts::upsert(
+        env,
+        &verified,
+        &name,
+        &kept_orgs,
+        api_base.as_deref(),
+        method,
+    );
     if !input.use_remembered && env.encryption_available {
-        let _ = ask(
-            env,
-            json!({ "op": "accountSecretSave", "accountId": input.account_id, "token": token }),
-        )
-        .await;
+        super::github::save_secret(env, &input.account_id, &token);
     }
     Ok(Authenticated {
-        login: verified,
+        login: verified.clone(),
         token,
+        verified: json!({ "login": verified, "name": name, "orgs": orgs, "scopes": scopes }),
+        scopes,
+        api_base: api_base.unwrap_or_else(|| DEFAULT_API_BASE.to_string()),
     })
 }
 
@@ -438,9 +459,7 @@ pub(super) async fn app_client(
                 ..Default::default()
             },
         )?;
-        ask(env, json!({ "op": "vaultTakeKey", "handle": handle })).await?["pem"]
-            .as_str()
-            .map(str::to_string)
+        super::tokens::vault_take(env, &handle, "private-key").await
     } else if js_truthy(auth.get("privateKey")) {
         Some(as_string(
             auth.get("privateKey"),
@@ -460,9 +479,7 @@ pub(super) async fn app_client(
                 vec![],
             ));
         }
-        ask(env, json!({ "op": "savedAppKey", "repoId": repo.id })).await?["pem"]
-            .as_str()
-            .map(str::to_string)
+        super::repo_secrets::github_app_key(env, &repo.id)
     } else {
         None
     };

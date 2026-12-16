@@ -78,7 +78,7 @@ pub(super) fn host_of(u: &str) -> String {
 }
 
 /// `apiBaseForHost`.
-fn api_base_for_host(host: Option<&str>) -> String {
+pub(super) fn api_base_for_host(host: Option<&str>) -> String {
     match host {
         None | Some("") | Some("github.com") => DEFAULT_API_BASE.to_string(),
         Some(h) => format!("https://{h}/api/v3"),
@@ -280,7 +280,11 @@ async fn ensure(env: &Env, account_id: Option<&str>) -> Result<(), Friendly> {
         let mut s = SESSIONS.lock().unwrap();
         match s.get(id) {
             // Still the saved sign-in (the original may have signed out or in again meanwhile).
-            Some(x) if x.expires > Instant::now() && saved.as_deref() == Some(x.token.as_str()) => {
+            Some(x)
+                if x.expires > Instant::now()
+                    && (saved.as_deref() == Some(x.token.as_str())
+                        || (saved.is_none() && !env.encryption_available)) =>
+            {
                 return Ok(())
             }
             Some(_) => {
@@ -306,6 +310,91 @@ async fn ensure(env: &Env, account_id: Option<&str>) -> Result<(), Friendly> {
         }
         Err(e) => Err(e),
     }
+}
+
+/// `sessions.signIn`'s session record: the verified token, kept in memory for 12 hours.
+pub(super) fn start_session(
+    account_id: &str,
+    login: &str,
+    api_base: &str,
+    token: &str,
+    scopes: Option<Vec<String>>,
+) {
+    SESSIONS.lock().unwrap().insert(
+        account_id.to_string(),
+        Session {
+            login: login.to_string(),
+            api_base: api_base.to_string(),
+            token: token.to_string(),
+            scopes,
+            expires: Instant::now() + SESSION_TTL,
+        },
+    );
+}
+
+/// `sessions.end(id)`, here and in the sidecar (its own handlers keep a session too).
+pub(super) async fn end_session(env: &Env, account_id: &str) {
+    SESSIONS.lock().unwrap().remove(account_id);
+    if env.bridge.is_some() {
+        let _ = super::auth::ask(env, json!({ "op": "sessionEnd", "accountId": account_id })).await;
+    }
+}
+
+/// `sessions.status(id)`.
+pub(super) fn session_status(env: &Env, account_id: &str) -> Value {
+    let s = SESSIONS.lock().unwrap();
+    let x = s.get(account_id);
+    let login = accounts::account(env, account_id)
+        .and_then(|a| a["login"].as_str().map(str::to_string))
+        .or_else(|| x.map(|x| x.login.clone()))
+        .unwrap_or_default();
+    let now = Instant::now();
+    let active = x.is_some_and(|x| x.expires > now);
+    let expires_at = x.map_or(Value::Null, |x| {
+        let at = if x.expires > now {
+            std::time::SystemTime::now() + (x.expires - now)
+        } else {
+            std::time::SystemTime::now() - (now - x.expires)
+        };
+        json!(crate::git::service::iso_millis(at))
+    });
+    json!({
+        "accountId": account_id,
+        "login": login,
+        "active": active,
+        "expiresAt": expires_at,
+        "scopes": x.and_then(|x| x.scopes.clone()),
+    })
+}
+
+/// `sessions.ensure(id)` for callers outside this module.
+pub(super) async fn ensure_session(env: &Env, account_id: &str) -> Result<(), Friendly> {
+    ensure(env, Some(account_id)).await
+}
+
+/// `accountSecrets.has(id)`.
+pub(super) fn has_secret(env: &Env, account_id: &str) -> bool {
+    secret_file(env, account_id).exists()
+}
+
+/// `accountSecrets.save(id, token)`: encrypted with the keychain's key; false without one.
+pub(super) fn save_secret(env: &Env, account_id: &str, token: &str) -> bool {
+    let Some(key) = env.secrets_key.as_deref() else {
+        return false;
+    };
+    let Some(data) = crate::secrets::encrypt(key, token) else {
+        return false;
+    };
+    let f = secret_file(env, account_id);
+    if let Some(d) = f.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    std::fs::write(f, data).is_ok()
+}
+
+/// `accountSecrets.forget(id)`.
+pub(super) fn forget_secret(env: &Env, account_id: &str) {
+    let _ = std::fs::remove_file(secret_file(env, account_id));
 }
 
 /// `sessions.invalidate`: GitHub rejected the saved sign-in: forget it and ask to sign in again.
@@ -414,6 +503,18 @@ pub(super) async fn session(env: &Env, api_base: Option<&str>) -> Result<Session
         login,
         account,
     })
+}
+
+/// `sessions.client(accountId)` for the notification poller: a client for that account, or None
+/// when it is not signed in.
+pub(super) async fn account_client(env: &Env, account_id: &str) -> Option<GitHubClient> {
+    ensure(env, Some(account_id)).await.ok()?;
+    let (base, token) = {
+        let s = SESSIONS.lock().unwrap();
+        let x = s.get(account_id).filter(|x| x.expires > Instant::now())?;
+        (x.api_base.clone(), x.token.clone())
+    };
+    GitHubClient::new(&base, &token, env.github_ca.as_deref()).ok()
 }
 
 // ------------------------------------------------------------------ the GitHub CLI
@@ -1173,6 +1274,15 @@ pub(super) async fn repo_host(env: &Env, payload: &Value) -> Result<(Repo, Strin
         },
     };
     Ok((repo, cli_host(&api_base)))
+}
+
+/// `session:signOut`'s cache sweep: every cached metadata read made as `login`.
+pub(super) fn clear_metadata_for(login: &str) {
+    let prefix = format!("{}:", login.to_lowercase());
+    METADATA
+        .lock()
+        .unwrap()
+        .retain(|k, _| !k.starts_with(&prefix));
 }
 
 #[cfg(test)]

@@ -1,0 +1,5 @@
+{"channel":"providers:repos","req":null,"res":{"error":{"actions":[],"code":"invalid-input","message":"payload must be an object","reasons":[],"title":"Invalid Input"},"ok":false}}
+{"channel":"providers:repos","req":{},"res":{"error":{"actions":[],"code":"invalid-input","message":"connection must be a string","reasons":[],"title":"Invalid Input"},"ok":false}}
+{"channel":"providers:repos","req":{"id":"short"},"res":{"error":{"actions":[],"code":"invalid-input","message":"connection has an invalid format","reasons":[],"title":"Invalid Input"},"ok":false}}
+{"channel":"providers:repos","req":{"id":"abcdefgh1234"},"res":{"error":{"actions":[],"code":"connection-missing","message":"That connection is no longer available. Connect the account again.","reasons":[],"title":"Connection Not Found"},"ok":false}}
+{"channel":"providers:repos","req":{"id":7},"res":{"error":{"actions":[],"code":"invalid-input","message":"connection must be a string","reasons":[],"title":"Invalid Input"},"ok":false}}

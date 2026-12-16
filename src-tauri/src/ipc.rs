@@ -47,6 +47,15 @@ const TOGETHER: &[&[&str]] = &[
     &["git:mergePreview", "git:mergeExecute"],
     &["git:publishPreview", "git:publishExecute"],
     &["git:deletePreview", "git:deleteExecute"],
+    // One notification center: its channels share the poller and the file.
+    &[
+        "notify:feed",
+        "notify:page",
+        "notify:markAllRead",
+        "notify:clear",
+        "notify:refresh",
+        "notify:setPrefs",
+    ],
 ];
 
 fn forced(channel: &str, list: &[String]) -> bool {
@@ -59,7 +68,7 @@ fn forced(channel: &str, list: &[String]) -> bool {
         .any(|f| f == "*" || f == channel || group.contains(&f.as_str()))
 }
 
-fn rust_owns(channel: &str) -> bool {
+pub fn rust_owns(channel: &str) -> bool {
     ported::CHANNELS.contains(&channel) && !forced(channel, &FORCED)
 }
 
@@ -135,6 +144,6 @@ mod tests {
     #[test]
     fn rust_owns_only_ported_channels() {
         assert!(rust_owns("app:info"));
-        assert!(!rust_owns("repo:list"));
+        assert!(!rust_owns("repo:unknownChannel"));
     }
 }

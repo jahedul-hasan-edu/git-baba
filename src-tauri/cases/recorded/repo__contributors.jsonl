@@ -1,0 +1,2 @@
+{"channel":"repo:contributors","req":{"repoId":"fixtureMain01"},"res":{"data":[{"commits":5,"email":"author@fixture.test","firstCommit":"<time>","lastCommit":"<time>","name":"Fixture Author","status":"left"},{"commits":1,"email":"second@fixture.test","firstCommit":"<time>","lastCommit":"<time>","name":"Second Person","status":"left"}],"ok":true}}
+{"channel":"repo:contributors","req":{"repoId":"fixtureEmpty01"},"res":{"data":[],"ok":true}}

@@ -36,7 +36,7 @@ fn err(
 }
 
 /// The environment of every program started here: the gate's fixture home, else nothing extra.
-fn home_env(env: &Env) -> Vec<(String, String)> {
+pub(super) fn home_env(env: &Env) -> Vec<(String, String)> {
     let Some(h) = &env.home else {
         return Vec::new();
     };
@@ -194,43 +194,26 @@ fn active_ssh_host(env: &Env) -> Result<String, crate::git::runner::GitError> {
     })
 }
 
-/// `ctx.repos.updateSettings(repo.id, { sshKeyPath })`: the original's store while it runs, else
-/// repositories.json here.
+/// `ctx.repos.updateSettings(repo.id, { sshKeyPath })` (Rust owns repositories.json).
 async fn set_ssh_key_path(env: &Env, repo: &Repo, key_path: &str) -> Result<(), Friendly> {
-    if env.bridge.is_some() {
-        super::auth::ask(
-            env,
-            json!({ "op": "repoSettings", "repoId": repo.id, "patch": { "sshKeyPath": key_path } }),
-        )
-        .await?;
-        return Ok(());
+    match crate::stores::repos::update_settings(
+        &env.user_data,
+        &repo.id,
+        &[("sshKeyPath", Some(json!(key_path)))],
+    ) {
+        Some(_) => Ok(()),
+        None => Err(err(
+            "unexpected",
+            "Use SSH Key Failed",
+            "Unknown repository".to_string(),
+            vec![],
+        )),
     }
-    let file = env.user_data.join("repositories.json");
-    let unexpected = |m: String| err("unexpected", "Use SSH Key Failed", m, vec![]);
-    let mut data: Value = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .ok_or_else(|| unexpected("Unknown repository".into()))?;
-    let entry = data["repos"]
-        .as_array_mut()
-        .and_then(|a| {
-            a.iter_mut()
-                .find(|r| r["id"].as_str() == Some(repo.id.as_str()))
-        })
-        .ok_or_else(|| unexpected("Unknown repository".into()))?;
-    entry["settings"]["sshKeyPath"] = json!(key_path);
-    let text = serde_json::to_string_pretty(&data).map_err(|e| unexpected(e.to_string()))?;
-    let tmp = file.with_extension(format!("json.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, text)
-        .and_then(|_| std::fs::rename(&tmp, &file))
-        .map_err(|e| unexpected(e.to_string()))
 }
 
 /// `ctx.recordOperation(null, …)`: an operation that belongs to no repository.
 fn record_global(env: &Env, operation: &str, summary: String) {
-    if let Some(tx) = &env.op_log {
-        let _ = tx.send(json!({ "repoId": null, "repoName": null, "operation": operation, "status": "SUCCESS", "summary": summary }));
-    }
+    super::common::log_operation(env, None, None, operation, "SUCCESS", summary);
 }
 
 /// `p.passphrase ?? ''` as a passphrase.
@@ -459,13 +442,18 @@ pub async fn test_connection(payload: &Value, env: &Env) -> Outcome {
     .await;
     let ok = r["ok"] == json!(true);
     let what = if ok { &r["message"] } else { &r["reason"] };
-    if let Some(tx) = &env.op_log {
-        let _ = tx.send(json!({
-            "repoId": null, "repoName": null, "operation": "Test SSH key",
-            "status": if ok { "SUCCESS" } else { "FAILED" },
-            "summary": format!("{} → {}", basename(&key.pub_path), what.as_str().unwrap_or("")),
-        }));
-    }
+    super::common::log_operation(
+        env,
+        None,
+        None,
+        "Test SSH key",
+        if ok { "SUCCESS" } else { "FAILED" },
+        format!(
+            "{} → {}",
+            basename(&key.pub_path),
+            what.as_str().unwrap_or("")
+        ),
+    );
     Outcome::Ok(r)
 }
 
@@ -545,6 +533,111 @@ pub async fn use_for_signing(payload: &Value, env: &Env) -> Outcome {
     Outcome::Ok(res)
 }
 
+/// `path.resolve(p)` for a path a dialog returned.
+fn resolved(p: &str) -> String {
+    std::path::absolute(p)
+        .map(|x| x.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| p.to_string())
+}
+
+pub async fn load_public_key_file(_payload: &Value, env: &Env) -> Outcome {
+    let o = json!({
+        "title": "Select your SSH public key (.pub)", "defaultPath": ssh_directory(env),
+        "properties": ["openFile", "showHiddenFiles", "dontAddToRecent"],
+        "filters": [{ "name": "SSH public key", "extensions": ["pub"] }, { "name": "All files", "extensions": ["*"] }],
+    });
+    let res = match env.host_call("dialog.open", &[o]).await {
+        Ok(r) => r,
+        Err(e) => return Outcome::Err(super::common::unexpected("ssh:loadPublicKeyFile", &e)),
+    };
+    let Some(first) = res["filePaths"][0]
+        .as_str()
+        .filter(|f| !f.is_empty() && res["canceled"] != json!(true))
+    else {
+        return Outcome::Ok(Value::Null);
+    };
+    let file = resolved(first);
+    let size = match std::fs::metadata(&file) {
+        Ok(m) => m.len(),
+        Err(e) => {
+            return Outcome::Err(super::common::unexpected(
+                "ssh:loadPublicKeyFile",
+                &e.to_string(),
+            ))
+        }
+    };
+    if size > 16_384 {
+        return Outcome::Err(err(
+            "ssh-public-key-invalid",
+            "Invalid Public Key",
+            "That file is too large to be an SSH public key.",
+            vec![],
+        ));
+    }
+    let text = String::from_utf8_lossy(&std::fs::read(&file).unwrap_or_default()).into_owned();
+    let parsed = try_out!(ssh_key::parse_public_key(&text).map_err(public_key_error));
+    let found =
+        ssh_key::find_private_key_for(&parsed.fingerprint, Some(&file), &ssh_directory(env));
+    Outcome::Ok(try_out!(match_result(env, &parsed, found.as_deref()).await))
+}
+
+pub async fn pick_key_file(payload: &Value, env: &Env) -> Outcome {
+    let expected = match payload {
+        Value::Object(o) => try_out!(super::common::as_optional_string(
+            o.get("fingerprint"),
+            "fingerprint",
+            StrOpts {
+                max: 100,
+                ..Default::default()
+            }
+        )),
+        _ => None,
+    };
+    let o = json!({
+        "title": "Select your SSH private key (not the .pub file)", "defaultPath": ssh_directory(env),
+        "properties": ["openFile", "showHiddenFiles", "dontAddToRecent"],
+    });
+    let res = match env.host_call("dialog.open", &[o]).await {
+        Ok(r) => r,
+        Err(e) => return Outcome::Err(super::common::unexpected("ssh:pickKeyFile", &e)),
+    };
+    let Some(first) = res["filePaths"][0]
+        .as_str()
+        .filter(|f| !f.is_empty() && res["canceled"] != json!(true))
+    else {
+        return Outcome::Ok(Value::Null);
+    };
+    let file = resolved(first);
+    if file.ends_with(".pub") {
+        return Outcome::Err(err(
+            "ssh-key-invalid",
+            "Public Key Selected",
+            "You selected the public key (.pub). Choose the matching private key file without .pub.",
+            vec![],
+        ));
+    }
+    let d = try_out!(ssh_key::inspect_checked(Path::new(&file)).map_err(|e| key_error(e, &file)));
+    if let (Some(x), Some(f)) = (
+        expected.as_deref().filter(|s| !s.is_empty()),
+        d.fingerprint.as_deref(),
+    ) {
+        if f != x {
+            return Outcome::Err(err(
+                "ssh-key-mismatch",
+                "Key Does Not Match",
+                "This private key does not belong to the public key you provided. Choose the matching private key.",
+                vec![],
+            ));
+        }
+    }
+    // Only the path is kept (in memory, for this session); ssh reads the key when it is used.
+    let handle = try_out!(vault_ssh_key_path(env, &file).await);
+    Outcome::Ok(json!({
+        "handle": handle, "path": file, "fileName": basename(&file),
+        "encrypted": d.encrypted, "fingerprint": d.fingerprint,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -559,6 +652,8 @@ mod tests {
             home: Some(home.to_path_buf()),
             secrets_key: None,
             github_ca: None,
+            host: None,
+            dev_menus: false,
         }
     }
 

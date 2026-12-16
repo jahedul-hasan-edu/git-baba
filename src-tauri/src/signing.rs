@@ -477,6 +477,244 @@ pub async fn list_local_gpg_keys(bin: &str, env: &[(String, String)]) -> Vec<(St
     keys
 }
 
+/// gpg's `run` with stdin text and stderr kept (key generation and export).
+async fn run_input(
+    bin: &str,
+    args: &[&str],
+    env: &[(String, String)],
+    input: &str,
+    timeout: Duration,
+) -> Result<(Option<i32>, String, String), ()> {
+    use tokio::io::AsyncWriteExt;
+    let mut all = env.to_vec();
+    all.push(("LANG".into(), "C".into()));
+    all.push(("LC_ALL".into(), "C".into()));
+    let mut cmd = command(bin, args, &all);
+    cmd.stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|_| ())?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes()).await;
+    }
+    match tokio::time::timeout(timeout, child.wait_with_output()).await {
+        Ok(Ok(o)) => Ok((
+            o.status.code(),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )),
+        Ok(Err(_)) => Err(()),
+        Err(_) => Ok((None, String::new(), String::new())),
+    }
+}
+
+fn gpg_date(secs: &str) -> Value {
+    match secs.parse::<i64>() {
+        Ok(n) if !secs.is_empty() => json!(crate::git::service::iso_millis(
+            std::time::UNIX_EPOCH + Duration::from_secs(n.max(0) as u64)
+        )),
+        _ => Value::Null,
+    }
+}
+
+/// `listLocalGpgKeys` with every field the GPG page shows.
+pub async fn local_gpg_keys(bin: &str, env: &[(String, String)]) -> Vec<Value> {
+    let Ok(r) = run(
+        bin,
+        &[
+            "--batch",
+            "--list-secret-keys",
+            "--with-colons",
+            "--fixed-list-mode",
+        ],
+        env,
+        Duration::from_secs(60),
+    )
+    .await
+    else {
+        return Vec::new();
+    };
+    let hex = regex::Regex::new(r"(?i)\\x([0-9a-f]{2})").unwrap();
+    let mut keys: Vec<Value> = Vec::new();
+    for line in r.stdout.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let f: Vec<&str> = line.split(':').collect();
+        let at = |i: usize| f.get(i).copied().unwrap_or("");
+        match f[0] {
+            "sec" => {
+                let algo = match at(3) {
+                    "1" => "RSA".to_string(),
+                    "17" => "DSA".into(),
+                    "18" => "ECDH".into(),
+                    "19" => "ECDSA".into(),
+                    "22" => "EdDSA (ed25519)".into(),
+                    a => format!("algo {a}"),
+                };
+                keys.push(json!({ "keyId": at(4), "fingerprint": "", "uid": "", "algorithm": algo, "createdAt": gpg_date(at(5)), "expiresAt": gpg_date(at(6)) }));
+            }
+            "fpr" => {
+                if let Some(k) = keys.last_mut().filter(|k| k["fingerprint"] == "") {
+                    k["fingerprint"] = json!(at(9));
+                }
+            }
+            "uid" => {
+                if let Some(k) = keys.last_mut().filter(|k| k["uid"] == "") {
+                    let uid = hex.replace_all(at(9), |c: &regex::Captures| {
+                        char::from(u8::from_str_radix(&c[1], 16).unwrap_or(b'?')).to_string()
+                    });
+                    k["uid"] = json!(uid);
+                }
+            }
+            _ => {}
+        }
+    }
+    keys
+}
+
+/// `gpgFailureMessage(stderr)`.
+pub fn gpg_failure_message(stderr: &str) -> String {
+    let noise = regex::Regex::new(r"(?i)^gpg: (keybox|directory|revocation|checking the trustdb|marginals needed|depth:|next trustdb|key [0-9A-F]+ marked)").unwrap();
+    let agent = regex::Regex::new(r"^gpg-agent\[\d+\]: (directory|gpg-agent .* started)").unwrap();
+    let lines: Vec<&str> = stderr
+        .split('\n')
+        .map(crate::js::trim)
+        .filter(|l| !l.is_empty() && !noise.is_match(l) && !agent.is_match(l))
+        .collect();
+    let all = lines.join("\n");
+    let has = |re: &str| {
+        regex::Regex::new(&format!("(?i){re}"))
+            .unwrap()
+            .is_match(&all)
+    };
+    if has("Bad passphrase") {
+        return "Wrong passphrase.".into();
+    }
+    if has("agent_genkey failed: No such file or directory") {
+        return "gpg-agent could not write to the keyring folder (it may have been moved or deleted). Run \"gpgconf --kill gpg-agent\" and try again.".into();
+    }
+    if has(
+        "no agent running|can't connect to the agent|connection to the agent is in restricted mode",
+    ) {
+        return "gpg could not reach its gpg-agent. Make sure GnuPG (Gpg4win) is installed completely, then try again — or run \"gpgconf --launch gpg-agent\" once.".into();
+    }
+    if has("pinentry") && has("loopback|not supported|not allowed") {
+        return "gpg-agent refused to take the passphrase from Git Baba. Add \"allow-loopback-pinentry\" to gpg-agent.conf in your GnuPG folder and run \"gpgconf --kill gpg-agent\".".into();
+    }
+    if has("Operation cancelled|canceled") {
+        return "The passphrase prompt was cancelled.".into();
+    }
+    let errish =
+        regex::Regex::new(r"(?i)error|failed|invalid|not supported|no such|denied").unwrap();
+    match lines
+        .iter()
+        .rev()
+        .find(|l| errish.is_match(l))
+        .or(lines.last())
+    {
+        Some(l) => l.strip_prefix("gpg: ").unwrap_or(l).to_string(),
+        None => "gpg could not create the key.".into(),
+    }
+}
+
+/// `generateGpgKey`: an ed25519 signing key; Err(message, technical) when gpg refuses.
+pub async fn generate_gpg_key(
+    bin: &str,
+    env: &[(String, String)],
+    uid: &str,
+    passphrase: &str,
+    expiry: &str,
+) -> Result<Value, (String, String, Option<String>)> {
+    let args = [
+        "--batch",
+        "--pinentry-mode",
+        "loopback",
+        "--passphrase-fd",
+        "0",
+        "--quick-gen-key",
+        uid,
+        "ed25519",
+        "sign",
+        expiry,
+    ];
+    let input = format!("{passphrase}\n");
+    let two_min = Duration::from_secs(120);
+    let mut r = run_input(bin, &args, env, &input, two_min)
+        .await
+        .unwrap_or((None, String::new(), String::new()));
+    let retry = regex::Regex::new(r"(?i)agent_genkey failed|No agent running|can't connect to the agent|IPC connect call failed").unwrap();
+    if r.0 != Some(0) && retry.is_match(&r.2) {
+        let p = std::path::Path::new(bin);
+        let sibling = if p.is_absolute() {
+            p.with_file_name(if cfg!(windows) {
+                "gpgconf.exe"
+            } else {
+                "gpgconf"
+            })
+            .display()
+            .to_string()
+        } else {
+            "gpgconf".into()
+        };
+        let gpgconf = if std::path::Path::new(&sibling).is_absolute()
+            && !std::path::Path::new(&sibling).exists()
+        {
+            "gpgconf".to_string()
+        } else {
+            sibling
+        };
+        let _ = run(
+            &gpgconf,
+            &["--kill", "gpg-agent"],
+            env,
+            Duration::from_secs(15),
+        )
+        .await;
+        r = run_input(bin, &args, env, &input, two_min)
+            .await
+            .unwrap_or((None, String::new(), String::new()));
+    }
+    if r.0 != Some(0) {
+        return Err((
+            "GPG Key Not Created".into(),
+            gpg_failure_message(&r.2),
+            Some(format!("{bin} --quick-gen-key\n{}", r.2)),
+        ));
+    }
+    let mut mine: Vec<Value> = local_gpg_keys(bin, env)
+        .await
+        .into_iter()
+        .filter(|k| k["uid"] == uid)
+        .collect();
+    mine.sort_by(|a, b| {
+        b["createdAt"]
+            .as_str()
+            .unwrap_or("")
+            .cmp(a["createdAt"].as_str().unwrap_or(""))
+    });
+    mine.into_iter().next().ok_or((
+        "GPG Key Not Found".into(),
+        "The key was created but could not be read back from the keyring.".into(),
+        None,
+    ))
+}
+
+/// `exportGpgPublicKey(keyId)`: None when gpg could not export it.
+pub async fn export_gpg_public_key(
+    bin: &str,
+    env: &[(String, String)],
+    key_id: &str,
+) -> Option<String> {
+    let r = run(
+        bin,
+        &["--batch", "--armor", "--export", key_id],
+        env,
+        Duration::from_secs(60),
+    )
+    .await
+    .ok()?;
+    (r.code == Some(0) && r.stdout.contains("BEGIN PGP PUBLIC KEY BLOCK")).then_some(r.stdout)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

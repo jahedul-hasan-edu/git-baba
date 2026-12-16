@@ -1,7 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type { LastOperation, RepoRecord, RepoSettings } from '../../shared/types';
-import { readJson, writeJson } from './jsonFile';
+import { fileStamp, readJson, writeJson } from './jsonFile';
 
 export const DEFAULT_SETTINGS: RepoSettings = {
   runHooks: false,
@@ -19,15 +19,32 @@ interface RepoFile {
  * only ever refers to repositories by id; paths are resolved here.
  */
 export class RepoStore {
-  private repos: RepoRecord[];
+  private loaded: RepoRecord[] = [];
+  private stamp = '';
 
   constructor(private readonly file: string) {
-    const data = readJson<RepoFile>(file, { version: 1, repos: [] });
-    this.repos = Array.isArray(data.repos) ? data.repos.map((r) => ({ ...r, settings: { ...DEFAULT_SETTINGS, ...r.settings } })) : [];
+    this.reload();
+  }
+
+  private reload(): void {
+    const data = readJson<RepoFile>(this.file, { version: 1, repos: [] });
+    this.loaded = Array.isArray(data.repos) ? data.repos.map((r) => ({ ...r, settings: { ...DEFAULT_SETTINGS, ...r.settings } })) : [];
+    this.stamp = fileStamp(this.file);
+  }
+
+  /** The list, reloaded when another process changed the file. */
+  private get repos(): RepoRecord[] {
+    if (fileStamp(this.file) !== this.stamp) this.reload();
+    return this.loaded;
+  }
+
+  private set repos(v: RepoRecord[]) {
+    this.loaded = v;
   }
 
   private save(): void {
-    writeJson(this.file, { version: 1, repos: this.repos } satisfies RepoFile);
+    writeJson(this.file, { version: 1, repos: this.loaded } satisfies RepoFile);
+    this.stamp = fileStamp(this.file);
   }
 
   list(): RepoRecord[] {

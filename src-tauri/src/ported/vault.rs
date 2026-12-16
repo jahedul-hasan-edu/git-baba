@@ -12,6 +12,8 @@ struct Entry {
     kind: String,
     value: String,
     expires: Instant,
+    /// `onExpire`: revoke the installation token at this API when the entry is dropped.
+    revoke_at: Option<String>,
 }
 
 static ENTRIES: Lazy<Mutex<HashMap<String, Entry>>> = Lazy::new(Default::default);
@@ -30,6 +32,7 @@ pub fn put(kind: &str, value: &str, ttl: Duration) -> String {
             kind: kind.into(),
             value: value.into(),
             expires: now + ttl,
+            revoke_at: None,
         },
     );
     handle
@@ -41,6 +44,46 @@ pub fn get(handle: &str, kind: &str) -> Option<String> {
     m.get(handle)
         .filter(|e| e.kind == kind && e.expires > Instant::now())
         .map(|e| e.value.clone())
+}
+
+/// `take(handle, kind)`: read once, then drop without the expiry hook.
+pub fn take(handle: &str, kind: &str) -> Option<String> {
+    let mut m = ENTRIES.lock().unwrap_or_else(|e| e.into_inner());
+    let ok = m
+        .get(handle)
+        .is_some_and(|e| e.kind == kind && e.expires > Instant::now());
+    ok.then(|| m.remove(handle).map(|e| e.value)).flatten()
+}
+
+/// `delete(handle, fire)`: drops the entry; with `fire`, an installation token is revoked.
+pub fn delete(handle: &str, fire: bool) -> Option<(String, String)> {
+    let e = ENTRIES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(handle)?;
+    if fire {
+        e.revoke_at.map(|api| (api, e.value))
+    } else {
+        None
+    }
+}
+
+/// `put(kind, value, ttl, { onExpire: revoke })`: the handle, and when it expires (ms since epoch).
+pub fn put_revocable(kind: &str, value: &str, ttl: Duration, api_base: &str) -> (String, i64) {
+    let handle = put(kind, value, ttl);
+    if let Some(e) = ENTRIES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(&handle)
+    {
+        e.revoke_at = Some(api_base.to_string());
+    }
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+        + ttl.as_millis() as i64;
+    (handle, at)
 }
 
 #[cfg(test)]

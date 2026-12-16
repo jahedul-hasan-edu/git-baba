@@ -8,6 +8,8 @@ const MAX_ENTRIES = 1000;
 /** Local, non-sensitive log of operations. Every summary is passed through redaction. */
 export class HistoryStore {
   private entries: HistoryEntry[];
+  /** Run as the Tauri sidecar: entries go to the Rust front door, which owns history.json. */
+  forward?: (entry: HistoryEntry) => void;
 
   constructor(private readonly file: string) {
     const data = readJson<{ entries?: HistoryEntry[] }>(file, {});
@@ -23,6 +25,10 @@ export class HistoryStore {
       status,
       summary: redactSecrets(summary).slice(0, 500),
     };
+    if (this.forward) {
+      this.forward(entry);
+      return entry;
+    }
     this.entries.unshift(entry);
     if (this.entries.length > MAX_ENTRIES) this.entries.length = MAX_ENTRIES;
     writeJson(this.file, { entries: this.entries });

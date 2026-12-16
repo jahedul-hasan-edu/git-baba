@@ -101,6 +101,11 @@ export class AppContext {
     return id;
   }
 
+  /** A pick Rust's dialog registered (sidecar bridge), under the id Rust gave it. */
+  adoptPick(id: string, path: string, purpose: DirectoryPick['purpose']): void {
+    this.picks.set(id, { path, purpose, expiresAt: Date.now() + 30 * 60_000 });
+  }
+
   /** Paths only enter the app through a native folder dialog; the renderer refers to them by id. */
   consumePick(selectionId: unknown, purposes: DirectoryPick['purpose'][]): string {
     const id = asId(selectionId, 'selectionId');

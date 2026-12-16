@@ -1,5 +1,5 @@
 //! The account a repository belongs to (src/main/accounts/repoAccount.ts, AccountStore.ts),
-//! read from userData/accounts.json. Read only: the original still owns that file.
+//! read from userData/accounts.json, which Rust owns (the sidecar reloads it when it changes).
 
 use super::common::{Friendly, Repo};
 use super::Env;
@@ -34,6 +34,11 @@ pub(super) fn active_account(env: &Env) -> Option<Value> {
 /// `ctx.accounts.get(id)`.
 pub(super) fn account(env: &Env, id: &str) -> Option<Value> {
     load(env).get(id).cloned()
+}
+
+/// `ctx.accounts.list()`.
+pub(super) fn all(env: &Env) -> Vec<Value> {
+    load(env).list
 }
 
 /// `ctx.accounts.matchOwner(owner)?.account`.
@@ -184,4 +189,301 @@ pub fn repo_account(env: &Env, repo: &Repo, remote_url: Option<&str>) -> Value {
         Value::Null,
         |a| json!({ "id": a["id"], "login": a["login"] }),
     )
+}
+
+/// `repoIdentity(repo, parsed)`: `{ identity, account, ownerLabel, missingAccount }`.
+pub(super) fn repo_identity(env: &Env, repo: &Repo, parsed: Option<&ParsedRemote>) -> Value {
+    let d: Value = std::fs::read_to_string(env.user_data.join("accounts.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null);
+    let accounts = load(env);
+    let identity = parsed.and_then(|p| match (&p.host, &p.owner, &p.repo) {
+        (Some(h), Some(o), Some(r)) if !h.is_empty() && !o.is_empty() && !r.is_empty() => {
+            Some(format!("{h}/{o}/{r}"))
+        }
+        _ => None,
+    });
+    let account = accounts.owner_of(repo, parsed);
+    let owner = parsed
+        .filter(|p| p.is_git_hub)
+        .and_then(|p| p.owner.clone());
+    let missing = if account.is_some() {
+        None
+    } else {
+        // `signedOutList()`: signed-out accounts that were not added back.
+        let list: Vec<&Value> = d["signedOut"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| s["login"].is_string() && s["id"].is_string())
+            .filter(|s| {
+                let l = s["login"].as_str().unwrap_or("").to_lowercase();
+                !accounts
+                    .list
+                    .iter()
+                    .any(|a| a["login"].as_str().unwrap_or("").to_lowercase() == l)
+            })
+            .collect();
+        let linked_id = repo.settings["accountId"]
+            .as_str()
+            .filter(|s| !s.is_empty());
+        let mut found: Option<(Value, Option<String>)> = None;
+        if let Some(lid) = linked_id {
+            if accounts.get(lid).is_none() {
+                if let Some(l) = list.iter().find(|s| s["id"].as_str() == Some(lid)) {
+                    let login = l["login"].as_str().unwrap_or("").to_lowercase();
+                    let via = owner.clone().filter(|o| o.to_lowercase() != login);
+                    found = Some(((*l).clone(), via));
+                }
+            }
+        }
+        if found.is_none() {
+            if let Some(o) = owner.as_deref().filter(|o| !o.is_empty()) {
+                if accounts.match_owner(o).is_none() {
+                    let ol = o.to_lowercase();
+                    if let Some(p) = list
+                        .iter()
+                        .find(|s| s["login"].as_str().unwrap_or("").to_lowercase() == ol)
+                    {
+                        found = Some(((*p).clone(), None));
+                    } else if let Some(m) = list.iter().find(|s| {
+                        s["orgs"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .any(|g| g.as_str().unwrap_or("").to_lowercase() == ol)
+                    }) {
+                        found = Some(((*m).clone(), Some(o.to_string())));
+                    }
+                }
+            }
+        }
+        found
+    };
+    let owner_login = account
+        .map(|a| a["login"].as_str().unwrap_or("").to_string())
+        .or_else(|| {
+            missing
+                .as_ref()
+                .map(|(m, _)| m["login"].as_str().unwrap_or("").to_string())
+        });
+    let owner_label = owner.as_ref().map(|o| match &owner_login {
+        Some(l) if !l.is_empty() && l.to_lowercase() == o.to_lowercase() => "personal".to_string(),
+        _ => o.clone(),
+    });
+    let mut missing_json = Value::Null;
+    if let Some((m, via)) = missing {
+        missing_json = json!({ "login": m["login"], "viaOrg": via });
+        if !m["apiBaseUrl"].is_null() {
+            missing_json["apiBaseUrl"] = m["apiBaseUrl"].clone();
+        }
+    }
+    json!({
+        "identity": identity,
+        "account": account.map_or(Value::Null, |a| json!({ "id": a["id"], "login": a["login"] })),
+        "ownerLabel": owner_label,
+        "missingAccount": missing_json,
+    })
+}
+
+// ------------------------------------------------------------------ writes (AccountStore)
+// Rust owns accounts.json now; the sidecar's AccountStore reloads it when the file changes.
+
+const MAX_SIGNED_OUT: usize = 50;
+
+fn file(env: &Env) -> std::path::PathBuf {
+    env.user_data.join("accounts.json")
+}
+
+/// The file as `AccountStore.reload` normalises it.
+fn read_raw(env: &Env) -> Value {
+    let d: Value = std::fs::read_to_string(file(env))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(Value::Null);
+    let signed_out: Vec<Value> = d["signedOut"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| s["login"].is_string() && s["id"].is_string())
+        .cloned()
+        .collect();
+    json!({
+        "version": 1,
+        "activeAccountId": d["activeAccountId"].as_str().map_or(Value::Null, |s| json!(s)),
+        "accounts": d["accounts"].as_array().cloned().unwrap_or_default(),
+        "signedOut": signed_out,
+    })
+}
+
+fn write_raw(env: &Env, d: &Value) {
+    let _ = crate::stores::history::write_json(&file(env), d);
+}
+
+fn lower(v: &Value) -> String {
+    v.as_str().unwrap_or("").to_lowercase()
+}
+
+/// `ctx.accounts.activeId()`.
+pub(super) fn active_id(env: &Env) -> Option<String> {
+    load(env).active_id().map(str::to_string)
+}
+
+/// `ctx.accounts.signedOutList()`.
+pub(super) fn signed_out_list(env: &Env) -> Vec<Value> {
+    let d = read_raw(env);
+    let logins: Vec<String> = d["accounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|a| lower(&a["login"]))
+        .collect();
+    d["signedOut"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| !logins.contains(&lower(&s["login"])))
+        .cloned()
+        .collect()
+}
+
+/// `ctx.accounts.setActive(id)`; false for an unknown account.
+pub(super) fn set_active(env: &Env, id: Option<&str>) -> bool {
+    let mut d = read_raw(env);
+    if let Some(id) = id {
+        if !d["accounts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|a| a["id"].as_str() == Some(id))
+        {
+            return false;
+        }
+    }
+    d["activeAccountId"] = id.map_or(Value::Null, |s| json!(s));
+    write_raw(env, &d);
+    true
+}
+
+fn new_id() -> String {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    let mut b = [0u8; 12];
+    let _ = getrandom::getrandom(&mut b);
+    URL_SAFE_NO_PAD.encode(b)
+}
+
+/// `ctx.accounts.upsert(login, name, orgs, apiBaseUrl, method)`: the stored account.
+pub(super) fn upsert(
+    env: &Env,
+    login: &str,
+    name: &Value,
+    orgs: &Value,
+    api_base: Option<&str>,
+    method: &str,
+) -> Value {
+    let mut d = read_raw(env);
+    let now = crate::git::service::iso_millis(std::time::SystemTime::now());
+    let l = login.to_lowercase();
+    let list = d["accounts"].as_array_mut().expect("normalised");
+    if let Some(existing) = list.iter_mut().find(|a| lower(&a["login"]) == l) {
+        let keep = method == "ssh" && existing["method"].as_str() != Some("ssh");
+        let o = existing.as_object_mut().expect("account object");
+        if !keep {
+            o.insert("login".into(), json!(login));
+            o.insert("name".into(), name.clone());
+            o.insert("orgs".into(), orgs.clone());
+            match api_base {
+                Some(b) => o.insert("apiBaseUrl".into(), json!(b)),
+                None => o.remove("apiBaseUrl"),
+            };
+            o.insert("method".into(), json!(method));
+        }
+        o.insert("lastVerifiedAt".into(), json!(now));
+        let out = existing.clone();
+        write_raw(env, &d);
+        return out;
+    }
+    // Signing in again to a signed-out account keeps its id, so linked repositories find it again.
+    let back = d["signedOut"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|s| lower(&s["login"]) == l)
+        .and_then(|s| s["id"].as_str().map(str::to_string));
+    let taken = |id: &str| {
+        d["accounts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|a| a["id"].as_str() == Some(id))
+    };
+    let id = back.filter(|b| !taken(b)).unwrap_or_else(new_id);
+    let rest: Vec<Value> = d["signedOut"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|s| lower(&s["login"]) != l)
+        .cloned()
+        .collect();
+    d["signedOut"] = json!(rest);
+    let mut account = json!({
+        "id": id, "login": login, "name": name, "orgs": orgs,
+        "addedAt": now, "lastVerifiedAt": now, "method": method,
+    });
+    if let Some(b) = api_base {
+        account["apiBaseUrl"] = json!(b);
+    }
+    d["accounts"]
+        .as_array_mut()
+        .expect("normalised")
+        .push(account.clone());
+    if d["activeAccountId"].is_null() {
+        d["activeAccountId"] = json!(id);
+    }
+    write_raw(env, &d);
+    account
+}
+
+/// `ctx.accounts.remove(id)`: kept in the signed-out list so its repositories can ask for it.
+pub(super) fn remove(env: &Env, id: &str) {
+    let mut d = read_raw(env);
+    let gone = d["accounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|a| a["id"].as_str() == Some(id))
+        .cloned();
+    if let Some(g) = gone {
+        let gl = lower(&g["login"]);
+        let mut entry =
+            json!({ "id": g["id"], "login": g["login"], "name": g["name"], "orgs": g["orgs"] });
+        if !g["apiBaseUrl"].is_null() {
+            entry["apiBaseUrl"] = g["apiBaseUrl"].clone();
+        }
+        entry["at"] = json!(crate::git::service::iso_millis(std::time::SystemTime::now()));
+        let mut list = vec![entry];
+        list.extend(
+            d["signedOut"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|s| lower(&s["login"]) != gl)
+                .cloned(),
+        );
+        list.truncate(MAX_SIGNED_OUT);
+        d["signedOut"] = json!(list);
+    }
+    let rest: Vec<Value> = d["accounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|a| a["id"].as_str() != Some(id))
+        .cloned()
+        .collect();
+    if d["activeAccountId"].as_str() == Some(id) {
+        d["activeAccountId"] = rest.first().map_or(Value::Null, |a| a["id"].clone());
+    }
+    d["accounts"] = json!(rest);
+    write_raw(env, &d);
 }

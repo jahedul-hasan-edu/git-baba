@@ -1,0 +1,1 @@
+{"channel":"gh:acctEmails","req":{},"res":{"data":[{"email":"standin@example.com","primary":true,"verified":true},{"email":"old@example.com","primary":false,"verified":false},{"email":"noreply@example.com","primary":false,"verified":false}],"ok":true},"after":[],"before":[{"channel":"accounts:setActive","payload":{"accountId":"acctStand001"}}]}

@@ -5,6 +5,7 @@ import type { ProviderId } from '../../shared/providers';
 import type { ProviderConnection } from '../../shared/types';
 import type { Encryptor } from '../repositories/SecretStore';
 import { ID_PATTERN } from '../util/validate';
+import { fileStamp } from '../repositories/jsonFile';
 
 /**
  * Sign-ins for providers other than GitHub (GitLab, Bitbucket, Azure DevOps, Gitea): who, on which host.
@@ -12,7 +13,8 @@ import { ID_PATTERN } from '../util/validate';
  * same host. Without OS encryption the token is kept in memory for this session only.
  */
 export class ProviderConnectionStore {
-  private list: ProviderConnection[] = [];
+  private loaded: ProviderConnection[] = [];
+  private stamp = '';
   private readonly memory = new Map<string, string>();
 
   constructor(
@@ -20,12 +22,29 @@ export class ProviderConnectionStore {
     private readonly secretDir: string,
     private readonly encryptor: Encryptor,
   ) {
+    this.reload();
+  }
+
+  private reload(): void {
+    this.stamp = fileStamp(this.file);
     try {
-      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as ProviderConnection[];
-      this.list = Array.isArray(raw) ? raw.filter((c) => c && ID_PATTERN.test(c.id)) : [];
+      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8')) as ProviderConnection[];
+      // Session-only connections (no OS encryption) live only here.
+      const sessionOnly = this.loaded.filter((c) => !c.remembered);
+      this.loaded = [...(Array.isArray(raw) ? raw.filter((c) => c && ID_PATTERN.test(c.id)) : []), ...sessionOnly];
     } catch {
-      this.list = [];
+      this.loaded = this.loaded.filter((c) => !c.remembered);
     }
+  }
+
+  /** The connections, reloaded when another process changed the file. */
+  private get list(): ProviderConnection[] {
+    if (fileStamp(this.file) !== this.stamp) this.reload();
+    return this.loaded;
+  }
+
+  private set list(v: ProviderConnection[]) {
+    this.loaded = v;
   }
 
   all(): ProviderConnection[] {
@@ -82,6 +101,7 @@ export class ProviderConnectionStore {
 
   private persist(): void {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    fs.writeFileSync(this.file, JSON.stringify(this.list.filter((c) => c.remembered), null, 2));
+    fs.writeFileSync(this.file, JSON.stringify(this.loaded.filter((c) => c.remembered), null, 2));
+    this.stamp = fileStamp(this.file);
   }
 }

@@ -117,6 +117,7 @@ export function startBackend(opts: BackendOptions): { ctx: AppContext; handlers:
           login: c.username,
           provider: p.id,
           label: p.path,
+          remote: remoteName,
           refs: async () => {
             const auth = connectionAuth({ connections: store }, parsed, url, c.id);
             try {

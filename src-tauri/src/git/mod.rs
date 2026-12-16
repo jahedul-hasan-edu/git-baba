@@ -18,3 +18,5 @@ pub mod remote_url;
 pub mod runner;
 pub mod service;
 pub mod staging;
+pub mod transplant;
+pub mod worktrees;

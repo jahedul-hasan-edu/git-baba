@@ -33,6 +33,8 @@ export interface ProviderWatch {
   label: string;
   /** Branches and tags on the remote now. */
   refs: () => Promise<Record<string, string>>;
+  /** The remote's name in the repository (for its remote-tracking refs). */
+  remote?: string;
   /** Where this computer last saw a branch (its remote-tracking ref): equal means it came from here, or is known. */
   local: (branch: string) => Promise<string | null>;
 }
@@ -196,6 +198,17 @@ export class NotificationCenter {
     this.save();
     if (!this.snoozed()) this.schedule(500);
     return this.changed();
+  }
+
+  /** For the Rust poller: every watched provider repository and its remote refs now (null: not reachable). */
+  async providerRefs(): Promise<unknown[]> {
+    const watches = this.deps.providerWatches ? await this.deps.providerWatches().catch(() => [] as ProviderWatch[]) : [];
+    const out: unknown[] = [];
+    for (const pw of watches.slice(0, MAX_REPOS)) {
+      const refs = await pw.refs().catch(() => null);
+      out.push({ repoId: pw.repo.id, repoPath: pw.repo.path, accountId: pw.accountId, login: pw.login, provider: pw.provider, label: pw.label, remote: pw.remote ?? 'origin', refs });
+    }
+    return out;
   }
 
   /** Checks now (e.g. the bell was opened, or the account changed). */

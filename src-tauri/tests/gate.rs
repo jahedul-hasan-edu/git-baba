@@ -444,6 +444,8 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
         // The fixtures' saved sign-ins (fixtures.cjs SECRETS_KEY), and the stand-in's test CA.
         secrets_key: Some(fixture_secrets_key()),
         github_ca: Some(standin_ca()),
+        host: None,
+        dev_menus: false,
     };
     let mut failures = Vec::new();
     let mut fallbacks: Vec<String> = Vec::new();

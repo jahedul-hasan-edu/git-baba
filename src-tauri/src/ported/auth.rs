@@ -386,8 +386,7 @@ pub async fn saved_status(env: &Env, repo: &Repo) -> Result<(bool, bool), Friend
     if !super::common::truthy(Some(&repo.settings["allowSavedCredentials"])) {
         return Ok((false, false));
     }
-    let v = ask(env, json!({ "op": "secretsStatus", "repoId": repo.id })).await?;
-    Ok((v["pat"] == json!(true), v["githubAppKey"] == json!(true)))
+    Ok(super::repo_secrets::status(env, &repo.id))
 }
 
 /// Credentials for one git run.
@@ -396,11 +395,25 @@ pub struct Resolved {
     pub secrets: Vec<String>,
     pub transport_url: Option<String>,
     pub description: String,
+    /// For pull requests: the token the GitHub API is called with.
+    pub api_token: Option<String>,
     /// The original's handle, for `cleanup` (None when resolved here).
     handle: Option<String>,
 }
 
 impl Resolved {
+    /// A credential the original resolved (a bridge answer with its handle).
+    pub fn from_bridge(v: &Value) -> Self {
+        Resolved {
+            env: vec![],
+            secrets: vec![],
+            transport_url: None,
+            description: v["description"].as_str().unwrap_or("").to_string(),
+            api_token: None,
+            handle: v["handle"].as_str().map(str::to_string),
+        }
+    }
+
     /// Credentials-free: git runs as configured, nothing to clean up.
     pub fn local(description: impl Into<String>) -> Self {
         Resolved {
@@ -408,6 +421,7 @@ impl Resolved {
             secrets: vec![],
             transport_url: None,
             description: description.into(),
+            api_token: None,
             handle: None,
         }
     }
@@ -469,6 +483,7 @@ pub async fn resolve(
             secrets: vec![],
             transport_url: None,
             description: description.into(),
+            api_token: None,
             handle: None,
         });
     }
@@ -503,6 +518,7 @@ pub async fn resolve(
         secrets: strings("secrets"),
         transport_url: v["transportUrl"].as_str().map(str::to_string),
         description: v["description"].as_str().unwrap_or("").to_string(),
+        api_token: v["apiToken"].as_str().map(str::to_string),
         handle: v["handle"].as_str().map(str::to_string),
     })
 }
@@ -540,6 +556,8 @@ mod tests {
             home: None,
             secrets_key: None,
             github_ca: None,
+            host: None,
+            dev_menus: false,
         }
     }
 
@@ -623,6 +641,8 @@ mod tests {
             home: None,
             secrets_key: None,
             github_ca: None,
+            host: None,
+            dev_menus: false,
         };
         let ok = resolve(
             &env,
