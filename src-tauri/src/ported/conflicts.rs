@@ -252,6 +252,11 @@ pub async fn prepare_continue(payload: &Value, env: &Env) -> Outcome {
 pub async fn continue_(payload: &Value, env: &Env) -> Outcome {
     let p = try_out!(as_object(payload));
     let (repo, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
+    // Finishing creates the merge commit: without a git name / email, the repository's account.
+    let g = match super::branch_flows::merge_identity(env, &repo, &g).await {
+        Some((n, e)) => g.with_identity(&n, &e),
+        None => g,
+    };
     let signing = try_out!(as_enum(
         p.get("signing"),
         "signing",

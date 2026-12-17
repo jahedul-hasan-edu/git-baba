@@ -651,6 +651,7 @@ export function createBranchHandlers(ctx: AppContext, h: BranchHelpers): Handler
                 verifiedRemoteOid: null,
                 returnedTo: null,
                 authDescription: resolved.description,
+                worktreePath: elsewhere ?? null,
                 message: `Merging ${r.source} into ${workBranch} stopped with conflicts. ${elsewhere ? `The merge is waiting in ${path.basename(elsewhere)} (where ${workBranch} is checked out); open that folder to resolve it.` : `You are now on ${workBranch}.`} Resolve them (or abort the merge) in the Conflicts tab, then Continue; nothing was pushed.${bridge ? ` Afterwards publish ${bridge} (Push) and open the pull request ${bridge} → ${r.target}.` : ''}`,
               };
             }

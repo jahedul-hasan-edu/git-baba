@@ -80,6 +80,12 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
   const { activeRepo, showError, bump, toast, setRepoTab } = useApp();
   const repoId = activeRepo!.id;
   const [overview, setOverview] = useState<ConflictOverview | null>(null);
+  // Arriving straight from a merge, the status may not have caught up yet: wait briefly before "No conflicts".
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(true), 2000);
+    return () => window.clearTimeout(t);
+  }, []);
   const [contents, setContents] = useState<Record<string, ConflictFile>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -274,8 +280,9 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
     if (ordered.length) setSelected(ordered[(selIdx + d + ordered.length) % ordered.length].path);
   };
 
-  if (!status) return <div className="content"><Spinner /></div>;
-  if (!op && conflicted.length === 0 && !session && files.length === 0) {
+  const empty = !op && conflicted.length === 0 && !session && files.length === 0;
+  if (!status || (empty && !settled)) return <div className="content"><Spinner label="Opening conflicts…" /></div>;
+  if (empty) {
     return (
       <div className="content">
         <div className="empty">

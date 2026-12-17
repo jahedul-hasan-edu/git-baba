@@ -1043,6 +1043,12 @@ fn same_path(a: &str, b: &str) -> bool {
 pub async fn merge_execute(payload: &Value, env: &Env) -> Outcome {
     let p = try_out!(as_object(payload));
     let (repo, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
+    // A merge creates commits: without a git name / email, use the repository's account (as commits do).
+    let fallback_identity = merge_identity(env, &repo, &g).await;
+    let g = match &fallback_identity {
+        Some((n, e)) => g.with_identity(n, e),
+        None => g,
+    };
     try_out!(guard_account(env, &repo, &g, "merge and push").await);
     try_out!(parse_auth_input(p.get("auth")));
     let return_to_current = try_out!(as_boolean(p.get("returnToCurrent"), "returnToCurrent"));
@@ -1167,7 +1173,10 @@ pub async fn merge_execute(payload: &Value, env: &Env) -> Outcome {
                 && !same_path(&w.path, &repo_path)
         });
         if let Some(h) = holder {
-            let wg = GitService::new(&h.path, false);
+            let wg = match &fallback_identity {
+                Some((n, e)) => GitService::new(&h.path, false).with_identity(n, e),
+                None => GitService::new(&h.path, false),
+            };
             let hs = try_git!(wg.status().await);
             if let Some(o) = block_if_busy(&hs) {
                 return o;
@@ -1201,7 +1210,12 @@ pub async fn merge_execute(payload: &Value, env: &Env) -> Outcome {
             vec![],
         );
     }
-    let mut resolved = try_out!(resolve_for(env, &repo, &g, remote.as_ref(), payload).await);
+    // Sign-in is needed only to publish: a local merge (or one that stops at conflicts) needs none.
+    let mut resolved = if push || bridge.is_some() {
+        try_out!(resolve_for(env, &repo, &g, remote.as_ref(), payload).await)
+    } else {
+        super::auth::Resolved::local("Not needed — nothing is published".to_string())
+    };
     let wgit = other.as_ref().unwrap_or(&g);
     let result: Outcome = async {
         let mut switched = false;
@@ -1247,6 +1261,7 @@ pub async fn merge_execute(payload: &Value, env: &Env) -> Outcome {
                     "outcome": "conflicts", "bridge": bridge, "newOid": null, "conflicted": conflicted,
                     "pushed": false, "pushError": null, "verifiedRemoteOid": null, "returnedTo": null,
                     "authDescription": resolved.description,
+                    "worktreePath": elsewhere,
                     "message": format!("Merging {source} into {work_branch} stopped with conflicts. {where_} Resolve them (or abort the merge) in the Conflicts tab, then Continue; nothing was pushed.{after}"),
                 }));
             }
@@ -1332,6 +1347,15 @@ pub async fn merge_execute(payload: &Value, env: &Env) -> Outcome {
     }
     .await;
     auth::cleanup(env, &mut resolved).await;
+    // Failed before merging anything (identity, hooks…): back on the branch the user was on.
+    let failed = !matches!(&result, Outcome::Ok(v) if v.get("outcome").is_some());
+    if failed && elsewhere.is_none() && bridge.is_none() && !on_target {
+        if let (Some(c), Ok(None)) = (&current, g.operation_in_progress().await) {
+            if try_git!(g.status().await).status.branch.as_deref() == Some(target.as_str()) {
+                let _ = g.switch_branch(c).await;
+            }
+        }
+    }
     result
 }
 
@@ -2034,4 +2058,21 @@ pub async fn delete_execute(payload: &Value, env: &Env) -> Outcome {
         auth::cleanup(env, res).await;
     }
     result
+}
+
+/// The identity a merge commits with when git has none configured: the repository's account.
+pub(super) async fn merge_identity(
+    env: &Env,
+    repo: &Repo,
+    g: &GitService,
+) -> Option<(String, String)> {
+    let i = g.identity().await;
+    if !i.name.as_deref().unwrap_or("").is_empty() && !i.email.as_deref().unwrap_or("").is_empty() {
+        return None;
+    }
+    let a = super::accounts::account_author(env, repo, g).await?;
+    Some((
+        a["name"].as_str()?.to_string(),
+        a["email"].as_str()?.to_string(),
+    ))
 }

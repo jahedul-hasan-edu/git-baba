@@ -107,6 +107,7 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
     <Modal
       title="Merge"
       icon="⤵"
+      size="narrow"
       onClose={onClose}
       footer={
         <>

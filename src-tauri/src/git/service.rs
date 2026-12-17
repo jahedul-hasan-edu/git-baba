@@ -15,6 +15,8 @@ pub struct GitService {
     root: PathBuf,
     run_hooks: bool,
     git_dir: OnceCell<PathBuf>,
+    /// GIT_AUTHOR_* / GIT_COMMITTER_* for runs that create commits, when git has no identity of its own.
+    identity_env: Vec<(String, String)>,
 }
 
 #[derive(Serialize, Debug)]
@@ -42,6 +44,30 @@ impl GitService {
             root: root.into(),
             run_hooks,
             git_dir: OnceCell::new(),
+            identity_env: vec![],
+        }
+    }
+
+    /// Commits made by this service (merge, squash, rebase) use this name and email. Nothing is
+    /// written to the git config; a run that sets these itself keeps its own.
+    pub fn with_identity(mut self, name: &str, email: &str) -> Self {
+        self.identity_env = ["AUTHOR", "COMMITTER"]
+            .iter()
+            .flat_map(|w| {
+                [
+                    (format!("GIT_{w}_NAME"), name.to_string()),
+                    (format!("GIT_{w}_EMAIL"), email.to_string()),
+                ]
+            })
+            .collect();
+        self
+    }
+
+    fn add_identity(&self, opts: &mut RunOpts) {
+        for (k, v) in &self.identity_env {
+            if !opts.env.iter().any(|(e, _)| e == k) {
+                opts.env.push((k.clone(), v.clone()));
+            }
         }
     }
 
@@ -51,6 +77,7 @@ impl GitService {
         mut opts: RunOpts,
     ) -> Result<(String, i32), GitError> {
         opts.run_hooks = self.run_hooks;
+        self.add_identity(&mut opts);
         super::runner::run_git_full(&self.root, args, opts).await
     }
 
@@ -64,6 +91,7 @@ impl GitService {
 
     pub(crate) async fn git(&self, args: &[&str], mut opts: RunOpts) -> Result<String, GitError> {
         opts.run_hooks = self.run_hooks;
+        self.add_identity(&mut opts);
         run_git(&self.root, args, opts).await
     }
 

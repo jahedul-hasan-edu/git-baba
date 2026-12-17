@@ -8030,3 +8030,22 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .tb-wb { width: 46px; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-2); cursor: default; }
 .tb-wb:hover { background: var(--bg-3); color: var(--text); }
 .tb-wb.close:hover { background: #c42b1c; color: #fff; }
+
+/* Merge two branches: compact — pills, one status line, method switch. */
+.bmx { display: flex; flex-direction: column; gap: 12px; }
+.bmx-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 4px; }
+.bmx-pills { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.bmx-pill { font-family: var(--font-mono); font-size: var(--fs-sm); padding: 3px 9px; border-radius: 6px; background: var(--bg-3); color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.bmx-arrow { color: var(--accent-2, var(--accent)); }
+.bmx-meta { font-size: var(--fs-xs); color: var(--text-3); text-align: center; }
+.bmx-ok { color: var(--ok); }
+.bmx-warn { color: var(--warn); }
+.bmx-seg { display: flex; padding: 3px; gap: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-1, var(--bg)); }
+.bmx-seg button { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bmx-seg button:hover:not(:disabled) { color: var(--text); }
+.bmx-seg button.on { background: color-mix(in srgb, var(--accent) 14%, var(--bg-3)); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
+.bmx-seg button:disabled { opacity: 0.45; cursor: default; }
+.bmx-desc { font-size: var(--fs-sm); color: var(--text-2); margin-top: -4px; }
+.bmx-conf { display: flex; flex-direction: column; gap: 6px; }
+.bmx-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.bmx-opts .link { margin-left: auto; }

@@ -618,6 +618,8 @@ export interface BranchMergeResult {
   returnedTo: string | null;
   authDescription: string;
   message: string;
+  /** Conflicts stopped in another worktree (where the target is checked out): that folder. */
+  worktreePath?: string | null;
 }
 
 export interface BranchPublishPreview extends AuthContext {
