@@ -108,7 +108,25 @@ pub fn run() {
             match id {
                 "app:restart" => app.restart(),
                 "app:exit" => app.exit(0),
+                "app:reload" => {
+                    if let Some(w) = app.get_webview_window("main") {
+                        let _ = w.eval("location.reload()");
+                    }
+                }
+                #[cfg(debug_assertions)]
+                "app:devtools" => {
+                    if let Some(w) = app.get_webview_window("main") {
+                        if w.is_devtools_open() {
+                            w.close_devtools();
+                        } else {
+                            w.open_devtools();
+                        }
+                    }
+                }
                 _ => {
+                    if let Some(t) = id.strip_prefix("gb:theme:") {
+                        host::sync_theme(app, t);
+                    }
                     if let Some(menu_id) = id.strip_prefix("gb:") {
                         let _ = app.emit("gg:notify", serde_json::json!({ "type": "menu", "id": menu_id }));
                     }

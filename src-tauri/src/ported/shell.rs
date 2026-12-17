@@ -115,6 +115,18 @@ pub async fn menus(_payload: &Value, env: &Env) -> Outcome {
     })
 }
 
+/// `app:window`: minimise, maximise/restore, close, or start dragging the frameless window.
+pub async fn window_control(payload: &Value, env: &Env) -> Outcome {
+    let p = tri!(as_object(payload));
+    let action = tri!(as_enum(
+        p.get("action"),
+        "action",
+        &["minimize", "maximize", "close", "drag"]
+    ));
+    fire(env, "window.control", vec![json!(action)]);
+    Outcome::Done
+}
+
 pub async fn menu_popup(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let menu = tri!(as_enum(p.get("menu"), "menu", &["file", "view", "help"]));
@@ -153,11 +165,16 @@ pub async fn title_bar(payload: &Value, env: &Env) -> Outcome {
     if cfg!(target_os = "macos") {
         return Outcome::Done;
     }
-    fire(
-        env,
-        "window.setTitleBarOverlay",
-        vec![json!({ "color": color, "symbolColor": symbol })],
-    );
+    let mut overlay = json!({ "color": color, "symbolColor": symbol });
+    // The theme id ticks the native menu bar's Theme item (Tauri).
+    if let Some(t) = p
+        .get("theme")
+        .and_then(Value::as_str)
+        .filter(|t| ["system", "light", "default", "dark"].contains(t))
+    {
+        overlay["theme"] = json!(t);
+    }
+    fire(env, "window.setTitleBarOverlay", vec![overlay]);
     fire(env, "window.setBackgroundColor", vec![json!(color)]);
     Outcome::Done
 }

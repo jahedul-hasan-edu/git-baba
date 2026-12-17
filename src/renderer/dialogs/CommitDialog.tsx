@@ -4,6 +4,7 @@ import { ErrorPanel } from '../components/ErrorPanel';
 import { KindIcon } from '../components/FileList';
 import { Modal, Spinner, Working } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
+import { useApp } from '../state/AppState';
 
 interface Props {
   repoId: string;
@@ -17,11 +18,12 @@ interface Props {
  * Every commit (and every merge/rebase continuation, which also creates commits)
  * goes through this dialog: review files, identity and signing method, then confirm.
  */
-const SIGN_ICON: Record<SigningMethod, string> = { none: '✎', gpg: '🔏', ssh: '🔑', x509: '📜' };
 
 export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDone }: Props) {
   const [preview, setPreview] = useState<CommitPreview | null>(null);
   const [message, setMessage] = useState(initialMessage);
+  const { repos } = useApp();
+  const signInRef = useRef(repos.find((r) => r.id === repoId)?.settings.signIn);
   const [signing, setSigning] = useState<SigningMethod>('none');
   const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,13 +38,16 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
     try {
       const p = mode === 'commit' ? await call('commit:prepare', { repoId }) : await call('conflict:prepareContinue', { repoId });
       setPreview(p);
-      setSigning(p.defaultSigning);
+      // Signing follows Security & access ("Sign in as"); without it, the repository's own git setting.
+      const cfg = signInRef.current;
+      const gpgOk = p.signingOptions.some((o) => o.method === 'gpg');
+      setSigning(cfg?.commit === 'gpg' && gpgOk ? 'gpg' : cfg ? 'none' : p.defaultSigning);
       setIdName(p.identity.name ?? '');
       setIdEmail(p.identity.email ?? '');
       // Default to the account's identity when the git identity is clearly someone else's.
       const a = p.accountAuthor;
       const mine = !!a && [p.identity.name, p.identity.email].some((v) => (v ?? '').toLowerCase().includes(a.login.toLowerCase()));
-      setAsAccount(!!a && !mine);
+      setAsAccount(!!a && (cfg ? cfg.commit === 'account' : !mine));
     } catch (err) {
       setError(toFriendly(err));
     }
@@ -101,7 +106,6 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
 
   const canConfirm = !!preview && (!identityMissing || (asAccount && !!preview.accountAuthor)) && (mode === 'continue' || message.trim().length > 0) && !busy;
   const subjectLen = message.split('\n')[0].length;
-  const author = asAccount && preview?.accountAuthor ? preview.accountAuthor : preview && !identityMissing ? preview.identity : null;
 
   return (
     <Modal
@@ -172,31 +176,7 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
                 Save
               </button>
             </div>
-          ) : (
-            author && (
-              <div className="cmt-row">
-                <span className="cmt-k">Author</span>
-                <span className="cd-author" title={`${author.name} <${author.email}> — fixed for this commit`}>
-                  <span className="cd-lock" aria-hidden>
-                    🔒
-                  </span>
-                  <strong>{author.name}</strong>
-                  {asAccount && preview.accountAuthor && <span className="badge">@{preview.accountAuthor.login}</span>}
-                </span>
-              </div>
-            )
-          )}
-          <div className="cmt-row">
-            <span className="cmt-k">Sign</span>
-            <div className="segmented sm">
-              {preview.signingOptions.map((o) => (
-                <button key={o.method} className={signing === o.method ? 'on' : ''} onClick={() => setSigning(o.method)} title={o.description}>
-                  {SIGN_ICON[o.method]} {o.label}
-                  {o.method === preview.defaultSigning && o.method !== 'none' && <span className="as-dot" title="Configured for this repository" />}
-                </button>
-              ))}
-            </div>
-          </div>
+          ) : null}
         </div>
       )}
     </Modal>

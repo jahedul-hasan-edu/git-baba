@@ -2169,6 +2169,8 @@ export function createHandlers(ctx: AppContext, getWindow: () => BrowserWindow |
 
     'app:menus': async () => (chrome?.devMenus ? ['file', 'view', 'help'] : ['file', 'help']),
 
+    // Electron keeps the system's own window buttons (title-bar overlay); nothing to do.
+    'app:window': async () => undefined,
     'app:menuPopup': async (payload) => {
       const p = asObject(payload);
       const menu = asEnum(p.menu, 'menu', ['file', 'view', 'help'] as const);

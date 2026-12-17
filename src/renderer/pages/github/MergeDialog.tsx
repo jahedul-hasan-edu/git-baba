@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MergeAuthInput, MergeMethod, MergeResult, PreMergeReport, RequirementState } from '../../../shared/github';
-import type { FriendlyError, KeyHandleInfo } from '../../../shared/types';
+import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { Modal, Spinner, Working } from '../../components/Modal';
 import { HoldToConfirm, ResultCard } from '../../components/ResultCard';
+import { SignInRequired } from '../../components/SignInRequired';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { Snack } from '../../components/Snack';
@@ -46,21 +47,12 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
   const [method, setMethod] = useState<MergeMethod>('merge');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [auth, setAuth] = useState<'session' | 'github-app'>('session');
-  const [appId, setAppId] = useState('');
-  const [installationId, setInstallationId] = useState('');
-  const [keyMode, setKeyMode] = useState<'file' | 'paste' | 'saved'>('file');
-  const [pem, setPem] = useState('');
-  const [keyInfo, setKeyInfo] = useState<KeyHandleInfo | null>(null);
   /** null = automatic (open when a requirement failed). */
   const [checksOpen, setChecksOpen] = useState<boolean | null>(null);
   const [showBody, setShowBody] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [result, setResult] = useState<MergeResult | null>(null);
-  const keyRef = useRef<string | null>(null);
-
-  const savedKey = !!repo?.settings.allowSavedCredentials && !!repo?.savedSecrets.githubAppKey;
 
   const load = async () => {
     setLoadError(null);
@@ -70,20 +62,6 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
       setReport(r);
       setMethod(initialMethod ?? r.defaultMethod);
       setTitle(`${r.title} (#${r.prNumber})`);
-      if (r.githubApp) {
-        setAppId(r.githubApp.appId);
-        setInstallationId(repo?.settings.githubApp?.installationId ?? '');
-      }
-      // Use what Security & access already configured: a linked GitHub App with its saved key merges without asking.
-      const appOk = r.authOptions.some((o) => o.id === 'github-app' && o.available);
-      const pref = repo?.settings.actionAuth?.prMerge;
-      if (pref === 'github-app' && appOk) {
-        setAuth('github-app');
-        setKeyMode(savedKey ? 'saved' : 'file');
-      } else if (pref !== 'session' && r.githubApp && appOk && savedKey) {
-        setAuth('github-app');
-        setKeyMode('saved');
-      }
     } catch (err) {
       setLoadError(toFriendly(err));
     }
@@ -91,53 +69,24 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
 
   useEffect(() => {
     void load();
-    return () => {
-      if (keyRef.current) void call('github:discardKey', { handle: keyRef.current }).catch(() => undefined);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repoId, number]);
 
-  const loadKey = async () => {
-    try {
-      const k = await call('github:loadKeyFile');
-      if (k) {
-        keyRef.current = k.handle;
-        setKeyInfo(k);
-      }
-    } catch (err) {
-      setError(toFriendly(err));
-    }
-  };
-
-  const appReady = !!saved || auth !== 'github-app' || (/^\d+$/.test(appId) && ((keyMode === 'file' && !!keyInfo) || (keyMode === 'paste' && pem.includes('PRIVATE KEY')) || (keyMode === 'saved' && savedKey)));
+  // Merging uses the repository's saved "Sign in as" only.
+  const appReady = !!saved;
 
   const merge = async () => {
     if (!report) return;
     setBusy(true);
     setError(null);
-    const authInput: MergeAuthInput = saved
-      ? { method: 'configured' }
-      : auth === 'session'
-        ? { method: 'session' }
-        : {
-            method: 'github-app',
-            appId,
-            installationId: installationId || undefined,
-            ...(keyMode === 'file' ? { keyHandle: keyInfo?.handle } : keyMode === 'paste' ? { privateKey: pem } : { useSavedKey: true }),
-          };
+    const authInput: MergeAuthInput = { method: 'configured' };
     try {
       const r = await call('gh:merge', { repoId, number, method, sha: report.headOid, title: method === 'rebase' ? undefined : title, message: method === 'rebase' ? undefined : message, auth: authInput, confirmed: true });
-      keyRef.current = null; // consumed
-      setPem('');
       setResult(r);
       onMerged(r);
     } catch (err) {
       const f = toFriendly(err);
       setError(f);
-      if (auth === 'github-app' && keyMode === 'file') {
-        keyRef.current = null; // single use — load again
-        setKeyInfo(null);
-      }
       if (f.code === 'head-changed') void load();
     } finally {
       setBusy(false);
@@ -168,7 +117,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
   const total = report?.requirements.length ?? 0;
   const showChecks = checksOpen ?? failed.length > 0;
   const canMerge = !!report && !busy && appReady && report.state === 'OPEN';
-  const as = auth === 'session' ? `@${report?.account ?? ''}` : `GitHub App ${appId || '…'}`;
+  const as = saved === 'app' ? 'GitHub App' : `@${report?.account ?? ''}`;
   return (
     <Modal
       title={`Merge pull request #${number}`}
@@ -286,55 +235,9 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
               <span className="small muted">Merge as</span>
               <span className="sia-saved">{saved === 'app' ? '🤖 GitHub App' : `👤 ${report.account}`}</span>
             </div>
-          ) : (<>
-          <div className="mg-as">
-            <span className="small muted">Merge as</span>
-            <div className="segmented">
-              {report.authOptions.map((o) => (
-                <button key={o.id} className={auth === o.id ? 'on' : ''} disabled={!o.available} onClick={() => setAuth(o.id as 'session' | 'github-app')} title={o.available ? o.description : o.reason}>
-                  {o.id === 'session' ? `👤 ${report.account}` : `🤖 ${o.label}`}
-                </button>
-              ))}
-            </div>
-          </div>
-          {auth === 'github-app' && (
-              <div className="auth-form">
-                <div className="grid-2">
-                  <div className="field">
-                    <label>GitHub App ID</label>
-                    <input value={appId} onChange={(e) => setAppId(e.target.value)} placeholder="123456" />
-                  </div>
-                  <div className="field">
-                    <label>Installation ID (optional)</label>
-                    <input value={installationId} onChange={(e) => setInstallationId(e.target.value)} placeholder="auto-detect" />
-                  </div>
-                </div>
-                <div className="row mb">
-                  {savedKey && (
-                    <button className={`btn sm ${keyMode === 'saved' ? 'primary' : ''}`} onClick={() => setKeyMode('saved')}>
-                      Use saved key
-                    </button>
-                  )}
-                  <button className={`btn sm ${keyMode === 'file' ? 'primary' : ''}`} onClick={() => setKeyMode('file')}>
-                    Load .pem
-                  </button>
-                  <button className={`btn sm ${keyMode === 'paste' ? 'primary' : ''}`} onClick={() => setKeyMode('paste')}>
-                    Paste key
-                  </button>
-                </div>
-                {keyMode === 'file' && (
-                  <div className="row">
-                    <button className="btn sm" onClick={loadKey}>
-                      Choose .pem file…
-                    </button>
-                    <span className="small">{keyInfo ? `${keyInfo.fileName} · ${keyInfo.fingerprint.slice(0, 22)}…` : 'Kept in memory only; never displayed.'}</span>
-                  </div>
-                )}
-                {keyMode === 'paste' && <textarea className="code" rows={4} value={pem} onChange={(e) => setPem(e.target.value)} placeholder="-----BEGIN RSA PRIVATE KEY-----" spellCheck={false} autoComplete="off" />}
-                <p className="small muted mt">One-time token, revoked right after the merge.</p>
-              </div>
-            )}
-          </>)}
+          ) : (
+            <SignInRequired onOpen={onClose} />
+          )}
 
           {error && <ErrorPanel error={error} />}
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { AppMenuId } from '../../shared/api';
 import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
@@ -38,6 +38,7 @@ export function TitleBar() {
   const [open, setOpen] = useState<AppMenuId | null>(null);
   const refs = useRef<Partial<Record<AppMenuId, HTMLButtonElement | null>>>({});
   const mac = info?.platform === 'darwin';
+  const native = '__TAURI_INTERNALS__' in window;
 
   useEffect(() => {
     void call('app:menus').then(setMenus).catch(() => undefined);
@@ -48,7 +49,7 @@ export function TitleBar() {
     const paint = () => {
       const color = hexVar('--bg-0');
       const symbolColor = hexVar('--text-2');
-      if (color && symbolColor) void call('app:titleBar', { color, symbolColor }).catch(() => undefined);
+      if (color && symbolColor) void call('app:titleBar', { color, symbolColor, theme: getTheme() }).catch(() => undefined);
     };
     paint();
     const obs = new MutationObserver(() => window.setTimeout(paint, 0));
@@ -82,10 +83,16 @@ export function TitleBar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [menus]);
 
+  const win = (action: 'minimize' | 'maximize' | 'close' | 'drag') => void call('app:window', { action }).catch(() => undefined);
+  // Tauri runs frameless: the bar itself moves the window, and a double-click maximises.
+  const onBarDown = (e: MouseEvent) => {
+    if (!native || e.button !== 0 || e.target !== e.currentTarget || e.detail > 1) return;
+    win('drag');
+  };
+
   return (
-    <div className={`titlebar ${mac ? 'mac' : ''}`}>
+    <div className={`titlebar ${mac ? 'mac' : ''} ${native ? 'frameless' : ''}`} onMouseDown={onBarDown} onDoubleClick={(e) => native && e.target === e.currentTarget && win('maximize')}>
       {!mac && <img className="tb-logo" src={logoUrl} alt="" width={16} height={16} draggable={false} />}
-      <span className="tb-name">Git Baba</span>
       <nav className="tb-menus" role="menubar">
         {menus.map((id) => (
           <button
@@ -104,6 +111,19 @@ export function TitleBar() {
           </button>
         ))}
       </nav>
+      {native && (
+        <div className="tb-win">
+          <button className="tb-wb" onClick={() => win('minimize')} aria-label="Minimize" title="Minimize">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M0 5h10" stroke="currentColor" /></svg>
+          </button>
+          <button className="tb-wb" onClick={() => win('maximize')} aria-label="Maximize" title="Maximize">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" /></svg>
+          </button>
+          <button className="tb-wb close" onClick={() => win('close')} aria-label="Close" title="Close">
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" /></svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

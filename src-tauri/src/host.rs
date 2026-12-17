@@ -2,7 +2,7 @@
 //! files and links, trash, window colour, the title-bar menus and quitting.
 
 use serde_json::{json, Value};
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, LogicalPosition, Manager, Wry};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
@@ -73,9 +73,39 @@ pub async fn call(app: &AppHandle, method: &str, args: &[Value]) -> R {
             }
             Ok(Value::Null)
         }
-        // Tauri draws the native frame; there is no overlay to paint yet.
-        "window.setTitleBarOverlay" => Ok(Value::Null),
+        // Tauri draws the native frame and menu bar: follow the page's light or dark colours.
+        "window.setTitleBarOverlay" => {
+            let dark = args
+                .first()
+                .and_then(|o| o["color"].as_str())
+                .and_then(parse_hex)
+                .map(|c| (299 * c.0 as u32 + 587 * c.1 as u32 + 114 * c.2 as u32) / 1000 < 128);
+            if let (Some(w), Some(dark)) = (app.get_webview_window("main"), dark) {
+                let _ = w.set_theme(Some(if dark {
+                    tauri::Theme::Dark
+                } else {
+                    tauri::Theme::Light
+                }));
+            }
+            if let Some(t) = args.first().and_then(|o| o["theme"].as_str()) {
+                sync_theme(app, t);
+            }
+            Ok(Value::Null)
+        }
         "menu.popup" => popup_menu(app, args.first().cloned().unwrap_or_default()),
+        "window.control" => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = match args.first().and_then(Value::as_str) {
+                    Some("minimize") => w.minimize(),
+                    Some("maximize") if w.is_maximized().unwrap_or(false) => w.unmaximize(),
+                    Some("maximize") => w.maximize(),
+                    Some("close") => w.close(),
+                    Some("drag") => w.start_dragging(),
+                    _ => Ok(()),
+                };
+            }
+            Ok(Value::Null)
+        }
         "app.quit" => {
             app.exit(0);
             Ok(Value::Null)
@@ -192,83 +222,138 @@ fn item(
     MenuItem::with_id(app, format!("gb:{id}"), label, true, accel)
 }
 
-fn popup_menu(app: &AppHandle, opts: Value) -> R {
-    let build = || -> tauri::Result<Menu<Wry>> {
-        let theme = opts["theme"].as_str().unwrap_or("");
-        let menu = Menu::new(app)?;
-        let sep = || PredefinedMenuItem::separator(app);
-        match opts["id"].as_str().unwrap_or("") {
-            "file" => {
-                let add = Submenu::with_items(
+/// One title-bar menu's items, handed to `add` in order (shared by the pop-ups and the menu bar).
+fn fill(
+    app: &AppHandle,
+    id: &str,
+    theme: Option<&str>,
+    add: &mut dyn FnMut(&dyn IsMenuItem<Wry>) -> tauri::Result<()>,
+) -> tauri::Result<()> {
+    let sep = || PredefinedMenuItem::separator(app);
+    match id {
+        "file" => {
+            let add_repo = Submenu::with_items(
+                app,
+                "Add repository",
+                true,
+                &[
+                    &item(app, "repo-open", "Open existing repository…", None)?,
+                    &item(app, "repo-create", "Create repository…", None)?,
+                    &item(app, "repo-clone", "Clone repository…", None)?,
+                ],
+            )?;
+            let themes: Vec<CheckMenuItem<Wry>> = [
+                ("system", "Auto"),
+                ("light", "Light"),
+                ("default", "Dusk"),
+                ("dark", "Midnight"),
+            ]
+            .iter()
+            .map(|(id, label)| {
+                CheckMenuItem::with_id(
                     app,
-                    "Add repository",
+                    format!("gb:theme:{id}"),
+                    *label,
                     true,
-                    &[
-                        &item(app, "repo-open", "Open existing repository…", None)?,
-                        &item(app, "repo-create", "Create repository…", None)?,
-                        &item(app, "repo-clone", "Clone repository…", None)?,
-                    ],
-                )?;
-                let themes: Vec<CheckMenuItem<Wry>> = [
-                    ("system", "Auto"),
-                    ("light", "Light"),
-                    ("default", "Dusk"),
-                    ("dark", "Midnight"),
-                ]
+                    theme == Some(*id),
+                    None::<&str>,
+                )
+            })
+            .collect::<tauri::Result<_>>()?;
+            let theme_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = themes
                 .iter()
-                .map(|(id, label)| {
-                    CheckMenuItem::with_id(
-                        app,
-                        format!("gb:theme:{id}"),
-                        *label,
-                        true,
-                        theme == *id,
-                        None::<&str>,
-                    )
-                })
-                .collect::<tauri::Result<_>>()?;
-                let theme_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> = themes
-                    .iter()
-                    .map(|t| t as &dyn tauri::menu::IsMenuItem<Wry>)
-                    .collect();
-                let theme_menu = Submenu::with_items(app, "Theme", true, &theme_refs)?;
-                menu.append(&add)?;
-                menu.append(&theme_menu)?;
-                menu.append(&item(
-                    app,
-                    "accounts-hub",
-                    "Accounts…",
-                    Some("CmdOrCtrl+Shift+A"),
-                )?)?;
-                menu.append(&sep()?)?;
-                menu.append(&item(app, "shortcuts", "Keyboard Shortcuts", None)?)?;
-                menu.append(&item(app, "cheatsheet", "Git Cheat Sheet", None)?)?;
-                menu.append(&item(app, "practices", "Git Best Practices", None)?)?;
-                menu.append(&sep()?)?;
-                menu.append(&MenuItem::with_id(
-                    app,
-                    "app:restart",
-                    "Restart",
-                    true,
-                    None::<&str>,
-                )?)?;
-                menu.append(&MenuItem::with_id(
-                    app,
-                    "app:exit",
-                    "Exit",
-                    true,
-                    None::<&str>,
-                )?)?;
-            }
-            "help" => {
-                menu.append(&item(app, "help", "Git Help Center", None)?)?;
-                menu.append(&item(app, "update", "Check for Updates…", None)?)?;
-                menu.append(&sep()?)?;
-                menu.append(&item(app, "edition", "Edition & License", None)?)?;
-                menu.append(&item(app, "about", "About Git Baba", None)?)?;
+                .map(|t| t as &dyn tauri::menu::IsMenuItem<Wry>)
+                .collect();
+            let theme_menu = Submenu::with_items(app, "Theme", true, &theme_refs)?;
+            add(&add_repo)?;
+            add(&theme_menu)?;
+            add(&item(
+                app,
+                "accounts-hub",
+                "Accounts…",
+                Some("CmdOrCtrl+Shift+A"),
+            )?)?;
+            add(&sep()?)?;
+            add(&item(app, "shortcuts", "Keyboard Shortcuts", None)?)?;
+            add(&item(app, "cheatsheet", "Git Cheat Sheet", None)?)?;
+            add(&item(app, "practices", "Git Best Practices", None)?)?;
+            add(&sep()?)?;
+            add(&MenuItem::with_id(
+                app,
+                "app:restart",
+                "Restart",
+                true,
+                None::<&str>,
+            )?)?;
+            add(&MenuItem::with_id(
+                app,
+                "app:exit",
+                "Exit",
+                true,
+                None::<&str>,
+            )?)?;
+        }
+        "view" => {
+            add(&MenuItem::with_id(
+                app,
+                "app:reload",
+                "Reload",
+                true,
+                Some("CmdOrCtrl+R"),
+            )?)?;
+            add(&MenuItem::with_id(
+                app,
+                "app:devtools",
+                "Developer Tools",
+                true,
+                Some("F12"),
+            )?)?;
+        }
+        "help" => {
+            add(&item(app, "help", "Git Help Center", None)?)?;
+            add(&item(app, "update", "Check for Updates…", None)?)?;
+            add(&sep()?)?;
+            // "&" marks a mnemonic in Windows menus; "&&" shows one ampersand.
+            let edition = if cfg!(windows) {
+                "Edition && License"
+            } else {
+                "Edition & License"
+            };
+            add(&item(app, "edition", edition, None)?)?;
+            add(&item(app, "about", "About Git Baba", None)?)?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Ids of the theme items, as `gb:theme:<id>`.
+const THEMES: [&str; 4] = ["system", "light", "default", "dark"];
+
+/// Ticks the current theme in the window menu's Theme submenu, when there is one.
+pub fn sync_theme(app: &AppHandle, theme: &str) {
+    let Some(bar) = app.menu() else { return };
+    let mut stack: Vec<tauri::menu::MenuItemKind<Wry>> = bar.items().unwrap_or_default();
+    while let Some(k) = stack.pop() {
+        match k {
+            tauri::menu::MenuItemKind::Submenu(s) => stack.extend(s.items().unwrap_or_default()),
+            tauri::menu::MenuItemKind::Check(c) => {
+                if let Some(t) = c.id().as_ref().strip_prefix("gb:theme:") {
+                    if THEMES.contains(&t) {
+                        let _ = c.set_checked(t == theme);
+                    }
+                }
             }
             _ => {}
         }
+    }
+}
+
+fn popup_menu(app: &AppHandle, opts: Value) -> R {
+    let build = || -> tauri::Result<Menu<Wry>> {
+        let menu = Menu::new(app)?;
+        let id = opts["id"].as_str().unwrap_or("");
+        fill(app, id, opts["theme"].as_str(), &mut |i| menu.append(i))?;
         Ok(menu)
     };
     let menu = build().map_err(|e| e.to_string())?;

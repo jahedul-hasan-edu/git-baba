@@ -4746,9 +4746,11 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .theme-vt::view-transition-old(root) { z-index: 1; filter: saturate(0.9); }
 .theme-vt::view-transition-new(root) { z-index: 2; filter: drop-shadow(0 0 40px rgba(91, 140, 255, 0.25)); }
 
-/* Dialogs sit below the window title bar (which stays on top), so they never run under it. */
-.modal-backdrop { top: 34px; }
-.modal { max-height: calc(100vh - 34px - 48px); }
+/* Dialogs sit below the in-page title bar (Electron), so they never run under it. Under Tauri the
+   native frame holds the title bar, so the backdrop covers the whole page. */
+:root:has(.titlebar) .modal-backdrop { top: 34px; }
+.modal { max-height: calc(100vh - 48px); }
+:root:has(.titlebar) .modal { max-height: calc(100vh - 34px - 48px); }
 
 /* Compare sources: flat rows marked by a coloured left border. */
 .cx-src { border: 0; border-left: 3px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius: 0; background: transparent; padding: 8px 8px 8px 12px; box-shadow: none; }
@@ -8016,3 +8018,15 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .rc-form { display: flex; gap: 8px; margin-bottom: 14px; }
 .rc-input { flex: 1; min-width: 0; }
 .rc-chips:empty { display: none; }
+
+/* Sign-in not set for the repository: one link to Security & access. */
+.sir { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px dashed var(--border-2); border-radius: 8px; background: var(--bg-3); }
+.sir .btn { margin-left: auto; }
+
+/* Frameless (Tauri): the bar is the window's title bar, with its own window buttons on the right. */
+.titlebar.frameless { padding-right: 0; }
+.titlebar.frameless .tb-logo { pointer-events: none; }
+.tb-win { margin-left: auto; display: flex; align-self: stretch; }
+.tb-wb { width: 46px; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-2); cursor: default; }
+.tb-wb:hover { background: var(--bg-3); color: var(--text); }
+.tb-wb.close:hover { background: #c42b1c; color: #fff; }

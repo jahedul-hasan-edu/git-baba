@@ -461,9 +461,11 @@ export interface ApiMap {
   'app:readClipboard': { req: void; res: { text: string } };
   'app:quit': { req: void; res: void };
   /** Opens a title-bar menu as a native pop-up at (x, y) in window coordinates; resolves when it closes. */
+  /** Window buttons and dragging for the app's own title bar (Tauri: the native frame is off). */
+  'app:window': { req: { action: 'minimize' | 'maximize' | 'close' | 'drag' }; res: void };
   'app:menuPopup': { req: { menu: AppMenuId; x: number; y: number; theme?: string }; res: void };
   /** Paints the window-button area of the title bar to match the theme (Windows / Linux). */
-  'app:titleBar': { req: { color: string; symbolColor: string }; res: void };
+  'app:titleBar': { req: { color: string; symbolColor: string; theme?: string }; res: void };
   'app:menus': { req: void; res: AppMenuId[] };
   'app:checkUpdate': { req: void; res: UpdateCheck };
 
