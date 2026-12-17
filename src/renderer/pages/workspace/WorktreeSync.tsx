@@ -6,6 +6,7 @@ import { Modal } from '../../components/Modal';
 import { call } from '../../services/api';
 import { authorColor, initials } from '../history/graphStyle';
 import { Snack } from '../../components/Snack';
+import { useApp } from '../../state/AppState';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 export type SyncSource = 'base' | 'upstream';
@@ -83,6 +84,7 @@ export function SyncDialog(props: {
   onOpen: (w: WorktreeInfo) => void;
 }) {
   const { repoId, worktrees, source, branches, onClose, onChanged, onOpen } = props;
+  const { toast } = useApp();
   const single = worktrees.length === 1 ? worktrees[0] : null;
   const [picked, setPicked] = useState<Set<string>>(() => new Set(worktrees.map((w) => w.path)));
   const [mode, setMode] = useState<WorktreeSyncMode>('merge');
@@ -106,17 +108,25 @@ export function SyncDialog(props: {
   const go = async () => {
     setRunning(true);
     setRows(Object.fromEntries(targets.map((w) => [w.path, { status: 'waiting' } as RowState])));
+    let clean = true;
     for (const w of targets) {
       setRows((r) => ({ ...r, [w.path]: { status: 'running' } }));
       try {
         const result = await call('git:worktreeSync', { repoId, path: w.path, source, mode, onConflict, confirmed: true });
+        if (result.status === 'conflict' || result.status === 'skipped' || result.conflicts.length > 0) clean = false;
         setRows((r) => ({ ...r, [w.path]: { status: 'done', result } }));
       } catch (err) {
+        clean = false;
         setRows((r) => ({ ...r, [w.path]: { status: 'error', message: err instanceof Error ? err.message : String(err) } }));
       }
     }
     setRunning(false);
     onChanged();
+    // All updated cleanly: a snackbar, no result list. Conflicts and errors stay on screen.
+    if (clean) {
+      toast(single ? `Updated ${folderOf(single.path)}` : `Updated ${targets.length} worktrees`);
+      onClose();
+    }
   };
 
   const setBase = async (base: string | null) => {

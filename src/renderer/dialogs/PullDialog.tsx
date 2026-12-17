@@ -9,7 +9,8 @@ import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
 import { logError } from '../services/errorLog';
 import { CONFIGURED } from '../services/configuredAuth';
-import { useApp } from '../state/AppState';
+import { useApp } from '../state/AppState';import { DoneToast } from '../components/DoneToast';
+
 
 interface Props {
   repoId: string;
@@ -160,6 +161,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
       'up-to-date': 'Already up to date',
       conflicts: 'The pull stopped on conflicts',
     };
+    if (!conflicts) return <DoneToast text={titles[result.outcome] ?? 'Pull finished'} onDone={() => onDone(result)} />;
     return (
       <ResultCard
         tone={conflicts ? 'warn' : 'ok'}

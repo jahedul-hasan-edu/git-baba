@@ -6,7 +6,8 @@ import { Modal, Spinner } from '../../components/Modal';
 import { CreateBranchFromCommitDialog } from '../../dialogs/CreateBranchFromCommitDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Snack } from '../../components/Snack';
+import { Snack } from '../../components/Snack';import { DoneToast } from '../../components/DoneToast';
+
 
 export type CommitAction =
   | 'cherry-pick'
@@ -104,6 +105,8 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
       setBusy(false);
     }
   };
+
+  if (result?.outcome === 'done') return <DoneToast text={result.message} onDone={onClose} />;
 
   return (
     <Modal
@@ -351,6 +354,8 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
       setBusy(false);
     }
   };
+
+  if (result?.outcome === 'done') return <DoneToast text={result.message} onDone={onClose} />;
 
   return (
     <Modal

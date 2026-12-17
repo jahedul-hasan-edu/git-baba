@@ -6,7 +6,8 @@ import { relative } from '../components/FileDiffList';
 import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Snack } from '../components/Snack';
+import { Snack } from '../components/Snack';import { DoneToast } from '../components/DoneToast';
+
 
 interface Props {
   repoId: string;
@@ -121,6 +122,13 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
 
   if (result) {
     const ok = result.outcome === 'done';
+    if (ok) {
+      const action =
+        into === 'new-branch'
+          ? { label: 'Prepare pull request', run: () => (setPrDraft({ base: target.replace(/^origin\//, ''), head: result.branch }), setRepoTab('pulls')) }
+          : undefined;
+      return <DoneToast text={result.message} action={action} onDone={() => onDone(result)} />;
+    }
     return (
       <Modal title={ok ? 'Changes Brought Over' : 'Stopped on a Conflict'} icon={ok ? '🎯' : '⚠'} onClose={() => onDone(result)} footer={<button className="btn primary" onClick={() => onDone(result)}>Done</button>}>
         <Snack kind={ok ? 'ok' : 'warn'}>

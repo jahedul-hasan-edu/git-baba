@@ -11,6 +11,7 @@ import { METHOD_TEXT, MethodGlyph } from '../pages/github/MergeDialog';
 import { Footer, Result, useAuthState } from './branchDialogParts';
 import { Hourglass } from '../components/Hourglass';
 import { Snack } from '../components/Snack';
+import { DoneToast } from '../components/DoneToast';
 
 /** What each method does to the target, in local terms. */
 const LOCAL_METHOD: Record<MergeMethod, string> = {
@@ -177,6 +178,15 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
   if (result && !result.pushError) {
     const conflicts = result.outcome === 'conflicts';
     const into = result.bridge ?? target;
+    if (!conflicts) {
+      const action =
+        result.bridge && result.pushed
+          ? { label: 'Open pull request', run: () => openPullRequest(result.bridge!) }
+          : !result.pushed && !result.bridge && preview?.remote && preview.currentBranch === target
+            ? { label: `Push ${target}`, run: () => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' })) }
+            : undefined;
+      return <DoneToast text={`Merged ${source} into ${into}${result.verifiedRemoteOid ? ' · published' : ''}`} action={action} onDone={onDone} />;
+    }
     return (
       <ResultCard
         tone={conflicts ? 'warn' : 'ok'}

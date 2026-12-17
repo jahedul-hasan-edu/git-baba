@@ -3,7 +3,6 @@ import type {
   BranchDeletePreview,
   BranchDeleteResult,
   BranchPublishPreview,
-  BranchPublishResult,
   BranchSwitchPreview,
   ErrorAction,
   FriendlyError,
@@ -11,7 +10,8 @@ import type {
   SwitchFileState,
   SwitchStrategy,
 } from '../../shared/types';
-import { Footer, Result, useAuthState } from './branchDialogParts';
+import { Footer, useAuthState } from './branchDialogParts';
+import { DoneToast } from '../components/DoneToast';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { Modal, Spinner } from '../components/Modal';
 import { call, toFriendly } from '../services/api';
@@ -262,7 +262,6 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
   const [switchTo, setSwitchTo] = useState(true);
   const [commitPending, setCommitPending] = useState(false);
   const [commitMessage, setCommitMessage] = useState('');
-  const [result, setResult] = useState<BranchPublishResult | null>(null);
   /** What happens to uncommitted changes: asked first, before anything is published. */
   const [mode, setMode] = useState<NewBranchChanges>(changes ?? 'carry');
   const [stage, setStage] = useState<'changes' | 'publish'>(changes ? 'publish' : 'changes');
@@ -293,7 +292,12 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
   const willCommit = commitPending && (!asks || mode === 'carry');
   const from = preview?.currentBranch ?? 'HEAD';
 
-  const silent = configured && !fallback && stage === 'publish';
+  // No uncommitted changes to decide on: publish straight away, no confirmation screen.
+  useEffect(() => {
+    if (preview && !asks && stage === 'changes') setStage('publish');
+  }, [preview, asks, stage]);
+
+  const silent = configured && !fallback && (stage === 'publish' || (!!preview && !asks));
   const run = async (silentRun = false) => {
     const input = silentRun ? ({ method: 'configured' } as const) : auth.input;
     if (!preview || !input) return;
@@ -308,11 +312,9 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
           commitMessage: willCommit ? commitMessage.trim() : undefined,
           changes: asks ? mode : undefined,
         });
-      if (silentRun) {
-        toast(`Published ${r.branch} to ${r.remote}/${r.branch}`, 'success');
-        return onDone();
-      }
-      setResult(r);
+      // Done: a toast, no result window.
+      toast(`Published ${r.branch} to ${r.remote}/${r.branch}`, 'success');
+      return onDone();
     } catch (err) {
       const friendly = toFriendly(err);
       if (silentRun) {
@@ -403,33 +405,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
     );
   }
 
-  if (silent) return null;
-
-  if (result) {
-    return (
-      <Result title="Branch Published" ok onDone={onDone}>
-        <Snack kind="ok">
-          <span className="icon">✓</span>
-          <div>
-            <strong>
-              {result.branch} was created and published to {result.remote}/{result.branch}.
-            </strong>
-            <div className="small">
-              Remote verified at <span className="mono">{result.verifiedRemoteOid.slice(0, 12)}</span> (same as the local branch). Upstream tracking is set.
-            </div>
-            {result.stashed && <div className="small">Your uncommitted changes are saved in the stash “{result.stashed}”.</div>}
-            {!result.switched && <div className="small">You are still on your previous branch, and your changes stayed there.</div>}
-            {result.committed && (
-              <div className="small">
-                Committed your pending changes as <span className="mono">{result.committed.shortHash}</span> “{result.committed.subject}”.
-              </div>
-            )}
-            <div className="small">Authentication: {result.authDescription}</div>
-          </div>
-        </Snack>
-      </Result>
-    );
-  }
+  if (silent || (!preview && !error)) return null;
 
   const commitInvalid = willCommit && !commitMessage.trim();
   return (
@@ -588,21 +564,7 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
     }
   };
 
-  if (result) {
-    return (
-      <Result title="Branch Deleted" ok onDone={onDone}>
-        <Snack kind="ok">
-          <span className="icon">✓</span>
-          <div>
-            {result.messages.map((m) => (
-              <div key={m}>{m}</div>
-            ))}
-            {result.authDescription && <div className="small">Authentication: {result.authDescription}</div>}
-          </div>
-        </Snack>
-      </Result>
-    );
-  }
+  if (result) return <DoneToast text={result.messages.join(' · ')} onDone={onDone} />;
 
   const local = preview?.local;
   const remote = preview?.remote;

@@ -5,6 +5,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { Modal, Spinner, Working } from '../../components/Modal';
 import { HoldToConfirm, ResultCard } from '../../components/ResultCard';
 import { SignInRequired } from '../../components/SignInRequired';
+import { DoneToast } from '../../components/DoneToast';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { Snack } from '../../components/Snack';
@@ -93,6 +94,10 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
     }
   };
 
+  if (result?.merged) {
+    const pull = { label: 'Pull into local', run: () => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'pull' })) };
+    return <DoneToast text={`Merged #${number} into ${report?.baseRefName ?? 'the base branch'}`} action={pull} onDone={onClose} />;
+  }
   if (result) {
     const gh = repo?.github;
     return (

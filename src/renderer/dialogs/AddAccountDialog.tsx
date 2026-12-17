@@ -107,6 +107,7 @@ export function AddAccountDialog({
       toast(`Signed in as ${a.login}, not ${expectLogin}. Sign in to ${expectLogin} to open its repositories.`, "warning");
     else toast(upgrading || expectLogin ? `${a.login} signed in` : `Added ${a.login}`);
     onAdded?.(a);
+    onClose(); // the snackbar says it; no result window
   };
 
   const go = (s: Step) => {

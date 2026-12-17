@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountCredentialInput, CreateRepoState, DirectorySelection, FriendlyError, RepoSummary } from '../../shared/types';
 import { AccountCredentialFields } from '../components/AccountCredentialFields';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -156,6 +156,16 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
     }
     onClose();
   };
+
+  // Finished: open the repository with a snackbar, no result window. Waits until the list has it.
+  const finished = useRef(false);
+  useEffect(() => {
+    if (finished.current || state?.phase !== 'done') return;
+    if (state.repoId && !repos.some((x) => x.id === state.repoId)) return;
+    finished.current = true;
+    finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.phase, state?.repoId, repos]);
 
   const cancelWorkflow = async () => {
     if (state && state.phase !== 'done' && state.phase !== 'cancelled') {
