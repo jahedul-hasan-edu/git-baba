@@ -43,6 +43,13 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<SwitchFileState | 'all'>('all');
 
+  /** A refusal with nothing to decide (a merge in progress, …): one line in a snackbar, no window. */
+  const snack = (err: unknown) => {
+    const f = toFriendly(err);
+    toast(`Can't switch to ${target} — ${f.message.replace(/\.$/, '')}`, 'warning');
+    onClose();
+  };
+
   const execute = useCallback(
     async (p: BranchSwitchPreview, s: SwitchStrategy) => {
       setBusy(true);
@@ -53,14 +60,21 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
         onDone();
         if (r.outcome === 'conflicts') setRepoTab('changes');
       } catch (err) {
+        // Nothing to decide here (no uncommitted files): a refusal is just a snackbar.
+        if (p.files.length === 0) return snack(err);
         setError(toFriendly(err));
         setBusy(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [repoId, toast, onDone, setRepoTab],
   );
 
+  // Checks once (React runs mount effects twice in development).
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     const local = kind === 'local' ? target : null;
     (local ? call('git:worktrees', { repoId }).catch(() => []) : Promise.resolve([]))
       .then((list) => {
@@ -78,7 +92,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
         // Nothing uncommitted: there is nothing to decide, switch right away.
         if (p.files.length === 0) void execute(p, 'carry');
       })
-      .catch((err) => setError(toFriendly(err)));
+      .catch(snack);
   }, [repoId, target, kind, execute]);
 
   if (heldBy) {

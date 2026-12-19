@@ -108,7 +108,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const toast = useCallback(
     (text: string, kind: Toast['kind'] = 'success', action?: ToastAction) => {
       const id = ++toastId.current;
-      setToasts((t) => [...t, { id, kind, text, action }]);
+      // The same message again replaces the one showing (and restarts its time) instead of stacking.
+      setToasts((t) => [...t.filter((x) => !(x.text === text && x.kind === kind)), { id, kind, text, action }]);
       // A snackbar with a button stays a little longer, so there is time to use it.
       setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 10000 : 5000);
     },
