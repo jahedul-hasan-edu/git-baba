@@ -51,7 +51,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
         const r = await call('git:switchExecute', { repoId, confirmationId: p.confirmationId, strategy: s });
         toast(r.message, r.outcome === 'conflicts' ? 'warning' : r.outcome === 'stashed' ? 'info' : 'success');
         onDone();
-        if (r.outcome === 'conflicts') setRepoTab('conflicts');
+        if (r.outcome === 'conflicts') setRepoTab('changes');
       } catch (err) {
         setError(toFriendly(err));
         setBusy(false);

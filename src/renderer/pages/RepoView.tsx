@@ -195,12 +195,12 @@ export function RepoView() {
   const onPullDone = (r: PullResult | null) => {
     setDialog(null);
     bump();
-    if (r?.outcome === 'conflicts') setRepoTab('conflicts');
+    if (r?.outcome === 'conflicts') setRepoTab('changes');
   };
   const onDirectPullDone = (r: PullResult | null) => {
     setPulling(null);
     bump();
-    if (r?.outcome === 'conflicts' && pulling === activeIdRef.current) setRepoTab('conflicts');
+    if (r?.outcome === 'conflicts' && pulling === activeIdRef.current) setRepoTab('changes');
   };
 
   return (
@@ -314,7 +314,7 @@ export function RepoView() {
           <>
           {repoTab === 'changes' && <WorkspacePage status={st} reload={status.reload} error={status.error} />}
           {/* Conflicts: the resolver here, its file tree in place of the Changes panel. */}
-          {repoTab === 'conflicts' && <ConflictsPage status={st} switchSession={switchSession.data ?? null} paneWidth={changesPaneWidth()} />}
+          {repoTab === 'conflicts' && <ConflictsPage status={st} reload={status.reload} switchSession={switchSession.data ?? null} paneWidth={changesPaneWidth()} />}
           {repoTab !== 'changes' && repoTab !== 'conflicts' && (
             // Every other page keeps the Changes panel (stage, commit) on the right; a file picked there opens in History.
             <div className="rn-split">

@@ -1,3 +1,5 @@
+import { ChangesPage } from './ChangesPage';
+import { requestOpenFile } from '../services/openFile';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { parseConflictMarkers, resolveConflicts, type ConflictChoice, type ConflictSegment } from '../../shared/conflicts';
 import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '../../shared/types';
@@ -76,7 +78,7 @@ function treeOrder(n: Folder): TreeFile[] {
   return [...[...n.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).flatMap(treeOrder), ...[...n.files].sort((a, b) => a.path.localeCompare(b.path))];
 }
 
-export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: { status: RepoStatus | null; switchSession?: SwitchSession | null; paneWidth?: number }) {
+export function ConflictsPage({ status, reload, switchSession = null, paneWidth = 36 }: { status: RepoStatus | null; reload: () => Promise<void>; switchSession?: SwitchSession | null; paneWidth?: number }) {
   const { activeRepo, showError, bump, toast, setRepoTab } = useApp();
   const repoId = activeRepo!.id;
   const [overview, setOverview] = useState<ConflictOverview | null>(null);
@@ -95,7 +97,6 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
   const [finishOpen, setFinishOpen] = useState(false);
   const [undoOpen, setUndoOpen] = useState(false);
   const [menu, setMenu] = useState<'file' | 'op' | null>(null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   /** Blocks seen per file: a resolved file still counts its blocks in "x of y resolved". */
   const seenBlocks = useRef<Record<string, number>>({});
 
@@ -110,8 +111,6 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
   const conflicted = status?.conflicted ?? [];
   const op = status?.operation ?? null;
   const session = !op ? switchSession : null;
-  const current = session ? session.to : (overview?.current ?? status?.branch ?? 'current');
-  const incoming = session ? (session.from ?? 'your changes') : (overview?.incoming ?? 'incoming');
 
   const loadOverview = useCallback(async () => {
     try {
@@ -196,12 +195,6 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
   const decide = (p: string, i: number, v: Pick3) => setChoices((c) => ({ ...c, [p]: { ...(c[p] ?? {}), [i]: v } }));
   const allOf = (p: string, v: Pick3) => Object.fromEntries(Array.from({ length: blocksOf(p) }, (_, i) => [i, v])) as Record<number, Pick3>;
   const decideFile = (p: string, v: Pick3) => setChoices((c) => ({ ...c, [p]: allOf(p, v) }));
-  const decideAll = (v: 'ours' | 'theirs') =>
-    setChoices((c) => {
-      const next = { ...c };
-      for (const f of openFiles) next[f.path] = allOf(f.path, v);
-      return next;
-    });
   const clearFile = (p: string) =>
     setChoices((c) => {
       const next = { ...c };
@@ -276,9 +269,6 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
       }
     }
   };
-  const step = (d: 1 | -1) => {
-    if (ordered.length) setSelected(ordered[(selIdx + d + ordered.length) % ordered.length].path);
-  };
 
   const empty = !op && conflicted.length === 0 && !session && files.length === 0;
   if (!status || (empty && !settled)) return <div className="content"><Spinner label="Opening conflicts…" /></div>;
@@ -298,93 +288,20 @@ export function ConflictsPage({ status, switchSession = null, paneWidth = 36 }: 
   const confirmLabel = session ? 'Confirm & finish' : op && op !== 'merge' ? `Confirm ${op}` : 'Confirm merge';
 
   // ---- Tree (right panel) ----
-  const fileRow = (f: TreeFile, depth: number) => (
-    <div
-      key={f.path}
-      className={`fx-file tn mc-file ${red(f) ? 'bad' : 'good'} ${selected === f.path ? 'on' : ''}`}
-      style={{ paddingLeft: 10 + depth * 16 }}
-      onClick={() => setSelected(f.path)}
-      title={f.kind === 'merged' ? `${f.path} · merged cleanly` : red(f) ? `${f.path} · conflict` : `${f.path} · ${f.kind === 'resolved' ? 'resolved' : 'decided'}`}
-    >
-      <span className="mc-dot" />
-      <span className="fx-name ellipsis grow">{f.path.split('/').pop()}</span>
-      {f.kind === 'conflict' && <span className="mc-n">{red(f) ? blocksOf(f.path) - decidedIn(f.path) : <Svg d={IC.check} size={12} />}</span>}
-    </div>
-  );
-  const toggleFolder = (p: string) =>
-    setCollapsed((s) => {
-      const x = new Set(s);
-      if (x.has(p)) x.delete(p);
-      else x.add(p);
-      return x;
-    });
-  const folderRows = (n: Folder, depth: number): ReactNode[] => {
-    const out: ReactNode[] = [];
-    [...n.folders.values()]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .forEach((c) => {
-        const closed = collapsed.has(c.path);
-        out.push(
-          <div key={`d:${c.path}`} className={`fx-folder ${depth ? 'tn' : ''}`} style={{ paddingLeft: 10 + depth * 16 }} onClick={() => toggleFolder(c.path)}>
-            <span className={`rn-caret ${closed ? '' : 'open'}`} aria-hidden>
-              ›
-            </span>
-            <span className="chg-folder">
-              <Svg d={IC.folder} />
-            </span>
-            <span className="chg-dir-name">{c.name}</span>
-          </div>,
-        );
-        if (!closed) out.push(...folderRows(c, depth + 1));
-      });
-    [...n.files].sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => out.push(fileRow(f, depth)));
-    return out;
-  };
-
   const treePane = (
-    // Same frame as the Changes panel beside History: the Changes / Staged slot holds the conflict count and file navigation.
-    <aside className="rn-changes mc-pane" style={{ width: `${paneWidth}%` }}>
-      <div className="content flush ws-dock-wrap">
-        <div className="split cb-split ws-dock">
-          <div className="left cb-left chg">
-            <div className="chg-tabs mc-tabs">
-              <button className="mc-count" onClick={nextUnresolved} disabled={!left} title={left ? 'Go to the next unresolved conflict' : 'Every conflict is decided'}>
-                <Svg d={IC.left} />
-                Conflicts <span className={`chg-tab-n ${left ? 'bad' : 'ok'}`}>{left}</span>
-              </button>
-              <div className="mc-step">
-                <button onClick={() => step(-1)} disabled={ordered.length < 2} aria-label="Previous file" title="Previous file">
-                  <Svg d={IC.up} />
-                </button>
-                <span>{ordered.length ? `${selIdx + 1} of ${ordered.length}` : '0 of 0'}</span>
-                <button onClick={() => step(1)} disabled={ordered.length < 2} aria-label="Next file" title="Next file">
-                  <Svg d={IC.down} />
-                </button>
-              </div>
-            </div>
-
-            <div className="chg-filter mc-route" title={`${incoming} → ${current}`}>
-              <span className="mc-br in">{incoming}</span>
-              <span className="mc-arrow">
-                <Svg d={IC.right} size={12} />
-              </span>
-              <span className="mc-br">{current}</span>
-              <span className="grow" />
-            </div>
-
-            <div className="mc-bulk">
-              <button className="mc-accept in" disabled={busy || !openFiles.length || !loaded} onClick={() => decideAll('theirs')} title={`Use ${incoming} in every conflict`}>
-                Accept Incoming
-              </button>
-              <button className="mc-accept cur" disabled={busy || !openFiles.length || !loaded} onClick={() => decideAll('ours')} title={`Keep ${current} in every conflict`}>
-                Accept Current
-              </button>
-            </div>
-
-            <div className="mc-tree">{folderRows(tree, 0)}</div>
-          </div>
-        </div>
-      </div>
+    // The same Changes / Staged panel as beside History: conflicted files open in the resolver here.
+    <aside className="rn-changes" style={{ width: `${paneWidth}%` }}>
+      <ChangesPage
+        status={status}
+        reload={reload}
+        error={null}
+        docked={{ diffHost: null, clean: null }}
+        onOpenFile={(f) => {
+          if (f.area === 'conflicted') return setSelected(f.path);
+          requestOpenFile({ path: f.path, area: f.area });
+          setRepoTab('changes');
+        }}
+      />
     </aside>
   );
 

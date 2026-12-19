@@ -79,6 +79,15 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
   });
   const [foldedDirs, setFoldedDirs] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  /** ⋮ next to ↺ while there are conflicts: take one side for every conflicted file. */
+  const [more, setMore] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const down = (e: MouseEvent) => !moreRef.current?.contains(e.target as Node) && setMore(false);
+    window.addEventListener('mousedown', down);
+    return () => window.removeEventListener('mousedown', down);
+  }, [more]);
   const [stats, setStats] = useState<{ staged: Record<string, [number, number]>; unstaged: Record<string, [number, number]> }>({ staged: {}, unstaged: {} });
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ f: FileChange; x: number; y: number } | null>(null);
@@ -611,6 +620,40 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
                 >
                   ↺
                 </button>
+                {status.conflicted.length > 0 && (
+                  <div className="hd-more" ref={moreRef}>
+                    <button className={`hd-more-btn ${more ? 'on' : ''}`} onClick={() => setMore((m) => !m)} title="Conflicts" aria-haspopup="menu" aria-expanded={more}>
+                      ⋮
+                    </button>
+                    {more && (
+                      <div className="hd-menu" role="menu" onClick={() => setMore(false)}>
+                        {(
+                          [
+                            ['theirs', '↓', 'Accept incoming'],
+                            ['ours', '●', 'Accept current'],
+                          ] as const
+                        ).map(([side, ico, label]) => (
+                          <button
+                            key={side}
+                            role="menuitem"
+                            className="hd-mi"
+                            disabled={busy}
+                            onClick={() =>
+                              void act(async () => {
+                                const r = await call('conflict:takeSideAll', { repoId, side, markResolved: true, confirmed: true });
+                                const n = r.resolved.length;
+                                toast(`${label} · ${n} file${n === 1 ? '' : 's'} resolved${r.skipped.length ? `, ${r.skipped.length} skipped` : ''}`);
+                              }, status.conflicted.map((f) => f.path))
+                            }
+                          >
+                            <span className="hd-mi-ico">{ico}</span>
+                            <span className="grow">{label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </>
             ) : (
               <button
@@ -627,11 +670,6 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
             <div className="chg-note">
               {stagedCount} file{stagedCount === 1 ? '' : 's'} ready to commit
             </div>
-          )}
-          {tab === 'changes' && status.conflicted.length > 0 && (
-            <button className="chg-conflicts" onClick={() => setRepoTab('conflicts')}>
-              ⚠ {status.conflicted.length} conflict{status.conflicted.length === 1 ? '' : 's'} to resolve <span className="grow" /> Resolve →
-            </button>
           )}
 
           <div className="chg-list">

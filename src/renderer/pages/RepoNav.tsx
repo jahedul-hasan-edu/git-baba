@@ -114,7 +114,14 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
     setPrState(st);
     onPick('pulls');
   };
-  const toggle = (s: Section) => setOpen((o) => ({ ...o, [s]: !o[s] }));
+  // Branch and Worktree open one at a time: expanding one folds the other.
+  const toggle = (s: Section) =>
+    setOpen((o) => {
+      const next = { ...o, [s]: !o[s] };
+      if (next[s] && s === 'history') next.worktrees = false;
+      if (next[s] && s === 'worktrees') next.history = false;
+      return next;
+    });
 
   const worktrees = useAsync(() => call('git:worktrees', { repoId }), [repoId, revision]);
   const [adding, setAdding] = useState(false);
@@ -186,6 +193,21 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
     }
   };
 
+  /** Branch → History: the main folder's history (leaves a linked worktree for the main folder). */
+  const branchHistory = () => {
+    const main = wts.find((w) => w.main && !w.current);
+    if (main) void openWorktree(main);
+    setNavMode('branch');
+    go('changes');
+    window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
+  };
+  /** Worktree → History: the worktrees' history, separate from Branch → History. */
+  const worktreeHistory = () => {
+    setNavMode('worktree');
+    go('changes');
+    window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
+  };
+
   const navItem = (id: RepoTab, label: string, icon: ReactNode, opts: { count?: number; chevron?: boolean; tone?: 'danger' } = {}) => (
     <button key={id} className={`rn-item ${tab === id ? 'on' : ''} ${opts.tone ?? ''}`} disabled={locked} onClick={() => go(id)} title={locked ? `Switch account to use ${label}` : label}>
       <span className="rn-ico">
@@ -210,8 +232,8 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
         </button>
         <span className="rn-rail-sep" />
         {showConflicts && rail('conflicts', 'Conflicts', I.warn, () => go('conflicts'), tab === 'conflicts')}
-        {rail('changes', 'Branch & Histories', I.history, () => go('changes'), tab === 'changes')}
-        {rail('worktrees', 'Worktrees', I.worktree, () => (setCollapsed(false), setOpen((o) => ({ ...o, worktrees: true }))), false)}
+        {rail('changes', 'Branch', I.history, () => (setOpen((o) => ({ ...o, history: true, worktrees: false })), branchHistory()), tab === 'changes' && !inWt)}
+        {rail('worktrees', 'Worktree', I.worktree, () => (setOpen((o) => ({ ...o, worktrees: true, history: false })), worktreeHistory()), tab === 'changes' && inWt)}
         {rail('code', 'Code explorer', I.code, () => go('code'), tab === 'code')}
         {pullsLabel && rail('pulls', pullsLabel, I.pr, () => go('pulls'), tab === 'pulls')}
         {pipelinesLabel && rail('actions', pipelinesLabel, I.actions, () => go('actions'), tab === 'actions')}
@@ -237,7 +259,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
         {showConflicts && navItem('conflicts', 'Conflicts', I.warn, { count: conflictCount, tone: 'danger' })}
 
         {/* Branches & History */}
-        <button className={`rn-item rn-group ${tab === 'changes' && !inWt ? 'here' : ''}`} onClick={() => toggle('history')} aria-expanded={open.history}>
+        <button className={`rn-item rn-group ${tab === 'changes' && !inWt ? 'here' : ''}`} onClick={() => (open.history ? toggle('history') : (toggle('history'), !locked && branchHistory()))} aria-expanded={open.history}>
           <span className="rn-ico">
             <Ico d={I.history} />
           </span>
@@ -249,14 +271,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
             <button
               className={`rn-subitem ${histOn && !fileOpen && !inWt ? 'on' : ''}`}
               disabled={locked}
-              onClick={() => {
-                // From a worktree, History & Branch goes back to the main folder.
-                const main = wts.find((w) => w.main && !w.current);
-                if (main) void openWorktree(main);
-                setNavMode('branch');
-                go('changes');
-                window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
-              }}
+              onClick={branchHistory}
             >
               History
               {filtered && tab === 'changes' && !inWt && (
@@ -286,7 +301,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
         )}
 
         {/* Worktrees */}
-        <button className={`rn-item rn-group ${inWt && tab === 'changes' ? 'here' : ''}`} onClick={() => toggle('worktrees')} aria-expanded={open.worktrees}>
+        <button className={`rn-item rn-group ${inWt && tab === 'changes' ? 'here' : ''}`} onClick={() => (open.worktrees ? toggle('worktrees') : (toggle('worktrees'), !locked && worktreeHistory()))} aria-expanded={open.worktrees}>
           <span className="rn-ico">
             <Ico d={I.worktree} />
           </span>
@@ -300,11 +315,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
               <button
                 className={`rn-subitem ${inWt && histOn && !fileOpen ? 'on' : ''}`}
                 disabled={locked}
-                onClick={() => {
-                  setNavMode('worktree');
-                  go('changes');
-                  window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
-                }}
+                onClick={worktreeHistory}
               >
                 History
                 {filtered && tab === 'changes' && inWt && (

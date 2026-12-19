@@ -182,14 +182,14 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
     if (conflicts) {
       const n = result.conflicted.length;
       const wt = result.worktreePath;
-      // Open the folder where the merge stopped (this one, or the worktree that has the target), then its Conflicts.
+      // Open the folder where the merge stopped (this one, or the worktree that has the target): its Changes list the conflicts.
       const open = () => {
         onDone();
-        if (!wt) return setRepoTab('conflicts');
+        if (!wt) return setRepoTab('changes');
         void call('git:worktreeOpen', { repoId, path: wt })
           .then((r) => {
             selectRepo(r.id);
-            setRepoTab('conflicts');
+            setRepoTab('changes');
           })
           .catch(showError);
       };
