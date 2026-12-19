@@ -1,5 +1,5 @@
 import { ChangesPage } from './ChangesPage';
-import { requestOpenFile } from '../services/openFile';
+import { CONFLICT_EVENT, peekOpenConflict, requestOpenFile, takeOpenConflict } from '../services/openFile';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { parseConflictMarkers, resolveConflicts, type ConflictChoice, type ConflictSegment } from '../../shared/conflicts';
 import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '../../shared/types';
@@ -180,7 +180,20 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
   const ordered = useMemo(() => treeOrder(tree), [tree]);
   const red = (f: TreeFile) => f.kind === 'conflict' && !fileDone(f.path);
 
+  // A conflicted file picked in a Changes panel (here or beside History): open it once it is listed.
   useEffect(() => {
+    const take = () => {
+      const p = peekOpenConflict();
+      if (!p || !ordered.length) return;
+      if (ordered.some((f) => f.path === p)) setSelected(takeOpenConflict());
+      else takeOpenConflict(); // no longer conflicted: drop the request
+    };
+    take();
+    window.addEventListener(CONFLICT_EVENT, take);
+    return () => window.removeEventListener(CONFLICT_EVENT, take);
+  }, [ordered]);
+  useEffect(() => {
+    if (peekOpenConflict()) return;
     if (selected && ordered.some((f) => f.path === selected)) return;
     setSelected((ordered.find((f) => f.kind === 'conflict') ?? ordered[0])?.path ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,6 +309,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
         reload={reload}
         error={null}
         docked={{ diffHost: null, clean: null }}
+        activeConflict={selected}
         onOpenFile={(f) => {
           if (f.area === 'conflicted') return setSelected(f.path);
           requestOpenFile({ path: f.path, area: f.area });

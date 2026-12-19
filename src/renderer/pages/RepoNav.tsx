@@ -160,7 +160,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   }, []);
 
   // Ctrl+1…9 still jump to the pages, in sidebar order.
-  const pages: RepoTab[] = [...(showConflicts ? (['conflicts'] as RepoTab[]) : []), 'changes', 'code', ...(pullsLabel ? (['pulls'] as RepoTab[]) : []), ...(pipelinesLabel ? (['actions'] as RepoTab[]) : []), 'settings'];
+  const pages: RepoTab[] = ['changes', 'code', ...(pullsLabel ? (['pulls'] as RepoTab[]) : []), ...(pipelinesLabel ? (['actions'] as RepoTab[]) : []), 'settings'];
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -231,7 +231,11 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
           <Ico d={I.pane} size={16} />
         </button>
         <span className="rn-rail-sep" />
-        {showConflicts && rail('conflicts', 'Conflicts', I.warn, () => go('conflicts'), tab === 'conflicts')}
+        {showConflicts && (
+          <span className={`rn-rail-btn rn-static danger ${tab === 'conflicts' ? 'on' : ''}`} role="status" title={`${conflictCount} conflict${conflictCount === 1 ? '' : 's'} · pick a file in Changes`} aria-label="Conflicts">
+            <Ico d={I.warn} size={16} />
+          </span>
+        )}
         {rail('changes', 'Branch', I.history, () => (setOpen((o) => ({ ...o, history: true, worktrees: false })), branchHistory()), tab === 'changes' && !inWt)}
         {rail('worktrees', 'Worktree', I.worktree, () => (setOpen((o) => ({ ...o, worktrees: true, history: false })), worktreeHistory()), tab === 'changes' && inWt)}
         {rail('code', 'Code explorer', I.code, () => go('code'), tab === 'code')}
@@ -256,7 +260,16 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
 
       <div className="rn-body">
         {/* Merge conflicts: only while some exist (or an operation waits to be finished). */}
-        {showConflicts && navItem('conflicts', 'Conflicts', I.warn, { count: conflictCount, tone: 'danger' })}
+        {/* Read-only: shows there are conflicts, and is selected while one is open in the resolver (picked in Changes). */}
+        {showConflicts && (
+          <div className={`rn-item rn-static danger ${tab === 'conflicts' ? 'on' : ''}`} role="status" aria-current={tab === 'conflicts' ? 'page' : undefined} title="Pick a conflicted file in Changes to resolve it">
+            <span className="rn-ico">
+              <Ico d={I.warn} />
+            </span>
+            <span className="rn-label">Conflicts</span>
+            {!!conflictCount && <span className="rn-n danger">{conflictCount}</span>}
+          </div>
+        )}
 
         {/* Branches & History */}
         <button className={`rn-item rn-group ${tab === 'changes' && !inWt ? 'here' : ''}`} onClick={() => (open.history ? toggle('history') : (toggle('history'), !locked && branchHistory()))} aria-expanded={open.history}>

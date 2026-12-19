@@ -8053,3 +8053,11 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* Pull review: one fixed size from fetching to the result, so the window never jumps; content scrolls inside. */
 .modal.wide:has(.prx-steps) { height: min(78vh, 760px); }
 .modal.wide:has(.prx-steps) > .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+
+/* Conflicts in the sidebar: an indicator, not a link — selected while a conflict is open in the resolver. */
+.rn-item.rn-static, .rn-rail-btn.rn-static { cursor: default; user-select: none; }
+.rn-item.rn-static:hover { background: transparent; }
+.rn-item.rn-static.on, .rn-item.rn-static.on:hover { background: color-mix(in srgb, var(--danger) 14%, var(--bg-2)); }
+.rn-rail-btn.rn-static { display: inline-flex; align-items: center; justify-content: center; color: var(--danger); }
+.rn-rail-btn.rn-static:hover { background: transparent; }
+.rn-rail-btn.rn-static.on { background: color-mix(in srgb, var(--danger) 14%, var(--bg-2)); }

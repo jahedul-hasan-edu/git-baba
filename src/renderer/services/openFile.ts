@@ -19,3 +19,17 @@ export const clearOpenFile = (): void => {
   pending = null;
 };
 export const OPEN_FILE_EVENT = EVENT;
+
+/** A conflicted file picked in a Changes panel: the Conflicts page opens it in the resolver. */
+let pendingConflict: string | null = null;
+export function requestOpenConflict(path: string): void {
+  pendingConflict = path;
+  window.dispatchEvent(new Event(CONFLICT_EVENT));
+}
+export const takeOpenConflict = (): string | null => {
+  const p = pendingConflict;
+  pendingConflict = null;
+  return p;
+};
+export const peekOpenConflict = (): string | null => pendingConflict;
+export const CONFLICT_EVENT = 'gb:open-conflict';

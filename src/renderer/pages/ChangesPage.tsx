@@ -1,5 +1,5 @@
 import { CLOSE_DOCK_EVENT, FILE_DIFF_EVENT } from '../services/dock';
-import { clearOpenFile, OPEN_FILE_EVENT, peekOpenFile } from '../services/openFile';
+import { clearOpenFile, OPEN_FILE_EVENT, peekOpenFile, requestOpenConflict } from '../services/openFile';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChangeKind, FileChange, FileDiff, FriendlyError, RepoStatus } from '../../shared/types';
@@ -31,6 +31,8 @@ interface Props {
   docked?: { diffHost: HTMLElement | null; clean: ReactNode };
   /** Panel shown beside a page with no diff area: a picked file is handed over here (the app opens it in History). */
   onOpenFile?: (f: FileChange) => void;
+  /** The conflicted file open in the resolver: shown as selected in the list. */
+  activeConflict?: string | null;
   /** Start with the folder tree (the pop-up window always opens as a tree). */
   tree?: boolean;
 }
@@ -53,7 +55,7 @@ const KIND: Record<ChangeKind, [string, string, string]> = {
   conflicted: ['!', 'del', 'Conflict'],
 };
 
-export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }: Props) {
+export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, activeConflict }: Props) {
   const { activeRepo, showError, bump, toast, setRepoTab } = useApp();
   const repoId = activeRepo!.id;
   const [tab, setTab] = useState<TabId>('changes');
@@ -186,6 +188,14 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
     window.addEventListener(CLOSE_DOCK_EVENT, close);
     return () => window.removeEventListener(CLOSE_DOCK_EVENT, close);
   }, [docked]);
+  // A conflicted file opens in the resolver (Conflicts page centre), not as a diff.
+  useEffect(() => {
+    if (selected?.area !== 'conflicted' || !docked?.diffHost) return;
+    requestOpenConflict(selected.path);
+    setSelected(null);
+    setDiff(null);
+    setRepoTab('conflicts');
+  }, [selected, docked, setRepoTab]);
   // No diff area here (another page): hand the picked file over instead of selecting it.
   useEffect(() => {
     if (selected && onOpenFile && docked && !docked.diffHost) {
@@ -441,7 +451,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile }:
   const row = (f: FileChange, depth = 0) => {
     const k = fileKey(f);
     const st = statOf(f);
-    const isSel = selected && fileKey(selected) === k;
+    const isSel = selected ? fileKey(selected) === k : f.area === 'conflicted' && f.path === activeConflict;
     const [letter, tone, kindTitle] = KIND[f.area === 'conflicted' ? 'conflicted' : f.kind] ?? KIND.modified;
     const dir = dirOf(f.path);
     return (
