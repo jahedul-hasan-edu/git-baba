@@ -8061,3 +8061,7 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .rn-rail-btn.rn-static { display: inline-flex; align-items: center; justify-content: center; color: var(--danger); }
 .rn-rail-btn.rn-static:hover { background: transparent; }
 .rn-rail-btn.rn-static.on { background: color-mix(in srgb, var(--danger) 14%, var(--bg-2)); }
+
+/* Progress snackbar: a spinner in place of the icon, stays until the work ends. */
+.toast.progress { border-left-color: var(--violet); }
+.toast.progress .toast-ico { background: transparent; border: 2px solid var(--border-2); border-top-color: var(--violet-text); animation: spin .8s linear infinite; width: 16px; height: 16px; margin: 2px; }

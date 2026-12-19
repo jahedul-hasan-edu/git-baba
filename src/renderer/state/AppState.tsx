@@ -13,7 +13,8 @@ export interface ToastAction {
 
 export interface Toast {
   id: number;
-  kind: 'success' | 'info' | 'warning';
+  /** progress: a spinner that stays until dismissed (dismissToast with the id toast() returned). */
+  kind: 'success' | 'info' | 'warning' | 'progress';
   text: string;
   /** One follow-up (e.g. "Push", "Create pull request") shown as a button on the snackbar. */
   action?: ToastAction;
@@ -48,7 +49,8 @@ interface AppStateValue {
   reviewAuthHandler: (() => void) | null;
   clearError: () => void;
   toasts: Toast[];
-  toast: (text: string, kind?: Toast['kind'], action?: ToastAction) => void;
+  /** Returns the snackbar's id, for dismissToast (a progress snackbar stays until dismissed). */
+  toast: (text: string, kind?: Toast['kind'], action?: ToastAction) => number;
   dismissToast: (id: number) => void;
   /** Incremented after any mutating operation so views reload. */
   revision: number;
@@ -110,8 +112,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const id = ++toastId.current;
       // The same message again replaces the one showing (and restarts its time) instead of stacking.
       setToasts((t) => [...t.filter((x) => !(x.text === text && x.kind === kind)), { id, kind, text, action }]);
-      // A snackbar with a button stays a little longer, so there is time to use it.
-      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 10000 : 5000);
+      // A snackbar with a button stays a little longer, so there is time to use it; progress stays until dismissed.
+      if (kind !== 'progress') setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 10000 : 5000);
+      return id;
     },
     [],
   );

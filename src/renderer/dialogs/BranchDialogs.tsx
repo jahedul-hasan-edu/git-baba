@@ -34,7 +34,23 @@ const STATE_INFO: Record<SwitchFileState, { label: string; cls: string; help: st
 };
 
 export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { repoId: string; target: string; kind: 'local' | 'remote'; onClose: () => void; onDone: () => void }) {
-  const { toast, setRepoTab, selectRepo, showError } = useApp();
+  const { toast, dismissToast, setRepoTab, selectRepo, showError } = useApp();
+  /** Checking / switching with nothing to decide runs in a progress snackbar, not a window. */
+  const progress = useRef<number | null>(null);
+  const showProgress = (text: string) => {
+    if (progress.current !== null) dismissToast(progress.current);
+    progress.current = text ? toast(text, 'progress') : null;
+  };
+  /** What the progress snackbar says while work runs ('' once it ends): shown again if React remounts (development). */
+  const progressText = useRef(`Checking your changes before switching to ${target}…`);
+  const setProgress = (text: string) => {
+    progressText.current = text;
+    showProgress(text);
+  };
+  useEffect(() => {
+    if (progressText.current) showProgress(progressText.current);
+    return () => showProgress('');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Another worktree folder that already has this branch checked out (Git allows one folder per branch). */
   const [heldBy, setHeldBy] = useState<string | null>(null);
   const [preview, setPreview] = useState<BranchSwitchPreview | null>(null);
@@ -45,6 +61,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
 
   /** A refusal with nothing to decide (a merge in progress, …): one line in a snackbar, no window. */
   const snack = (err: unknown) => {
+    setProgress('');
     const f = toFriendly(err);
     toast(`Can't switch to ${target} — ${f.message.replace(/\.$/, '')}`, 'warning');
     onClose();
@@ -56,6 +73,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       setError(null);
       try {
         const r = await call('git:switchExecute', { repoId, confirmationId: p.confirmationId, strategy: s });
+        setProgress('');
         toast(r.message, r.outcome === 'conflicts' ? 'warning' : r.outcome === 'stashed' ? 'info' : 'success');
         onDone();
         if (r.outcome === 'conflicts') setRepoTab('changes');
@@ -80,6 +98,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       .then((list) => {
         const holder = list.find((w) => w.branch === local && !w.current && !w.prunable);
         if (holder) {
+          setProgress('');
           setHeldBy(holder.path);
           return null;
         }
@@ -90,7 +109,10 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
         setPreview(p);
         setStrategy(p.recommended);
         // Nothing uncommitted: there is nothing to decide, switch right away.
-        if (p.files.length === 0) void execute(p, 'carry');
+        if (p.files.length === 0) {
+          setProgress(`Switching to ${p.target}…`);
+          void execute(p, 'carry');
+        } else setProgress('');
       })
       .catch(snack);
   }, [repoId, target, kind, execute]);
@@ -128,7 +150,8 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
     );
   }
 
-  if (preview && preview.files.length === 0 && !error) return <Modal title={`Switching to ${preview.target}`} onClose={onClose} locked><Spinner label="Switching…" /></Modal>;
+  // Checking, or switching with nothing to decide: only the progress snackbar shows.
+  if (!error && (!preview || preview.files.length === 0)) return null;
 
   const counts = (preview?.files ?? []).reduce<Record<SwitchFileState, number>>((acc, f) => ({ ...acc, [f.state]: acc[f.state] + 1 }), { safe: 0, merges: 0, conflict: 0, blocked: 0 });
   const shown = (preview?.files ?? []).filter((f) => filter === 'all' || f.state === filter);
@@ -192,7 +215,6 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!preview && !error && <Spinner label="Checking your uncommitted changes against the target branch…" />}
       {preview && (
         <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
           <div>
