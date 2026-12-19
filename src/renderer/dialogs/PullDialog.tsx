@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useRef, useEffect, useMemo, useState } from 'react';
 import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy, SecurityFinding } from '../../shared/types';
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -116,8 +116,11 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
     }
   };
 
-  // Starts straight away with the configured sign-in.
+  // Starts straight away with the configured sign-in — once (React runs mount effects twice in development).
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     if (!direct) toast('Checking for changes…', 'info');
     void fetchAndReview();
     // eslint-disable-next-line react-hooks/exhaustive-deps

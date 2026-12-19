@@ -8049,3 +8049,7 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .bmx-conf { display: flex; flex-direction: column; gap: 6px; }
 .bmx-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 .bmx-opts .link { margin-left: auto; }
+
+/* Pull review: one fixed size from fetching to the result, so the window never jumps; content scrolls inside. */
+.modal.wide:has(.prx-steps) { height: min(78vh, 760px); }
+.modal.wide:has(.prx-steps) > .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
