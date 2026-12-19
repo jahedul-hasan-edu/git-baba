@@ -65,7 +65,7 @@ function Main() {
       <div className="toasts">
         <div id={SNACK_ROOT_ID} className="snack-root" />
         {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind}`} role="status">
+          <div key={t.id} className={`toast ${t.kind === 'progress' ? 'working' : t.kind}`} role="status">
             <span className="toast-ico" aria-hidden>
               {t.kind === 'success' ? '✓' : t.kind === 'warning' ? '!' : t.kind === 'progress' ? '' : 'i'}
             </span>
