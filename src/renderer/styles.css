@@ -4502,6 +4502,8 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .cv .code-lines tr:hover td.ln { color: var(--text-2); }
 .cv .code-lines tr.active td { background: var(--cv-caret); }
 .cv .code-lines tr.active td.ln { color: var(--text); font-weight: var(--fw-bold); box-shadow: inset -2px 0 0 var(--accent); }
+/* The sticky line number stays opaque on the caret line, so code scrolled sideways never shows through it. */
+.cv .code-lines tr.active td.ln { background: linear-gradient(var(--cv-caret), var(--cv-caret)), var(--code-bg); }
 .cv .code-lines tr.hit td.lc { background: rgba(245, 184, 74, 0.08); }
 .cv .code-lines mark { background: rgba(245, 184, 74, 0.45); color: inherit; border-radius: 2px; }
 .cv-indent { display: inline; }
