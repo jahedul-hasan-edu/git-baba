@@ -1,6 +1,5 @@
-//! `EphemeralVault` (src/main/security/EphemeralVault.ts) for when the original is not running:
-//! short-lived values the renderer refers to by an opaque handle. While the original runs, its
-//! vault holds them (the sign-ins that redeem handles are still there).
+//! `EphemeralVault` (src/main/security/EphemeralVault.ts): short-lived values the renderer refers to
+//! by an opaque handle.
 
 use base64::Engine;
 use once_cell::sync::Lazy;

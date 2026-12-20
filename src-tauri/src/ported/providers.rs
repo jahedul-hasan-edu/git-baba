@@ -43,6 +43,28 @@ fn info(provider: &str) -> (&'static str, Option<&'static str>, Option<&'static 
     }
 }
 
+pub(super) fn name(provider: &str) -> &'static str {
+    info(provider).0
+}
+
+/// The username Git uses with a token on this provider ("" when it needs a real one).
+pub(super) fn git_username(provider: &str) -> &'static str {
+    info(provider).2.unwrap_or("")
+}
+
+/// `hostMap()`: hosts of the connections, so self-hosted servers are recognised.
+pub(super) fn host_map(env: &Env) -> std::collections::HashMap<String, String> {
+    all(env)
+        .iter()
+        .filter_map(|c| {
+            Some((
+                c["host"].as_str()?.to_string(),
+                c["provider"].as_str()?.to_string(),
+            ))
+        })
+        .collect()
+}
+
 // ------------------------------------------------------------------ the store
 
 fn list_file(env: &Env) -> PathBuf {
@@ -93,7 +115,7 @@ fn persist(env: &Env, list: &[Value]) {
     );
 }
 
-fn token(env: &Env, id: &str) -> Option<String> {
+pub(super) fn token(env: &Env, id: &str) -> Option<String> {
     let key = env.secrets_key.as_deref()?;
     crate::secrets::decrypt(key, &std::fs::read(secret_file(env, id)).ok()?)
 }

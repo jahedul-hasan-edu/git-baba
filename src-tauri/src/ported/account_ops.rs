@@ -1,6 +1,6 @@
 //! The account and session channels (src/main/ipc/extraHandlers.ts `accounts:*`,
-//! githubHandlers.ts `session:*`). Rust owns accounts.json and the saved sign-ins; the sidecar's
-//! own session for an account is ended through the bridge when Rust ends one.
+//! githubHandlers.ts `session:*`). Rust owns accounts.json and the saved sign-ins; live sessions
+//! are in github.rs.
 
 use super::accounts;
 use super::common::{
@@ -183,7 +183,7 @@ pub async fn remove(payload: &Value, env: &Env) -> Outcome {
     tri!(as_confirmed(p.get("confirmed")));
     let id = tri!(as_id(p.get("accountId"), "accountId"));
     let login = login_of(env, &id);
-    end_session(env, &id).await;
+    end_session(&id);
     forget_secret(env, &id);
     accounts::remove(env, &id);
     record(
@@ -208,7 +208,7 @@ pub async fn sign_out(payload: &Value, env: &Env) -> Outcome {
             vec![],
         ));
     };
-    end_session(env, &id).await;
+    end_session(&id);
     forget_secret(env, &id);
     accounts::remove(env, &id);
     record(
@@ -257,7 +257,7 @@ pub async fn session_sign_in(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let credential = tri!(parse_account_credential(p.get("credential")));
     let auth = tri!(authenticate_account(env, &credential).await);
-    end_session(env, &credential.account_id).await;
+    end_session(&credential.account_id);
     start_session(
         &credential.account_id,
         &auth.login,
@@ -280,7 +280,7 @@ pub async fn session_sign_in(payload: &Value, env: &Env) -> Outcome {
 pub async fn session_sign_out(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let id = tri!(as_id(p.get("accountId"), "accountId"));
-    end_session(env, &id).await;
+    end_session(&id);
     forget_secret(env, &id);
     let login = login_of(env, &id);
     clear_metadata_for(login.as_deref().unwrap_or(""));

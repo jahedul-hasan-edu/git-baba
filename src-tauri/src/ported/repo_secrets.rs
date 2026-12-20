@@ -71,10 +71,25 @@ pub(super) fn forget(env: &Env, repo_id: &str, kind: Option<&str>) {
     }
 }
 
-/// `saveGitHubAppKey(repoId, pem)`: stored encrypted next to the repository's other secrets.
+/// `savePat(repoId, username, token)`.
+pub(super) fn save_pat(env: &Env, repo_id: &str, username: &str, token: &str) -> bool {
+    save(
+        env,
+        repo_id,
+        "pat",
+        serde_json::json!({ "username": username, "token": token }),
+    )
+}
+
+/// `saveGitHubAppKey(repoId, pem)`.
 pub(super) fn save_app_key(env: &Env, repo_id: &str, pem: &str) -> bool {
+    save(env, repo_id, "githubAppKey", Value::String(pem.to_string()))
+}
+
+/// Stored encrypted next to the repository's other secrets; false without secure storage.
+fn save(env: &Env, repo_id: &str, kind: &str, value: Value) -> bool {
     let mut b = read(env, repo_id);
-    b["githubAppKey"] = Value::String(pem.to_string());
+    b[kind] = value;
     let Some(sealed) = env
         .secrets_key
         .as_deref()

@@ -1,10 +1,9 @@
 //! The front door: the single IPC entry point, mirroring the Electron preload's
-//! `invoke(channel, payload)`. Ported channels run in Rust; everything else falls back to
-//! the original backend in the Node sidecar, so the app works at every step of the port.
+//! `invoke(channel, payload)`. Rust answers every channel.
 //!
 //! Kill switch: GB_FORCE_SIDECAR="app:info,repo:list" (or "*") sends those channels back to
-//! the original without a rebuild. GB_FALLBACK_JOURNAL=<file> appends every channel that fell
-//! back, one per line: the port is finished when that file stays empty.
+//! the original backend in a Node sidecar, which only starts when this is set (development).
+//! GB_FALLBACK_JOURNAL=<file> appends every channel Rust did not answer, one per line.
 //!
 //! Writes take the repository's lock here (locks.rs), so ported write handlers do not lock.
 
@@ -33,7 +32,7 @@ static FORCED: Lazy<Vec<String>> = Lazy::new(|| {
 
 pub struct Backend {
     pub env: Env,
-    /// The original backend; None when it could not start.
+    /// The original backend, for GB_FORCE_SIDECAR only.
     pub sidecar: Option<Arc<Sidecar>>,
 }
 
@@ -126,7 +125,7 @@ pub async fn ipc_invoke(
     journal(&channel);
     Ok(match &state.sidecar {
         Some(sc) => sc.call(&channel, payload).await,
-        None => unavailable("The background service could not start. Set GB_SIDECAR_RUNTIME and GB_SIDECAR_ENTRY, or reinstall Git Baba."),
+        None => unavailable("This request is not supported."),
     })
 }
 

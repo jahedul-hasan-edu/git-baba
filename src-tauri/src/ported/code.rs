@@ -95,11 +95,10 @@ pub async fn tree(payload: &Value, env: &Env) -> Outcome {
             ..Default::default()
         }
     ));
-    if p.get("local") == Some(&Value::Bool(true)) {
-        // The working-folder listing (sorted with localeCompare) is not ported yet.
-        return Outcome::Fallback;
-    }
     let g = try_out!(git(&env.user_data, p.get("repoId")));
+    if p.get("local") == Some(&Value::Bool(true)) {
+        return finish(g.local_tree(&dir).await);
+    }
     let r = try_out!(as_ref(p.get("ref"), "branch"));
     finish(g.code_tree(&r, &dir).await)
 }

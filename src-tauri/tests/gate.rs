@@ -29,6 +29,11 @@ fn normalize(v: &Value, roots: &[String]) -> Value {
     let backup_stamp = Regex::new(r"(refs/gitbaba/backups/(?:reset|rebase)-)\d{14}").unwrap();
     let backup_ms = Regex::new(r"(refs/gitbaba/backup/[A-Za-z0-9._-]+/)\d{10,}").unwrap();
     match v {
+        // JavaScript has one number type: 1 and 1.0 are the same answer.
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if f.fract() == 0.0 && f.abs() < 9e15 => Value::from(f as i64),
+            _ => v.clone(),
+        },
         Value::Array(a) => Value::Array(a.iter().map(|x| normalize(x, roots)).collect()),
         // A review's one-time id is random.
         Value::Object(o) => Value::Object(
@@ -437,8 +442,6 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
         encryption_available: true,
         user_data: fixtures.join("userData"),
         op_log: Some(op_tx),
-        // No original here: push cases use the methods resolved in Rust (none, system).
-        bridge: None,
         // SSH keys and global git settings of the fixtures, never the user's.
         home: Some(fixtures.join("home")),
         // The fixtures' saved sign-ins (fixtures.cjs SECRETS_KEY), and the stand-in's test CA.

@@ -50,6 +50,7 @@ mod repo_ops;
 mod repo_secrets;
 mod repos;
 mod shell;
+mod sign_in;
 mod ssh;
 mod staging;
 mod terminal;
@@ -73,8 +74,6 @@ pub struct Env {
     /// Where operations go for the history (`ctx.recordOperation`); the sidecar owns that log.
     /// Each message: { repoId, repoName, operation, status, summary }.
     pub op_log: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
-    /// Sign-ins the original still holds (auth.rs): None when there is no sidecar.
-    pub bridge: Option<auth::Bridge>,
     /// The home folder for SSH keys and global git settings: None for the user's own. The gate
     /// points it at its fixtures.
     pub home: Option<PathBuf>,
@@ -786,7 +785,6 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
             )
         })),
         Outcome::Error(v) => Some(json!({ "ok": false, "error": v })),
-        Outcome::Fallback => None,
     }
 }
 

@@ -1,14 +1,12 @@
 //! GitHub features of a repository (src/main/ipc/githubHandlers.ts) and the account sessions they
 //! use (src/main/accounts/AccountSessions.ts, accountAuth.ts).
 //!
-//! Sessions: the original keeps each account's verified token in memory and restores it from the
-//! saved (encrypted) sign-in. Rust does the same from the same saved files, so both sides follow
-//! sign-in and sign-out. Adopting a sign-in this PC already has (GitHub CLI, Git's credential
-//! store) stays with the original: the bridge asks it, and it saves what it finds. Rust does not
-//! rewrite accounts.json after verifying a token (the original owns that file).
+//! Sessions: each account's verified token is kept in memory and restored from its saved
+//! (encrypted) sign-in. An account with nothing saved adopts the sign-in this PC already has
+//! (GitHub CLI, Git's credential store).
 //!
-//! Transport: when the account's token cannot read the repository, the original talks through
-//! the user's own GitHub CLI login (`gh api`). That path is still the original's (Fallback).
+//! Transport: when the account's token cannot read the repository, the user's own GitHub CLI
+//! login is used (`gh api`).
 
 use super::accounts;
 use super::common::{
@@ -40,7 +38,7 @@ macro_rules! try_out {
     };
 }
 
-/// Like `try_out!` for steps that may also send the call back to the original.
+/// Like `try_out!` for steps that fail with a whole outcome.
 macro_rules! try_ctx {
     ($e:expr) => {
         match $e {
@@ -294,14 +292,9 @@ async fn ensure(env: &Env, account_id: Option<&str>) -> Result<(), Friendly> {
         }
     }
     if !secret_file(env, id).exists() {
-        // Nothing saved yet: the original adopts this PC's own sign-in (and saves it) if it can.
-        if env.bridge.is_none() {
-            return Ok(());
-        }
-        let _ = super::auth::ask(env, json!({ "op": "sessionEnsure", "accountId": id })).await;
-        if !secret_file(env, id).exists() {
-            return Ok(());
-        }
+        // Nothing saved yet: adopt the sign-in this PC already has, so the user is not asked again.
+        adopt_machine_sign_in(env, id).await;
+        return Ok(());
     }
     match sign_in_remembered(env, id).await {
         Ok(()) => Ok(()),
@@ -310,6 +303,70 @@ async fn ensure(env: &Env, account_id: Option<&str>) -> Result<(), Friendly> {
         }
         Err(e) => Err(e),
     }
+}
+
+/// Accounts with no sign-in found on this PC, and when that was checked.
+static MACHINE_MISS: Lazy<Mutex<HashMap<String, Instant>>> = Lazy::new(Default::default);
+const MACHINE_RETRY: Duration = Duration::from_secs(2 * 60);
+
+/// `signIn({ useMachine: true })`: the GitHub CLI's or Git's own sign-in for the account, verified
+/// and saved. Failures mean "not signed in".
+async fn adopt_machine_sign_in(env: &Env, account_id: &str) {
+    // Tests have their own home: never look for this PC's real sign-ins there.
+    if env.home.is_some() {
+        return;
+    }
+    // One at a time: a second caller finds the session the first one started.
+    static BUSY: Lazy<tokio::sync::Mutex<()>> = Lazy::new(Default::default);
+    let _one = BUSY.lock().await;
+    let live = |m: &HashMap<String, Session>| {
+        m.get(account_id)
+            .is_some_and(|x| x.expires > Instant::now())
+    };
+    if live(&SESSIONS.lock().unwrap()) {
+        return;
+    }
+    let missed = MACHINE_MISS.lock().unwrap().get(account_id).copied();
+    if missed.is_some_and(|at| at.elapsed() < MACHINE_RETRY) {
+        return;
+    }
+    let credential = super::github_ops::Credential::machine(account_id);
+    match super::github_ops::authenticate_account(env, &credential).await {
+        Ok(a) => {
+            MACHINE_MISS.lock().unwrap().remove(account_id);
+            start_session(account_id, &a.login, &a.api_base, &a.token, a.scopes);
+        }
+        Err(_) => {
+            MACHINE_MISS
+                .lock()
+                .unwrap()
+                .insert(account_id.to_string(), Instant::now());
+        }
+    }
+}
+
+/// `sessions.rememberDetected()`: at start, accounts found on this PC keep its sign-in.
+pub async fn remember_detected(env: Env) {
+    if !env.encryption_available {
+        return;
+    }
+    for a in accounts::all(&env) {
+        if let Some(id) = a["id"].as_str().filter(|id| !has_secret(&env, id)) {
+            adopt_machine_sign_in(&env, id).await;
+        }
+    }
+}
+
+/// `sessions.token(id)`: (login, token) of the live session, restored when needed.
+pub(super) async fn session_token(
+    env: &Env,
+    account_id: &str,
+) -> Result<Option<(String, String)>, Friendly> {
+    ensure(env, Some(account_id)).await?;
+    let s = SESSIONS.lock().unwrap();
+    Ok(s.get(account_id)
+        .filter(|x| x.expires > Instant::now())
+        .map(|x| (x.login.clone(), x.token.clone())))
 }
 
 /// `sessions.signIn`'s session record: the verified token, kept in memory for 12 hours.
@@ -332,12 +389,9 @@ pub(super) fn start_session(
     );
 }
 
-/// `sessions.end(id)`, here and in the sidecar (its own handlers keep a session too).
-pub(super) async fn end_session(env: &Env, account_id: &str) {
+/// `sessions.end(id)`.
+pub(super) fn end_session(account_id: &str) {
     SESSIONS.lock().unwrap().remove(account_id);
-    if env.bridge.is_some() {
-        let _ = super::auth::ask(env, json!({ "op": "sessionEnd", "accountId": account_id })).await;
-    }
 }
 
 /// `sessions.status(id)`.
@@ -568,17 +622,6 @@ pub(super) async fn cli_status(cwd: &str, host: &str) -> Value {
     json!({ "installed": true, "loggedIn": matches!(s, Some((Some(0), _))), "login": login, "version": version })
 }
 
-/// `cliStatus`: whether gh is installed and signed in to `host` (never reads its token).
-async fn cli_logged_in(cwd: &str, host: &str) -> bool {
-    match run_gh(&["--version"], cwd).await {
-        Some((Some(0), _)) => matches!(
-            run_gh(&["auth", "status", "--hostname", host], cwd).await,
-            Some((Some(0), _))
-        ),
-        _ => false,
-    }
-}
-
 // ------------------------------------------------------------------ repository context
 
 pub struct RepoCtx {
@@ -604,8 +647,8 @@ pub(super) fn cli_host(api_base: &str) -> String {
     }
 }
 
-/// repo id|login → ("token" or "gh", when decided).
-type TransportCache = HashMap<String, (&'static str, Instant)>;
+/// repo id|login → (the GitHub CLI's login when it is used, else None; when decided).
+type TransportCache = HashMap<String, (Option<String>, Instant)>;
 static TRANSPORTS: Lazy<Mutex<TransportCache>> = Lazy::new(Default::default);
 
 /// `repoCtx`: owner/name of the repository's GitHub remote and the client to use for it.
@@ -658,7 +701,7 @@ fn not_github(repo: &Repo) -> Outcome {
 }
 
 /// `transport`: the account's token when it can read the repository's pull requests, else the
-/// user's own GitHub CLI login (the original's path, for now), decided once per few minutes.
+/// user's own GitHub CLI login, decided once per few minutes.
 async fn transport(
     env: &Env,
     repo: &Repo,
@@ -679,10 +722,15 @@ async fn transport(
         s.as_ref().map(|x| x.login.as_str()).unwrap_or("-")
     );
     let known = TRANSPORTS.lock().unwrap().get(&key).cloned();
-    if let Some((via, at)) = known {
+    let via_cli = |login: String| {
+        GitHubClient::via_cli(api_base, &repo.path, env.github_ca.as_deref())
+            .map(|c| (c, login, "gh", Value::Null))
+            .map_err(Outcome::Err)
+    };
+    if let Some((cli, at)) = known {
         if at.elapsed() < TRANSPORT_TTL {
-            if via == "gh" {
-                return Err(Outcome::Fallback);
+            if let Some(login) = cli {
+                return via_cli(login);
             }
             if let Ok(s) = s {
                 return Ok((s.client, s.login, "token", s.account));
@@ -706,17 +754,19 @@ async fn transport(
             TRANSPORTS
                 .lock()
                 .unwrap()
-                .insert(key, ("token", Instant::now()));
+                .insert(key, (None, Instant::now()));
             let sc = s.map_err(Outcome::Err)?;
             return Ok((sc.client, sc.login, "token", sc.account));
         }
     }
-    if cli_logged_in(&repo.path, &host).await {
+    let cli = cli_status(&repo.path, &host).await;
+    if cli["loggedIn"] == json!(true) {
+        let login = cli["login"].as_str().unwrap_or("GitHub CLI").to_string();
         TRANSPORTS
             .lock()
             .unwrap()
-            .insert(key, ("gh", Instant::now()));
-        return Err(Outcome::Fallback);
+            .insert(key, (Some(login.clone()), Instant::now()));
+        return via_cli(login);
     }
     match s {
         Ok(sc) => Ok((sc.client, sc.login, "token", sc.account)),

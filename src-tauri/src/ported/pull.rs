@@ -81,7 +81,6 @@ async fn fetch_with(
         &auth_value,
         &method,
         "fetch",
-        "Fetch",
         ssh_configured,
     )
     .await
@@ -119,7 +118,6 @@ pub async fn fetch(payload: &Value, env: &Env) -> Outcome {
             &auth_value,
             &method,
             "fetch",
-            "Fetch",
             ssh_configured
         )
         .await

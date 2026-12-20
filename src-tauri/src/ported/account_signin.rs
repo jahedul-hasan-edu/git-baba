@@ -628,10 +628,7 @@ async fn ssh_who_am_i(
 }
 
 /// `keyPathOf(p)`: the SSH key chosen with the file dialog, by its vault handle.
-async fn key_path_of(
-    env: &Env,
-    p: &serde_json::Map<String, Value>,
-) -> Result<Option<String>, Friendly> {
+fn key_path_of(p: &serde_json::Map<String, Value>) -> Result<Option<String>, Friendly> {
     let handle = match p.get("keyHandle") {
         None | Some(Value::Null) => None,
         v => {
@@ -650,7 +647,7 @@ async fn key_path_of(
     let Some(h) = handle.filter(|h| !h.is_empty()) else {
         return Ok(None);
     };
-    match super::tokens::vault_get(env, &h, "ssh-key-path").await {
+    match super::vault::get(&h, "ssh-key-path") {
         Some(k) => Ok(Some(k)),
         None => Err(err(
             "key-expired",
@@ -668,7 +665,7 @@ pub async fn ssh_who_am_i_channel(payload: &Value, env: &Env) -> Outcome {
         v => tri!(as_object(v)),
     };
     let host = host_for(tri!(api_base_of(p)).as_deref());
-    let key = tri!(key_path_of(env, p).await);
+    let key = tri!(key_path_of(p));
     let (ok, login, message) = ssh_who_am_i(env, &host, key.as_deref()).await;
     let account_id = login.as_ref().and_then(|l| {
         accounts::all(env)
@@ -686,7 +683,7 @@ pub async fn add_ssh(payload: &Value, env: &Env) -> Outcome {
     let api_base = tri!(api_base_of(p));
     let host = host_for(api_base.as_deref());
     // Re-checked here: the login is never taken from the window.
-    let key = tri!(key_path_of(env, p).await);
+    let key = tri!(key_path_of(p));
     let (ok, login, message) = ssh_who_am_i(env, &host, key.as_deref()).await;
     let Some(login) = login.filter(|_| ok) else {
         return Outcome::Err(err(

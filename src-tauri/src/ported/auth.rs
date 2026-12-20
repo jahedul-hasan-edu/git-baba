@@ -1,23 +1,14 @@
-//! Sign-in for push (and later fetch, pull, clone): `parseAuthInput` (src/main/ipc/authInput.ts),
-//! `describeAuthOptions` and the credential-free methods of `resolveAuth`
-//! (src/main/github/authResolver.ts), and `buildGitAuthEnv` (src/main/git/credentials.ts).
-//!
-//! Every method that needs a secret (typed or saved tokens, SSH keys picked in a dialog, account
-//! sign-ins, GitHub App tokens) is still resolved by the original through the bridge
-//! (`Env.bridge`): it returns the environment for one git run and is told when to clean up
-//! (revoking App tokens). Those parts of the original keep state in memory, so they move later
-//! as their own units.
+//! Sign-in choices for push, fetch, pull and clone: `parseAuthInput` (src/main/ipc/authInput.ts)
+//! and `describeAuthOptions` (src/main/github/authResolver.ts). sign_in.rs turns a choice into
+//! credentials for one git run.
 
 use super::common::{as_enum, as_optional_string, as_string, Friendly, Repo, StrOpts};
+pub use super::sign_in::{cleanup, resolve, Resolved};
 use super::Env;
 use crate::git::remote_url::{parse_remote_url, ParsedRemote};
 use once_cell::sync::Lazy;
 use regex::Regex;
 use serde_json::{json, Map, Value};
-use tokio::sync::oneshot;
-
-/// Requests to the original (see src/main/sidecar.ts, message `auth`) and its answer.
-pub type Bridge = tokio::sync::mpsc::UnboundedSender<(Value, oneshot::Sender<Value>)>;
 
 const HANDLE: &str = r"^[A-Za-z0-9_-]+$";
 
@@ -84,8 +75,8 @@ fn empty_or(v: Option<&Value>) -> bool {
     super::common::truthy(v)
 }
 
-/// `parseAuthInput`: validates the renderer's choice; returns its method. The original parses the
-/// same input again when it resolves it.
+/// `parseAuthInput`: validates the renderer's choice; returns its method. `resolve` reads the
+/// validated fields from the same value.
 pub fn parse_auth_input(value: Option<&Value>) -> Result<String, Friendly> {
     let o = value
         .and_then(Value::as_object)
@@ -125,7 +116,10 @@ pub fn parse_auth_input(value: Option<&Value>) -> Result<String, Friendly> {
             }
         }
         "pat" => {
-            if optional_bool(o, "useAccount", "useAccount")? != Some(true) {
+            let use_account = optional_bool(o, "useAccount", "useAccount")? == Some(true);
+            if !use_account && empty_or(o.get("connectionId")) {
+                super::common::as_id(o.get("connectionId"), "connectionId")?;
+            } else if !use_account {
                 let use_saved = optional_bool(o, "useSaved", "useSaved")?.unwrap_or(false);
                 if !use_saved {
                     as_string(
@@ -229,7 +223,7 @@ const METHODS: &[(&str, &str, &str)] = &[
     ("none", "No authentication (local remote)", "The remote is a folder on this computer."),
 ];
 
-fn method_text(m: &str) -> (&'static str, &'static str) {
+pub(super) fn method_text(m: &str) -> (&'static str, &'static str) {
     METHODS
         .iter()
         .find(|x| x.0 == m)
@@ -252,7 +246,7 @@ fn applicable(p: &ParsedRemote) -> Vec<&'static str> {
     }
 }
 
-fn parts(p: &ParsedRemote) -> Option<(&str, &str, &str)> {
+pub(super) fn parts(p: &ParsedRemote) -> Option<(&str, &str, &str)> {
     let h = p.host.as_deref().filter(|s| !s.is_empty())?;
     let o = p.owner.as_deref().filter(|s| !s.is_empty())?;
     let r = p.repo.as_deref().filter(|s| !s.is_empty())?;
@@ -260,7 +254,7 @@ fn parts(p: &ParsedRemote) -> Option<(&str, &str, &str)> {
 }
 
 /// `httpsEquivalent`: a GitHub SSH remote's HTTPS URL.
-fn https_equivalent(p: &ParsedRemote) -> Option<String> {
+pub(super) fn https_equivalent(p: &ParsedRemote) -> Option<String> {
     if p.protocol != "ssh" || !p.is_git_hub {
         return None;
     }
@@ -268,7 +262,7 @@ fn https_equivalent(p: &ParsedRemote) -> Option<String> {
 }
 
 /// `sshEquivalent`: a GitHub HTTPS remote's SSH URL.
-fn ssh_equivalent(p: &ParsedRemote) -> Option<String> {
+pub(super) fn ssh_equivalent(p: &ParsedRemote) -> Option<String> {
     if !matches!(p.protocol, "https" | "http") || !p.is_git_hub {
         return None;
     }
@@ -326,60 +320,6 @@ pub fn describe_auth_options(
         .collect()
 }
 
-/// Error codes and actions are a small fixed set: each distinct one is kept once.
-fn intern(s: &str) -> &'static str {
-    static SEEN: Lazy<std::sync::Mutex<std::collections::HashSet<&'static str>>> =
-        Lazy::new(Default::default);
-    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(x) = seen.get(s) {
-        return x;
-    }
-    let x: &'static str = Box::leak(s.to_string().into_boxed_str());
-    seen.insert(x);
-    x
-}
-
-pub(super) async fn ask(env: &Env, req: Value) -> Result<Value, Friendly> {
-    let unavailable = || Friendly {
-        code: "bridge",
-        title: "Background Service Unavailable".into(),
-        message:
-            "The background service that holds your sign-ins is not running. Restart Git Baba."
-                .into(),
-        ..Default::default()
-    };
-    let Some(bridge) = &env.bridge else {
-        return Err(unavailable());
-    };
-    let (tx, rx) = oneshot::channel();
-    bridge.send((req, tx)).map_err(|_| unavailable())?;
-    let res = rx.await.map_err(|_| unavailable())?;
-    if res["ok"] == json!(true) {
-        Ok(res["data"].clone())
-    } else {
-        // The original's own friendly error, passed through as it is.
-        let e = &res["error"];
-        let mut extra = e.as_object().cloned().unwrap_or_default();
-        for k in ["code", "title", "message", "reasons", "actions"] {
-            extra.remove(k);
-        }
-        let code = intern(e["code"].as_str().unwrap_or("unexpected"));
-        Err(Friendly {
-            code,
-            title: e["title"].as_str().unwrap_or("").into(),
-            message: e["message"].as_str().unwrap_or("").into(),
-            actions: e["actions"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .map(intern)
-                .collect(),
-            extra,
-        })
-    }
-}
-
 /// `ctx.secrets.status(repo.id)`: whether a token / App key is saved for the repository. Only
 /// asked when the repository allows saved credentials (otherwise it cannot matter).
 pub async fn saved_status(env: &Env, repo: &Repo) -> Result<(bool, bool), Friendly> {
@@ -387,289 +327,4 @@ pub async fn saved_status(env: &Env, repo: &Repo) -> Result<(bool, bool), Friend
         return Ok((false, false));
     }
     Ok(super::repo_secrets::status(env, &repo.id))
-}
-
-/// Credentials for one git run.
-pub struct Resolved {
-    pub env: Vec<(String, String)>,
-    pub secrets: Vec<String>,
-    pub transport_url: Option<String>,
-    pub description: String,
-    /// For pull requests: the token the GitHub API is called with.
-    pub api_token: Option<String>,
-    /// The original's handle, for `cleanup` (None when resolved here).
-    handle: Option<String>,
-}
-
-impl Resolved {
-    /// A credential the original resolved (a bridge answer with its handle).
-    pub fn from_bridge(v: &Value) -> Self {
-        Resolved {
-            env: vec![],
-            secrets: vec![],
-            transport_url: None,
-            description: v["description"].as_str().unwrap_or("").to_string(),
-            api_token: None,
-            handle: v["handle"].as_str().map(str::to_string),
-        }
-    }
-
-    /// Credentials-free: git runs as configured, nothing to clean up.
-    pub fn local(description: impl Into<String>) -> Self {
-        Resolved {
-            env: vec![],
-            secrets: vec![],
-            transport_url: None,
-            description: description.into(),
-            api_token: None,
-            handle: None,
-        }
-    }
-}
-
-/// `authFor(repo, remoteUrl, input, purpose)` with the git environment it leads to.
-#[allow(clippy::too_many_arguments)]
-pub async fn resolve(
-    env: &Env,
-    repo: &Repo,
-    remote_url: &str,
-    auth: &Value,
-    method: &str,
-    purpose: &str,
-    operation: &str,
-    ssh_command_configured: bool,
-) -> Result<Resolved, Friendly> {
-    // resolveAuth's first check, for every method that reaches it directly ("configured" and the
-    // account's own sign-in are decided by the original first).
-    let use_account = method == "pat" && auth["useAccount"] == json!(true);
-    if method != "configured" && !use_account {
-        let allowed: Vec<String> =
-            describe_auth_options(repo, Some(remote_url), purpose, (true, true))
-                .iter()
-                .filter_map(|o| o["method"].as_str().map(str::to_string))
-                .collect();
-        if !allowed.iter().any(|m| m == method) {
-            let host = parse(remote_url)
-                .and_then(|p| p.host)
-                .unwrap_or_else(|| "URL".into());
-            return Err(Friendly {
-                code: "auth-not-applicable",
-                title: "Authentication Method Not Available".into(),
-                message: format!(
-                    "\"{}\" cannot be used for this {purpose} with remote {host}.",
-                    method_text(method).0
-                ),
-                actions: vec!["review-auth"],
-                ..Default::default()
-            });
-        }
-    }
-    if method == "none" || method == "system" {
-        let (env, description) = if method == "none" {
-            let reset = [
-                ("GIT_CONFIG_COUNT", "1"),
-                ("GIT_CONFIG_KEY_0", "credential.helper"),
-                ("GIT_CONFIG_VALUE_0", ""),
-            ];
-            (
-                reset.map(|(k, v)| (k.to_string(), v.to_string())).to_vec(),
-                "No authentication (local remote)",
-            )
-        } else {
-            (vec![], "Git identity only (existing Git setup)")
-        };
-        return Ok(Resolved {
-            env,
-            secrets: vec![],
-            transport_url: None,
-            description: description.into(),
-            api_token: None,
-            handle: None,
-        });
-    }
-    let v = ask(
-        env,
-        json!({
-            "op": "resolve",
-            "repoId": repo.id,
-            "remoteUrl": remote_url,
-            "auth": auth,
-            "purpose": purpose,
-            "operation": operation,
-            "sshCommandConfigured": ssh_command_configured,
-        }),
-    )
-    .await?;
-    let strings = |k: &str| -> Vec<String> {
-        v[k].as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_string)
-            .collect()
-    };
-    Ok(Resolved {
-        env: v["env"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .map(|(k, x)| (k.clone(), x.as_str().unwrap_or("").to_string()))
-            .collect(),
-        secrets: strings("secrets"),
-        transport_url: v["transportUrl"].as_str().map(str::to_string),
-        description: v["description"].as_str().unwrap_or("").to_string(),
-        api_token: v["apiToken"].as_str().map(str::to_string),
-        handle: v["handle"].as_str().map(str::to_string),
-    })
-}
-
-/// Ends the credentials' use: the original revokes GitHub App tokens. `tokenRevoked` for the
-/// result: true / false (GitHub not reached), None when nothing was revoked.
-pub async fn cleanup(env: &Env, r: &mut Resolved) -> Option<bool> {
-    let handle = r.handle.take()?;
-    let v = ask(env, json!({ "op": "cleanup", "handle": handle }))
-        .await
-        .ok()?;
-    v["revoked"].as_bool()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A stand-in for the original that answers like src/main/sidecar.ts (checked against the real
-    /// one by scripts/check-bridge.cjs).
-    fn env_with(answer: impl Fn(&Value) -> Value + Send + 'static) -> Env {
-        let (tx, mut rx) =
-            tokio::sync::mpsc::unbounded_channel::<(Value, oneshot::Sender<Value>)>();
-        tokio::spawn(async move {
-            while let Some((req, reply)) = rx.recv().await {
-                let _ = reply.send(answer(&req));
-            }
-        });
-        Env {
-            version: String::new(),
-            encryption_available: true,
-            user_data: std::env::temp_dir(),
-            op_log: None,
-            bridge: Some(tx),
-            home: None,
-            secrets_key: None,
-            github_ca: None,
-            host: None,
-            dev_menus: false,
-        }
-    }
-
-    fn repo() -> Repo {
-        Repo {
-            id: "repoAAAA01".into(),
-            name: Some("r".into()),
-            path: String::new(),
-            run_hooks: false,
-            settings: json!({}),
-        }
-    }
-
-    #[tokio::test]
-    async fn borrowed_sign_in_and_cleanup() {
-        let env = env_with(|req| match req["op"].as_str() {
-            Some("resolve") => {
-                assert_eq!(req["auth"]["token"], "tok");
-                json!({ "ok": true, "data": { "handle": "h1", "env": { "GIT_CONFIG_COUNT": "2" }, "secrets": ["tok"], "transportUrl": null, "description": "Personal access token tok…" } })
-            }
-            Some("cleanup") => json!({ "ok": true, "data": { "revoked": true } }),
-            _ => json!({ "ok": false, "error": { "code": "bridge" } }),
-        });
-        let auth = json!({ "method": "pat", "token": "tok" });
-        let mut r = resolve(
-            &env,
-            &repo(),
-            "https://example.com/a/b.git",
-            &auth,
-            "pat",
-            "push",
-            "Push",
-            false,
-        )
-        .await
-        .unwrap_or_else(|f| panic!("{}", f.message));
-        assert_eq!(
-            r.env,
-            vec![("GIT_CONFIG_COUNT".to_string(), "2".to_string())]
-        );
-        assert_eq!(r.secrets, vec!["tok".to_string()]);
-        assert_eq!(cleanup(&env, &mut r).await, Some(true));
-        assert_eq!(cleanup(&env, &mut r).await, None, "cleaned up once");
-    }
-
-    #[tokio::test]
-    async fn the_originals_error_passes_through() {
-        let env = env_with(
-            |_| json!({ "ok": false, "error": { "code": "auth-required", "title": "Choose How to Sign In", "message": "m", "reasons": [], "actions": ["open-settings"], "technical": "t" } }),
-        );
-        let auth = json!({ "method": "configured" });
-        let Err(f) = resolve(
-            &env,
-            &repo(),
-            "https://example.com/a/b.git",
-            &auth,
-            "configured",
-            "push",
-            "Push",
-            false,
-        )
-        .await
-        else {
-            panic!("expected an error")
-        };
-        assert_eq!(
-            (f.code, f.actions.clone()),
-            ("auth-required", vec!["open-settings"])
-        );
-        assert_eq!(f.to_json()["technical"], "t");
-    }
-
-    #[tokio::test]
-    async fn local_remote_needs_no_original() {
-        let env = Env {
-            version: String::new(),
-            encryption_available: true,
-            user_data: std::env::temp_dir(),
-            op_log: None,
-            bridge: None,
-            home: None,
-            secrets_key: None,
-            github_ca: None,
-            host: None,
-            dev_menus: false,
-        };
-        let ok = resolve(
-            &env,
-            &repo(),
-            "C:/remotes/x.git",
-            &json!({ "method": "none" }),
-            "none",
-            "push",
-            "Push",
-            false,
-        )
-        .await;
-        assert!(ok.is_ok());
-        let Err(f) = resolve(
-            &env,
-            &repo(),
-            "C:/remotes/x.git",
-            &json!({ "method": "pat", "token": "t" }),
-            "pat",
-            "push",
-            "Push",
-            false,
-        )
-        .await
-        else {
-            panic!("a token cannot be used for a folder")
-        };
-        assert_eq!(f.code, "auth-not-applicable");
-    }
 }

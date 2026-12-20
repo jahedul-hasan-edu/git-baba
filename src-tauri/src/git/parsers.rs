@@ -1050,6 +1050,9 @@ pub struct CodeEntry {
     pub kind: &'static str,
     #[serde(serialize_with = "ser_opt_num")]
     pub size: Option<f64>,
+    /// Working folder only: .gitignore excludes it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ignored: bool,
 }
 
 static TRAILING_SLASHES_RE: Lazy<Regex> = Lazy::new(|| re(r"/+$"));
@@ -1090,6 +1093,7 @@ pub fn parse_ls_tree(output: &str, dir: &str) -> Vec<CodeEntry> {
                 path: format!("{prefix}{name}"),
                 kind,
                 size: size.filter(|s| !s.is_empty() && *s != "-").map(js::number),
+                ignored: false,
             }
         })
         .collect();

@@ -264,17 +264,8 @@ pub async fn remove(payload: &Value, env: &Env) -> Outcome {
             let ssh_configured = method == "ssh" && g.get_config("core.sshCommand").await.is_some();
             let auth_value = p.get("auth").cloned().unwrap_or(Value::Null);
             let mut res = try_out!(
-                super::auth::resolve(
-                    env,
-                    &r,
-                    &url,
-                    &auth_value,
-                    &method,
-                    "fetch",
-                    "Verify credentials",
-                    ssh_configured
-                )
-                .await
+                super::auth::resolve(env, &r, &url, &auth_value, &method, "fetch", ssh_configured)
+                    .await
             );
             let branch = st
                 .as_ref()

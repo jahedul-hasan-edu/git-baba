@@ -62,7 +62,10 @@ const probesFor = (input) =>
 const withConfirmation = (payload, id, backup) =>
   JSON.parse(JSON.stringify(payload ?? null).split('"$confirmationId"').join(JSON.stringify(id ?? 'none')).split('"$backupRef"').join(JSON.stringify(backup ?? 'none')));
 const runWrite = async (input) => {
+  // The original keeps notifications in memory: those cases start from a fresh process.
+  if (input.channel.startsWith('notify:')) await stopOriginal();
   reset();
+  if (input.channel.startsWith('notify:')) startOriginal();
   let confirmationId = null;
   let backupRef = null;
   for (const b of input.before ?? []) {
@@ -71,11 +74,12 @@ const runWrite = async (input) => {
     if (typeof id === 'string') confirmationId = id;
     if (typeof r?.data?.backupRef === 'string') backupRef = r.data.backupRef;
   }
-  await call('history:clear'); // the original keeps its history in memory
+  history = [];
   const res = await call(input.channel, withConfirmation(input.payload, confirmationId, backupRef));
   const after = [];
   for (const p of probesFor(input)) {
-    const r = await call(p.channel, p.payload);
+    // The original hands its history to Rust (`history.add`): what it sent is the history.
+    const r = p.channel === 'history:list' ? { ok: true, data: [...history] } : await call(p.channel, p.payload);
     // History entries carry a random id; what matters is the entry itself.
     if (p.channel === 'history:list' && Array.isArray(r?.data)) r.data = r.data.map(({ id, ...e }) => e);
     after.push({ channel: p.channel, req: p.payload ?? null, res: r });
@@ -95,27 +99,40 @@ const caFile = path.join(tmp, 'standin-ca.pem');
 fs.writeFileSync(caFile, JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-github-tls.json'), 'utf8')).ca);
 const standinReady = require('./github-standin.cjs').start();
 
-const child = spawn(runtime, [entry], {
-  // Fixed commit dates: commits made by a case get the same ids on every run (gate.rs does the same).
-  // The fixture home: SSH keys and global git settings are never the real ones.
-  env: { ...process.env, ...fixtures.homeEnv(home), NODE_EXTRA_CA_CERTS: caFile, ...NO_CREDENTIAL_HELPER, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
-  stdio: ['pipe', 'pipe', 'inherit'],
-});
+let child;
+let history = [];
 const send = (m) => child.stdin.write(JSON.stringify(m) + '\n');
 const pending = new Map();
 let nextId = 1;
 
-readline.createInterface({ input: child.stdout }).on('line', (line) => {
-  let m;
-  try {
-    m = JSON.parse(line);
-  } catch {
-    return;
-  }
-  if (m.t === 'result') pending.get(m.id)?.(m.res);
-  // Headless: no clipboard, dialogs or windows.
-  if (m.t === 'host') send({ t: 'hostReply', id: m.id, ok: false, error: 'headless recording' });
-});
+function startOriginal() {
+  child = spawn(runtime, [entry], {
+    // Fixed commit dates: commits made by a case get the same ids on every run (gate.rs does the same).
+    // The fixture home: SSH keys and global git settings are never the real ones.
+    env: { ...process.env, ...fixtures.homeEnv(home), NODE_EXTRA_CA_CERTS: caFile, ...NO_CREDENTIAL_HELPER, ELECTRON_RUN_AS_NODE: '1', GB_RECORD_DIR: '', GIT_AUTHOR_DATE: '2024-06-01T00:00:00Z', GIT_COMMITTER_DATE: '2024-06-01T00:00:00Z' },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  readline.createInterface({ input: child.stdout }).on('line', (line) => {
+    let m;
+    try {
+      m = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (m.t === 'result') pending.get(m.id)?.(m.res);
+    if (m.t === 'host' && m.method === 'history.add') history.unshift(m.args[0]);
+    // Headless: no clipboard, dialogs or windows.
+    if (m.t === 'host') send({ t: 'hostReply', id: m.id, ok: false, error: 'headless recording' });
+  });
+  // The fixture secrets key: the saved sign-in of the stand-in's account is encrypted with it.
+  send({ t: 'init', userData, key: fixtures.SECRETS_KEY, version, secretsDir: 'secrets-tauri' });
+}
+
+const stopOriginal = () =>
+  new Promise((resolve) => {
+    child.once('exit', resolve);
+    child.stdin.end();
+  });
 
 // "$fixtures" in a request: the fixtures folder of this run (recorded as written; gate.rs does the same).
 const withFixtures = (payload) => JSON.parse(JSON.stringify(payload ?? null).split('$fixtures').join(JSON.stringify(fxRoot).slice(1, -1)));
@@ -131,8 +148,7 @@ const call = (channel, payload) =>
 
 (async () => {
   const standin = await standinReady;
-  // The fixture secrets key: the saved sign-in of the stand-in's account is encrypted with it.
-  send({ t: 'init', userData, key: fixtures.SECRETS_KEY, version, secretsDir: 'secrets-tauri' });
+  startOriginal();
   const byChannel = new Map();
   let unstable = 0;
   for (const input of inputs) {

@@ -487,6 +487,85 @@ impl GitService {
         }
     }
 
+    /// A folder on disk, with what .gitignore excludes marked.
+    pub async fn local_tree(&self, dir: &str) -> R<Vec<CodeEntry>> {
+        let d = dir.replace('\\', "/").trim_matches('/').to_string();
+        let full = if d.is_empty() {
+            self.root().to_path_buf()
+        } else {
+            self.root().join(resolve_inside_repo(&d)?.join("/"))
+        };
+        let missing = || {
+            let what = if d.is_empty() {
+                "The repository folder"
+            } else {
+                d.as_str()
+            };
+            app(
+                "file-missing",
+                "Folder Not Found",
+                format!("{what} does not exist on disk."),
+            )
+        };
+        let items = std::fs::read_dir(full).map_err(|_| missing())?;
+        let mut entries = Vec::new();
+        for it in items.flatten() {
+            let name = it.file_name().to_string_lossy().into_owned();
+            let Ok(t) = it.file_type() else { continue };
+            if name.to_lowercase() == ".git" {
+                continue;
+            }
+            let kind = if t.is_symlink() {
+                "symlink"
+            } else if t.is_dir() {
+                "dir"
+            } else {
+                "file"
+            };
+            let path = if d.is_empty() {
+                name.clone()
+            } else {
+                format!("{d}/{name}")
+            };
+            let size = (kind == "file")
+                .then(|| std::fs::symlink_metadata(it.path()).ok())
+                .flatten()
+                .map(|m| m.len() as f64);
+            entries.push(CodeEntry {
+                name,
+                path,
+                kind,
+                size,
+                ignored: false,
+            });
+        }
+        if !entries.is_empty() {
+            let names: String = entries.iter().map(|e| format!("{}\0", e.path)).collect();
+            let opts = RunOpts {
+                input: Some(names),
+                ok_exit_codes: vec![1],
+                ..Default::default()
+            };
+            let out = self
+                .git(&["check-ignore", "-z", "--stdin"], opts)
+                .await
+                .unwrap_or_default();
+            let ignored: std::collections::HashSet<&str> = out
+                .split('\0')
+                .map(|f| f.strip_suffix('/').unwrap_or(f))
+                .collect();
+            for e in &mut entries {
+                e.ignored = ignored.contains(e.path.as_str());
+            }
+        }
+        entries.sort_by(|a, b| {
+            (b.kind == "dir")
+                .cmp(&(a.kind == "dir"))
+                .then_with(|| js::locale_compare(&a.name, &b.name))
+        });
+        Ok(entries)
+    }
+
     pub async fn code_last_commits(&self, r: &str, paths: &[String]) -> R<Map<String, Value>> {
         let oid = self.code_commit(r).await?;
         let mut queue = Vec::new();

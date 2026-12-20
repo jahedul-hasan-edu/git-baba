@@ -1,8 +1,6 @@
 //! The installation-token list (src/main/security/TokenRegistry.ts) and the in-memory vault
-//! (EphemeralVault.ts). While the sidecar runs, both are its own (its sign-in resolver records
-//! tokens there too), so these ask it; without it (the gate) Rust keeps them.
+//! (EphemeralVault.ts).
 
-use super::auth::ask;
 use super::vault;
 use super::Env;
 use once_cell::sync::Lazy;
@@ -78,14 +76,7 @@ fn apply_result(e: &mut Entry, revoked: bool) {
 
 /// `tokens.track(token, meta)`: meta as the original's ({ source, apiBase, appId, repositories,
 /// permissions, expiresAt, vaultHandle, purpose }).
-pub(super) async fn track(env: &Env, token: &str, meta: Value) {
-    if env.bridge.is_some() {
-        let mut req = meta.clone();
-        req["op"] = json!("tokenTrack");
-        req["token"] = json!(token);
-        let _ = ask(env, req).await;
-        return;
-    }
+pub(super) fn track(token: &str, meta: Value) {
     let id = key_of(token);
     let mut list = ENTRIES.lock().unwrap();
     if let Some(e) = list.iter_mut().find(|e| e.rec["id"] == json!(id)) {
@@ -149,15 +140,7 @@ pub(super) async fn track(env: &Env, token: &str, meta: Value) {
 }
 
 /// `tokens.setResult(token, revoked)`.
-pub(super) async fn set_result(env: &Env, token: &str, revoked: bool) {
-    if env.bridge.is_some() {
-        let _ = ask(
-            env,
-            json!({ "op": "tokenResult", "token": token, "revoked": revoked }),
-        )
-        .await;
-        return;
-    }
+pub(super) fn set_result(token: &str, revoked: bool) {
     let id = key_of(token);
     if let Some(e) = ENTRIES
         .lock()
@@ -170,13 +153,7 @@ pub(super) async fn set_result(env: &Env, token: &str, revoked: bool) {
 }
 
 /// `tokens.list()`: newest first.
-pub(super) async fn list(env: &Env) -> Value {
-    if env.bridge.is_some() {
-        return ask(env, json!({ "op": "tokens", "action": "list" }))
-            .await
-            .map(|v| v["list"].clone())
-            .unwrap_or(json!([]));
-    }
+pub(super) fn list() -> Value {
     let mut l = ENTRIES.lock().unwrap();
     let mut out: Vec<Value> = l
         .iter_mut()
@@ -195,17 +172,7 @@ pub(super) async fn list(env: &Env) -> Value {
 }
 
 /// `tokens.revocable(id)`: { token, apiBase, vaultHandle } while there is something to revoke.
-pub(super) async fn revocable(env: &Env, id: &str) -> Option<Value> {
-    if env.bridge.is_some() {
-        return ask(
-            env,
-            json!({ "op": "tokens", "action": "revocable", "id": id }),
-        )
-        .await
-        .ok()
-        .map(|v| v["r"].clone())
-        .filter(|r| !r.is_null());
-    }
+pub(super) fn revocable(id: &str) -> Option<Value> {
     let mut l = ENTRIES.lock().unwrap();
     let e = l.iter_mut().find(|e| e.rec["id"] == json!(id))?;
     refresh(e);
@@ -217,15 +184,7 @@ pub(super) async fn revocable(env: &Env, id: &str) -> Option<Value> {
 }
 
 /// `tokens.record(id, revoked)`.
-pub(super) async fn record(env: &Env, id: &str, revoked: bool) {
-    if env.bridge.is_some() {
-        let _ = ask(
-            env,
-            json!({ "op": "tokens", "action": "record", "id": id, "revoked": revoked }),
-        )
-        .await;
-        return;
-    }
+pub(super) fn record(id: &str, revoked: bool) {
     if let Some(e) = ENTRIES
         .lock()
         .unwrap()
@@ -237,9 +196,8 @@ pub(super) async fn record(env: &Env, id: &str, revoked: bool) {
 }
 
 /// `tokens.activeIds()`.
-pub(super) async fn active_ids(env: &Env) -> Vec<String> {
-    list(env)
-        .await
+pub(super) fn active_ids() -> Vec<String> {
+    list()
         .as_array()
         .into_iter()
         .flatten()
@@ -249,11 +207,7 @@ pub(super) async fn active_ids(env: &Env) -> Vec<String> {
 }
 
 /// `tokens.clearFinished()`.
-pub(super) async fn clear_finished(env: &Env) {
-    if env.bridge.is_some() {
-        let _ = ask(env, json!({ "op": "tokens", "action": "clearFinished" })).await;
-        return;
-    }
+pub(super) fn clear_finished() {
     let mut l = ENTRIES.lock().unwrap();
     for e in l.iter_mut() {
         refresh(e);
@@ -265,26 +219,13 @@ pub(super) async fn clear_finished(env: &Env) {
 
 /// `vault.put(kind, value, ttl, { onExpire })`: the handle and when it expires (ms). With
 /// `revoke_at`, an installation token is revoked there when the entry expires or is deleted.
-pub(super) async fn vault_put(
+pub(super) fn vault_put(
     env: &Env,
     kind: &str,
     value: &str,
     ttl_ms: u64,
     revoke_at: Option<&str>,
 ) -> (String, i64) {
-    if env.bridge.is_some() {
-        if let Ok(v) = ask(
-            env,
-            json!({ "op": "vault", "action": "put", "kind": kind, "value": value, "ttlMs": ttl_ms, "revokeApiBase": revoke_at }),
-        )
-        .await
-        {
-            return (
-                v["handle"].as_str().unwrap_or("").to_string(),
-                v["expiresAt"].as_i64().unwrap_or(0),
-            );
-        }
-    }
     let ttl = Duration::from_millis(ttl_ms);
     let Some(api) = revoke_at else {
         let h = vault::put(kind, value, ttl);
@@ -305,47 +246,11 @@ async fn revoke(env: &Env, api_base: &str, token: &str) {
     let ok = crate::github::service::Service::new(api_base, env.github_ca.as_deref())
         .revoke_with_retry(token)
         .await;
-    set_result(env, token, ok).await;
-}
-
-/// `vault.get(handle, kind)`.
-pub(super) async fn vault_get(env: &Env, handle: &str, kind: &str) -> Option<String> {
-    if env.bridge.is_some() {
-        return ask(
-            env,
-            json!({ "op": "vault", "action": "get", "kind": kind, "handle": handle }),
-        )
-        .await
-        .ok()
-        .and_then(|v| v["value"].as_str().map(str::to_string));
-    }
-    vault::get(handle, kind)
-}
-
-/// `vault.take(handle, kind)`.
-pub(super) async fn vault_take(env: &Env, handle: &str, kind: &str) -> Option<String> {
-    if env.bridge.is_some() {
-        return ask(
-            env,
-            json!({ "op": "vault", "action": "take", "kind": kind, "handle": handle }),
-        )
-        .await
-        .ok()
-        .and_then(|v| v["value"].as_str().map(str::to_string));
-    }
-    vault::take(handle, kind)
+    set_result(token, ok);
 }
 
 /// `vault.delete(handle, fire)`: with `fire`, a held installation token is revoked.
-pub(super) async fn vault_delete(env: &Env, handle: &str, fire: bool) {
-    if env.bridge.is_some() {
-        let _ = ask(
-            env,
-            json!({ "op": "vault", "action": "delete", "handle": handle, "fire": fire }),
-        )
-        .await;
-        return;
-    }
+pub(super) fn vault_delete(env: &Env, handle: &str, fire: bool) {
     if let Some((api, token)) = vault::delete(handle, fire) {
         let env = env.clone();
         tokio::spawn(async move { revoke(&env, &api, &token).await });

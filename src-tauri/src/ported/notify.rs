@@ -530,6 +530,106 @@ async fn tracking_ref(path: &str, remote: &str, branch: &str) -> Option<String> 
     (!t.is_empty()).then_some(t)
 }
 
+/// `providerWatches`: repositories on a connected GitLab / Bitbucket / Azure DevOps / Gitea server,
+/// with their remote branches and tags now (`refs` null when the server did not answer).
+async fn provider_watches(env: &Env) -> Vec<Value> {
+    let conns = super::providers::all(env);
+    if conns.is_empty() {
+        return vec![];
+    }
+    let known = super::providers::host_map(env);
+    let low = |v: &Value| v.as_str().unwrap_or("").to_lowercase();
+    let mut out: Vec<Value> = vec![];
+    for rec in crate::stores::repos::list(&env.user_data) {
+        if out.len() >= MAX_REPOS {
+            break;
+        }
+        let path = rec["path"].as_str().unwrap_or("").to_string();
+        if path.is_empty() || !std::path::Path::new(&path).exists() {
+            continue;
+        }
+        let git = crate::git::service::GitService::new(&path, false);
+        let remotes = git.remotes().await.unwrap_or_default();
+        let Some(r) = remotes
+            .iter()
+            .find(|r| r.name == "origin")
+            .or(remotes.first())
+        else {
+            continue;
+        };
+        let url = &r.push_url;
+        let Some(parsed) = super::auth::parse(url).filter(|p| !p.is_git_hub) else {
+            continue;
+        };
+        let ssh_host = parsed.host.as_deref().filter(|_| parsed.protocol == "ssh");
+        let p = super::provider_detect::detect_provider(url, ssh_host, &known);
+        if p.is_null() || p["id"] == json!("github") {
+            continue;
+        }
+        let Some(c) = conns.iter().find(|c| {
+            c["provider"] == p["id"]
+                && if c["provider"] == json!("azure") {
+                    low(&c["org"]) == low(&p["org"])
+                } else {
+                    c["host"] == p["host"]
+                }
+        }) else {
+            continue;
+        };
+        // A repository and its worktrees share one remote: watch it once.
+        if out
+            .iter()
+            .any(|w| w["provider"] == p["id"] && low(&w["label"]) == low(&p["path"]))
+        {
+            continue;
+        }
+        let id = c["id"].as_str().unwrap_or("");
+        let refs = match super::sign_in::connection_auth(env, &parsed, url, id) {
+            Ok(auth) => remote_refs(&path, &r.name, auth).await,
+            Err(_) => None,
+        };
+        out.push(json!({
+            "repoId": rec["id"], "repoPath": path, "accountId": format!("conn:{id}"), "login": c["username"],
+            "provider": p["id"], "label": p["path"], "remote": r.name, "refs": refs,
+        }));
+    }
+    out
+}
+
+/// `lsRemoteRefs`: ref → commit of every branch and tag on the server.
+async fn remote_refs(
+    path: &str,
+    remote: &str,
+    auth: super::auth::Resolved,
+) -> Option<Map<String, Value>> {
+    if !crate::git::push::is_valid_remote_name(remote) {
+        return None;
+    }
+    if let Some(t) = &auth.transport_url {
+        crate::git::push::validate_remote_url(t).ok()?;
+    }
+    let target = auth.transport_url.as_deref().unwrap_or(remote);
+    let opts = crate::git::runner::RunOpts {
+        env: auth.env,
+        secrets: auth.secrets,
+        timeout: Some(Duration::from_secs(60)),
+        ..Default::default()
+    };
+    let args = ["ls-remote", "--heads", "--tags", "--", target];
+    let out = crate::git::runner::run_git(std::path::Path::new(path), &args, opts)
+        .await
+        .ok()?;
+    Some(parse_remote_refs(&out))
+}
+
+fn parse_remote_refs(out: &str) -> Map<String, Value> {
+    out.lines()
+        .filter_map(|l| crate::js::trim(l).split_once('\t'))
+        .filter(|(sha, r)| !sha.is_empty() && !r.is_empty() && !r.ends_with("^{}"))
+        .map(|(sha, r)| (r.to_string(), json!(sha)))
+        .collect()
+}
+
 /// `checkProviderRepo`: another provider's branches and tags against the last check.
 async fn check_provider_repo(w: &Value, data: &mut Map<String, Value>) -> Result<Vec<Value>, ()> {
     let js = crate::ported::github::js_string;
@@ -683,15 +783,7 @@ async fn poll_once(env: &Env) {
             )
         })
         .collect();
-    let watches: Vec<Value> = if env.bridge.is_some() {
-        super::auth::ask(env, json!({ "op": "providerWatchRefs" }))
-            .await
-            .ok()
-            .and_then(|v| v["watches"].as_array().cloned())
-            .unwrap_or_default()
-    } else {
-        vec![]
-    };
+    let watches = provider_watches(env).await;
     if accts.is_empty() && watches.is_empty() {
         set_runtime(
             "signed-out",

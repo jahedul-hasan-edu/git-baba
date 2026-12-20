@@ -31,7 +31,8 @@ fn user_data_dir(app: &tauri::AppHandle) -> PathBuf {
 }
 
 fn sidecar_config(app: &tauri::AppHandle, key_b64: String) -> Option<sidecar::SidecarConfig> {
-    // Development: scripts/tauri-dev.cjs sets both. Packaged builds bundle them (Phase 4).
+    // Only for the kill switch (ipc.rs): Rust answers every channel, so Node is normally not started.
+    std::env::var_os("GB_FORCE_SIDECAR").filter(|v| !v.is_empty())?;
     let runtime = std::env::var_os("GB_SIDECAR_RUNTIME")?;
     let entry = std::env::var_os("GB_SIDECAR_ENTRY")?;
     Some(sidecar::SidecarConfig {
@@ -57,40 +58,27 @@ pub fn run() {
                 encryption_available: key.is_some(),
                 user_data: user_data_dir(&handle),
                 op_log: None,
-                bridge: None,
                 home: None,
                 secrets_key: key.clone(),
                 github_ca: None,
                 host: Some(ported::HostHandle(handle.clone())),
                 dev_menus: cfg!(debug_assertions),
             };
-            let mut env = env;
             let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
-                Some(cfg) => match tauri::async_runtime::block_on(sidecar::Sidecar::spawn(handle.clone(), cfg)) {
+                Some(cfg) => match tauri::async_runtime::block_on(sidecar::Sidecar::spawn(
+                    handle.clone(),
+                    cfg,
+                )) {
                     Ok(sc) => Some(sc),
                     Err(e) => {
                         eprintln!("git-baba: sidecar failed to start: {e}");
                         None
                     }
                 },
-                None => {
-                    eprintln!("git-baba: GB_SIDECAR_RUNTIME / GB_SIDECAR_ENTRY not set; unported channels are unavailable");
-                    None
-                }
+                None => None,
             };
-            // Sign-ins the original still holds (ported/auth.rs).
-            if let Some(sc) = sidecar.clone() {
-                let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(serde_json::Value, tokio::sync::oneshot::Sender<serde_json::Value>)>();
-                env.bridge = Some(tx);
-                tauri::async_runtime::spawn(async move {
-                    while let Some((req, reply)) = rx.recv().await {
-                        let sc = sc.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = reply.send(sc.auth(req).await);
-                        });
-                    }
-                });
-            }
+            // Accounts found on this PC keep its sign-in (GitHub CLI, Git's credential store).
+            tauri::async_runtime::spawn(ported::github::remember_detected(env.clone()));
             // Activity notifications: Rust polls unless the kill switch sends notify:* to the sidecar.
             if ipc::rust_owns("notify:feed") {
                 let h = handle.clone();
@@ -128,7 +116,10 @@ pub fn run() {
                         host::sync_theme(app, t);
                     }
                     if let Some(menu_id) = id.strip_prefix("gb:") {
-                        let _ = app.emit("gg:notify", serde_json::json!({ "type": "menu", "id": menu_id }));
+                        let _ = app.emit(
+                            "gg:notify",
+                            serde_json::json!({ "type": "menu", "id": menu_id }),
+                        );
                     }
                 }
             }

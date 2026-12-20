@@ -3,12 +3,7 @@
 //! authenticated the way the user chose: the signed-in account re-confirmed with its token, a
 //! personal access token, or a GitHub App installation token (scoped to the repository and
 //! revoked afterwards). Tokens live only for the call.
-//!
-//! State the original still owns is told through the bridge, best effort: the refreshed account
-//! (organisations), a newly verified token to remember, App keys held in its vault or saved for a
-//! repository, and the session list of installation tokens.
 
-use super::auth::ask;
 use super::common::{
     as_enum, as_id, as_line, as_string, truthy as js_truthy, Friendly, Repo, StrOpts,
 };
@@ -34,11 +29,7 @@ impl OpClient {
             let ok = Service::new(&api_base, env.github_ca.as_deref())
                 .revoke_with_retry(&token)
                 .await;
-            let _ = ask(
-                env,
-                json!({ "op": "tokenResult", "token": token, "ok": ok }),
-            )
-            .await;
+            super::tokens::set_result(&token, ok);
         }
     }
 }
@@ -85,7 +76,21 @@ pub(super) struct Credential {
     pub account_id: String,
     pub use_remembered: bool,
     pub use_cli: bool,
+    /// The sign-in this PC already has (GitHub CLI, Git's credential store).
+    pub use_machine: bool,
     pub token: Option<String>,
+}
+
+impl Credential {
+    pub fn machine(account_id: &str) -> Self {
+        Credential {
+            account_id: account_id.to_string(),
+            use_remembered: false,
+            use_cli: false,
+            use_machine: true,
+            token: None,
+        }
+    }
 }
 
 /// `parseAccountCredential` (src/main/ipc/extraHandlers.ts).
@@ -113,6 +118,7 @@ pub(super) fn parse_account_credential(v: Option<&Value>) -> Result<Credential, 
         account_id,
         use_remembered,
         use_cli,
+        use_machine: false,
         token,
     })
 }
@@ -189,6 +195,61 @@ pub(super) async fn gh_auth_token_opt(
     .await
 }
 
+/// `gitCredentialToken`: what Git on this PC already holds for the account, read without any
+/// prompt. Never logged or sent to the window.
+async fn git_credential_token(env: &Env, host: &str, login: &str) -> Option<String> {
+    use tokio::io::AsyncWriteExt;
+    if [host, login].iter().any(|s| s.contains(['\n', '\r'])) {
+        return None;
+    }
+    let cwd = env
+        .home
+        .clone()
+        .unwrap_or_else(|| crate::ssh_key::real_home().into());
+    let mut cmd = tokio::process::Command::new("git");
+    cmd.args(["-c", "credential.interactive=never", "credential", "fill"])
+        .current_dir(cwd)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GCM_INTERACTIVE", "never")
+        .env("GIT_ASKPASS", "")
+        .env("SSH_ASKPASS", "")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+    let mut child = cmd.spawn().ok()?;
+    let mut input = child.stdin.take()?;
+    let request = format!("protocol=https\nhost={host}\nusername={login}\n\n");
+    let out = tokio::time::timeout(std::time::Duration::from_secs(10), async move {
+        let _ = input.write_all(request.as_bytes()).await;
+        drop(input);
+        child.wait_with_output().await
+    })
+    .await
+    .ok()?
+    .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    credential_password(&String::from_utf8_lossy(&out.stdout), login)
+}
+
+/// The password in `git credential fill` output, unless it belongs to another username.
+fn credential_password(out: &str, login: &str) -> Option<String> {
+    let field = |k: &str| {
+        out.lines()
+            .find_map(|l| l.strip_prefix(k))
+            .map(|v| crate::js::trim(v).to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let pass = field("password=")?;
+    let usable = !pass.chars().any(char::is_whitespace) && pass.encode_utf16().count() <= 512;
+    let same = field("username=").map_or(true, |u| u.to_lowercase() == login.to_lowercase());
+    (usable && same).then_some(pass)
+}
+
 fn credential_error(message: String) -> Friendly {
     err(
         "auth-input",
@@ -225,6 +286,14 @@ pub(super) async fn authenticate_account(
     let api_base = account["apiBaseUrl"].as_str().map(str::to_string);
     let token = if input.use_remembered {
         saved_token(env, &input.account_id).unwrap_or_default()
+    } else if input.use_machine {
+        let host = host_for_api_base(api_base.as_deref());
+        match gh_auth_token(env, &host, &login).await {
+            Some(t) => t,
+            None => git_credential_token(env, &host, &login)
+                .await
+                .unwrap_or_default(),
+        }
     } else if input.use_cli {
         gh_auth_token(env, &host_for_api_base(api_base.as_deref()), &login)
             .await
@@ -235,6 +304,8 @@ pub(super) async fn authenticate_account(
     if token.is_empty() {
         return Err(credential_error(if input.use_remembered {
             format!("No credential is remembered for {login}. Enter a token.")
+        } else if input.use_machine {
+            format!("No saved GitHub sign-in for {login} was found on this PC.")
         } else if input.use_cli {
             format!("The GitHub CLI is not signed in to {login}. Use “Sign in with browser” again, or enter a token.")
         } else {
@@ -260,7 +331,7 @@ pub(super) async fn authenticate_account(
         ));
     }
     // Keep the (non-secret) organisation list fresh, and a newly verified token so the user stays signed in.
-    let method = if input.use_cli {
+    let method = if input.use_cli || input.use_machine {
         "browser"
     } else if account["method"] == json!("ssh") {
         "token"
@@ -459,7 +530,7 @@ pub(super) async fn app_client(
                 ..Default::default()
             },
         )?;
-        super::tokens::vault_take(env, &handle, "private-key").await
+        super::vault::take(&handle, "private-key")
     } else if js_truthy(auth.get("privateKey")) {
         Some(as_string(
             auth.get("privateKey"),
@@ -505,14 +576,13 @@ pub(super) async fn app_client(
     let tok = gh
         .installation_token(&app_id, &key, owner, name, installation, Some(permissions))
         .await?;
-    let _ = ask(
-        env,
+    super::tokens::track(
+        &tok.token,
         json!({
-            "op": "tokenTrack", "token": tok.token, "source": "operation", "apiBase": api_base, "appId": app_id,
+            "source": "operation", "apiBase": api_base, "appId": app_id,
             "repositories": [format!("{owner}/{name}")], "permissions": tok.permissions, "expiresAt": tok.expires_at, "purpose": purpose,
         }),
-    )
-    .await;
+    );
     Ok(OpClient {
         client: GitHubClient::new(api_base, &tok.token, ca)?,
         description: format!(
@@ -566,4 +636,18 @@ pub(super) async fn user_operation(
         purpose,
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::credential_password;
+
+    #[test]
+    fn reads_gits_own_credential_only_for_the_same_login() {
+        let out = "protocol=https\nhost=github.com\nusername=Octo\npassword=tok\n";
+        assert_eq!(credential_password(out, "octo").as_deref(), Some("tok"));
+        assert_eq!(credential_password(out, "other"), None);
+        assert_eq!(credential_password("username=octo\n", "octo"), None);
+        assert_eq!(credential_password("password=a b\n", "octo"), None);
+    }
 }

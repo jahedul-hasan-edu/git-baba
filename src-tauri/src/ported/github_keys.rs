@@ -62,7 +62,7 @@ fn resolved(p: &str) -> String {
 
 /// The loaded key, as the window sees it: a handle and the key's fingerprint.
 async fn hold_key(env: &Env, pem: &str, key: &RsaPrivateKey) -> (String, String) {
-    let (handle, _) = tokens::vault_put(env, "private-key", pem, KEY_TTL_MS, None).await;
+    let (handle, _) = tokens::vault_put(env, "private-key", pem, KEY_TTL_MS, None);
     (handle, private_key_fingerprint(key))
 }
 
@@ -156,7 +156,7 @@ async fn load_key(env: &Env, p: &Obj) -> Result<RsaPrivateKey, Friendly> {
     )?;
     if let Some(h) = handle.filter(|h| !h.is_empty()) {
         // Not consumed: the token page may validate, then generate, with the same loaded key.
-        let Some(pem) = tokens::vault_get(env, &h, "private-key").await else {
+        let Some(pem) = super::vault::get(&h, "private-key") else {
             return Err(err(
                 "key-expired",
                 "Private Key Expired",
@@ -331,7 +331,7 @@ pub async fn put_key(payload: &Value, env: &Env) -> Outcome {
 pub async fn discard_key(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let h = tri!(handle_of(p));
-    tokens::vault_delete(env, &h, true).await;
+    tokens::vault_delete(env, &h, true);
     Outcome::Done
 }
 
@@ -513,22 +513,19 @@ pub async fn generate_token(payload: &Value, env: &Env) -> Outcome {
         &tok.token,
         clear_after as u64 * 1000,
         Some(&api_base),
-    )
-    .await;
+    );
     let source = if super::common::truthy(p.get("repoId")) {
         "dialog"
     } else {
         "token-page"
     };
     tokens::track(
-        env,
         &tok.token,
         json!({
             "source": source, "apiBase": api_base, "appId": app_id, "repositories": tok.repositories,
             "permissions": tok.permissions, "expiresAt": tok.expires_at, "vaultHandle": handle,
         }),
-    )
-    .await;
+    );
     let perms: Vec<String> = tok
         .permissions
         .as_object()
@@ -564,10 +561,10 @@ fn token_cleared() -> Friendly {
     )
 }
 
-pub async fn reveal_token(payload: &Value, env: &Env) -> Outcome {
+pub async fn reveal_token(payload: &Value, _env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let h = tri!(handle_of(p));
-    match tokens::vault_get(env, &h, "installation-token").await {
+    match super::vault::get(&h, "installation-token") {
         Some(token) => Outcome::Ok(json!({ "token": token })),
         None => Outcome::Err(token_cleared()),
     }
@@ -582,7 +579,7 @@ pub async fn copy_token(payload: &Value, env: &Env) -> Outcome {
         5,
         600
     ));
-    let Some(token) = tokens::vault_get(env, &h, "installation-token").await else {
+    let Some(token) = super::vault::get(&h, "installation-token") else {
         return Outcome::Err(token_cleared());
     };
     if let Err(e) = env.host_call("clipboard.writeText", &[json!(token)]).await {
@@ -604,13 +601,13 @@ pub async fn copy_token(payload: &Value, env: &Env) -> Outcome {
 pub async fn revoke_token(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let h = tri!(handle_of(p));
-    let Some(token) = tokens::vault_take(env, &h, "installation-token").await else {
+    let Some(token) = super::vault::take(&h, "installation-token") else {
         return Outcome::Ok(json!({ "revoked": false }));
     };
     let revoked = service(env, DEFAULT_API_BASE)
         .revoke_with_retry(&token)
         .await;
-    tokens::set_result(env, &token, revoked).await;
+    tokens::set_result(&token, revoked);
     log_operation(
         env,
         None,
@@ -630,12 +627,12 @@ pub async fn discard_token(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     let h = tri!(handle_of(p));
     // Dropping the handle also revokes the token (the vault's expiry hook).
-    tokens::vault_delete(env, &h, true).await;
+    tokens::vault_delete(env, &h, true);
     Outcome::Done
 }
 
-pub async fn token_list(_payload: &Value, env: &Env) -> Outcome {
-    Outcome::Ok(tokens::list(env).await)
+pub async fn token_list(_payload: &Value, _env: &Env) -> Outcome {
+    Outcome::Ok(tokens::list())
 }
 
 pub async fn token_revoke(payload: &Value, env: &Env) -> Outcome {
@@ -651,7 +648,7 @@ pub async fn token_revoke(payload: &Value, env: &Env) -> Outcome {
             ..Default::default()
         }
     ));
-    let Some(r) = tokens::revocable(env, &id).await else {
+    let Some(r) = tokens::revocable(&id) else {
         return Outcome::Err(err(
             "token-not-active",
             "Nothing to Revoke",
@@ -661,12 +658,12 @@ pub async fn token_revoke(payload: &Value, env: &Env) -> Outcome {
     };
     // Drop the copy held for copy/reveal without the expiry hook (revoked here).
     if let Some(vh) = r["vaultHandle"].as_str() {
-        tokens::vault_delete(env, vh, false).await;
+        tokens::vault_delete(env, vh, false);
     }
     let ok = service(env, r["apiBase"].as_str().unwrap_or(DEFAULT_API_BASE))
         .revoke_with_retry(r["token"].as_str().unwrap_or(""))
         .await;
-    tokens::record(env, &id, ok).await;
+    tokens::record(&id, ok);
     log_operation(
         env,
         None,
@@ -679,7 +676,7 @@ pub async fn token_revoke(payload: &Value, env: &Env) -> Outcome {
             "GitHub could not be reached; the token expires within 1 hour".into()
         },
     );
-    let list = tokens::list(env).await;
+    let list = tokens::list();
     match list
         .as_array()
         .into_iter()
@@ -700,17 +697,17 @@ pub async fn token_revoke_all(payload: &Value, env: &Env) -> Outcome {
     let p = tri!(as_object(payload));
     tri!(as_confirmed(p.get("confirmed")));
     let (mut revoked, mut failed) = (0, 0);
-    for id in tokens::active_ids(env).await {
-        let Some(r) = tokens::revocable(env, &id).await else {
+    for id in tokens::active_ids() {
+        let Some(r) = tokens::revocable(&id) else {
             continue;
         };
         if let Some(vh) = r["vaultHandle"].as_str() {
-            tokens::vault_delete(env, vh, false).await;
+            tokens::vault_delete(env, vh, false);
         }
         let ok = service(env, r["apiBase"].as_str().unwrap_or(DEFAULT_API_BASE))
             .revoke_with_retry(r["token"].as_str().unwrap_or(""))
             .await;
-        tokens::record(env, &id, ok).await;
+        tokens::record(&id, ok);
         if ok {
             revoked += 1;
         } else {
@@ -732,10 +729,10 @@ pub async fn token_revoke_all(payload: &Value, env: &Env) -> Outcome {
             }
         ),
     );
-    Outcome::Ok(json!({ "revoked": revoked, "failed": failed, "tokens": tokens::list(env).await }))
+    Outcome::Ok(json!({ "revoked": revoked, "failed": failed, "tokens": tokens::list() }))
 }
 
-pub async fn token_clear_finished(_payload: &Value, env: &Env) -> Outcome {
-    tokens::clear_finished(env).await;
-    Outcome::Ok(tokens::list(env).await)
+pub async fn token_clear_finished(_payload: &Value, _env: &Env) -> Outcome {
+    tokens::clear_finished();
+    Outcome::Ok(tokens::list())
 }

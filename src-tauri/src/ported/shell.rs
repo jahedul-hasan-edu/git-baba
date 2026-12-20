@@ -481,7 +481,7 @@ pub async fn pick_directory(payload: &Value, env: &Env) -> Outcome {
         return Outcome::Ok(Value::Null);
     };
     let chosen = resolved(first);
-    let id = super::picks::register(env, &chosen, &purpose).await;
+    let id = super::picks::register(&chosen, &purpose);
     Outcome::Ok(json!({ "selectionId": id, "path": chosen }))
 }
 

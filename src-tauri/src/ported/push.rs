@@ -282,7 +282,6 @@ pub async fn execute(payload: &Value, env: &Env) -> Outcome {
             &auth_value,
             &method,
             "push",
-            "Push",
             ssh_configured
         )
         .await

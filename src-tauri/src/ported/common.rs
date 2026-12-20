@@ -36,7 +36,7 @@ impl Friendly {
 }
 
 /// What a ported handler returns. `Git` is a failed git command, explained the way
-/// `toFriendlyError` does (git/errors.rs). `Fallback` sends the call to the original instead.
+/// `toFriendlyError` does (git/errors.rs).
 pub enum Outcome {
     Ok(Value),
     /// The handler returned `undefined`: `{ ok: true }` with no `data`.
@@ -45,7 +45,6 @@ pub enum Outcome {
     Git(crate::git::runner::GitError),
     /// A finished error value (a mapped git error with the handler's own message).
     Error(Value),
-    Fallback,
 }
 
 impl From<Result<Value, Friendly>> for Outcome {
@@ -94,6 +93,7 @@ pub fn as_int(v: Option<&Value>, name: &str, min: i64, max: i64) -> Result<i64, 
     })
 }
 
+#[derive(Clone)]
 pub struct Repo {
     pub id: String,
     pub name: Option<String>,

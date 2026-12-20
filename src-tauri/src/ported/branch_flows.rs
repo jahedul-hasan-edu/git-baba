@@ -186,17 +186,7 @@ async fn resolve_for(
         Some((_, url)) => {
             let ssh_configured = method == "ssh" && g.get_config("core.sshCommand").await.is_some();
             let auth_value = payload.get("auth").cloned().unwrap_or(Value::Null);
-            auth::resolve(
-                env,
-                repo,
-                url,
-                &auth_value,
-                &method,
-                "push",
-                "Push",
-                ssh_configured,
-            )
-            .await
+            auth::resolve(env, repo, url, &auth_value, &method, "push", ssh_configured).await
         }
         None if method != "system" => Err(friendly(
             "auth-not-applicable",

@@ -145,26 +145,6 @@ impl Sidecar {
         stdin.flush().await
     }
 
-    /// A sign-in request answered by the original (ported/auth.rs, src/main/sidecar.ts `auth`).
-    pub async fn auth(&self, req: Value) -> Value {
-        if !self.alive.load(Ordering::SeqCst) {
-            return unavailable("The background service stopped. Restart Git Baba.");
-        }
-        let id = self.next.fetch_add(1, Ordering::SeqCst);
-        let (tx, rx) = oneshot::channel();
-        self.pending.lock().await.insert(id, tx);
-        if self
-            .write(&json!({ "t": "auth", "id": id, "req": req }))
-            .await
-            .is_err()
-        {
-            self.pending.lock().await.remove(&id);
-            return unavailable("The background service is not responding.");
-        }
-        rx.await
-            .unwrap_or_else(|_| unavailable("The background service stopped."))
-    }
-
     pub async fn call(&self, channel: &str, payload: Value) -> Value {
         if !self.alive.load(Ordering::SeqCst) {
             return unavailable("The background service stopped. Restart Git Baba.");

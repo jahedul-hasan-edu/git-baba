@@ -8,7 +8,7 @@ use regex::Regex;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 
-const API_VERSION: &str = "2022-11-28";
+pub(super) const API_VERSION: &str = "2022-11-28";
 const USER_AGENT: &str = "GitBaba-Desktop";
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -161,6 +161,8 @@ pub struct GitHubClient {
     token: String,
     http: reqwest::Client,
     ca: Option<String>,
+    /// Set: requests go through the user's own GitHub CLI login (`gh api`), run in this folder.
+    cli: Option<String>,
 }
 
 fn header(h: &reqwest::header::HeaderMap, name: &str) -> Option<String> {
@@ -187,7 +189,16 @@ impl GitHubClient {
             token: token.to_string(),
             http,
             ca: ca.map(str::to_string),
+            cli: None,
         })
+    }
+
+    /// `ghFetch`: a client that talks through the GitHub CLI's login. gh adds its token itself;
+    /// the app never sees it.
+    pub fn via_cli(api_base: &str, cwd: &str, ca: Option<&str>) -> Result<Self, Friendly> {
+        let mut c = Self::new(api_base, "", ca)?;
+        c.cli = Some(cwd.to_string());
+        Ok(c)
     }
 
     pub fn graphql_url(&self) -> String {
@@ -291,13 +302,21 @@ impl GitHubClient {
     ) -> Result<reqwest::Response, Friendly> {
         let mut attempt = 0;
         loop {
-            let res = match self.request(method, url, accept, body).send().await {
+            let sent = match &self.cli {
+                Some(cwd) => super::cli::send(cwd, &self.api_base, method, url, accept, body).await,
+                None => self
+                    .request(method, url, accept, body)
+                    .send()
+                    .await
+                    .map_err(|e| e.to_string()),
+            };
+            let res = match sent {
                 Ok(r) if r.status().is_redirection() && !manual => Err(format!(
                     "redirect to {}",
                     header(r.headers(), "location").unwrap_or_default()
                 )),
                 Ok(r) => Ok(r),
-                Err(e) => Err(e.to_string()),
+                Err(e) => Err(e),
             };
             let res = match res {
                 Ok(r) => r,

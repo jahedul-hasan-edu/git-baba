@@ -266,7 +266,7 @@ pub async fn apps_add(payload: &Value, env: &Env) -> Outcome {
                 ..Default::default()
             }
         ));
-        super::tokens::vault_take(env, &h, "private-key").await
+        super::vault::take(&h, "private-key")
     } else if super::common::truthy(p.get("privateKey")) {
         Some(tri!(as_string(
             p.get("privateKey"),
@@ -522,7 +522,7 @@ pub async fn app_key_handle(payload: &Value, env: &Env) -> Outcome {
         ));
     };
     let fingerprint = private_key_fingerprint(&tri!(parse_private_key(&pem)));
-    let (handle, _) = super::tokens::vault_put(env, "private-key", &pem, 15 * 60_000, None).await;
+    let (handle, _) = super::tokens::vault_put(env, "private-key", &pem, 15 * 60_000, None);
     let name = app["name"]
         .as_str()
         .filter(|s| !s.is_empty())
@@ -536,7 +536,7 @@ pub async fn app_key_handle(payload: &Value, env: &Env) -> Outcome {
 /// `gh:acctCredentials`: every credential the app holds, described (never the secrets).
 pub async fn acct_credentials(_payload: &Value, env: &Env) -> Outcome {
     let repos = crate::stores::repos::list(&env.user_data);
-    let tokens = super::tokens::list(env).await;
+    let tokens = super::tokens::list();
     let tl: Vec<&Value> = tokens.as_array().into_iter().flatten().collect();
     let count = |s: &str| {
         tl.iter()

@@ -204,19 +204,8 @@ pub async fn create(payload: &Value, env: &Env) -> Outcome {
         }
     };
     let auth_value = p.get("auth").cloned().unwrap_or(Value::Null);
-    let mut res = try_out!(
-        super::auth::resolve(
-            env,
-            &repo,
-            &url,
-            &auth_value,
-            &method,
-            "pr",
-            "PR Created",
-            false
-        )
-        .await
-    );
+    let mut res =
+        try_out!(super::auth::resolve(env, &repo, &url, &auth_value, &method, "pr", false).await);
     let api_base = match repo.settings["apiBaseUrl"]
         .as_str()
         .filter(|s| !s.is_empty())

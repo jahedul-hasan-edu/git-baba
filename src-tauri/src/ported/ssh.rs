@@ -60,7 +60,7 @@ fn ssh_directory(env: &Env) -> String {
 }
 
 /// `inspectSshKey`'s errors.
-fn key_error(e: KeyError, file: &str) -> Friendly {
+pub(super) fn key_error(e: KeyError, file: &str) -> Friendly {
     const NOT_A_KEY: &str =
         "Choose your private key file (for example ~/.ssh/id_ed25519), not the .pub file.";
     match e {
@@ -104,23 +104,14 @@ fn public_key_error(e: PublicKeyError) -> Friendly {
     }
 }
 
-/// `ctx.vault.put('ssh-key-path', path, 8h)`: the renderer only ever gets a handle. The vault is
-/// the original's while it holds the sign-ins; without it (the gate), Rust's own.
-async fn vault_ssh_key_path(env: &Env, path: &str) -> Result<String, Friendly> {
+/// `ctx.vault.put('ssh-key-path', path, 8h)`: the renderer only ever gets a handle.
+fn vault_ssh_key_path(path: &str) -> String {
     const TTL_MS: u64 = 8 * 60 * 60_000;
-    if env.bridge.is_some() {
-        let v = super::auth::ask(
-            env,
-            json!({ "op": "vaultPut", "kind": "ssh-key-path", "value": path, "ttlMs": TTL_MS }),
-        )
-        .await?;
-        return Ok(v["handle"].as_str().unwrap_or("").to_string());
-    }
-    Ok(super::vault::put(
+    super::vault::put(
         "ssh-key-path",
         path,
         std::time::Duration::from_millis(TTL_MS),
-    ))
+    )
 }
 
 /// `matchResult(pub, keyPath)`.
@@ -137,7 +128,7 @@ async fn match_result(
         return Ok(out);
     };
     let d = ssh_key::inspect_checked(Path::new(k)).map_err(|e| key_error(e, k))?;
-    let handle = vault_ssh_key_path(env, k).await?;
+    let handle = vault_ssh_key_path(k);
     out["match"] = json!({
         "handle": handle, "path": k, "fileName": basename(k), "encrypted": d.encrypted,
         "fingerprint": d.fingerprint.unwrap_or_else(|| p.fingerprint.clone()),
@@ -520,10 +511,6 @@ pub async fn use_for_signing(payload: &Value, env: &Env) -> Outcome {
         Ok(r) => r,
         Err(e) => return Outcome::Git(e),
     };
-    // The original remembers where gpg is; gpg.program may have changed.
-    if kind == "gpg" && env.bridge.is_some() {
-        let _ = super::auth::ask(env, json!({ "op": "gpgReset" })).await;
-    }
     let summary = settings
         .iter()
         .map(|(k, v)| format!("{k}={v}"))
@@ -631,7 +618,7 @@ pub async fn pick_key_file(payload: &Value, env: &Env) -> Outcome {
         }
     }
     // Only the path is kept (in memory, for this session); ssh reads the key when it is used.
-    let handle = try_out!(vault_ssh_key_path(env, &file).await);
+    let handle = vault_ssh_key_path(&file);
     Outcome::Ok(json!({
         "handle": handle, "path": file, "fileName": basename(&file),
         "encrypted": d.encrypted, "fingerprint": d.fingerprint,
@@ -648,7 +635,6 @@ mod tests {
             encryption_available: true,
             user_data: home.join("userData"),
             op_log: None,
-            bridge: None,
             home: Some(home.to_path_buf()),
             secrets_key: None,
             github_ca: None,
