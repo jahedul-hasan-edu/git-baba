@@ -32,7 +32,7 @@ export default defineConfig({
     outDir: resolve(__dirname, 'dist/renderer'),
     emptyOutDir: true,
     sourcemap: false,
-    // Electron loads chunks from local disk, so large chunks cost little.
+    // The app loads chunks from local disk, so large chunks cost little.
     chunkSizeWarningLimit: 2000,
     rolldownOptions: {
       output: {

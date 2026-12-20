@@ -1640,7 +1640,7 @@ dependencies = [
 
 [[package]]
 name = "git-baba"
-version = "4.0.1"
+version = "1.0.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",

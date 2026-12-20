@@ -1,6 +1,5 @@
-//! Per-repository write lock: the original's `ctx.withLock(repo.id, …)` (src/main/context.ts),
-//! taken at the front door so writes answered by Rust and writes still answered by the sidecar
-//! never overlap on one repository. Calls queue in arrival order (tokio's Mutex is fair).
+//! Per-repository write lock, taken at the front door so writes never overlap on one repository.
+//! Calls queue in arrival order (tokio's Mutex is fair).
 
 use once_cell::sync::Lazy;
 use serde_json::Value;
@@ -8,8 +7,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{Mutex as AsyncMutex, OwnedMutexGuard};
 
-/// Every channel whose original handler runs under `ctx.withLock`. Checked against the
-/// handlers' source by `locked_channels_match_the_original`.
+/// Every channel that writes to a repository.
 pub const LOCKED: &[&str] = &[
     "code:deleteFile",
     "code:writeFile",
@@ -83,41 +81,6 @@ pub async fn acquire(channel: &str, payload: &Value) -> Option<OwnedMutexGuard<(
 
 #[cfg(test)]
 mod tests {
-    use super::LOCKED;
-    use regex::Regex;
-
-    /// Re-derives the list from src/main/ipc/*.ts: a handler is locked when its body calls withLock.
-    #[test]
-    fn locked_channels_match_the_original() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/main/ipc");
-        let head = Regex::new(r"(?m)^    '([a-z]+:[A-Za-z]+)': async").unwrap();
-        let mut found = Vec::new();
-        for entry in std::fs::read_dir(&dir).expect("src/main/ipc") {
-            let path = entry.unwrap().path();
-            if path.extension().is_none_or(|e| e != "ts") {
-                continue;
-            }
-            let text = std::fs::read_to_string(&path).unwrap();
-            let heads: Vec<(String, usize)> = head
-                .captures_iter(&text)
-                .map(|c| (c[1].to_string(), c.get(0).unwrap().start()))
-                .collect();
-            for (k, (channel, start)) in heads.iter().enumerate() {
-                let end = heads.get(k + 1).map_or(text.len(), |h| h.1);
-                if text[*start..end].contains("withLock(") {
-                    found.push(channel.clone());
-                }
-            }
-        }
-        found.sort();
-        let mut ours: Vec<String> = LOCKED.iter().map(|s| s.to_string()).collect();
-        ours.sort();
-        assert_eq!(
-            ours, found,
-            "update locks::LOCKED to match the original's withLock handlers"
-        );
-    }
-
     #[tokio::test]
     async fn writes_to_one_repo_queue() {
         let p = serde_json::json!({ "repoId": "lockTestRepo1" });

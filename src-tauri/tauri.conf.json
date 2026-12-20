@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Git Baba",
-  "version": "4.0.1",
+  "version": "1.0.0",
   "identifier": "dev.gitbaba.app",
   "build": {
     "beforeDevCommand": "npm run dev:renderer",
@@ -29,7 +29,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi", "dmg", "appimage"],
+    "targets": ["nsis", "msi", "dmg"],
     "category": "DeveloperTool",
     "copyright": "Copyright © 2026 Git Baba",
     "icon": [

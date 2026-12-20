@@ -85,18 +85,6 @@ pub fn add(
     entry
 }
 
-/// An entry made by the sidecar (already shaped like `add`'s; its summary is redacted again).
-pub fn insert(user_data: &Path, mut entry: Value) {
-    if let Some(s) = entry.get("summary").and_then(Value::as_str) {
-        entry["summary"] = json!(clean_summary(s));
-    }
-    with(user_data, |entries, path| {
-        entries.insert(0, entry);
-        entries.truncate(MAX_ENTRIES);
-        save(entries, path);
-    });
-}
-
 /// `list(limit = 500)`.
 pub fn list(user_data: &Path) -> Vec<Value> {
     with(user_data, |entries, _| {

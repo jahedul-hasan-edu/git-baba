@@ -181,7 +181,7 @@ pub async fn title_bar(payload: &Value, env: &Env) -> Outcome {
 
 /// `app:checkUpdate`: the newest published version of the app on GitHub.
 pub async fn check_update(_payload: &Value, env: &Env) -> Outcome {
-    const REPO: &str = "jahedul-hasan-kaz/git-baba";
+    const REPO: &str = "jahedul-hasan-edu/git-baba";
     let current = env.version.clone();
     let base = |status: &str, message: Option<&str>| {
         let mut v = json!({ "current": current, "latest": null, "url": null, "notes": null, "publishedAt": null, "status": status });

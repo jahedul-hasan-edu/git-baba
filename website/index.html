@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git Baba: a simple desktop Git client</title>
+<meta name="description" content="A free desktop Git client for Windows and macOS. Commit, push in one click, scan a pull before it lands and undo conflict choices.">
+<meta property="og:title" content="Git Baba">
+<meta property="og:description" content="Everyday Git, without the second-guessing.">
+<meta property="og:image" content="media/poster.jpg">
+<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0f1a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="media/icon.png">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#main"><img src="media/icon.png" alt="" width="32" height="32">Git Baba</a>
+  <nav aria-label="Main">
+    <a href="#try">Try it</a>
+    <a href="#strengths">Strengths</a>
+    <a href="#help">Help</a>
+    <a href="#about">About</a>
+    <a href="#contact">Contact</a>
+  </nav>
+  <a class="btn small" href="https://github.com/jahedul-hasan-edu/git-baba">GitHub</a>
+</header>
+
+<main id="main">
+  <svg class="rail" aria-hidden="true"><path class="rail-bg"/><path class="rail-fg"/></svg>
+
+  <section class="hero node">
+    <h1>Everyday Git, without the second-guessing.</h1>
+    <p class="lead">Git Baba is a free desktop app that makes committing, pushing, merging and fixing conflicts clear and quick.</p>
+    <p class="actions">
+      <a class="btn primary" id="get" href="#download">Download</a>
+      <a class="btn" href="#try">Try it here</a>
+    </p>
+    <p class="fine" id="get-note">Version 1.0.0 for Windows and macOS</p>
+    <figure class="film">
+      <video controls muted playsinline preload="metadata" poster="media/poster.jpg" width="1280" height="720" aria-label="A short tour of Git Baba">
+        <source src="media/demo.mp4" type="video/mp4">
+      </video>
+    </figure>
+  </section>
+
+  <section id="try" class="node">
+    <h2>Make a commit, right here</h2>
+    <p class="lead">This is a small copy of the app. Your commit joins the line on the left of this page.</p>
+    <div class="demo" aria-label="Git Baba demo">
+      <div class="d-bar">
+        <strong>acme-storefront</strong><span class="branch">main</span>
+        <span class="ahead" aria-live="polite"></span>
+        <button class="btn small primary" id="d-push" disabled>Push</button>
+      </div>
+      <div class="d-body">
+        <div class="d-files">
+          <div class="d-count" aria-live="polite"></div>
+          <ul id="d-list"></ul>
+          <label for="d-msg">Commit message</label>
+          <input id="d-msg" type="text" maxlength="72" autocomplete="off" placeholder="What did you change?">
+          <button class="btn primary" id="d-commit" disabled>Commit</button>
+        </div>
+        <pre class="d-diff" id="d-diff" tabindex="0" aria-label="Changes in the selected file"></pre>
+      </div>
+      <p class="d-toast" id="d-toast" role="status"></p>
+    </div>
+  </section>
+
+  <section id="strengths" class="node">
+    <h2>Simple where Git isn’t</h2>
+    <div class="rows">
+      <article>
+        <h3>Conflicts you can undo</h3>
+        <p>Pick your side, theirs or both, block by block. Changed your mind? Undo it for that file.</p>
+        <div class="mini conflict" id="conflict">
+          <div class="side ours"><b>Current: main</b><code>const shipping = 5;</code></div>
+          <div class="side theirs"><b>Incoming: free-shipping</b><code>const shipping = total &gt; 50 ? 0 : 5;</code></div>
+          <div class="mini-actions">
+            <button class="btn small" data-take="ours">Accept current</button>
+            <button class="btn small" data-take="theirs">Accept incoming</button>
+            <button class="btn small" data-take="both">Accept both</button>
+            <button class="btn small" data-take="" hidden>Undo</button>
+          </div>
+          <p role="status"></p>
+        </div>
+      </article>
+      <article>
+        <h3>One click to push</h3>
+        <p>Each repository remembers which account it uses. No switching accounts before you push.</p>
+        <ul class="mini who">
+          <li><span>work/payments-api</span><em>work account</em></li>
+          <li><span>me/dotfiles</span><em>personal account</em></li>
+          <li><span>club/website</span><em>GitLab account</em></li>
+        </ul>
+      </article>
+      <article>
+        <h3>Scan before you pull</h3>
+        <p>Choose “Pull with review” and the incoming changes are checked for suspicious code before they reach your files.</p>
+        <div class="mini scan"><i></i><code>curl … | sh</code><em>Downloads and executes remote code</em></div>
+      </article>
+      <article>
+        <h3>Pull requests and Actions inside</h3>
+        <p>Review a pull request, read a failed build’s log and merge without opening a browser.</p>
+        <ul class="mini runs">
+          <li class="ok">Build</li><li class="ok">Unit tests</li><li class="bad">Deploy preview</li>
+        </ul>
+      </article>
+    </div>
+    <p class="hosts">Works with GitHub, GitLab, Bitbucket, Azure DevOps, Gitea and any repository on your computer.</p>
+  </section>
+
+  <section id="download" class="node">
+    <h2>Download 1.0.0</h2>
+    <ul class="files">
+      <li data-os="win"><a href="https://github.com/jahedul-hasan-edu/git-baba/releases/download/v1.0.0/GitBaba-Setup-1.0.0.exe"><b>Windows installer</b><span>.exe, Windows 10 or newer</span></a></li>
+      <li data-os="win"><a href="https://github.com/jahedul-hasan-edu/git-baba/releases/download/v1.0.0/GitBaba-Portable-1.0.0.exe"><b>Windows portable</b><span>.exe, nothing to install</span></a></li>
+      <li data-os="win"><a href="https://github.com/jahedul-hasan-edu/git-baba/releases/download/v1.0.0/GitBaba-Setup-1.0.0.msi"><b>Windows MSI</b><span>.msi, for managed PCs</span></a></li>
+      <li data-os="mac"><a href="https://github.com/jahedul-hasan-edu/git-baba/releases/download/v1.0.0/GitBaba-1.0.0-mac-arm64.dmg"><b>Mac, Apple Silicon</b><span>.dmg, M1 or newer</span></a></li>
+      <li data-os="mac"><a href="https://github.com/jahedul-hasan-edu/git-baba/releases/download/v1.0.0/GitBaba-1.0.0-mac-x64.dmg"><b>Mac, Intel</b><span>.dmg</span></a></li>
+    </ul>
+    <p class="fine">You also need <a href="https://git-scm.com/downloads">Git</a> 2.30 or newer.</p>
+  </section>
+
+  <section id="star" class="node star">
+    <h2>Like it? Give it a star.</h2>
+    <p class="lead">Git Baba is free and its code is public. A star helps other people find it.</p>
+    <a class="btn primary" href="https://github.com/jahedul-hasan-edu/git-baba"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="m12 2 3 6.6 7.2.8-5.4 4.8 1.5 7.1L12 17.7l-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z"/></svg>Star on GitHub</a>
+  </section>
+
+  <section id="help" class="node">
+    <h2>Help</h2>
+    <details><summary>Windows says “Windows protected your PC”</summary><p>The app isn’t code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.</p></details>
+    <details><summary>macOS won’t open the app</summary><p>Copy it to Applications, then run this once in Terminal:</p><pre>xattr -dr com.apple.quarantine "/Applications/Git Baba.app"</pre></details>
+    <details><summary>The app says Git was not found</summary><p>Install <a href="https://git-scm.com/downloads">Git</a>, then restart Git Baba.</p></details>
+    <details><summary>Where are my sign-ins kept?</summary><p>On your computer only. Saved sign-ins are encrypted, and the key stays in your system’s keychain.</p></details>
+    <details><summary>I have version 4. How do I get 1.0.0?</summary><p>Version numbers restarted, so the old app won’t offer it. Download it from this page and install it.</p></details>
+    <p><a href="https://github.com/jahedul-hasan-edu/git-baba#setup">Setup and configuration guide</a></p>
+  </section>
+
+  <section id="about" class="node">
+    <h2>About</h2>
+    <p class="lead">Git Baba began with a simple wish: to know what Git is about to do before it does it. Version 1.0.0 is a fresh start, rebuilt in Rust with Tauri.</p>
+  </section>
+
+  <section id="contact" class="node last">
+    <h2>Contact</h2>
+    <p class="lead">Questions, bugs and ideas all go to GitHub, where everyone can see the answer.</p>
+    <p class="actions">
+      <a class="btn" href="https://github.com/jahedul-hasan-edu/git-baba/issues/new">Report a bug or ask</a>
+      <a class="btn" href="https://github.com/jahedul-hasan-edu/git-baba/issues">See open issues</a>
+    </p>
+  </section>
+</main>
+<footer><span>© 2026 Git Baba</span><a href="https://github.com/jahedul-hasan-edu/git-baba">Source code</a><a href="https://github.com/jahedul-hasan-edu/git-baba/releases">All releases</a></footer>
+</body>
+</html>

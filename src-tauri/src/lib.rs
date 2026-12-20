@@ -9,7 +9,6 @@ pub mod ported;
 pub mod redact;
 pub mod secrets;
 pub mod security;
-mod sidecar;
 pub mod signing;
 pub mod ssh_key;
 pub mod stores;
@@ -17,7 +16,7 @@ pub mod stores;
 use std::path::PathBuf;
 use tauri::{Emitter, Manager};
 
-/// Same folder as Electron's app.getPath('userData'), so both shells see one repository list.
+/// The same folder older versions used, so their repository list is kept.
 fn user_data_dir(app: &tauri::AppHandle) -> PathBuf {
     if cfg!(debug_assertions) {
         if let Ok(dir) = std::env::var("GG_USER_DATA_DIR") {
@@ -28,21 +27,6 @@ fn user_data_dir(app: &tauri::AppHandle) -> PathBuf {
         .config_dir()
         .unwrap_or_else(|_| PathBuf::from("."))
         .join("Git Baba")
-}
-
-fn sidecar_config(app: &tauri::AppHandle, key_b64: String) -> Option<sidecar::SidecarConfig> {
-    // Only for the kill switch (ipc.rs): Rust answers every channel, so Node is normally not started.
-    std::env::var_os("GB_FORCE_SIDECAR").filter(|v| !v.is_empty())?;
-    let runtime = std::env::var_os("GB_SIDECAR_RUNTIME")?;
-    let entry = std::env::var_os("GB_SIDECAR_ENTRY")?;
-    Some(sidecar::SidecarConfig {
-        runtime: runtime.into(),
-        entry: entry.into(),
-        user_data: user_data_dir(app),
-        key_b64,
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        dev_menus: cfg!(debug_assertions),
-    })
 }
 
 pub fn run() {
@@ -59,36 +43,20 @@ pub fn run() {
                 user_data: user_data_dir(&handle),
                 op_log: None,
                 home: None,
-                secrets_key: key.clone(),
+                secrets_key: key,
                 github_ca: None,
                 host: Some(ported::HostHandle(handle.clone())),
                 dev_menus: cfg!(debug_assertions),
             };
-            let sidecar = match sidecar_config(&handle, key.unwrap_or_default()) {
-                Some(cfg) => match tauri::async_runtime::block_on(sidecar::Sidecar::spawn(
-                    handle.clone(),
-                    cfg,
-                )) {
-                    Ok(sc) => Some(sc),
-                    Err(e) => {
-                        eprintln!("git-baba: sidecar failed to start: {e}");
-                        None
-                    }
-                },
-                None => None,
-            };
             // Accounts found on this PC keep its sign-in (GitHub CLI, Git's credential store).
             tauri::async_runtime::spawn(ported::github::remember_detected(env.clone()));
-            // Activity notifications: Rust polls unless the kill switch sends notify:* to the sidecar.
-            if ipc::rust_owns("notify:feed") {
-                let h = handle.clone();
-                ported::notifications::set_emitter(move |v| {
-                    let _ = h.emit("gg:notify", v);
-                });
-                let poll_env = env.clone();
-                tauri::async_runtime::spawn(ported::notifications::run(poll_env));
-            }
-            app.manage(ipc::Backend { env, sidecar });
+            // Activity notifications.
+            let h = handle.clone();
+            ported::notifications::set_emitter(move |v| {
+                let _ = h.emit("gg:notify", v);
+            });
+            tauri::async_runtime::spawn(ported::notifications::run(env.clone()));
+            app.manage(ipc::Backend { env });
             Ok(())
         })
         .on_menu_event(|app, event| {

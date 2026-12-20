@@ -1,5 +1,4 @@
-// Installs `window.gitGuardian` when running inside Tauri, with the same shape the Electron
-// preload exposes. Under Electron the preload already defined it, so this does nothing.
+// Installs `window.gitGuardian`, the interface's one way to reach the Rust backend.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 

@@ -1,6 +1,6 @@
 # Git Baba
 
-A desktop Git client that shows what will change before every commit, push, pull and merge. Built with Tauri, Rust and React.
+A desktop Git client for everyday work: check and commit, push in one click, scan a pull before it lands, and undo conflict choices. Built with Tauri, Rust and React.
 
 [Download](#download) · [Setup](#setup) · [Configuration](#configuration) · [Release](#release)
 
