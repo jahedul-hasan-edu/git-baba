@@ -73,7 +73,8 @@ pub struct Env {
     /// Where operations go for the history (`ctx.recordOperation`); the sidecar owns that log.
     /// Each message: { repoId, repoName, operation, status, summary }.
     pub op_log: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
-    /// Sign-ins the original still holds (auth.rs): None when there is no sidecar.
+    /// The development sidecar's vault and token list (tokens.rs). None in every shipped build, so
+    /// nothing may depend on it: tests/sign_in.rs runs without one.
     pub bridge: Option<auth::Bridge>,
     /// The home folder for SSH keys and global git settings: None for the user's own. The gate
     /// points it at its fixtures.

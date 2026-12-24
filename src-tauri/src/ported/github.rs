@@ -3,9 +3,8 @@
 //!
 //! Sessions: the original keeps each account's verified token in memory and restores it from the
 //! saved (encrypted) sign-in. Rust does the same from the same saved files, so both sides follow
-//! sign-in and sign-out. Adopting a sign-in this PC already has (GitHub CLI, Git's credential
-//! store) stays with the original: the bridge asks it, and it saves what it finds. Rust does not
-//! rewrite accounts.json after verifying a token (the original owns that file).
+//! sign-in and sign-out. An account with nothing saved adopts the sign-in this PC already has
+//! (GitHub CLI, Git's credential store).
 //!
 //! Transport: when the account's token cannot read the repository, the original talks through
 //! the user's own GitHub CLI login (`gh api`). That path is still the original's (Fallback).
@@ -272,6 +271,60 @@ async fn sign_in_remembered(env: &Env, account_id: &str) -> Result<(), Friendly>
     Ok(())
 }
 
+/// Nothing saved for the account yet: uses (and saves) the sign-in this PC already holds, if any. What
+/// was not found is not looked for again for two minutes, so not every call starts gh and git.
+async fn adopt_machine_sign_in(env: &Env, account_id: &str) {
+    const AGAIN: Duration = Duration::from_secs(2 * 60);
+    static MISSED: Lazy<tokio::sync::Mutex<HashMap<String, Instant>>> = Lazy::new(Default::default);
+    // Tests have a home of their own: they never read this PC's sign-ins.
+    if env.home.is_some() {
+        return;
+    }
+    // One at a time: calls that waited find the session, or the miss, of the first.
+    let mut missed = MISSED.lock().await;
+    if missed.get(account_id).is_some_and(|t| t.elapsed() < AGAIN) || session_live(account_id) {
+        return;
+    }
+    let credential = super::github_ops::Credential {
+        account_id: account_id.to_string(),
+        use_remembered: false,
+        use_cli: false,
+        use_machine: true,
+        token: None,
+    };
+    match super::github_ops::authenticate_account(env, &credential).await {
+        Ok(a) => {
+            missed.remove(account_id);
+            start_session(account_id, &a.login, &a.api_base, &a.token, a.scopes);
+        }
+        Err(_) => {
+            missed.insert(account_id.to_string(), Instant::now());
+        }
+    }
+}
+
+fn session_live(account_id: &str) -> bool {
+    SESSIONS
+        .lock()
+        .unwrap()
+        .get(account_id)
+        .is_some_and(|s| s.expires > Instant::now())
+}
+
+/// `sessions.token(id)`: the live session's token and login, restored when needed.
+pub(super) async fn session_token(
+    env: &Env,
+    account_id: &str,
+) -> Result<Option<(String, String)>, Friendly> {
+    ensure(env, Some(account_id)).await?;
+    Ok(SESSIONS
+        .lock()
+        .unwrap()
+        .get(account_id)
+        .filter(|s| s.expires > Instant::now())
+        .map(|s| (s.token.clone(), s.login.clone())))
+}
+
 /// `sessions.ensure(id)`: a live session, restored from the saved sign-in when needed.
 async fn ensure(env: &Env, account_id: Option<&str>) -> Result<(), Friendly> {
     let Some(id) = account_id else { return Ok(()) };
@@ -294,14 +347,8 @@ async fn ensure(env: &Env, account_id: Option<&str>) -> Result<(), Friendly> {
         }
     }
     if !secret_file(env, id).exists() {
-        // Nothing saved yet: the original adopts this PC's own sign-in (and saves it) if it can.
-        if env.bridge.is_none() {
-            return Ok(());
-        }
-        let _ = super::auth::ask(env, json!({ "op": "sessionEnsure", "accountId": id })).await;
-        if !secret_file(env, id).exists() {
-            return Ok(());
-        }
+        adopt_machine_sign_in(env, id).await;
+        return Ok(());
     }
     match sign_in_remembered(env, id).await {
         Ok(()) => Ok(()),

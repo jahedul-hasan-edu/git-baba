@@ -43,6 +43,13 @@ fn info(provider: &str) -> (&'static str, Option<&'static str>, Option<&'static 
     }
 }
 
+/// `defaultTokenUsername`: the name Git can use with a token on this provider when the user gave none;
+/// None when the provider needs a real one.
+pub(super) fn git_username(remote_url: &str, host: Option<&str>) -> Option<String> {
+    let p = super::provider_detect::detect_provider(remote_url, host, &Default::default());
+    info(p["id"].as_str()?).2.map(str::to_string)
+}
+
 // ------------------------------------------------------------------ the store
 
 fn list_file(env: &Env) -> PathBuf {

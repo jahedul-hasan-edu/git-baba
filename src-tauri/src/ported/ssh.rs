@@ -60,7 +60,7 @@ fn ssh_directory(env: &Env) -> String {
 }
 
 /// `inspectSshKey`'s errors.
-fn key_error(e: KeyError, file: &str) -> Friendly {
+pub(super) fn key_error(e: KeyError, file: &str) -> Friendly {
     const NOT_A_KEY: &str =
         "Choose your private key file (for example ~/.ssh/id_ed25519), not the .pub file.";
     match e {

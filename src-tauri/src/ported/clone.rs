@@ -37,8 +37,8 @@ struct GitAuth {
     env: Vec<(String, String)>,
     secrets: Vec<String>,
     transport_url: Option<String>,
-    /// The original's credential handle (cleaned up after the network step).
-    bridge: Option<super::auth::Resolved>,
+    /// The resolved sign-in, cleaned up after the network step.
+    resolved: Option<super::auth::Resolved>,
 }
 
 struct Flow {
@@ -91,35 +91,6 @@ fn label_of(state: &Value, id: &str) -> String {
         .to_string()
 }
 
-/// `basic` git auth (buildGitAuthEnv): an Authorization header for `http_prefix` only.
-fn basic_env(
-    username: &str,
-    password: &str,
-    http_prefix: &str,
-) -> (Vec<(String, String)>, Vec<String>) {
-    use base64::{engine::general_purpose::STANDARD, Engine};
-    let encoded = STANDARD.encode(format!("{username}:{password}"));
-    let env = [
-        ("GIT_CONFIG_COUNT", "2".to_string()),
-        ("GIT_CONFIG_KEY_0", "credential.helper".into()),
-        ("GIT_CONFIG_VALUE_0", String::new()),
-        (
-            "GIT_CONFIG_KEY_1",
-            format!("http.{http_prefix}.extraHeader"),
-        ),
-        (
-            "GIT_CONFIG_VALUE_1",
-            format!("Authorization: Basic {encoded}"),
-        ),
-        ("GIT_ASKPASS", String::new()),
-        ("SSH_ASKPASS", String::new()),
-    ]
-    .into_iter()
-    .map(|(k, v)| (k.to_string(), v))
-    .collect();
-    (env, vec![password.to_string(), encoded])
-}
-
 /// `normalizeCloneTarget`: "owner/repo" → a GitHub URL; full URLs as they are.
 fn normalize_clone_target(
     input: &str,
@@ -158,10 +129,10 @@ fn friendly_value(e: &Friendly) -> Value {
     e.to_json()
 }
 
-/// `release`: the credential leaves memory (and the original revokes App tokens).
+/// `release`: the credential leaves memory (and an App token is revoked).
 async fn release(env: &Env, git: Option<GitAuth>) {
     if let Some(mut g) = git {
-        if let Some(r) = g.bridge.as_mut() {
+        if let Some(r) = g.resolved.as_mut() {
             super::auth::cleanup(env, r).await;
         }
     }
@@ -447,7 +418,7 @@ async fn sign_in(
         let login = super::accounts::account(env, &c.account_id)
             .and_then(|a| a["login"].as_str().map(str::to_string))
             .unwrap_or_else(|| auth.login.clone());
-        let (genv, secrets) = basic_env(&login, &auth.token, &prefix);
+        let (genv, secrets) = super::auth::basic_env(&login, &auth.token, &prefix);
         let vlogin = auth.verified["login"]
             .as_str()
             .unwrap_or(&auth.login)
@@ -457,7 +428,7 @@ async fn sign_in(
                 env: genv,
                 secrets,
                 transport_url: transport,
-                bridge: None,
+                resolved: None,
             });
             let s = step(&mut f.state, "authenticate");
             s["status"] = json!("done");
@@ -550,34 +521,16 @@ async fn sign_in(
         if method == "github-app" {
             auth["saveKeyForRepo"] = json!(false);
         }
-        let r = super::auth::ask(
-            env,
-            json!({ "op": "resolveClone", "remoteUrl": url, "auth": auth }),
-        )
-        .await
-        .map_err(|e| ("authenticate", e))?;
-        let strings = |k: &str| -> Vec<String> {
-            r[k].as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect()
-        };
-        let genv: Vec<(String, String)> = r["env"]
-            .as_object()
-            .into_iter()
-            .flatten()
-            .map(|(k, x)| (k.clone(), x.as_str().unwrap_or("").to_string()))
-            .collect();
-        let description = r["description"].as_str().unwrap_or("").to_string();
-        let bridge = super::auth::Resolved::from_bridge(&r);
+        let r = super::auth::resolve_clone(env, &url, &auth, &method)
+            .await
+            .map_err(|e| ("authenticate", e))?;
+        let description = r.description.clone();
         with_flow(id, |f| {
             f.git = Some(GitAuth {
-                env: genv,
-                secrets: strings("secrets"),
-                transport_url: r["transportUrl"].as_str().map(str::to_string),
-                bridge: Some(bridge),
+                env: r.env.clone(),
+                secrets: r.secrets.clone(),
+                transport_url: r.transport_url.clone(),
+                resolved: Some(r),
             });
             let s = step(&mut f.state, "authenticate");
             s["status"] = json!("done");

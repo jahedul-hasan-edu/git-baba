@@ -78,7 +78,7 @@ pub fn run() {
                     None
                 }
             };
-            // Sign-ins the original still holds (ported/auth.rs).
+            // Development only: the vault and token list the sidecar shares (ported/tokens.rs).
             if let Some(sc) = sidecar.clone() {
                 let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(serde_json::Value, tokio::sync::oneshot::Sender<serde_json::Value>)>();
                 env.bridge = Some(tx);

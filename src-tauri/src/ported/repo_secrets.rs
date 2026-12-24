@@ -71,10 +71,32 @@ pub(super) fn forget(env: &Env, repo_id: &str, kind: Option<&str>) {
     }
 }
 
-/// `saveGitHubAppKey(repoId, pem)`: stored encrypted next to the repository's other secrets.
+/// `getPat(repoId)`: the saved user name and token.
+pub(super) fn pat(env: &Env, repo_id: &str) -> Option<(String, String)> {
+    let b = read(env, repo_id);
+    let token = b["pat"]["token"].as_str()?.to_string();
+    let user = b["pat"]["username"].as_str().unwrap_or("").to_string();
+    Some((user, token))
+}
+
+/// `savePat(repoId, username, token)`: stored encrypted next to the repository's other secrets.
+pub(super) fn save_pat(env: &Env, repo_id: &str, username: &str, token: &str) -> bool {
+    save(
+        env,
+        repo_id,
+        "pat",
+        serde_json::json!({ "username": username, "token": token }),
+    )
+}
+
+/// `saveGitHubAppKey(repoId, pem)`.
 pub(super) fn save_app_key(env: &Env, repo_id: &str, pem: &str) -> bool {
+    save(env, repo_id, "githubAppKey", Value::String(pem.to_string()))
+}
+
+fn save(env: &Env, repo_id: &str, kind: &str, secret: Value) -> bool {
     let mut b = read(env, repo_id);
-    b["githubAppKey"] = Value::String(pem.to_string());
+    b[kind] = secret;
     let Some(sealed) = env
         .secrets_key
         .as_deref()
