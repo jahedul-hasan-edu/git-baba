@@ -4,7 +4,7 @@ name: Release
 #   1. Merge or push to the `release` branch.
 #   2. This workflow picks the next version (patch by default), commits it to `release`, tags vX.Y.Z,
 #      builds the Windows and macOS apps and publishes the GitHub Release with them attached.
-#   3. The new version number is written back to `main`, so both branches agree.
+#   3. The new version number is written back to `main`, if there is one, so both branches agree.
 #
 # Trial build, nothing published: run it from any branch with bump = none and no tag. The files are
 # attached to the workflow run.
@@ -86,6 +86,7 @@ jobs:
         env:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
+          if [ -z "$(git ls-remote --heads origin main)" ]; then echo "no main branch: nothing to update"; exit 0; fi
           git fetch origin main
           git checkout -B main origin/main
           npm version "$VERSION" --no-git-tag-version --allow-same-version
