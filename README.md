@@ -165,7 +165,7 @@ You need **Git 2.30+** installed. Builds are not code-signed yet:
 - **Windows:** SmartScreen may warn. Choose **More info → Run anyway**.
 - **macOS:** right-click the app → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Git Baba.app"`.
 
-Maintainers: pushing to the `release` branch runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which picks the next version, builds the Tauri app for both platforms and publishes the release.
+Maintainers: only the `main` branch releases: pushing to it runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which picks the next version, builds the Tauri app for both platforms and publishes the release.
 
 ## Installation
 
