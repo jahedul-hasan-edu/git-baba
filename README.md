@@ -219,6 +219,14 @@ npm run dist    # build + electron-builder installers in release/
 
 Targets are configured in `package.json → build`: NSIS (Windows), DMG (macOS), AppImage (Linux). Code signing and notarisation are not configured. Add your certificates through electron-builder's environment variables before distributing.
 
+### Tauri portable exe (Windows)
+
+```bash
+npm run tauri:portable   # release/GitBaba-Portable-<version>.exe
+```
+
+This builds the Tauri app and packs it into a single file, which unpacks to `%TEMP%` and starts from there. It needs Rust and NSIS; a copy of NSIS cached by electron-builder or `tauri build` is found automatically, otherwise set `MAKENSIS` to the path of `makensis.exe`. The version comes from `src-tauri/tauri.conf.json`. Settings stay in `%APPDATA%\Git Baba`, and the PC needs the Microsoft WebView2 runtime (included in Windows 11).
+
 ## Configuration
 
 All configuration happens inside the app. Nothing needs editing by hand.
