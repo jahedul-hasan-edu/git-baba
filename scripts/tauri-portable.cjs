@@ -1,5 +1,6 @@
 // npm run tauri:portable — builds the Tauri app and packs it into one file:
 // release/GitBaba-Portable-<version>.exe (Windows only).
+// With --app <git-baba.exe> it packs that build instead of making a new one.
 // Needs NSIS: set MAKENSIS, have makensis on PATH, or have run electron-builder / `tauri build`
 // once (both cache a copy).
 'use strict';
@@ -53,26 +54,30 @@ function nsisDir(makensis) {
   return [dir, path.dirname(dir)].find((d) => fs.existsSync(path.join(d, 'Stubs')));
 }
 
+function buildApp() {
+  // Under release/, which Git ignores.
+  const target = path.resolve(root, process.env.CARGO_TARGET_DIR || path.join('release', 'tauri-target'));
+  const build = spawnSync('npm run tauri:build -- --no-bundle', {
+    cwd: root,
+    stdio: 'inherit',
+    shell: true,
+    env: { ...process.env, CARGO_TARGET_DIR: target },
+  });
+  if (build.status !== 0) process.exit(build.status ?? 1);
+  return path.join(target, 'release', 'git-baba.exe');
+}
+
 if (process.platform !== 'win32') fail('the portable exe can only be built on Windows.');
 const makensis = findMakensis(); // before the long build, so a missing tool fails at once
 
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'));
 if (!/^\d+\.\d+\.\d+$/.test(version)) fail(`unsupported version in tauri.conf.json: ${version}`);
 
-// Under release/, which Git ignores.
-const target = path.resolve(root, process.env.CARGO_TARGET_DIR || path.join('release', 'tauri-target'));
-const build = spawnSync('npm run tauri:build -- --no-bundle', {
-  cwd: root,
-  stdio: 'inherit',
-  shell: true,
-  env: { ...process.env, CARGO_TARGET_DIR: target },
-});
-if (build.status !== 0) process.exit(build.status ?? 1);
-
-const exe = path.join(target, 'release', 'git-baba.exe');
-if (!fs.existsSync(exe)) fail(`build output not found: ${exe}`);
+const appArg = process.argv.indexOf('--app');
+const exe = appArg > 0 ? path.resolve(process.argv[appArg + 1] || fail('--app needs a path')) : buildApp();
+if (!fs.existsSync(exe)) fail(`app not found: ${exe}`);
 // tauri-build puts this DLL here for windows-gnu builds, which load it at start-up; MSVC builds link it in.
-const loader = path.join(target, 'release', 'WebView2Loader.dll');
+const loader = path.join(path.dirname(exe), 'WebView2Loader.dll');
 
 fs.mkdirSync(release, { recursive: true });
 const out = path.join(release, `GitBaba-Portable-${version}.exe`);

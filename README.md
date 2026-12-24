@@ -156,6 +156,7 @@ Want to evaluate Git Baba without building it? Grab a ready-made build from **[R
 | Platform | File | Notes |
 | --- | --- | --- |
 | Windows 10+ | `GitBaba-Setup-<version>.exe` | Installer |
+| Windows 10+ | `GitBaba-Setup-<version>.msi` | Installer for managed deployment |
 | Windows 10+ | `GitBaba-Portable-<version>.exe` | No install, just run |
 | macOS 12+ (Apple Silicon) | `GitBaba-<version>-mac-arm64.dmg` | M1 / M2 / M3 / M4 |
 | macOS 12+ (Intel) | `GitBaba-<version>-mac-x64.dmg` | |
@@ -164,7 +165,7 @@ You need **Git 2.30+** installed. Builds are not code-signed yet:
 - **Windows:** SmartScreen may warn. Choose **More info → Run anyway**.
 - **macOS:** right-click the app → **Open**, or run `xattr -dr com.apple.quarantine "/Applications/Git Baba.app"`.
 
-Maintainers: pushing a tag like `v0.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds both platforms and publishes the release.
+Maintainers: pushing to the `release` branch runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which picks the next version, builds the Tauri app for both platforms and publishes the release.
 
 ## Installation
 

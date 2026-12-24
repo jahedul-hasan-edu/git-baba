@@ -6,6 +6,9 @@ name: Release
 #      builds the Windows and macOS apps and publishes the GitHub Release with them attached.
 #   3. The new version number is written back to `main`, so both branches agree.
 #
+# Trial build, nothing published: run it from any branch with bump = none and no tag. The files are
+# attached to the workflow run.
+#
 # Need a minor or major version? Actions → Release → Run workflow, choose the bump.
 # A tag pushed by hand (vX.Y.Z), a release published on GitHub, or a manual run with an existing tag
 # still builds and attaches the files to that release, as before.
@@ -74,7 +77,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           npm version "$VERSION" --no-git-tag-version --allow-same-version
-          git add package.json package-lock.json
+          node scripts/set-tauri-version.cjs "$VERSION"
+          git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
           git commit -m "chore: release v$VERSION"
           git tag -a "v$VERSION" -m "v$VERSION"
           git push origin HEAD:release "v$VERSION"
@@ -98,10 +102,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            args: --win --x64
-          - os: macos-latest
-            args: --mac --x64 --arm64
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+          - name: mac-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+          - name: mac-x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+    name: build (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -111,19 +124,41 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+      # No dependency needs its install script to build the app.
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
-      - run: npm run build
-      - name: Package
-        run: npx electron-builder ${{ matrix.args }} --publish never
+      - name: Build the app and installers
+        run: npm run tauri:build -- --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
         env:
-          # Unsigned builds: no code-signing certificate is configured yet.
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          CARGO_TARGET_DIR: ${{ github.workspace }}/release/tauri-target
+          # No Apple certificate is configured yet: "-" signs ad hoc, which Apple silicon requires.
+          APPLE_SIGNING_IDENTITY: '-'
+      - name: Collect the Windows files
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          out="release/tauri-target/$TARGET/release"
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          node scripts/tauri-portable.cjs --app "$out/git-baba.exe"
+          cp "$out"/bundle/nsis/*-setup.exe "release/GitBaba-Setup-$version.exe"
+          cp "$out"/bundle/msi/*.msi "release/GitBaba-Setup-$version.msi"
+      - name: Collect the macOS file
+        if: runner.os == 'macOS'
+        env:
+          TARGET: ${{ matrix.target }}
+          NAME: ${{ matrix.name }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          cp "release/tauri-target/$TARGET"/release/bundle/dmg/*.dmg "release/GitBaba-$version-$NAME.dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: git-baba-${{ matrix.os }}
+          name: git-baba-${{ matrix.name }}
           path: |
             release/*.exe
+            release/*.msi
             release/*.dmg
           if-no-files-found: error
 
