@@ -1,0 +1,2 @@
+/* The app fills its window and scrolls inside it; a story or docs page scrolls as a page. */
+body { overflow: auto; }

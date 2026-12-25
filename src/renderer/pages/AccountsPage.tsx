@@ -12,6 +12,7 @@ import { SignOutDialog } from "../dialogs/SignOutDialog";
 import { call } from "../services/api";
 import { shortDate } from "../services/format";
 import { useApp } from "../state/AppState";
+import { Button } from "../components/ui/Button";
 
 /**
  * Accounts known to Git Baba, one compact row each: status at a glance (signed in / remembered / SSH only /
@@ -190,13 +191,13 @@ export function AccountsPage() {
                     Sign out
                   </button>
                 ) : a.remembered ? (
-                  <button
-                    className="btn sm"
-                    disabled={busyId === a.id}
+                  <Button
+                    size="sm"
+                    busy={busyId === a.id}
                     onClick={() => quickSignIn(a)}
                   >
-                    {busyId === a.id ? "Signing in…" : "Sign in"}
-                  </button>
+                    Sign in
+                  </Button>
                 ) : (
                   <button
                     className={`btn sm ${a.method === "ssh" ? "primary" : ""}`}

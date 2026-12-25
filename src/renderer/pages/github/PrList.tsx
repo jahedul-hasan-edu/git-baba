@@ -7,6 +7,7 @@ import { getQualifier, QUALIFIERS, setQualifier, setState, stateOf } from '../..
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relTime, Skeleton, useGh } from '../../components/github/common';
 import { call } from '../../services/api';
+import { Button } from '../../components/ui/Button';
 
 const DEFAULT_QUERY = 'is:pr is:open';
 
@@ -281,9 +282,9 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
             </div>
           )}
         </div>
-        <button className="prd2-new" onClick={onCreate} disabled={!ctx.permissions.canTriage && ctx.permissions.level === 'NONE'}>
+        <Button variant="main" onClick={onCreate} disabled={!ctx.permissions.canTriage && ctx.permissions.level === 'NONE'}>
           + New
-        </button>
+        </Button>
       </header>
 
       <div className="prd2-bar">
@@ -360,9 +361,9 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
           />
         ))}
         {hasMore && shown.length > 0 && (
-          <button className="btn block prx-more" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? 'Loading…' : `Load more · ${items.length} of ${total.toLocaleString()}`}
-          </button>
+          <Button className="block prx-more" busy={loadingMore} onClick={loadMore}>
+            {`Load more · ${items.length} of ${total.toLocaleString()}`}
+          </Button>
         )}
       </div>
     </div>

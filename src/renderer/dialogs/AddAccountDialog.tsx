@@ -21,6 +21,7 @@ import { call, toFriendly } from "../services/api";
 import { useApp } from "../state/AppState";
 import { Notice } from '../components/ui/Notice';
 import { LoadError } from "../components/ui/LoadError";
+import { Button } from "../components/ui/Button";
 
 export type SignInMethod = "browser" | "pat" | "ssh";
 type Step = "choose" | SignInMethod | "done";
@@ -530,13 +531,14 @@ function BrowserStep({
                 <div key={l} className="ax-cli-row">
                   <Avatar login={l} size={22} />
                   <strong className="grow">{l}</strong>
-                  <button
-                    className="btn sm primary"
-                    disabled={busy}
+                  <Button
+                    variant="main"
+                    size="sm"
+                    busy={busy}
                     onClick={() => void useCli(l)}
                   >
-                    {busy ? "Checking…" : "Use this account"}
-                  </button>
+                    Use this account
+                  </Button>
                 </div>
               ))}
             </div>
@@ -734,13 +736,14 @@ function TokenStep({
       <div className="row mt">
         <BackLink onBack={onBack} disabled={busy} />
         <span className="spacer" />
-        <button
-          className="btn primary"
+        <Button
+          variant="main"
+          busy={busy}
           onClick={add}
-          disabled={busy || !kind?.usable}
+          disabled={!kind?.usable}
         >
-          {busy ? "Verifying…" : account ? "Verify & sign in" : "Verify & add"}
-        </button>
+          {account ? "Verify & sign in" : "Verify & add"}
+        </Button>
       </div>
     </div>
   );
@@ -897,9 +900,9 @@ function SshStep({
             </button>
           </>
         ) : (
-          <button className="btn primary" onClick={check} disabled={busy}>
-            {busy ? "Checking…" : "Check key"}
-          </button>
+          <Button variant="main" busy={busy} onClick={check}>
+            Check key
+          </Button>
         )}
       </div>
     </div>

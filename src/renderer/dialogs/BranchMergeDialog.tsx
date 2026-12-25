@@ -11,6 +11,7 @@ import { METHOD_TEXT } from '../pages/github/MergeDialog';
 import { Footer, Result, useAuthState } from './branchDialogParts';
 import { Notice } from '../components/ui/Notice';
 import { DoneToast } from '../components/DoneToast';
+import { Button } from '../components/ui/Button';
 
 /** What each method does to the target, in local terms. */
 const LOCAL_METHOD: Record<MergeMethod, string> = {
@@ -306,15 +307,15 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
     switch (i.fix) {
       case 'fetch':
         return (
-          <button className="btn sm" disabled={!auth.input || !!busy} title={auth.input ? '' : 'Choose an authentication method first'} onClick={fetchAndRecheck}>
-            {busy === 'fetch' ? 'Fetching…' : 'Fetch & re-check'}
-          </button>
+          <Button size="sm" busy={busy === 'fetch'} disabled={!auth.input || !!busy} title={auth.input ? '' : 'Choose an authentication method first'} onClick={fetchAndRecheck}>
+            Fetch & re-check
+          </Button>
         );
       case 'fast-forward-target':
         return (
-          <button className="btn sm primary" disabled={!!busy} onClick={fastForwardTarget}>
-            {busy === 'ff' ? 'Updating…' : `Fix: update ${target} from remote`}
-          </button>
+          <Button variant="main" size="sm" busy={busy === 'ff'} disabled={!!busy} onClick={fastForwardTarget}>
+            {`Fix: update ${target} from remote`}
+          </Button>
         );
       case 'commit-or-stash':
         return (
@@ -358,7 +359,6 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
           busy={busy === 'merge'}
           disabled={!canRun || !!busy}
           label={needsConflictChoice ? 'Resolve conflicts' : `${method === 'squash' ? 'Squash' : method === 'rebase' ? 'Rebase' : 'Merge'}${mode === 'bridge' ? ' & publish branch' : ` into ${target}`}`}
-          busyLabel={needsConflictChoice ? 'Opening conflicts…' : 'Merging…'}
           onCancel={onClose}
           onRun={run}
         />

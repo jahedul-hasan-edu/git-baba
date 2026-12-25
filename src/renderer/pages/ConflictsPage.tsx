@@ -8,6 +8,7 @@ import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from '../components/ui/Button';
 
 type Pick3 = 'ours' | 'theirs' | 'both';
 type Choices = Record<string, Record<number, Pick3>>;
@@ -567,9 +568,9 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
         <span className="mc-foot-n">
           {done} of {total} conflict{total === 1 ? '' : 's'} resolved
         </span>
-        <button className="mc-confirm" disabled={busy || left > 0 || !loaded} onClick={() => void confirm()}>
-          <Svg d={IC.check} /> {busy ? 'Working…' : confirmLabel}
-        </button>
+        <Button variant="main" icon={<Svg d={IC.check} />} busy={busy} disabled={left > 0 || !loaded} onClick={() => void confirm()}>
+          {confirmLabel}
+        </Button>
       </div>
     </div>
   );
@@ -667,9 +668,9 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" onClick={finish} disabled={busy}>
-            {busy ? 'Finishing…' : 'Finish'}
-          </button>
+          <Button variant="main" busy={busy} onClick={finish}>
+            Finish
+          </Button>
         </>
       }
     >
@@ -705,6 +706,7 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
     <Modal
       title="Undo Bringing Your Changes"
       icon="↩"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -712,9 +714,9 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" onClick={undo} disabled={busy}>
-            {busy ? 'Undoing…' : 'Undo'}
-          </button>
+          <Button variant="main" busy={busy} onClick={undo}>
+            Undo
+          </Button>
         </>
       }
     >

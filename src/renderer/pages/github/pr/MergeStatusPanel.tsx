@@ -5,6 +5,7 @@ import { useGhCli } from './ghCli';
 import { mergeVerdict } from './mergeVerdict';
 import { prefGet, prefSet } from '../../../services/repoPrefs';
 import { useTopLayer } from '../../../components/ui/useTopLayer';
+import { Button, IconButton } from '../../../components/ui/Button';
 
 const METHOD_LABEL: Record<MergeMethod, string> = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and merge' };
 const METHOD_KEY = 'gb.prMergeMethod';
@@ -73,25 +74,25 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
         <span className="small muted ellipsis">{sub}</span>
       </button>
       {pr.isDraft && (
-        <button className="btn" disabled={!!cli.busy} onClick={() => void cli.run('ready', {}, 'Marked ready for review')}>
-          {cli.busy === 'ready' ? 'Marking…' : 'Ready for review'}
-        </button>
+        <Button busy={cli.busy === 'ready'} disabled={!!cli.busy} onClick={() => void cli.run('ready', {}, 'Marked ready for review')}>
+          Ready for review
+        </Button>
       )}
       {s.failed > 0 && (
-        <button className="btn" disabled={rerunBusy} onClick={onRerun}>
-          {rerunBusy ? 'Re-running…' : 'Re-run'}
-        </button>
+        <Button busy={rerunBusy} onClick={onRerun}>
+          Re-run
+        </Button>
       )}
-      <div className={`pdv-split ${blocked ? 'dim' : ''}`} ref={box}>
-        <button className="pdv-split-main" disabled={pr.isDraft} onClick={() => onMerge(method)} title={blocked ? `${v.title} — GitHub decides whether you may merge anyway` : 'Check the rules, sign in and confirm'}>
+      <div className="ui-split" ref={box}>
+        <Button variant={blocked ? 'neutral' : 'main'} disabled={pr.isDraft} onClick={() => onMerge(method)} title={blocked ? `${v.title} — GitHub decides whether you may merge anyway` : 'Check the rules, sign in and confirm'}>
           {METHOD_LABEL[method]}
-        </button>
+        </Button>
         {methods.length > 1 && (
-          <button className="pdv-split-caret" disabled={pr.isDraft} onClick={() => setMenu((o) => !o)} aria-haspopup="menu" aria-expanded={menu} aria-label="Merge method">
+          <IconButton variant={blocked ? 'neutral' : 'main'} size="md" className="ui-split-caret" label="Merge method" disabled={pr.isDraft} onClick={() => setMenu((o) => !o)} aria-haspopup="menu" aria-expanded={menu}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M2.5 3.8 5 6.3l2.5-2.5" />
             </svg>
-          </button>
+          </IconButton>
         )}
         {menu && (
           <div className="dropdown pop-in pdv-split-menu" role="menu">

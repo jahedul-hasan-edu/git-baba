@@ -5,6 +5,7 @@ import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
 
 const norm = (p: string) => p.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -199,9 +200,9 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
                 )}
 
                 <div className="mw-row mt">
-                  <button className="btn primary" disabled={!canRestore} onClick={() => void restore()}>
-                    {busy === 'restore' ? 'Working…' : holder ? `Switch ${holder.name} to ${switchTo || '…'} & recreate` : 'Recreate worktree'}
-                  </button>
+                  <Button variant="main" busy={busy === 'restore'} disabled={!canRestore} onClick={() => void restore()}>
+                    {holder ? `Switch ${holder.name} to ${switchTo || '…'} & recreate` : 'Recreate worktree'}
+                  </Button>
                 </div>
               </>
             )}
@@ -228,13 +229,13 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
             <div className="small muted">Takes it off the sidebar. Nothing on disk is touched.</div>
           </div>
           <div className="mw-actions">
-            <button className="btn danger" disabled={!!busy} onClick={() => void remove([repo], 'remove')}>
-              {busy === 'remove' ? 'Removing…' : 'Remove'}
-            </button>
+            <Button variant="danger" busy={busy === 'remove'} disabled={!!busy} onClick={() => void remove([repo], 'remove')}>
+              Remove
+            </Button>
             {deletedSiblings.length > 1 && (
-              <button className="btn" disabled={!!busy} onClick={() => void remove(deletedSiblings, 'removeAll')} title={deletedSiblings.map((r) => r.name).join('\n')}>
-                {busy === 'removeAll' ? 'Removing…' : `Remove all ${deletedSiblings.length} deleted worktrees of ${parent?.name}`}
-              </button>
+              <Button busy={busy === 'removeAll'} disabled={!!busy} onClick={() => void remove(deletedSiblings, 'removeAll')} title={deletedSiblings.map((r) => r.name).join('\n')}>
+                {`Remove all ${deletedSiblings.length} deleted worktrees of ${parent?.name}`}
+              </Button>
             )}
           </div>
         </div>

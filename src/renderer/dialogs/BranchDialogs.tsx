@@ -19,6 +19,7 @@ import { useApp } from '../state/AppState';
 import { PublishChanges } from './PublishChanges';
 import { ChangesChoice, changesSummary } from './ChangesChoice';
 import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
 
 export { MergeBranchesDialog } from './BranchMergeDialog';
 
@@ -208,9 +209,9 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!preview || busy || !!chosenDisabled} onClick={() => preview && execute(preview, strategy)}>
-            {busy ? 'Switching…' : `Switch to ${preview?.target ?? target}`}
-          </button>
+          <Button variant="main" busy={busy} disabled={!preview || !!chosenDisabled} onClick={() => preview && execute(preview, strategy)}>
+            {`Switch to ${preview?.target ?? target}`}
+          </Button>
         </>
       }
     >
@@ -263,7 +264,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
           <div>
             <h3>How should your changes be handled?</h3>
             {options.map((o) => (
-              <label key={o.id} className={`radio-card ${strategy === o.id ? 'selected' : ''}`} style={o.disabled ? { opacity: 0.55 } : undefined}>
+              <label key={o.id} className={`radio-card ${strategy === o.id ? 'selected' : ''} ${o.disabled ? 'disabled' : ''}`}>
                 <input type="radio" checked={strategy === o.id} disabled={!!o.disabled} onChange={() => setStrategy(o.id)} />
                 <div>
                   <strong>{o.title}</strong> {preview.recommended === o.id && <span className="badge ok">recommended</span>}
@@ -395,9 +396,9 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn" onClick={() => void createOnly()} disabled={busy} title="Create it on this computer only; publish later">
-              {busy ? 'Creating…' : 'Create only'}
-            </button>
+            <Button busy={busy} onClick={() => void createOnly()} title="Create it on this computer only; publish later">
+              Create only
+            </Button>
             <button className="btn primary" onClick={() => setStage('publish')} disabled={busy}>
               Next: Publish →
             </button>
@@ -447,7 +448,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
       onClose={onClose}
       locked={busy}
       size="lg"
-      footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & Publish" busyLabel="Publishing…" onCancel={onClose} onRun={() => void run()} />}
+      footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & Publish" onCancel={onClose} onRun={() => void run()} />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
       {!preview && !error && <Spinner label="Preparing…" />}
@@ -611,67 +612,66 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
       icon="⚠"
       onClose={onClose}
       locked={busy}
-      size="lg"
-      footer={<Footer auth={auth} busy={busy} disabled={!preview || blocked} label="Authenticate & Delete" busyLabel="Deleting…" onCancel={onClose} onRun={run} danger />}
+      size="sm"
+      alert
+      footer={<Footer auth={auth} busy={busy} disabled={!preview || blocked} label="Authenticate & Delete" onCancel={onClose} onRun={run} danger />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
       {!preview && !error && <Spinner label="Checking the branch…" />}
       {preview && (
-        <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
-          <div>
-            <h3>Branch to delete</h3>
-            {local && (
-              <label className={`radio-card ${deleteLocal ? 'selected' : ''}`}>
-                <input type="checkbox" checked={deleteLocal} disabled={local.current} onChange={(e) => setDeleteLocal(e.target.checked)} />
-                <div>
-                  <strong>Local branch</strong> <span className="branch-pill">{local.name}</span> <span className="mono small muted">{local.oid.slice(0, 10)}</span>
-                  {local.current && <div className="small text-danger">This branch is checked out. Switch to another branch first.</div>}
-                  {!local.current && !local.merged && <div className="small text-warn">Has commits that are not merged into the current branch or its upstream.</div>}
-                  {local.upstream && <div className="small muted">tracks {local.upstream}</div>}
-                </div>
-              </label>
-            )}
-            {remote && (
-              <label className={`radio-card ${deleteRemote ? 'selected' : ''}`}>
-                <input type="checkbox" checked={deleteRemote} disabled={remote.isDefault} onChange={(e) => setDeleteRemote(e.target.checked)} />
-                <div>
-                  <strong>Remote branch</strong>{' '}
-                  <span className="branch-pill">
-                    {remote.name}/{remote.branch}
-                  </span>{' '}
-                  <span className="small muted">{remote.url}</span>
-                  {remote.isDefault && <div className="small text-danger">This is the repository's default branch and cannot be deleted here.</div>}
-                  {!remote.oid && <div className="small muted">Not in your last fetch — it may already be gone on the remote.</div>}
-                  <div className="small muted">Deleted on the server with the authentication you choose. Protected branches are refused by the server.</div>
-                </div>
-              </label>
-            )}
-            {!remote && kind === 'local' && <div className="small muted mb">This branch has no remote counterpart (as of your last fetch). Only the local branch can be deleted.</div>}
-            {localUnmerged && (
-              <label className="check text-warn">
-                <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Force delete — I accept that its unmerged commits may be lost
-              </label>
-            )}
-            {lostCommits > 0 && (
-              <Notice tone="danger">
-                {lostCommits} commit(s) exist only on what you are deleting and will no longer be on any branch.
-              </Notice>
-            )}
-            {needsTyping && (
-              <div className="field">
-                <label>
-                  Type <span className="mono">{confirmName}</span> to confirm
-                </label>
-                <input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} />
+        <>
+          <h3>Branch to delete</h3>
+          {local && (
+            <label className={`radio-card ${deleteLocal ? 'selected' : ''}`}>
+              <input type="checkbox" checked={deleteLocal} disabled={local.current} onChange={(e) => setDeleteLocal(e.target.checked)} />
+              <div>
+                <strong>Local branch</strong> <span className="branch-pill">{local.name}</span> <span className="mono small muted">{local.oid.slice(0, 10)}</span>
+                {local.current && <div className="small text-danger">This branch is checked out. Switch to another branch first.</div>}
+                {!local.current && !local.merged && <div className="small text-warn">Has commits that are not merged into the current branch or its upstream.</div>}
+                {local.upstream && <div className="small muted">tracks {local.upstream}</div>}
               </div>
-            )}
-            <label className="check">
-              <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Delete{' '}
-              {[deleteLocal && local ? `local ${local.name}` : null, deleteRemote && remote ? `${remote.name}/${remote.branch}` : null].filter(Boolean).join(' and ') || 'nothing selected'}
             </label>
-            <p className="small muted">Files in your working folder are not changed. The remote branch is deleted first; if the server refuses, nothing local is touched.</p>
-          </div>
-        </div>
+          )}
+          {remote && (
+            <label className={`radio-card ${deleteRemote ? 'selected' : ''}`}>
+              <input type="checkbox" checked={deleteRemote} disabled={remote.isDefault} onChange={(e) => setDeleteRemote(e.target.checked)} />
+              <div>
+                <strong>Remote branch</strong>{' '}
+                <span className="branch-pill">
+                  {remote.name}/{remote.branch}
+                </span>{' '}
+                <span className="small muted">{remote.url}</span>
+                {remote.isDefault && <div className="small text-danger">This is the repository's default branch and cannot be deleted here.</div>}
+                {!remote.oid && <div className="small muted">Not in your last fetch — it may already be gone on the remote.</div>}
+                <div className="small muted">Deleted on the server with the authentication you choose. Protected branches are refused by the server.</div>
+              </div>
+            </label>
+          )}
+          {!remote && kind === 'local' && <div className="small muted mb">This branch has no remote counterpart (as of your last fetch). Only the local branch can be deleted.</div>}
+          {localUnmerged && (
+            <label className="check text-warn">
+              <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Force delete — I accept that its unmerged commits may be lost
+            </label>
+          )}
+          {lostCommits > 0 && (
+            <Notice tone="danger">
+              {lostCommits} commit(s) exist only on what you are deleting and will no longer be on any branch.
+            </Notice>
+          )}
+          {needsTyping && (
+            <div className="field">
+              <label>
+                Type <span className="mono">{confirmName}</span> to confirm
+              </label>
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} />
+            </div>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Delete{' '}
+            {[deleteLocal && local ? `local ${local.name}` : null, deleteRemote && remote ? `${remote.name}/${remote.branch}` : null].filter(Boolean).join(' and ') || 'nothing selected'}
+          </label>
+          <p className="small muted">Files in your working folder are not changed. The remote branch is deleted first; if the server refuses, nothing local is touched.</p>
+        </>
       )}
     </Modal>
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BranchInfo, RepoStatus, StashEntry } from '../../shared/types';
 import { setSettingsSection } from '../services/settingsNav';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
+import { DropStashDialog } from '../dialogs/DropStashDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { isPublished } from '../../shared/publish';
@@ -100,6 +101,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     call('git:stashList', { repoId })
       .then(setStashes)
       .catch(() => setStashes([]));
+  const [dropping, setDropping] = useState<StashEntry | null>(null);
   const [switching, setSwitching] = useState<{ target: string; kind: 'local' | 'remote' } | null>(null);
   const branchRef = useRef<HTMLDivElement>(null);
   const syncRef = useRef<HTMLDivElement>(null);
@@ -262,6 +264,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
             dirty={dirty}
             onBack={() => setView('branches')}
             onStash={() => rail('stash')}
+            onDrop={setDropping}
             onChanged={() => {
               bump();
               void loadStashes();
@@ -434,6 +437,18 @@ ${fetchedText}`}
       )}
       </div>
 
+      {dropping && (
+        <DropStashDialog
+          repoId={repoId}
+          stash={dropping}
+          onClose={() => setDropping(null)}
+          onDropped={() => {
+            setDropping(null);
+            bump();
+            void loadStashes();
+          }}
+        />
+      )}
       {switching && (
         <SwitchBranchDialog
           repoId={repoId}
@@ -461,10 +476,9 @@ function splitStash(message: string): { on: string | null; text: string } {
 }
 
 /** The stash list behind the dropdown's Stash button: apply, pop or drop each one. */
-function StashPanel({ repoId, stashes, dirty, onBack, onStash, onChanged }: { repoId: string; stashes: StashEntry[]; dirty: number; onBack: () => void; onStash: () => void; onChanged: () => void }) {
+function StashPanel({ repoId, stashes, dirty, onBack, onStash, onDrop, onChanged }: { repoId: string; stashes: StashEntry[]; dirty: number; onBack: () => void; onStash: () => void; onDrop: (st: StashEntry) => void; onChanged: () => void }) {
   const { toast, showError } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
-  const [dropping, setDropping] = useState<number | null>(null);
   const act = async (key: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(key);
     try {
@@ -474,7 +488,6 @@ function StashPanel({ repoId, stashes, dirty, onBack, onStash, onChanged }: { re
       showError(err);
     } finally {
       setBusy(null);
-      setDropping(null);
       onChanged();
     }
   };
@@ -499,32 +512,23 @@ function StashPanel({ repoId, stashes, dirty, onBack, onStash, onChanged }: { re
           const { on, text } = splitStash(st.message);
           const k = st.ref;
           return (
-            <div key={k} className={`hs-row ${dropping === st.index ? 'ask' : ''}`} title={st.message}>
+            <div key={k} className="hs-row" title={st.message}>
               <span className="hs-ico">📦</span>
               <span className="hs-main">
                 <span className="hs-text ellipsis">{text}</span>
                 <span className="hs-on ellipsis">{on ? `on ${on}` : st.ref}</span>
               </span>
-              {dropping === st.index ? (
-                <span className="hs-acts on">
-                  <button className="hs-yes" disabled={!!busy} onClick={() => void act(k, () => call('git:stashDrop', { repoId, index: st.index, confirmed: true }), 'Stash dropped')}>
-                    Drop
-                  </button>
-                  <button onClick={() => setDropping(null)}>Keep</button>
-                </span>
-              ) : (
-                <span className="hs-acts">
-                  <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: false }), 'Stash applied — it is kept')} title="Apply and keep the stash">
-                    Apply
-                  </button>
-                  <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: true }), 'Stash applied and removed')} title="Apply and remove the stash">
-                    Pop
-                  </button>
-                  <button className="hs-x" disabled={!!busy} onClick={() => setDropping(st.index)} title="Drop this stash">
-                    ✕
-                  </button>
-                </span>
-              )}
+              <span className="hs-acts">
+                <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: false }), 'Stash applied — it is kept')} title="Apply and keep the stash">
+                  Apply
+                </button>
+                <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: true }), 'Stash applied and removed')} title="Apply and remove the stash">
+                  Pop
+                </button>
+                <button className="hs-x" disabled={!!busy} onClick={() => onDrop(st)} title="Drop this stash">
+                  ✕
+                </button>
+              </span>
             </div>
           );
         })}

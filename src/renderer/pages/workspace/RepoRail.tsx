@@ -6,7 +6,7 @@ import { Modal } from '../../components/ui/Modal';
 import { BranchChangesDialog } from '../../dialogs/BranchChangesDialog';
 import { DeleteBranchDialog, MergeBranchesDialog, PublishBranchDialog, SwitchBranchDialog } from '../../dialogs/BranchDialogs';
 import { ChangesChoice } from '../../dialogs/ChangesChoice';
-import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { DropStashDialog } from '../../dialogs/DropStashDialog';
 import { useAsync } from '../../hooks/useAsync';
 import { call } from '../../services/api';
 import { requestQuickMerge } from '../../services/quickMerge';
@@ -237,21 +237,13 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
           </Modal>
         )}
         {toDrop && (
-          <ConfirmDialog
-            title="Drop Stash"
-            danger
-            explanation={
-              <>
-                Permanently deletes <code>{toDrop.ref}</code> ({toDrop.message}).
-              </>
-            }
-            impact="The stashed changes will be lost."
-            confirmLabel="Drop stash"
-            onCancel={() => setToDrop(null)}
-            onConfirm={async () => {
-              const s = toDrop;
+          <DropStashDialog
+            repoId={repoId}
+            stash={toDrop}
+            onClose={() => setToDrop(null)}
+            onDropped={() => {
               setToDrop(null);
-              await act(() => call('git:stashDrop', { repoId, index: s.index, confirmed: true }), 'Stash dropped');
+              bump();
             }}
           />
         )}

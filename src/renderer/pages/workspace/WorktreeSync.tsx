@@ -7,6 +7,7 @@ import { call } from '../../services/api';
 import { authorColor, initials } from '../history/graphStyle';
 import { Notice } from '../../components/ui/Notice';
 import { useApp } from '../../state/AppState';
+import { Button } from '../../components/ui/Button';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 export type SyncSource = 'base' | 'upstream';
@@ -163,9 +164,9 @@ export function SyncDialog(props: {
             <button className="btn cancel" onClick={onClose} disabled={running}>
               Cancel
             </button>
-            <button className="btn primary" disabled={running || targets.length === 0} onClick={() => void go()}>
-              {running ? 'Updating…' : targets.length > 1 ? `Update ${targets.length} worktrees` : 'Bring changes in'}
-            </button>
+            <Button variant="main" busy={running} disabled={targets.length === 0} onClick={() => void go()}>
+              {targets.length > 1 ? `Update ${targets.length} worktrees` : 'Bring changes in'}
+            </Button>
           </>
         )
       }

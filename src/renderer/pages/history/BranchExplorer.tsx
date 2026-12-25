@@ -4,6 +4,7 @@ import { branchColor } from './graphStyle';
 import { relative } from '../../components/FileDiffList';
 import { requestRailAction } from '../../services/railActions';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { Busy } from '../../components/ui/Button';
 
 /** Width of one commit column at 100% zoom, height of one branch lane. */
 const COL = 34;
@@ -642,8 +643,8 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
             </svg>
           </div>
           {hasMore && scroll.left < 160 && (
-            <button className="bx-more" onClick={onLoadMore} disabled={loading} style={{ top: RULER_H + 8 }} title="Load older commits">
-              {loading ? 'Loading…' : '‹ Older commits'}
+            <button className="bx-more" onClick={onLoadMore} disabled={loading} aria-busy={loading || undefined} style={{ top: RULER_H + 8 }} title="Load older commits">
+              <Busy on={loading}>‹ Older commits</Busy>
             </button>
           )}
         </div>

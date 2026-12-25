@@ -15,6 +15,7 @@ import { PrFixAssistant } from './PrFixAssistant';
 import { Hourglass } from '../../components/Hourglass';
 import { Notice } from '../../components/ui/Notice';
 import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Button, IconButton } from '../../components/ui/Button';
 
 type Compare = ApiMap['gh:prCompare']['res'];
 
@@ -699,13 +700,13 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           <button className="btn cancel" onClick={onCancel}>
             Cancel
           </button>
-          <div className="prc-split" ref={splitRef}>
-            <button className={`btn primary ${draft ? 'is-draft' : ''}`} disabled={busy || blockers.length > 0} onClick={() => void create()} title={blockers.join('\n')}>
-              {busy ? 'Creating…' : draft ? '✎ Create draft' : 'Create pull request'}
-            </button>
-            <button className={`btn primary prc-split-caret ${draft ? 'is-draft' : ''}`} onClick={() => setSplitOpen((o) => !o)} aria-label="Choose how to open it" disabled={busy}>
+          <div className="ui-split" ref={splitRef}>
+            <Button variant={draft ? 'neutral' : 'main'} icon={draft && '✎'} busy={busy} disabled={blockers.length > 0} onClick={() => void create()} title={blockers.join('\n')}>
+              {draft ? 'Create draft' : 'Create pull request'}
+            </Button>
+            <IconButton variant={draft ? 'neutral' : 'main'} size="md" className="ui-split-caret" label="Choose how to open it" onClick={() => setSplitOpen((o) => !o)} disabled={busy} aria-haspopup="menu" aria-expanded={splitOpen}>
               ▾
-            </button>
+            </IconButton>
             {splitOpen && (
               <div className="prc-split-menu pop-in" role="menu">
                 {(

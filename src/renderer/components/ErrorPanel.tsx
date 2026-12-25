@@ -4,6 +4,7 @@ import { setSettingsSection } from '../services/settingsNav';
 import { useState } from 'react';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from './ui/Button';
 
 const ACTION_LABELS: Record<ErrorAction, string> = {
   'review-auth': 'Review Authentication',
@@ -22,9 +23,11 @@ function SwitchAccountButton({ target, onSwitched }: { target: { accountId: stri
   const closeModal = useEnclosingModalClose();
   const [busy, setBusy] = useState(false);
   return (
-    <button
-      className="btn sm primary"
-      disabled={busy}
+    <Button
+      variant="main"
+      size="sm"
+      icon="⇄"
+      busy={busy}
       onClick={async () => {
         setBusy(true);
         try {
@@ -37,8 +40,8 @@ function SwitchAccountButton({ target, onSwitched }: { target: { accountId: stri
         }
       }}
     >
-      {busy ? 'Switching…' : `⇄ Switch to ${target.login}`}
-    </button>
+      {`Switch to ${target.login}`}
+    </Button>
   );
 }
 

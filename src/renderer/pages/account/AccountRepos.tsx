@@ -7,6 +7,7 @@ import { openExternal } from '../../components/github/SecureActionDialog';
 import { CloneDialog } from '../../dialogs/CloneDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Busy } from '../../components/ui/Button';
 
 type Sort = 'pushed' | 'size' | 'commits' | 'stars' | 'name';
 type Scope = 'all' | 'local' | 'private' | 'public' | 'archived';
@@ -174,8 +175,8 @@ export function AccountRepos() {
         })}
       </div>
       {hasMore && (
-        <button className="arx-more" disabled={loading} onClick={() => void load(cursor)}>
-          {loading ? 'Loading…' : `Show ${Math.min(30, total - list.length)} more`}
+        <button className="arx-more" disabled={loading} aria-busy={loading || undefined} onClick={() => void load(cursor)}>
+          <Busy on={loading}>{`Show ${Math.min(30, total - list.length)} more`}</Busy>
         </button>
       )}
       {cloning && (

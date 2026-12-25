@@ -272,9 +272,9 @@ export function NotificationBell() {
               ))
             )}
             {total > 0 && left > 0 && (
-              <button className="nb-more" onClick={() => void loadMore()} disabled={more}>
+              <button className="nb-more" onClick={() => void loadMore()} disabled={more} aria-busy={more || undefined}>
                 {more && <Hourglass spinning />}
-                {more ? 'Loading…' : `Show ${Math.min(PAGE, left)} more`}
+                {`Show ${Math.min(PAGE, left)} more`}
                 <span className="nb-more-n">{left} older</span>
               </button>
             )}

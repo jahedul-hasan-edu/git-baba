@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
 import { Notice } from '../../../components/ui/Notice';
+import { Button } from '../../../components/ui/Button';
 
 type Focus = 'accounts' | 'ssh' | 'gpg' | 'apps' | 'tokens' | 'pats' | 'oauth';
 
@@ -379,9 +380,10 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
           <button className="btn cancel" onClick={close} disabled={busy}>
             Cancel
           </button>
-          <button
-            className="btn primary"
-            disabled={!ok || busy}
+          <Button
+            variant="main"
+            busy={busy}
+            disabled={!ok}
             onClick={() =>
               void run(() => call('gh:appsAdd', mode === 'file' ? { appId, keyHandle: keyInfo!.handle } : { appId, privateKey: pem }), 'GitHub App registered').then((r) => {
                 keyRef.current = null;
@@ -390,8 +392,8 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
               })
             }
           >
-            {busy ? 'Verifying…' : 'Verify & register'}
-          </button>
+            Verify & register
+          </Button>
         </>
       }
     >

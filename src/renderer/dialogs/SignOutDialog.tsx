@@ -4,6 +4,7 @@ import { Avatar } from '../components/github/common';
 import { Modal } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from '../components/ui/Button';
 
 /**
  * Asks which account to sign out of. Signing out ends its session, forgets its saved sign-in and takes it
@@ -43,9 +44,9 @@ export function SignOutDialog({ initial, onClose }: { initial?: string; onClose:
           <button className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn danger" disabled={!chosen || busy} onClick={() => chosen && void go(chosen)}>
-            {busy ? 'Signing out…' : chosen ? `Sign out of ${chosen.login}` : 'Sign out'}
-          </button>
+          <Button variant="danger" solid busy={busy} disabled={!chosen} onClick={() => chosen && void go(chosen)}>
+            {chosen ? `Sign out of ${chosen.login}` : 'Sign out'}
+          </Button>
         </>
       }
     >

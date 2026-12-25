@@ -17,6 +17,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Select } from '../components/Select';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
 import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
 type HttpsAuth = 'account' | 'system' | 'connection';
@@ -470,14 +471,14 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
               {state?.phase === 'cancelled' || state?.phase === 'failed' ? 'Close' : 'Cancel'}
             </button>
             {state?.phase !== 'failed' && state?.phase !== 'cancelled' ? (
-              <button
-                className="btn primary"
+              <Button
+                variant="main"
+                busy={busy}
                 onClick={authenticateAndClone}
-                disabled={busy}
                 title={missing.length ? `Still needed:\n${missing.map((m) => `• ${m.text}`).join('\n')}` : undefined}
               >
-                {busy ? 'Authenticating…' : state ? 'Retry authentication' : 'Clone'}
-              </button>
+                {state ? 'Retry authentication' : 'Clone'}
+              </Button>
             ) : (
               <button
                 className="btn primary"
@@ -561,15 +562,15 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                     </option>
                   ))}
                 </Select>
-                <button
-                  className="btn icon"
+                <Button
+                  busy={loadingRepos}
                   onClick={() => void loadRepos()}
-                  disabled={locked || loadingRepos || (ghList && (!credential || credential.accountId !== accountId))}
+                  disabled={locked || (ghList && (!credential || credential.accountId !== accountId))}
                   title={remoteRepos ? 'Reload repositories' : 'Load repositories'}
                   aria-label="Load repositories"
                 >
-                  {loadingRepos ? '…' : '↻'}
-                </button>
+                  ↻
+                </Button>
               </div>
               {ghList && hostAccounts.length === 0 && <Req show>No account for this server.</Req>}
             </div>

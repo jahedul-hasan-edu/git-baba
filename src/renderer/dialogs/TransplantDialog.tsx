@@ -7,6 +7,7 @@ import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Notice } from '../components/ui/Notice';import { DoneToast } from '../components/DoneToast';
+import { Button } from '../components/ui/Button';
 
 
 interface Props {
@@ -193,13 +194,11 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={blocked || busy} onClick={run}>
-            {busy
-              ? 'Bringing over…'
-              : mode === 'pick'
-                ? `Bring selected changes into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`
-                : `Bring ${chosen.length} commit${chosen.length === 1 ? '' : 's'} into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`}
-          </button>
+          <Button variant="main" busy={busy} disabled={blocked} onClick={run}>
+            {mode === 'pick'
+              ? `Bring selected changes into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`
+              : `Bring ${chosen.length} commit${chosen.length === 1 ? '' : 's'} into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`}
+          </Button>
         </>
       }
     >

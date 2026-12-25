@@ -6,6 +6,7 @@ import { ErrorPanel } from './ErrorPanel';
 import { Modal, Spinner } from './ui/Modal';
 import { Hourglass } from './Hourglass';
 import { Notice } from './ui/Notice';
+import { Button } from './ui/Button';
 
 const KIND: Record<PushRuleReport['kind'], string> = {
   ruleset: 'Repository ruleset',
@@ -167,9 +168,9 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
       })}
 
       <div className="row mt">
-        <button className="btn sm" disabled={checking} onClick={() => recheck()}>
-          {checking ? 'Checking…' : <><Hourglass /> Re-check locally</>}
-        </button>
+        <Button size="sm" icon={<Hourglass />} busy={checking} onClick={() => recheck()}>
+          Re-check locally
+        </Button>
         <button className="btn sm ghost" onClick={() => setShowRaw((s) => !s)}>
           {showRaw ? 'Hide' : 'Show'} GitHub's full message
         </button>
@@ -256,9 +257,9 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
           <button className="btn" onClick={onClose} disabled={busy}>
             Keep it — cancel
           </button>
-          <button className="btn danger solid" disabled={busy || !sure || !preview || preview.commits.length === 0} onClick={run}>
-            {busy ? 'Working…' : 'Yes, undo it in the commits'}
-          </button>
+          <Button variant="danger" solid busy={busy} disabled={!sure || !preview || preview.commits.length === 0} onClick={run}>
+            Yes, undo it in the commits
+          </Button>
         </>
       }
     >

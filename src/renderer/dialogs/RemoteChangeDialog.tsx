@@ -4,6 +4,7 @@ import { ErrorPanel } from '../components/ErrorPanel';
 import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from '../components/ui/Button';
 
 type End = NonNullable<RemoteChangeCheck['from']>;
 type Check = RemoteChangeCheck['checks'][number];
@@ -134,9 +135,9 @@ export function RemoteChangeDialog({ repoId, name, url: initialUrl, onClose, onS
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!ready} onClick={() => void save()}>
-            {busy ? 'Saving…' : title}
-          </button>
+          <Button variant="main" busy={busy} disabled={!ready} onClick={() => void save()}>
+            {title}
+          </Button>
         </>
       }
     >

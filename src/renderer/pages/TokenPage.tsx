@@ -9,6 +9,7 @@ import { useApp } from '../state/AppState';
 import { AppKeyFiles } from '../components/AppKeyFiles';
 import { Notice } from '../components/ui/Notice';
 import { LoadError } from '../components/ui/LoadError';
+import { Button } from '../components/ui/Button';
 
 /** Raised when the saved App keys change, so the "Sign in as" dropdown can reload them. */
 export const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -273,9 +274,9 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
       <button className="btn" onClick={onClose}>
         Cancel
       </button>
-      <button className="btn primary" onClick={() => void generate()} disabled={!canGenerate} title={!key ? 'Add the private key first' : !installed ? 'The App is not installed on this repository' : !preset ? 'Choose what the token should do' : ''}>
-        {busy ? 'Generating…' : 'Generate · 1 hour'}
-      </button>
+      <Button variant="main" busy={busy} onClick={() => void generate()} disabled={!canGenerate} title={!key ? 'Add the private key first' : !installed ? 'The App is not installed on this repository' : !preset ? 'Choose what the token should do' : ''}>
+        Generate · 1 hour
+      </Button>
     </>
   );
 

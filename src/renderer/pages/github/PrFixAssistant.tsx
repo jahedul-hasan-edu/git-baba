@@ -5,6 +5,7 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { Modal, Spinner } from '../../components/ui/Modal';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Button } from "../../components/ui/Button";
 
 interface Props {
   repoId: string;
@@ -186,9 +187,9 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
                   <p className="small">
                     Git Baba runs <code>gh pr create</code> for you with the title, description, reviewers and labels from the form. gh keeps its own login; Git Baba never sees that token.
                   </p>
-                  <button className="btn primary" disabled={busy} onClick={() => void runCli()}>
-                    {busy ? 'Creating…' : 'Create pull request with gh'}
-                  </button>
+                  <Button variant="main" busy={busy} onClick={() => void runCli()}>
+                    Create pull request with gh
+                  </Button>
                 </>
               ) : (
                 <ol className="fix-steps">
@@ -256,9 +257,9 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
                       ← Back
                     </button>
                     <span className="spacer" />
-                    <button className="btn primary" disabled={busy || token.trim().length < 20 || !session} onClick={() => void useNewToken()}>
-                      {busy ? 'Verifying…' : 'Use this token & create pull request'}
-                    </button>
+                    <Button variant="main" busy={busy} disabled={token.trim().length < 20 || !session} onClick={() => void useNewToken()}>
+                      Use this token & create pull request
+                    </Button>
                   </div>
                 </div>
               )}

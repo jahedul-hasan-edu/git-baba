@@ -6,6 +6,7 @@ import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { authorColor, initials } from '../history/graphStyle';
 import { Notice } from '../../components/ui/Notice';
+import { Button } from '../../components/ui/Button';
 
 interface Undone {
   /** Branch tip before the undo — redo moves the branch back here. */
@@ -289,6 +290,8 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
         <Modal
           title="These Commits Were Already Pushed"
           icon="⚠"
+          size="sm"
+          alert
           onClose={() => setAsk(null)}
           locked={busy}
           footer={
@@ -296,9 +299,9 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
               <button className="btn cancel" onClick={() => setAsk(null)} disabled={busy}>
                 Cancel
               </button>
-              <button className="btn danger" disabled={busy || !!ask.preview.operation} onClick={() => void undo(ask.upto, ask.preview)}>
+              <Button variant="danger" solid busy={busy} disabled={!!ask.preview.operation} onClick={() => void undo(ask.upto, ask.preview)}>
                 Undo anyway
-              </button>
+              </Button>
             </>
           }
         >

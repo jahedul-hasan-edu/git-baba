@@ -21,6 +21,7 @@
   color: var(--text);
   font: inherit;
   font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   white-space: nowrap;
   cursor: default;
   transition: background-color var(--speed) ease-out, border-color var(--speed) ease-out, color var(--speed) ease-out;
@@ -44,11 +45,25 @@
 .ui-btn-sm, .btn.sm { min-height: var(--size-sm); padding: 0 var(--s-4); font-size: var(--fs-xs); }
 .ui-btn-icon { width: var(--size); padding: 0; flex: none; }
 .ui-btn-icon.ui-btn-sm { width: var(--size-sm); }
-.btn.block { width: 100%; }
+.btn.block, .ui-btn.block { width: 100%; }
 /* Needs the user's attention before it is used (e.g. a sync that has something waiting). */
 .btn.attention { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
 .btn.attention:hover:not(:disabled) { background: var(--warn-bg); border-color: var(--warn); }
-.ui-btn .spinner { width: 12px; height: 12px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+.ui-btn-lead { display: inline-flex; flex: none; }
+/* Busy: the spinner sits on the icon. Without an icon it takes 16px (small: 12px) of the side padding, so the button keeps its width. */
+.ui-btn-tight { gap: var(--s-2); padding: 0 var(--s-2); }
+.ui-btn-sm.ui-btn-tight { padding: 0 var(--s-1); }
+.ui-btn > .spinner { flex: none; width: 12px; height: 12px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+.ui-btn-sm > .spinner { width: 8px; height: 8px; border-width: 1.5px; }
+.ui-busy { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.ui-busy > :first-child { display: inline-flex; align-items: center; gap: var(--s-3); opacity: 0; }
+.ui-busy > .spinner { position: absolute; inset: 0; width: 12px; height: 12px; margin: auto; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+/* Split button: a normal button with an arrow attached that opens a menu. */
+.ui-split { position: relative; display: flex; }
+.ui-split > .ui-btn:has(+ .ui-split-caret) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.ui-split > .ui-btn:disabled + .ui-split-caret { opacity: 0.5; }
+.ui-split > .ui-btn:disabled + .ui-split-caret:hover:not(:disabled) { opacity: 0.8; }
+.ui-split > .ui-split-caret { border-left-color: color-mix(in srgb, currentColor 25%, transparent); border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .ui-icon { flex: none; }
 
 /* ---------- dialogs: size is set here and nowhere else ---------- */

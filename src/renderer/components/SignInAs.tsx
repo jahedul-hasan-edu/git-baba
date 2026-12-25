@@ -6,6 +6,7 @@ import { Select } from './Select';
 import { SshKeysModal } from './SshKeysModal';
 import { Notice } from './ui/Notice';
 import { LoadError } from './ui/LoadError';
+import { Button } from './ui/Button';
 
 type Others = SignInConfig['others'];
 const OTHERS: [Others, string, string][] = [
@@ -125,9 +126,9 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
           <div className="cr-auth-pick">
             <span className="cr-auth-k">App ID</span>
             <input className="grow" value={value.appId ?? ''} onChange={(e) => (setAppState(null), onChange({ ...value, appId: e.target.value.replace(/\D/g, '') || undefined, appChecked: false }))} placeholder={keyPath ? 'Enter the App ID' : 'Choose a key first'} disabled={!keyPath} inputMode="numeric" aria-label="App ID" />
-            <button type="button" className="btn ghost sm" disabled={!keyPath || !value.appId || appState?.busy} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
-              {appState?.busy ? '…' : value.appChecked ? `✓ ${appState?.name ?? 'Verified'}` : 'Check'}
-            </button>
+            <Button variant="quiet" size="sm" busy={appState?.busy} disabled={!keyPath || !value.appId} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
+              {value.appChecked ? `✓ ${appState?.name ?? 'Verified'}` : 'Check'}
+            </Button>
           </div>
           {appState?.error && <Notice tone="warn">{appState.error}</Notice>}
           {appState?.installed === false && <Notice tone="warn">{appState.name} is not installed on this repository.</Notice>}

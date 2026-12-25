@@ -3,6 +3,7 @@ import type { LabelGate, PrCheck, PrDetails, RepoMetadata } from '../../../../sh
 import { useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { Hourglass } from '../../../components/Hourglass';
+import { Button } from '../../../components/ui/Button';
 
 interface Props {
   repoId: string;
@@ -183,16 +184,19 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
             {missing.length > 0 && (
               <div className="label-gate-actions">
                 {missing.map((l) => (
-                  <button
+                  <Button
                     key={l}
-                    className="btn sm primary"
+                    variant="main"
+                    size="sm"
+                    icon="＋"
+                    busy={working === `${g.workflowId}:${l}`}
                     disabled={!canWrite || busy || working !== null}
                     title={canWrite ? (repoHasLabel(l) ? `Add “${l}” to this pull request` : `“${l}” does not exist in the repository yet — it will be created`) : 'Changing labels needs write access'}
                     onClick={() => void addLabel(g, l)}
                   >
-                    {working === `${g.workflowId}:${l}` ? 'Adding…' : `＋ ${l}`}
+                    {l}
                     {g.reactsToLabeling ? '' : ' & re-run'}
-                  </button>
+                  </Button>
                 ))}
                 {!g.reactsToLabeling && <span className="small muted">This workflow does not listen for label changes, so it is re-run after the label is added.</span>}
               </div>

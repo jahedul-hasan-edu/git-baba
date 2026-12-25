@@ -4,6 +4,7 @@ import { ConfirmDialog } from './ui/ConfirmDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Hourglass } from './Hourglass';
+import { Button } from './ui/Button';
 
 const STATUS: Record<TokenStatus, { label: string; cls: string; help: string }> = {
   active: { label: 'Active', cls: 'warn', help: 'Valid on GitHub right now. Revoke it when you no longer need it.' },
@@ -117,9 +118,9 @@ export function InstallationTokenList({ reloadKey }: { reloadKey: number }) {
             Clear finished
           </button>
         )}
-        <button className="btn sm danger" disabled={!!busy || revocable.length === 0} onClick={() => setConfirm('all')}>
-          {busy === 'all' ? 'Revoking…' : `Revoke all${revocable.length ? ` (${revocable.length})` : ''}`}
-        </button>
+        <Button variant="danger" size="sm" busy={busy === 'all'} disabled={!!busy || revocable.length === 0} onClick={() => setConfirm('all')}>
+          {`Revoke all${revocable.length ? ` (${revocable.length})` : ''}`}
+        </Button>
       </div>
       <p className="small muted">
         Every installation token Git Baba generated or used since it started. Tokens are never saved to disk and GitHub cannot list them, so after a restart this list starts empty. Only masked
@@ -173,9 +174,9 @@ export function InstallationTokenList({ reloadKey }: { reloadKey: number }) {
                   <td className="small muted">{st === 'active' || st === 'revoke-failed' ? `in ${remaining(t.expiresAt, now)}` : new Date(t.expiresAt).toLocaleTimeString()}</td>
                   <td style={{ textAlign: 'right' }}>
                     {(st === 'active' || st === 'revoke-failed') && (
-                      <button className="btn sm danger" disabled={!!busy} onClick={() => setConfirm(t)}>
-                        {busy === t.id ? 'Revoking…' : st === 'revoke-failed' ? 'Retry revoke' : 'Revoke'}
-                      </button>
+                      <Button variant="danger" size="sm" busy={busy === t.id} disabled={!!busy} onClick={() => setConfirm(t)}>
+                        {st === 'revoke-failed' ? 'Retry revoke' : 'Revoke'}
+                      </Button>
                     )}
                   </td>
                 </tr>

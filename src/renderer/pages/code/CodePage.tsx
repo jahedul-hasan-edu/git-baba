@@ -19,6 +19,7 @@ import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
 import { CodeEditor, FileView, formatBytes, resolveMdImage } from './FileView';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { Button } from '../../components/ui/Button';
 
 type View =
   | { kind: 'tree' }
@@ -629,9 +630,9 @@ export function CodePage() {
                     Save
                   </button>
                   {!entries?.find((e) => e.path === view.path)?.ignored && (
-                    <button className="btn sm primary" onClick={() => void save(true)} disabled={saving || (!view.create && view.content === view.original)}>
-                      {saving ? 'Saving…' : 'Save & commit…'}
-                    </button>
+                    <Button variant="main" size="sm" busy={saving} onClick={() => void save(true)} disabled={!view.create && view.content === view.original}>
+                      Save & commit…
+                    </Button>
                   )}
                 </>
               }

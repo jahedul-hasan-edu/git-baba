@@ -18,6 +18,7 @@ import { MergeBar } from './pr/MergeStatusPanel';
 import { PrHero } from './pr/PrHero';
 import { Notice } from '../../components/ui/Notice';
 import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Button } from '../../components/ui/Button';
 
 /** Markdown body for descriptions and comments; links open in the browser, never in the app window. */
 function MdBody({ text, empty = 'No description provided.' }: { text: string; empty?: string }) {
@@ -460,9 +461,9 @@ function Conversation({
             <button className="btn sm" onClick={onShowChecks}>
               Details
             </button>
-            <button className="btn sm" disabled={rerunBusy} onClick={onRerun}>
-              {rerunBusy ? 'Re-running…' : 'Re-run'}
-            </button>
+            <Button size="sm" busy={rerunBusy} onClick={onRerun}>
+              Re-run
+            </Button>
           </div>
         </div>
       )}
@@ -599,9 +600,9 @@ function ReviewSubmitDialog({
           <button className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className={`btn ${event === 'REQUEST_CHANGES' ? 'danger solid' : 'primary'}`} disabled={busy || empty} onClick={submit}>
-            {busy ? 'Submitting…' : event === 'APPROVE' ? '✓ Approve' : event === 'REQUEST_CHANGES' ? 'Request changes' : 'Submit'}
-          </button>
+          <Button variant={event === 'REQUEST_CHANGES' ? 'danger' : 'main'} solid={event === 'REQUEST_CHANGES'} icon={event === 'APPROVE' && '✓'} busy={busy} disabled={empty} onClick={submit}>
+            {event === 'APPROVE' ? 'Approve' : event === 'REQUEST_CHANGES' ? 'Request changes' : 'Submit'}
+          </Button>
         </>
       }
     >

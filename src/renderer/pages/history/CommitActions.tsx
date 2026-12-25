@@ -8,6 +8,7 @@ import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { LoadError } from '../../components/ui/LoadError';
 import { Notice } from '../../components/ui/Notice';import { DoneToast } from '../../components/DoneToast';
+import { Button } from '../../components/ui/Button';
 
 
 export type CommitAction =
@@ -122,9 +123,9 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn primary" onClick={run} disabled={busy}>
-              {busy ? 'Working…' : pick ? `Cherry-pick onto ${current ?? 'HEAD'}` : 'Revert'}
-            </button>
+            <Button variant="main" busy={busy} onClick={run}>
+              {pick ? `Cherry-pick onto ${current ?? 'HEAD'}` : 'Revert'}
+            </Button>
           </>
         )
       }
@@ -235,9 +236,9 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className={`btn ${mode === 'hard' ? 'danger' : 'primary'}`} disabled={blocked || busy} onClick={run}>
-            {busy ? 'Resetting…' : `${MODES.find((m) => m.mode === mode)!.title} reset ${preview?.branch ?? 'HEAD'} → ${SHORT(commit.hash)}`}
-          </button>
+          <Button variant={mode === 'hard' ? 'danger' : 'main'} solid={mode === 'hard'} busy={busy} disabled={blocked} onClick={run}>
+            {`${MODES.find((m) => m.mode === mode)!.title} reset ${preview?.branch ?? 'HEAD'} → ${SHORT(commit.hash)}`}
+          </Button>
         </>
       }
     >
@@ -372,9 +373,9 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn primary" disabled={blocked || busy} onClick={run}>
-              {busy ? 'Rebasing…' : p?.fastForward ? `Fast-forward ${p.branch ?? 'HEAD'}` : `Replay ${p?.replay.length ?? 0} commit(s) onto ${SHORT(commit.hash)}`}
-            </button>
+            <Button variant="main" busy={busy} disabled={blocked} onClick={run}>
+              {p?.fastForward ? `Fast-forward ${p.branch ?? 'HEAD'}` : `Replay ${p?.replay.length ?? 0} commit(s) onto ${SHORT(commit.hash)}`}
+            </Button>
           </>
         )
       }
@@ -453,9 +454,9 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
           <button className="btn" onClick={onBranchInstead} disabled={busy}>
             ⎇ Create a branch here instead
           </button>
-          <button className="btn primary" onClick={run} disabled={busy}>
-            {busy ? 'Checking out…' : 'Check out (detached HEAD)'}
-          </button>
+          <Button variant="main" busy={busy} onClick={run}>
+            Check out (detached HEAD)
+          </Button>
         </>
       }
     >
@@ -517,9 +518,9 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!name.trim() || exists || invalid || busy} onClick={run}>
-            {busy ? 'Creating…' : `Tag ${SHORT(commit.hash)}`}
-          </button>
+          <Button variant="main" busy={busy} disabled={!name.trim() || exists || invalid} onClick={run}>
+            {`Tag ${SHORT(commit.hash)}`}
+          </Button>
         </>
       }
     >
@@ -603,9 +604,9 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!dir || busy || branchTaken || (withBranch && !branch.trim())} onClick={run}>
-            {busy ? 'Creating…' : 'Create worktree'}
-          </button>
+          <Button variant="main" busy={busy} disabled={!dir || branchTaken || (withBranch && !branch.trim())} onClick={run}>
+            Create worktree
+          </Button>
         </>
       }
     >
@@ -777,9 +778,9 @@ export function useCommitActions({ repoId, current, branches, tags, onChanged }:
         <strong>{lastReset.mode[0].toUpperCase() + lastReset.mode.slice(1)} reset</strong> {SHORT(lastReset.previousOid)} → {SHORT(lastReset.newOid)}
         {lastReset.wipRef ? ' · uncommitted changes saved' : ''} <span className="muted">· backup {lastReset.backupRef.replace('refs/gitbaba/backups/', '')}</span>
       </span>
-      <button className="btn sm primary" onClick={undo} disabled={undoing}>
-        {undoing ? 'Undoing…' : '↶ Undo reset'}
-      </button>
+      <Button variant="main" size="sm" icon="↶" busy={undoing} onClick={undo}>
+        Undo reset
+      </Button>
       <button className="btn sm ghost" onClick={() => setLastReset(null)} title="Dismiss (the backup reference stays)">
         ✕
       </button>

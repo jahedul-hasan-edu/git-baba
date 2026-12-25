@@ -8,6 +8,7 @@ import { call, toFriendly } from '../../../services/api';
 
 import { Select } from '../../../components/Select';
 import { Notice } from '../../../components/ui/Notice';
+import { Button } from '../../../components/ui/Button';
 interface Props {
   repoId: string;
   ctx: GhRepoContext;
@@ -103,13 +104,13 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             <button className="btn" onClick={() => setStep(1)} disabled={busy}>
               ← Back
             </button>
-            <span className="spacer" />
+            <span className="small muted grow">{phase === 'locating' && 'Waiting for the run…'}</span>
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className={`btn ${isProd ? 'danger' : 'primary'}`} disabled={busy || !auth.input || !understood} onClick={() => void submit()}>
-              {phase === 'starting' ? 'Starting…' : phase === 'locating' ? 'Waiting for the run…' : `▶ Run workflow on ${ref}`}
-            </button>
+            <Button variant={isProd ? 'danger' : 'main'} solid={isProd} icon="▶" busy={busy} disabled={!auth.input || !understood} onClick={() => void submit()}>
+              {`Run workflow on ${ref}`}
+            </Button>
           </>
         )
       }

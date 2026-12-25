@@ -1,0 +1,66 @@
+import type { GhRepoContext, PrDetails, RepoMetadata } from '../src/shared/github';
+import { hoursAgo } from './backend';
+
+export const ghContext: GhRepoContext = {
+  owner: 'acme',
+  name: 'harbor',
+  account: 'octo-dev',
+  defaultBranch: 'main',
+  isPrivate: true,
+  ownerType: 'Organization',
+  permissions: { level: 'WRITE', canTriage: true, canWrite: true, canAdmin: false },
+  mergeMethods: { merge: true, squash: true, rebase: true },
+  accountMismatch: null,
+};
+
+export const metadata: RepoMetadata = {
+  labels: [{ name: 'enhancement', color: 'a2eeef' }, { name: 'ready', color: '0e8a16' }],
+  milestones: [],
+  assignableUsers: [{ login: 'octo-dev' }, { login: 'sam-lee' }],
+  branches: ['main', 'feature/login-form'],
+};
+
+/** An open pull request that is ready to merge. */
+export const pullRequest: PrDetails = {
+  id: 'PR_128',
+  number: 128,
+  title: 'Add the login form',
+  body: 'Adds the login form and checks the email field.',
+  url: 'https://github.com/acme/harbor/pull/128',
+  state: 'OPEN',
+  isDraft: false,
+  author: { login: 'sam-lee' },
+  assignees: [],
+  reviewers: [],
+  labels: [],
+  milestone: null,
+  createdAt: hoursAgo(26),
+  updatedAt: hoursAgo(2),
+  comments: 0,
+  commits: 2,
+  changedFiles: 3,
+  reviewDecision: 'APPROVED',
+  checks: 'SUCCESS',
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'CLEAN',
+  baseRefName: 'main',
+  headRefName: 'feature/login-form',
+  headRefOid: '4f2a91c07be1',
+  headRepository: 'acme/harbor',
+  merged: false,
+  mergedAt: null,
+  mergedBy: null,
+  mergeCommitOid: null,
+  closedAt: null,
+  additions: 84,
+  deletions: 12,
+  viewerCanUpdate: true,
+  viewerDidAuthor: false,
+  linkedIssues: [],
+  timeline: [],
+  reviewThreads: [],
+  latestReviews: [{ author: 'octo-dev', state: 'APPROVED', submittedAt: hoursAgo(3) }],
+  requestedReviewers: [],
+  checksSummary: { total: 4, passed: 4, failed: 0, pending: 0 },
+  permissions: { level: 'WRITE', canTriage: true, canWrite: true, canAdmin: false },
+};

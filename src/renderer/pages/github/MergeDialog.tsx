@@ -143,7 +143,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
             Cancel
           </button>
           <Button variant={failed.length ? 'danger' : 'main'} solid={failed.length > 0} disabled={!canMerge} busy={busy} onClick={merge}>
-            {busy ? 'Merging…' : failed.length ? 'Merge anyway' : 'Merge'}
+            {failed.length ? 'Merge anyway' : 'Merge'}
           </Button>
         </>
       }

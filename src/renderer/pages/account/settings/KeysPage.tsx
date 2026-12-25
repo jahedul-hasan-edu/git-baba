@@ -20,6 +20,7 @@ import {
 } from './keyNames';
 import { Hourglass } from '../../../components/Hourglass';
 import { useTopLayer } from '../../../components/ui/useTopLayer';
+import { Button } from '../../../components/ui/Button';
 
 const USER_METHODS: ('session' | 'pat')[] = ['session', 'pat'];
 const fileOf = (p: string) => p.replace(/^.*[\\/]/, '').replace(/\.pub$/i, '');
@@ -97,9 +98,9 @@ function AccessStrip({ access, onRetry, busy }: { access: KeyListAccess; onRetry
         <button className="btn sm" onClick={() => openExternal(page)} title={page}>
           Edit token ↗
         </button>
-        <button className="btn sm" onClick={onRetry} disabled={busy}>
-          {busy ? '…' : <><Hourglass /> Retry</>}
-        </button>
+        <Button size="sm" icon={<Hourglass />} busy={busy} onClick={onRetry}>
+          Retry
+        </Button>
       </div>
       {open && (
         <div className="kx-strip-more">
@@ -580,9 +581,9 @@ function TestConnection({ k, autoFocus }: { k: SshLocalKey; autoFocus?: boolean 
           onKeyDown={(e) => e.key === 'Enter' && pass && void run()}
         />
       )}
-      <button className="btn sm" disabled={busy || (needsPass && !pass)} onClick={() => void run()}>
-        {busy ? 'Testing…' : res ? <><Hourglass /> Test again</> : '⚡ Test connection'}
-      </button>
+      <Button size="sm" icon={res ? <Hourglass /> : '⚡'} busy={busy} disabled={needsPass && !pass} onClick={() => void run()}>
+        {res ? 'Test again' : 'Test connection'}
+      </Button>
       {busy && <span className="kx-muted">ssh -T git@github.com…</span>}
       {res && (
         <span className={`kx-result ${res.ok ? 'ok' : 'bad'}`} title={res.detail || undefined}>
@@ -707,9 +708,9 @@ function GenerateSshDialog({
               ← Back
             </button>
             <span className="grow" />
-            <button className="btn primary" disabled={busy || !passOk || !!nameProblem} onClick={() => void generate()}>
-              {busy ? 'Generating…' : pass ? '🔒 Generate key' : 'Generate without passphrase'}
-            </button>
+            <Button variant="main" icon={pass && '🔒'} busy={busy} disabled={!passOk || !!nameProblem} onClick={() => void generate()}>
+              {pass ? 'Generate key' : 'Generate without passphrase'}
+            </Button>
           </>
         ) : (
           <button className="btn primary" onClick={onClose}>
@@ -987,9 +988,9 @@ function UseForSigningDialog({ target, current, onClose, onDone }: { target: Sig
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button
-            className="btn primary"
-            disabled={busy}
+          <Button
+            variant="main"
+            busy={busy}
             onClick={() =>
               void run(
                 () => (target.kind === 'ssh' ? call('ssh:useForSigning', { kind: 'ssh', pubPath: target.pubPath, signAll, confirmed: true }) : call('ssh:useForSigning', { kind: 'gpg', keyId: target.keyId, signAll, confirmed: true })),
@@ -1002,8 +1003,8 @@ function UseForSigningDialog({ target, current, onClose, onDone }: { target: Sig
               })
             }
           >
-            {busy ? 'Saving…' : 'Apply to global git config'}
-          </button>
+            Apply to global git config
+          </Button>
         </>
       }
     >
@@ -1388,9 +1389,9 @@ function GenerateGpgDialog({
               ← Back
             </button>
             <span className="grow" />
-            <button className="btn primary" disabled={busy || !passOk} onClick={() => void generate()}>
-              {busy ? 'Generating…' : '🔒 Generate key'}
-            </button>
+            <Button variant="main" icon="🔒" busy={busy} disabled={!passOk} onClick={() => void generate()}>
+              Generate key
+            </Button>
           </>
         ) : (
           <button className="btn primary" onClick={onClose}>

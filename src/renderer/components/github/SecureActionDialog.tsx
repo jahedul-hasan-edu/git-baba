@@ -3,6 +3,7 @@ import type { ApiAuthInput } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { call, toFriendly } from '../../services/api';
 import { ErrorPanel } from '../ErrorPanel';
+import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { ApiAuthPicker } from './ApiAuthPicker';
 import { Notice } from '../ui/Notice';
@@ -58,18 +59,19 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
     <Modal
       title={title}
       icon={icon}
-      size="lg"
+      size="sm"
+      alert={danger}
       onClose={onClose}
       locked={busy}
       footer={
         <>
           <span className="small muted grow">{auth.summary ? `As ${auth.summary}` : 'Choose how to authenticate'}</span>
-          <button className="btn cancel" onClick={onClose} disabled={busy}>
+          <Button onClick={onClose} disabled={busy}>
             Cancel
-          </button>
-          <button className={`btn ${danger ? 'danger solid' : 'primary'}`} disabled={busy || !auth.input || !typedOk || !ready} onClick={() => void go()}>
-            {busy ? 'Working…' : confirmLabel}
-          </button>
+          </Button>
+          <Button variant={danger ? 'danger' : 'main'} solid={danger} busy={busy} disabled={!auth.input || !typedOk || !ready} onClick={() => void go()}>
+            {confirmLabel}
+          </Button>
         </>
       }
     >
@@ -82,7 +84,7 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
           <label>
             Type <strong className="mono">{typeToConfirm}</strong> to confirm
           </label>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" />
+          <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" />
         </div>
       )}
       {impact && <Notice tone={danger ? 'danger' : 'warn'}>{impact}</Notice>}

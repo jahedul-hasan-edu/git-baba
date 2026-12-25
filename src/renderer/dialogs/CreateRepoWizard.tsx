@@ -12,6 +12,7 @@ import { Select } from '../components/Select';
 import { githubHost } from '../hooks/useAllAccounts';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
 import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
 
 type Stage = 'info' | 'summary' | 'workflow';
 const LOCAL = '__local';
@@ -195,9 +196,9 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn primary" disabled={!infoComplete || busy} onClick={start}>
-              {busy ? 'Starting…' : 'Create'}
-            </button>
+            <Button variant="main" busy={busy} disabled={!infoComplete} onClick={start}>
+              Create
+            </Button>
           </>
         }
       >
@@ -392,9 +393,9 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
               <button className="btn cancel" onClick={cancelWorkflow} disabled={busy}>
                 Cancel
               </button>
-              <button className="btn primary" onClick={authenticate} disabled={busy || !credential}>
-                {busy ? 'Authenticating…' : 'Authenticate'}
-              </button>
+              <Button variant="main" busy={busy} onClick={authenticate} disabled={!credential}>
+                Authenticate
+              </Button>
             </>
           )}
         </>

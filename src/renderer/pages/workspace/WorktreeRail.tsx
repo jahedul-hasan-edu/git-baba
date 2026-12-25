@@ -10,6 +10,7 @@ import { useApp } from '../../state/AppState';
 import { AddWorktreeDialog, type AddRequest } from './WorktreePanel';
 import { branchColor } from '../history/graphStyle';
 import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Button } from '../../components/ui/Button';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const SEARCH_FROM = 7;
@@ -351,6 +352,7 @@ function RemoveWorktreeDialog({ repoId, w, branches, otherHolders, onClose, onDo
     <Modal
       title={w.prunable ? 'Forget worktree' : 'Delete worktree'}
       size="sm"
+      alert
       onClose={onClose}
       locked={busy}
       footer={
@@ -358,9 +360,9 @@ function RemoveWorktreeDialog({ repoId, w, branches, otherHolders, onClose, onDo
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn danger solid" onClick={() => void go()} disabled={busy}>
-            {busy ? 'Deleting…' : w.prunable ? 'Forget' : 'Delete'}
-          </button>
+          <Button variant="danger" solid busy={busy} onClick={() => void go()}>
+            {w.prunable ? 'Forget' : 'Delete'}
+          </Button>
         </>
       }
     >

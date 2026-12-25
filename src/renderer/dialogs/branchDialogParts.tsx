@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import { CONFIGURED, type AuthSelection } from '../services/configuredAuth';
 
@@ -7,16 +8,16 @@ export function useAuthState() {
   return { auth: CONFIGURED, resetAuth: () => undefined };
 }
 
-export function Footer({ auth, busy, disabled, label, busyLabel, onCancel, onRun, danger }: { auth: AuthSelection; busy: boolean; disabled: boolean; label: string; busyLabel: string; onCancel: () => void; onRun: () => void; danger?: boolean }) {
+export function Footer({ auth, busy, disabled, label, onCancel, onRun, danger }: { auth: AuthSelection; busy: boolean; disabled: boolean; label: string; onCancel: () => void; onRun: () => void; danger?: boolean }) {
   return (
     <>
       <span className="grow" />
-      <button className="btn cancel" onClick={onCancel} disabled={busy}>
+      <Button onClick={onCancel} disabled={busy}>
         Cancel
-      </button>
-      <button className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={onRun} disabled={disabled || !auth.input || busy}>
-        {busy ? busyLabel : label}
-      </button>
+      </Button>
+      <Button variant={danger ? 'danger' : 'main'} solid={danger} busy={busy} onClick={onRun} disabled={disabled || !auth.input}>
+        {label}
+      </Button>
     </>
   );
 }

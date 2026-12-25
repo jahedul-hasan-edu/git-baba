@@ -4,6 +4,7 @@ import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Hourglass } from './Hourglass';
 import { Notice } from './ui/Notice';
+import { Button } from './ui/Button';
 
 interface Props {
   savedKey: SavedSshKey | null;
@@ -316,9 +317,9 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
                 <span className="small muted mono" title="File name in ~/.ssh — existing files are never overwritten">
                   <input className="ssk-name" value={genName} onChange={(e) => setGenName(e.target.value)} spellCheck={false} aria-label="File name" />
                 </span>
-                <button className="btn sm primary" disabled={!canGenerate || generating} onClick={generate}>
-                  {generating ? 'Generating…' : 'Generate'}
-                </button>
+                <Button variant="main" size="sm" busy={generating} disabled={!canGenerate} onClick={generate}>
+                  Generate
+                </Button>
               </div>
             </div>
           )}

@@ -8,6 +8,7 @@ import { ErrorPanel } from '../ErrorPanel';
 import { Face } from './Face';
 import { Notice } from '../ui/Notice';
 import { useTopLayer } from '../ui/useTopLayer';
+import { Button } from '../ui/Button';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -131,9 +132,9 @@ export function SessionGate({ children, what }: { children: ReactNode; what: str
           />
           <div className="row mt">
             <span className="small muted grow">Open a repository of the other account and the app moves to it.</span>
-            <button className="btn primary" disabled={!credential || busy} onClick={signIn}>
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
+            <Button variant="main" busy={busy} disabled={!credential} onClick={signIn}>
+              Sign in
+            </Button>
           </div>
         </div>
       </div>

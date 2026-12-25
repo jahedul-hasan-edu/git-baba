@@ -10,6 +10,7 @@ import { useApp } from '../state/AppState';
 
 import { Select } from '../components/Select';
 import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
 export function PullRequestPage() {
   const { activeRepo, revision, showError } = useApp();
   const repoId = activeRepo!.id;
@@ -90,9 +91,9 @@ export function PullRequestPage() {
                 ))}
               </Select>
             </div>
-            <button className="btn" style={{ marginTop: 8 }} onClick={prepare} disabled={busy || !source || !target}>
-              {busy && !preview ? 'Checking…' : 'Compare & Validate'}
-            </button>
+            <Button busy={busy && !preview} style={{ marginTop: 8 }} onClick={prepare} disabled={busy || !source || !target}>
+              Compare & Validate
+            </Button>
           </div>
           <p className="small muted">Target branches come from your last fetch. Fetch first to make sure they are up to date.</p>
         </div>
@@ -180,9 +181,9 @@ export function PullRequestPage() {
                     <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} /> Create as draft
                   </label>
                 </div>
-                <button className="btn primary block mt" onClick={create} disabled={busy || !title.trim()}>
-                  {busy ? 'Creating…' : 'Create Pull Request'}
-                </button>
+                <Button variant="main" className="block mt" busy={busy} onClick={create} disabled={!title.trim()}>
+                  Create Pull Request
+                </Button>
               </div>
             )}
           </>

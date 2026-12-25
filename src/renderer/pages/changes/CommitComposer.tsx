@@ -4,6 +4,7 @@ import { fitMenu } from '../../components/menuFit';
 import { call } from '../../services/api';
 import { buildDraft, type DraftFile } from '../../services/commitDraft';
 import { useApp } from '../../state/AppState';
+import { Busy, Button, IconButton } from '../../components/ui/Button';
 import { useTopLayer } from '../../components/ui/useTopLayer';
 
 const TYPES: [string, string, string][] = [
@@ -215,31 +216,32 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
             </span>
           )}
           {drafted !== null ? (
-            <button className="cc2-icon" onClick={() => void generate()} disabled={!staged.length || reading} title="Draft again (your own edits are kept)">
-              {reading ? '…' : '↻'}
+            <button className="cc2-icon" onClick={() => void generate()} disabled={!staged.length || reading} aria-busy={reading || undefined} title="Draft again (your own edits are kept)">
+              <Busy on={reading}>↻</Busy>
             </button>
           ) : (
             <button
               className="cc2-gen"
               onClick={() => void generate()}
               disabled={!staged.length || reading}
+              aria-busy={reading || undefined}
               title={staged.length ? 'Read the changes and draft a type, summary and description — no AI, nothing leaves your computer' : 'No changes to describe'}
             >
-              {reading ? '✦ Reading…' : '✦ Generate'}
+              <Busy on={reading}>✦</Busy> Generate
             </button>
           )}
         </div>
       </div>
 
-      <div className="cc2-go">
-        <button className="cc2-main" disabled={!canCommit || busy} onClick={() => onCommit('commit')} title={blockedReason ?? 'Commit (Ctrl+Enter)'}>
-          {busy ? 'Committing…' : primaryLabel}
-        </button>
-        <button ref={moreBtn} className={`cc2-caret ${moreMenu ? 'on' : ''}`} disabled={busy} onClick={() => setMoreMenu((o) => !o)} aria-label="More commit options" aria-haspopup="menu" aria-expanded={moreMenu}>
+      <div className="cc2-go ui-split">
+        <Button variant="main" busy={busy} disabled={!canCommit} onClick={() => onCommit('commit')} title={blockedReason ?? 'Commit (Ctrl+Enter)'}>
+          {primaryLabel}
+        </Button>
+        <IconButton ref={moreBtn} variant="main" size="md" className="ui-split-caret" label="More commit options" disabled={busy} onClick={() => setMoreMenu((o) => !o)} aria-haspopup="menu" aria-expanded={moreMenu}>
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M2.5 3.8 5 6.3l2.5-2.5" />
           </svg>
-        </button>
+        </IconButton>
       </div>
       {blockedReason && blockedReason !== 'Write a summary to commit.' && <div className="cc2-foot">{blockedReason}</div>}
 

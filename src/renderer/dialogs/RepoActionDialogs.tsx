@@ -10,6 +10,7 @@ import { shortDate, timeAgo } from '../services/format';
 
 import { Select } from '../components/Select';
 import { LoadError } from '../components/ui/LoadError';
+import { Button } from '../components/ui/Button';
 function initials(name: string): string {
   const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
@@ -63,9 +64,9 @@ export function DuplicateRepoDialog({ repo, onClose, onDone }: { repo: RepoSumma
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" onClick={run} disabled={!valid || busy}>
-            {busy ? 'Duplicating…' : 'Duplicate'}
-          </button>
+          <Button variant="main" busy={busy} onClick={run} disabled={!valid}>
+            Duplicate
+          </Button>
         </>
       }
     >
@@ -332,6 +333,8 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
     <Modal
       title="Remove Repository"
       icon="⚠"
+      size="sm"
+      alert
       onClose={onClose}
       locked={busy}
       footer={
@@ -339,9 +342,9 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn danger" onClick={run} disabled={!ready}>
-            {busy ? (needsAuth ? 'Verifying…' : 'Removing…') : needsAuth ? 'Verify & remove' : 'Remove'}
-          </button>
+          <Button variant="danger" solid busy={busy} onClick={run} disabled={!ready}>
+            {needsAuth ? 'Verify & remove' : 'Remove'}
+          </Button>
         </>
       }
     >
@@ -357,7 +360,7 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
         <span>
           Type <strong>{repo.name}</strong> to confirm
         </span>
-        <input value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
       </label>
     </Modal>
   );

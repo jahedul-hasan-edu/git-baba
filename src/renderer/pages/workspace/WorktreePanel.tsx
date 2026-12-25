@@ -5,6 +5,7 @@ import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { Notice } from '../../components/ui/Notice';
 import { branchColor } from '../history/graphStyle';
+import { Button } from '../../components/ui/Button';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const sepOf = (p: string) => (p.includes('\\') ? '\\' : '/');
@@ -85,9 +86,9 @@ export function AddWorktreeDialog(props: {
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!can} onClick={() => void submit()}>
-            {busy ? 'Creating…' : 'Create worktree'}
-          </button>
+          <Button variant="main" busy={busy} disabled={!can} onClick={() => void submit()}>
+            Create worktree
+          </Button>
         </>
       }
     >

@@ -7,6 +7,7 @@ import { maskPublicKey } from './SshKeyFields';
 import { SecureActionDialog } from './github/SecureActionDialog';
 import { keyBody, keyFileNameProblem, passphraseStrength, shortFingerprint, suggestKeyFileName, takenKeyNames } from '../pages/account/settings/keyNames';
 import { Notice } from './ui/Notice';
+import { Button } from './ui/Button';
 
 const nameOf = (k: SshLocalKey) => k.pubPath.replace(/^.*[\\/]/, '').replace(/\.pub$/, '');
 const typeOf = (k: SshLocalKey) => {
@@ -140,9 +141,9 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
         <button className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button className="btn primary" disabled={!canGenerate} onClick={() => void generate()} title={nameProblem ?? (!passOk ? 'The passphrases do not match' : '')}>
-          {busy ? 'Generating…' : 'Generate key'}
-        </button>
+        <Button variant="main" busy={busy} disabled={!canGenerate} onClick={() => void generate()} title={nameProblem ?? (!passOk ? 'The passphrases do not match' : '')}>
+          Generate key
+        </Button>
       </>
     ) : (
       <button className="btn" onClick={onClose}>
@@ -277,9 +278,9 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
                   </button>
                 )}
                 {key.match && (
-                  <button className="btn sm" onClick={() => void runTest(key)} disabled={test === 'busy'}>
-                    {test === 'busy' ? 'Testing…' : 'Test connection'}
-                  </button>
+                  <Button size="sm" busy={test === 'busy'} onClick={() => void runTest(key)}>
+                    Test connection
+                  </Button>
                 )}
               </div>
               {test && test !== 'busy' && <div className={`small skm-test ${test.ok ? 'ok' : 'bad'}`}>{test.ok ? `✓ Works — GitHub knows this key as ${test.login ?? 'you'}` : test.message}</div>}

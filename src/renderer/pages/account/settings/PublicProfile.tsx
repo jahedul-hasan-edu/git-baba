@@ -3,6 +3,7 @@ import type { AccountProfile, PublicProfilePatch } from '../../../../shared/gith
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { Avatar, Skeleton, useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
+import { Button } from '../../../components/ui/Button';
 
 type Form = Required<Omit<PublicProfilePatch, 'hireable'>> & { hireable: boolean };
 
@@ -81,9 +82,9 @@ export function PublicProfile() {
           <button className="btn" disabled={!changed.length || busy} onClick={() => setForm(orig)}>
             Reset
           </button>
-          <button className="btn primary" disabled={!changed.length || busy || bioLeft < 0 || !urlOk} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save profile'}
-          </button>
+          <Button variant="main" busy={busy} disabled={!changed.length || bioLeft < 0 || !urlOk} onClick={() => void save()}>
+            Save profile
+          </Button>
         </div>
       </div>
 
