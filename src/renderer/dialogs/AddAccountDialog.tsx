@@ -14,7 +14,7 @@ import {
 } from "../../shared/tokenKind";
 import { ErrorPanel } from "../components/ErrorPanel";
 import { openExternal } from "../components/github/SecureActionDialog";
-import { Modal, Spinner } from "../components/ui/Modal";
+import { Modal } from "../components/ui/Modal";
 import { Select } from "../components/Select";
 import { call, toFriendly } from "../services/api";
 import { useApp } from "../state/AppState";
@@ -23,6 +23,8 @@ import { LoadError } from "../components/ui/LoadError";
 import { Button } from "../components/ui/Button";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
+import { Loading } from '../components/ui/Loading';
+import { BabaMini } from '../components/ui/Baba';
 
 export type SignInMethod = "browser" | "pat" | "ssh";
 type Step = "choose" | SignInMethod | "done";
@@ -121,14 +123,14 @@ export function AddAccountDialog({
   const title =
     step === "done"
       ? upgrading
-        ? "Signed In"
-        : "Account Added"
+        ? "Signed in"
+        : "Account added"
       : upgrading
         ? `Sign in to ${account.login}`
         : expectLogin && step === "choose"
           ? `Sign in to ${expectLogin}`
           : step === "choose"
-          ? "Add a GitHub Account"
+          ? "Add a GitHub account"
           : METHODS.find((m) => m.id === step)!.title;
 
   return (
@@ -463,7 +465,7 @@ function BrowserStep({
   if (!cli) {
     return (
       <div className="ax-step">
-        <Spinner label="Checking the GitHub CLI…" />
+        <Loading size="sm" label="Checking the GitHub CLI" />
       </div>
     );
   }
@@ -588,7 +590,7 @@ function BrowserStep({
             </div>
           )}
           <div className="ax-wait small">
-            <span className="spinner" /> Waiting for you to finish on GitHub…
+            <BabaMini /> Waiting for you to finish on GitHub…
             <button className="btn sm cancel" onClick={cancel}>
               Cancel
             </button>

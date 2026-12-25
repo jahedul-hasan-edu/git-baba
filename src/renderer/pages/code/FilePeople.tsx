@@ -5,8 +5,9 @@ import { relative } from '../../components/FileDiffList';
 import { call } from '../../services/api';
 import { authorColor } from '../history/graphStyle';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Modal, Spinner } from '../../components/ui/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { Avatar } from '../../components/ui/Avatar';
+import { Loading } from '../../components/ui/Loading';
 
 interface Person {
   key: string;
@@ -67,7 +68,7 @@ export function FilePeople({ repoId, gitRef, path, onClose }: { repoId: string; 
   return (
     <Modal title={`People · ${name}`} size="lg" onClose={onClose}>
       {!history ? (
-        <Spinner label="Reading the file's history…" />
+        <Loading size="sm" label="Reading the file's history" />
       ) : people.length === 0 ? (
         <EmptyState>No commits have touched this file yet.</EmptyState>
       ) : (

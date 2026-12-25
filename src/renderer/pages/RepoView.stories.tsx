@@ -30,7 +30,7 @@ const meta = preview.meta({
 
 export const Default = meta.story({
   play: async ({ canvas }) => {
-    await waitFor(() => expect(canvas.getByTitle('Pull Requests')).toBeVisible());
+    await waitFor(() => expect(canvas.getByTitle('Pull requests')).toBeVisible());
   },
 });
 

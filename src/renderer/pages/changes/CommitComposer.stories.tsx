@@ -29,7 +29,7 @@ export const ReadyToCommit = meta.story({
     await userEvent.click(await canvas.findByRole('button', { name: 'Commit staged (1)' }));
     await expect(args.onCommit).toHaveBeenCalledWith('commit');
     await userEvent.click(canvas.getByRole('button', { name: 'More commit options' }));
-    await userEvent.click(canvas.getByRole('menuitem', { name: /Commit & Push/ }));
+    await userEvent.click(canvas.getByRole('menuitem', { name: /Commit & push/ }));
     await expect(args.onCommit).toHaveBeenCalledWith('commit-push');
   },
 });

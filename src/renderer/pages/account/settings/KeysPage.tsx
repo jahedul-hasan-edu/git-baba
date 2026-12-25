@@ -26,6 +26,7 @@ import { Tabs } from '../../../components/ui/Tabs';
 import { Menu, MenuItem } from '../../../components/ui/Menu';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 const USER_METHODS: ('session' | 'pat')[] = ['session', 'pat'];
 const fileOf = (p: string) => p.replace(/^.*[\\/]/, '').replace(/\.pub$/i, '');
@@ -289,10 +290,7 @@ function SshKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
       {local.error && <ErrorStrip error={local.error} onRetry={() => void local.reload()} />}
 
       {!local.data && !local.error ? (
-        <div className="kx-list">
-          <div className="kx-row kx-skel" />
-          <div className="kx-row kx-skel" />
-        </div>
+        <Loading size="sm" label="Reading your keys" />
       ) : rows.length === 0 ? (
         <EmptyState
           small
@@ -1127,9 +1125,7 @@ function GpgKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
       )}
 
       {!local.data && !local.error ? (
-        <div className="kx-list">
-          <div className="kx-row kx-skel" />
-        </div>
+        <Loading size="sm" label="Reading your keys" />
       ) : rows.length === 0 ? (
         !noGpg && (
           <EmptyState

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommitInfo, CommitPreview, FriendlyError, SigningMethod } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { KindIcon } from '../components/FileList';
-import { Modal, Spinner, Working } from '../components/ui/Modal';
+import { Modal, Working } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 interface Props {
   repoId: string;
@@ -130,7 +131,7 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
       }
     >
       {error && <ErrorPanel error={error} onSwitched={() => void load()} />}
-      {!preview && !error && <Spinner label="Preparing…" />}
+      {!preview && !error && <Loading size="sm" />}
       {preview && (
         <div
           className="cmt"

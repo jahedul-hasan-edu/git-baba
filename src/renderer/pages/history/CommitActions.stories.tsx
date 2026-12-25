@@ -61,7 +61,7 @@ export const SoftReset = meta.story({ args: { action: 'reset', mode: 'soft' } })
 
 export const Checkout = meta.story({
   play: async ({ canvasElement, userEvent }) => {
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Check Out Commit' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Check out commit' }));
     const button = dialog.getAllByRole('button').at(-1)!;
     await expectBusyAfter(button, () => userEvent.click(button));
   },

@@ -1,6 +1,6 @@
 import { expect, waitFor } from 'storybook/test';
 
-/** Checks that a button whose action is still running shows a spinner and keeps its label and width. */
+/** Checks that a button whose action is still running shows Baba and keeps its label and width. */
 export async function expectBusyAfter(button: HTMLElement, press: () => Promise<unknown>) {
   // The button's width follows the font, so wait for it before measuring.
   await waitFor(() => expect(button.offsetWidth).toBeGreaterThan(0));
@@ -9,7 +9,7 @@ export async function expectBusyAfter(button: HTMLElement, press: () => Promise<
   await press();
   await waitFor(() => expect(button).toHaveAttribute('aria-busy', 'true'));
   await expect(button).toBeDisabled();
-  await waitFor(() => expect(button.querySelector('.spinner')).toBeVisible());
+  await waitFor(() => expect(button.querySelector('.ui-baba-mini')).toBeVisible());
   await expect(button).toHaveTextContent(textContent!.trim(), { normalizeWhitespace: false });
   await expect(Math.abs(button.offsetWidth - offsetWidth)).toBeLessThanOrEqual(1);
 }

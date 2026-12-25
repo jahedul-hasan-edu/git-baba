@@ -8,7 +8,7 @@ export function DropStashDialog({ repoId, stash, onClose, onDropped }: { repoId:
   const { toast } = useApp();
   return (
     <ConfirmDialog
-      title="Drop Stash"
+      title="Drop stash"
       danger
       explanation={
         <>

@@ -205,7 +205,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
         {newBranch && newBranchDialog()}
         {stashing && (
           <Modal
-            title="Stash Changes"
+            title="Stash changes"
             icon={<Icon name="box" />}
             size="sm"
             onClose={() => setStashing(null)}
@@ -434,7 +434,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
       );
     return (
       <Modal
-        title="New Branch"
+        title="New branch"
         icon={<Icon name="branch" />}
         size="sm"
         onClose={() => setNewBranch(null)}
@@ -455,7 +455,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
               }}
               title="Create the branch, push it with the authentication you choose, and verify it on the remote"
             >
-              Create & Publish…
+              Create & publish…
             </button>
           </>
         }
@@ -539,7 +539,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
       }, `Renamed ${r.branch.name} → ${name}`);
     return (
       <Modal
-        title="Rename Branch"
+        title="Rename branch"
         icon={<Icon name="edit" />}
         size="sm"
         onClose={() => setRenaming(null)}

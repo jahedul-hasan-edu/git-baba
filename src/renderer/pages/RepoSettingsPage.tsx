@@ -219,7 +219,7 @@ export function RepoSettingsPage({
       )}
       {confirm && (
         <ConfirmDialog
-          title="Remove Remote"
+          title="Remove remote"
           explanation={
             <>
               Stops using <strong>{confirm.remote}</strong> here. Nothing on the

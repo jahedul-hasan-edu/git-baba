@@ -31,7 +31,7 @@ export const DangerFinal = meta.story({ args: { variant: 'danger', solid: true, 
 
 export const Small = meta.story({ args: { size: 'sm' } });
 
-/** The spinner joins the label, and the button keeps its width. */
+/** A small Baba joins the label, and the button keeps its width. */
 export const Busy = meta.story({
   args: { variant: 'main', children: 'Push' },
   render: function Render(args) {
@@ -44,8 +44,8 @@ export const Busy = meta.story({
   },
 });
 
-/** The spinner takes the icon's place. */
-export const BusyWithIcon = Busy.extend({ args: { icon: '↑' } });
+/** Baba takes the icon's place. */
+export const BusyWithIcon = Busy.extend({ args: { icon: <Icon name="up" /> } });
 
 export const BusySmall = Busy.extend({ args: { size: 'sm' } });
 

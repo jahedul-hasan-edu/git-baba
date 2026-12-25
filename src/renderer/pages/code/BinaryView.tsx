@@ -4,6 +4,7 @@ import { call, toFriendly } from '../../services/api';
 import { formatBytes } from './FileView';
 import { Segmented } from '../../components/ui/Segmented';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 const ext = (p: string) => (p.includes('.') ? p.slice(p.lastIndexOf('.') + 1).toLowerCase() : '');
 const IMAGE: Record<string, string> = {
@@ -81,7 +82,7 @@ export function BinaryView({ repoId, gitRef, path }: { repoId: string; /** null:
 
   const bytes = useMemo(() => (data && !data.tooLarge ? toBytes(data.base64) : null), [data]);
   if (error) return <div className="bv-note"><Icon name="warn" size={14} /> {error}</div>;
-  if (!data) return <div className="bv-note bv-loading">Loading {path.split('/').pop()}…</div>;
+  if (!data) return <Loading />;
   if (data.tooLarge || !bytes)
     return (
       <div className="bv-card">
@@ -141,11 +142,11 @@ export function ImageStage({ src, size, name, bytes }: { src: string; size: numb
         <span className="spacer" />
         <Segmented size="sm" label="Background" value={bg} onChange={setBg} options={(['check', 'dark', 'light'] as const).map((b) => ({ value: b, label: <i className={`bv-sw ${b}`} />, name: `${b} background` }))} />
         <button className="cv-tool" onClick={() => step(-1)} title="Zoom out">
-          −
+          <Icon name="minus" size={14} />
         </button>
         <span className="bv-zoom">{Math.round(scale * 100)}%</span>
         <button className="cv-tool" onClick={() => step(1)} title="Zoom in">
-          +
+          <Icon name="plus" size={14} />
         </button>
         <button className={`cv-tool ${zoom === 'fit' ? 'on' : ''}`} onClick={() => setZoom('fit')} title="Fit to view">
           Fit
@@ -243,18 +244,18 @@ function PdfView({ bytes, size }: { bytes: Uint8Array; size: number }) {
           </span>
         )}
         <button className="cv-tool" onClick={() => setZoom((z) => Math.max(0.4, Math.round(z * 0.8 * 100) / 100))} title="Zoom out">
-          −
+          <Icon name="minus" size={14} />
         </button>
         <span className="bv-zoom">{Math.round(zoom * 100)}%</span>
         <button className="cv-tool" onClick={() => setZoom((z) => Math.min(4, Math.round(z * 1.25 * 100) / 100))} title="Zoom in">
-          +
+          <Icon name="plus" size={14} />
         </button>
         <button className={`cv-tool ${zoom === 1 ? 'on' : ''}`} onClick={() => setZoom(1)} title="Fit width">
           Fit
         </button>
       </div>
       <div className="bv-pages" ref={box} onScroll={onScroll}>
-        {!doc && <div className="bv-note bv-loading">Opening PDF…</div>}
+        {!doc && <Loading label="Opening the PDF" />}
         {doc && Array.from({ length: Math.min(doc.numPages, 300) }, (_, i) => <PdfPage key={i} doc={doc} n={i + 1} zoom={zoom} root={box} />)}
         {doc && doc.numPages > 300 && <div className="bv-note">Showing the first 300 of {doc.numPages} pages.</div>}
       </div>

@@ -5,7 +5,6 @@ import { ChangesPage } from './ChangesPage';
 import { CleanSlate } from './changes/CleanSlate';
 import { relative } from '../components/FileDiffList';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Skeleton } from '../components/Skeleton';
 import { CompareStudio } from './history/CompareStudio';
 import { announceFilter, CLEAR_EVENT, JUMP_EVENT, takeJump } from '../services/jump';
 import { call, toFriendly } from '../services/api';
@@ -30,6 +29,7 @@ import { layerOpen } from '../components/ui/useTopLayer';
 import { Segmented } from '../components/ui/Segmented';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 const ROW_H = 58;
 /** One-line commit rows. */
@@ -959,7 +959,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               <ErrorPanel error={error} />
             </div>
           )}
-          {loading && commits.length === 0 && !error && <Skeleton kind="graph" rows={16} label="Reading history" />}
+          {loading && commits.length === 0 && !error && <Loading fill label="Reading history" />}
           {!loading && commits.length === 0 && !error && (ws && !ws.status?.headOid ? (
             <div className="ws-genesis">
               <div className="ws-genesis-dot" aria-hidden />
@@ -1113,7 +1113,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             </Fragment>
             );
           })}
-          {loading && commits.length > 0 && <Skeleton kind="graph" rows={4} label="Loading older commits" />}
+          {loading && commits.length > 0 && <Loading size="sm" label="Reading older commits" />}
           {hasMore && !loading && <AutoMore root={listRef} onMore={() => void load(true)} />}
           </>}
         </div>

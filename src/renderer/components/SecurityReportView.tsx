@@ -17,7 +17,7 @@ export function SecurityReportView({ report, onOpenFile }: { report: SecurityRep
   return (
     <div>
       <Notice tone={s.tone}>
-        <strong>Security Status: {s.label}</strong>
+        <strong>Security status: {s.label}</strong>
         <div>{report.headline}</div>
         <div className="small muted">
           {report.scannedFiles} changed file(s) inspected{report.partial ? ' · some content could only be partially scanned' : ''}

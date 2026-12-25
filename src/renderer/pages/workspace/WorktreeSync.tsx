@@ -142,7 +142,7 @@ export function SyncDialog(props: {
     }
   };
 
-  const title = single ? `Update ${folderOf(single.path)}` : `Update ${worktrees.length} Worktrees`;
+  const title = single ? `Update ${folderOf(single.path)}` : `Update ${worktrees.length} worktrees`;
   const what = source === 'base' ? (single?.drift?.base?.name ?? 'their base branch') : 'their remote branch';
 
   return (

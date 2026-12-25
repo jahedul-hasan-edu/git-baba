@@ -31,7 +31,7 @@ const meta = preview.meta({
 
 export const ReadyToCreate = meta.story({
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText('✓ Can merge cleanly', undefined, { timeout: 3000 })).toBeVisible();
+    await expect(await canvas.findByText('Can merge cleanly', undefined, { timeout: 3000 })).toBeVisible();
   },
 });
 

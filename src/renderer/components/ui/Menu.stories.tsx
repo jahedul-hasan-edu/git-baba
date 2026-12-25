@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { Menu, MenuHead, MenuItem, MenuSep, MenuTitle, OptionRow } from './Menu';
 import { SearchField } from './SearchField';
 import { useTopLayer } from './useTopLayer';
+import { Icon } from './Icon';
 
 const copyPath = fn().mockName('copyPath');
 
@@ -18,17 +19,17 @@ const meta = preview.meta({
     align: 'left',
     children: (
       <>
-        <MenuItem icon="+" hint="Space">
+        <MenuItem icon={<Icon name="plus" />} hint="Space">
           Stage file
         </MenuItem>
-        <MenuItem icon="⧉" onClick={copyPath}>
+        <MenuItem icon={<Icon name="copy" />} onClick={copyPath}>
           Copy path
         </MenuItem>
-        <MenuItem icon="↗" disabled title="This repository has no GitHub remote">
+        <MenuItem icon={<Icon name="external" />} disabled title="This repository has no GitHub remote">
           View on GitHub
         </MenuItem>
         <MenuSep />
-        <MenuItem icon="↺" danger>
+        <MenuItem icon={<Icon name="undo" />} danger>
           Discard changes…
         </MenuItem>
       </>
@@ -128,8 +129,8 @@ export const ContextMenu = meta.story({
     children: (
       <>
         <MenuHead name="harbor">octo-dev/harbor</MenuHead>
-        <MenuItem icon="★">Add to favorites</MenuItem>
-        <MenuItem icon="📂">Open in File Explorer</MenuItem>
+        <MenuItem icon={<Icon name="star" filled />}>Add to favorites</MenuItem>
+        <MenuItem icon={<Icon name="folder" />}>Open in File Explorer</MenuItem>
       </>
     ),
   },
@@ -172,7 +173,7 @@ export const LongHint = meta.story({
   args: {
     label: 'Kind of change',
     children: (
-      <MenuItem icon="♻" hint="Code change that neither fixes a bug nor adds a feature">
+      <MenuItem icon={<Icon name="refresh" />} hint="Code change that neither fixes a bug nor adds a feature">
         refactor
       </MenuItem>
     ),

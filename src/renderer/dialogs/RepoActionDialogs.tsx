@@ -16,6 +16,7 @@ import { SearchField } from '../components/ui/SearchField';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Avatar } from '../components/ui/Avatar';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 /** Stable hue per name, so the same account keeps its colour. */
 export function hueOf(s: string): number {
@@ -46,7 +47,7 @@ export function DuplicateRepoDialog({ repo, onClose, onDone }: { repo: RepoSumma
 
   return (
     <Modal
-      title="Duplicate Repository"
+      title="Duplicate repository"
       icon={<Icon name="copy" />}
       size="sm"
       onClose={onClose}
@@ -132,7 +133,7 @@ export function ContributorsDialog({ repo, onClose }: { repo: RepoSummary; onClo
         From local history (all branches). <b>Joined</b>: first commit in the last 30 days · <b>Removed</b>: no commits for 90+ days.
       </div>
       {error && <ErrorPanel error={error} />}
-      {!list && !error && <Spinner label="Reading history…" />}
+      {!list && !error && <Loading size="sm" label="Reading history" />}
       {list && shown.length === 0 && <div className="muted small">No contributors match.</div>}
       <div className="contrib-list">
         {shown.map((c) => (
@@ -180,7 +181,7 @@ function CommitView({ repoId, hash, banner }: { repoId: string; hash: string; ba
   }, [repoId, hash]);
 
   if (error) return <ErrorPanel error={error} />;
-  if (!commit) return <Spinner label="Loading commit…" />;
+  if (!commit) return <Loading size="sm" />;
   return (
     <>
       {banner}
@@ -232,7 +233,7 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
   const tag = tags?.find((t) => t.name === tagName) ?? null;
 
   return (
-    <Modal title={`Last Commit & Tag · ${repo.name}`} icon={<Icon name="commit" />} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+    <Modal title={`Last commit & tag · ${repo.name}`} icon={<Icon name="commit" />} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       <Tabs
         className="mb"
         label="Last commit and tag"
@@ -248,7 +249,7 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
 
       {tab === 'commit' && (
         <>
-          {head === undefined && !error && <Spinner label="Loading commit…" />}
+          {head === undefined && !error && <Loading size="sm" />}
           {head === null && <EmptyState small>This repository has no commits yet.</EmptyState>}
           {head && <CommitView repoId={repo.id} hash={head} />}
         </>
@@ -257,7 +258,7 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
       {tab === 'tag' && (
         <>
           {!!tagsError && <LoadError what="the tags" error={tagsError} onRetry={() => setAttempt((n) => n + 1)} />}
-          {tags === null && !tagsError && <Spinner label="Loading tags…" />}
+          {tags === null && !tagsError && <Loading size="sm" label="Reading the tags" />}
           {tags && tags.length === 0 && <EmptyState small>This repository has no tags yet.</EmptyState>}
           {tags && tag && (
             <CommitView
@@ -331,7 +332,7 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
 
   return (
     <Modal
-      title="Remove Repository"
+      title="Remove repository"
       icon={<Icon name="warn" />}
       size="sm"
       alert

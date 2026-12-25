@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Spinner } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/Select';
 import { call } from '../services/api';
 import { QUICK_MERGE_EVENT, type QuickMergeRequest } from '../services/quickMerge';
@@ -7,6 +7,7 @@ import { useApp } from '../state/AppState';
 import { MergeBranchesDialog } from './BranchMergeDialog';
 import { LoadError } from '../components/ui/LoadError';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 type How = 'direct' | 'bridge' | 'pr';
 type Refs = { current: string | null; branches: string[]; remotes: string[] };
@@ -128,7 +129,7 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
       {refsError ? (
         <LoadError what="the branches" error={refsError} onRetry={() => setRefsTry((n) => n + 1)} />
       ) : !refs ? (
-        <Spinner label="Loading branches…" />
+        <Loading size="sm" label="Reading the branches" />
       ) : (
         <div className="qm">
           <div className="qm-flow">

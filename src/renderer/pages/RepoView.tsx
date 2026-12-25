@@ -3,7 +3,6 @@ import { providerInfo, providerLinks } from '../../shared/providers';
 import { ProviderHub } from './provider/ProviderHub';
 import { createPortal } from 'react-dom';
 import { HEADER_REPO_SLOT } from '../components/AppHeader';
-import { Spinner } from '../components/ui/Modal';
 import type { PullResult } from '../../shared/types';
 import type { RepoAccess } from '../../shared/github';
 import { RepoSyncBar } from '../components/RepoSyncBar';
@@ -29,6 +28,7 @@ import { useTopLayer } from '../components/ui/useTopLayer';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 // Screens load on demand (smaller start-up bundle).
 const WorkspacePage = lazy(() => import('./workspace/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
@@ -50,7 +50,7 @@ function changesPaneWidth(): number {
 }
 
 export function RepoView() {
-  const { activeRepo, repoTab, setRepoTab, revision, bump, activeAccount, accounts, setAccounts, refreshSession, refreshRepos, toast, setView, switchingAccount, ghKey } = useApp();
+  const { activeRepo, repoTab, setRepoTab, revision, bump, activeAccount, accounts, setAccounts, refreshSession, refreshRepos, toast, setView, switchingAccount, ghKey, repoOpened } = useApp();
   // Opening a repository moves to its account on its own; for that moment nothing is shown as locked.
   const otherAccount = !switchingAccount && activeRepo?.account && activeRepo.account.id !== activeAccount?.id ? activeRepo.account : null;
   // The account this repository belongs to was signed out (or removed): ask to sign in to it again.
@@ -82,6 +82,11 @@ export function RepoView() {
   }, []);
   const repoId = activeRepo?.id ?? '';
   const status = useAsync(() => (repoId && activeRepo?.exists ? call('git:status', { repoId }) : Promise.resolve(null)), [repoId, revision, activeRepo?.exists]);
+  // The status is read (or failed: the page shows that itself) and the right account is in use.
+  const opened = !status.loading && !switchingAccount;
+  useEffect(() => {
+    if (opened && repoId) repoOpened(repoId);
+  }, [opened, repoId, repoOpened]);
   // Edits made outside the app (editor, build tools, another terminal) show up without a click:
   // while the window is visible, quietly re-read the status and apply it only when it changed.
   const setStatusData = status.setData;
@@ -173,7 +178,7 @@ export function RepoView() {
   const other = activeRepo.provider && activeRepo.provider.id !== 'github' ? activeRepo.provider : null;
   const otherInfo = other ? providerInfo(other.id) : null;
   const otherLinks = other ? providerLinks(other) : null;
-  const pullsLabel = other ? (otherInfo!.tabs.pulls && otherLinks!.pulls ? otherInfo!.tabs.pulls : null) : pullsOff ? null : 'Pull Requests';
+  const pullsLabel = other ? (otherInfo!.tabs.pulls && otherLinks!.pulls ? otherInfo!.tabs.pulls : null) : pullsOff ? null : 'Pull requests';
   const pipelinesLabel = other ? (otherInfo!.tabs.pipelines && otherLinks!.pipelines ? otherInfo!.tabs.pipelines : null) : actionsOff ? null : 'Actions';
 
   const switchToOwner = async () => {
@@ -258,7 +263,7 @@ export function RepoView() {
             </Notice>
           )}
           </div>
-          {/* The left sidebar replaces the Changes / Code / Pull Requests / Actions / Settings tab bar. */}
+          {/* The left sidebar replaces the Changes / Code / Pull requests / Actions / Settings tab bar. */}
           <div className="rn-layout">
           <RepoNav
             tab={repoTab}
@@ -272,7 +277,7 @@ export function RepoView() {
             extra={access && (pullsOff || actionsOff || !!access.pulls.why) ? <AccessNote access={access} onRecheck={() => loadAccess(true)} /> : null}
           />
           <div className="rn-main">
-<Suspense fallback={<div className="content"><Spinner label="Loading…" /></div>}>
+<Suspense fallback={<div className="content"><Loading fill /></div>}>
           {missingAccount ? (
             <div className="content">
               <EmptyState

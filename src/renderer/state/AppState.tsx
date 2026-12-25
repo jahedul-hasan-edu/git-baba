@@ -13,7 +13,7 @@ export interface ToastAction {
 
 export interface Toast {
   id: number;
-  /** progress: a spinner that stays until dismissed (dismissToast with the id toast() returned). */
+  /** progress: Baba, until dismissed (dismissToast with the id toast() returned). */
   kind: 'success' | 'info' | 'warning' | 'progress';
   text: string;
   /** One follow-up (e.g. "Push", "Create pull request") shown as a button on the snackbar. */
@@ -33,6 +33,10 @@ interface AppStateValue {
   activeRepo: RepoSummary | null;
   activeRepoId: string | null;
   selectRepo: (id: string | null) => void;
+  /** The repository being opened, until its page has what it needs to show. */
+  openingRepoId: string | null;
+  /** RepoView calls this once the repository can be shown. */
+  repoOpened: (id: string) => void;
   view: GlobalView;
   /** Switches the main screen. 'accounts' opens the account manager as a window over the current screen instead. */
   setView: (v: GlobalView) => void;
@@ -203,7 +207,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       .finally(() => setSwitchingAccount(false));
   }, [activeRepoId, repos, accounts, refreshSession]);
 
+  const [openingRepoId, setOpeningRepoId] = useState<string | null>(null);
+  const repoOpened = useCallback((id: string) => setOpeningRepoId((cur) => (cur === id ? null : cur)), []);
+  const shown = useRef({ id: activeRepoId, view });
+  shown.current = { id: activeRepoId, view };
+
   const selectRepo = useCallback((id: string | null) => {
+    // Only when RepoView mounts again: picking the repository already on screen loads nothing.
+    if (id !== shown.current.id || shown.current.view !== 'repo') setOpeningRepoId(id);
     setActiveRepoId(id);
     setViewRaw(id ? 'repo' : 'welcome');
     setRepoTab('changes');
@@ -216,6 +227,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       activeRepoId,
       activeRepo: repos.find((r) => r.id === activeRepoId) ?? null,
       selectRepo,
+      openingRepoId,
+      repoOpened,
       view,
       setView,
       accountsOpen,
@@ -253,7 +266,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         void refreshRepos(); // account associations shown in the sidebar may change
       },
     }),
-    [info, repos, activeRepoId, selectRepo, view, setView, accountsOpen, tokenOpen, repoTab, refreshRepos, error, showError, reviewAuthHandler, toasts, toast, revision, bump, accounts, refreshAccounts, session, refreshSession, openPr, prDraft, switchingAccount],
+    [info, repos, activeRepoId, selectRepo, openingRepoId, repoOpened, view, setView, accountsOpen, tokenOpen, repoTab, refreshRepos, error, showError, reviewAuthHandler, toasts, toast, revision, bump, accounts, refreshAccounts, session, refreshSession, openPr, prDraft, switchingAccount],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

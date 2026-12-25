@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { MergeAuthInput, MergeMethod, MergeResult, PreMergeReport, RequirementState } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Modal, Spinner, Working } from '../../components/ui/Modal';
+import { Modal, Working } from '../../components/ui/Modal';
 import { ResultCard } from '../../components/ResultCard';
 import { SignInRequired } from '../../components/SignInRequired';
 import { DoneToast } from '../../components/DoneToast';
@@ -11,6 +11,7 @@ import { useApp } from '../../state/AppState';
 import { Notice } from '../../components/ui/Notice';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 const ICON: Record<RequirementState, [ReactNode, string]> = {
   passed: [<Icon name="ok" />, 'text-ok'],
@@ -150,7 +151,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
       }
     >
       {loadError && <ErrorPanel error={loadError} onAction={() => load()} available={['retry']} />}
-      {!report && !loadError && <Spinner label="Checking the current GitHub state…" />}
+      {!report && !loadError && <Loading size="sm" label="Checking the current GitHub state" />}
       {report && (
         <div className="mg">
           <div className="mg-flow">
@@ -227,7 +228,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
                 <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Extended description (optional)" />
               ) : (
                 <button className="cc-addbody" onClick={() => setShowBody(true)}>
-                  + Add description
+                  <Icon name="plus" size={14} /> Add description
                 </button>
               )}
             </div>

@@ -53,14 +53,14 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .btn.attention { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
 .btn.attention:hover:not(:disabled) { background: var(--warn-bg); border-color: var(--warn); }
 .ui-btn-lead { display: inline-flex; flex: none; }
-/* Busy: the spinner sits on the icon. Without an icon it takes 16px (small: 12px) of the side padding, so the button keeps its width. */
+/* Busy: Baba sits on the icon. Without an icon it takes 16px (small: 12px) of the side padding, so the button keeps its width. */
 .ui-btn-tight { gap: var(--s-2); padding: 0 var(--s-2); }
 .ui-btn-sm.ui-btn-tight { padding: 0 var(--s-1); }
-.ui-btn > .spinner { flex: none; width: 12px; height: 12px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
-.ui-btn-sm > .spinner { width: 8px; height: 8px; border-width: 1.5px; }
+.ui-btn > .ui-baba-mini { width: 12px; }
+.ui-btn-sm > .ui-baba-mini { width: 8px; }
 .ui-busy { position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .ui-busy > :first-child { display: inline-flex; align-items: center; gap: var(--s-3); opacity: 0; }
-.ui-busy > .spinner { position: absolute; inset: 0; width: 12px; height: 12px; margin: auto; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+.ui-busy > .ui-baba-mini { position: absolute; inset: 0; width: 12px; margin: auto; }
 /* Split button: a normal button with an arrow attached that opens a menu. */
 .ui-split { position: relative; display: flex; }
 .ui-split > .ui-btn:has(+ .ui-split-caret) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -264,11 +264,77 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-toast { --tone: var(--info); display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5); border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--bg-2); box-shadow: var(--shadow-pop); animation: ui-toast-in var(--speed) ease-out; }
 .ui-toast-success { --tone: var(--ok); }
 .ui-toast-warning { --tone: var(--warn); }
-.ui-toast-ico { display: grid; place-items: center; flex: none; color: var(--tone); }
+.ui-toast-ico { display: grid; place-items: center; flex: none; width: 16px; color: var(--tone); }
 .ui-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @keyframes ui-toast-in { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-btn, .btn { transition: none; }
   .ui-toast { animation: none; }
+}
+
+/* ---------- Baba: the living logo ---------- */
+.ui-baba { display: block; flex: none; overflow: visible; }
+.ui-baba-a { stop-color: var(--brand-a); }
+.ui-baba-b { stop-color: var(--brand-b); }
+.ui-baba-node { fill: var(--baba-node); }
+.ui-baba-eyes { fill: var(--baba-face); }
+.ui-baba-smile { fill: none; stroke: var(--baba-face); stroke-width: 4.5; stroke-linecap: round; opacity: 0; }
+.ui-baba-hand { fill: var(--bg-2); stroke: var(--border-2); stroke-width: 9; }
+.ui-baba-ring { fill: none; stroke: var(--ok); stroke-width: 9; stroke-linecap: round; }
+.ui-baba-check { fill: none; stroke: var(--on-status); stroke-width: 8.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.ui-baba.done .ui-baba-eyes { opacity: 0; }
+.ui-baba.done .ui-baba-smile, .ui-baba.done .ui-baba-check { opacity: 1; }
+.ui-baba.done .ui-baba-hand { fill: var(--ok); stroke: var(--ok); }
+.ui-baba.done .ui-baba-ring { opacity: 0; }
+
+/* As small as an icon, or 18px in a notice of its own. On a button it takes the button's text colour. */
+.ui-baba-mini { --line-a: var(--brand-a); --line-b: var(--brand-b); --node: var(--baba-node); --ring: var(--ok); display: inline-block; flex: none; width: 14px; aspect-ratio: 3 / 4; overflow: visible; }
+.ui-btn .ui-baba-mini, .btn .ui-baba-mini, .ui-busy > .ui-baba-mini { --line-a: currentColor; --line-b: currentColor; --node: currentColor; --ring: currentColor; }
+.logs-wait .ui-baba-mini, .cf-wait .ui-baba-mini { width: 18px; }
+.ui-baba-mini-trunk, .ui-baba-mini-arm { fill: none; stroke: var(--line-a); stroke-width: 3.5; stroke-linecap: round; }
+.ui-baba-mini-arm { stroke: var(--line-b); }
+.ui-baba-mini-node { fill: var(--node); }
+.ui-baba-mini-hand { fill: none; stroke: var(--ring); stroke-width: 2.5; stroke-dasharray: 68 32; transform-box: fill-box; transform-origin: center; animation: ui-baba-turn 0.9s linear infinite; }
+.ui-baba-mini-body { transform-origin: 7px 30px; animation: ui-baba-sway 0.9s ease-in-out infinite alternate; }
+@keyframes ui-baba-turn { to { transform: rotate(360deg); } }
+@keyframes ui-baba-sway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+
+/* ---------- loading: Baba and one line, in the middle. Nothing shows for the first 200ms ---------- */
+.ui-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-4); box-sizing: border-box; min-height: 260px; padding: var(--s-6); animation: ui-fade-in 200ms ease-out 200ms backwards; }
+.ui-loading-sm { min-height: 130px; padding: var(--s-5); }
+.ui-loading-fill { flex: 1; height: 100%; }
+.ui-loading-text { position: relative; min-height: 1lh; color: var(--text-2); font-size: var(--fs-sm); text-align: center; }
+.ui-seconds { position: absolute; top: 100%; left: 0; right: 0; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; text-align: center; }
+/* One Baba at a time: the big one speaks for the whole window. */
+.shell:is(.opening-busy, .opening-done) .ui-loading { visibility: hidden; }
+
+/* ---------- opening a repository: Baba over the lightly blurred app; the title bar stays sharp ----------
+   The blur is a backdrop: a filter on the app itself would put the Changes panel behind the header it rises over. */
+.repo-opening {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0;
+  z-index: calc(var(--z-dialog) - 1); /* over the header and the panels, under dialogs */
+  -webkit-backdrop-filter: blur(1.5px);
+  backdrop-filter: blur(1.5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-4);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-shadow: 0 0 4px var(--bg), 0 0 10px var(--bg);
+  pointer-events: none;
+  animation: ui-fade-in 200ms ease-out backwards;
+}
+.repo-opening .ui-baba { pointer-events: auto; }
+.repo-opening.closing { opacity: 0; transition: opacity 200ms ease-out; }
+.repo-opening > .ui-seconds { top: calc(50% + 78px); }
+@keyframes ui-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-baba-mini-hand, .ui-baba-mini-body, .repo-opening { animation: none; }
+  .ui-loading { animation-duration: 1ms; }
+  .repo-opening.closing { transition: none; }
 }

@@ -18,7 +18,7 @@ export function HelpPage() {
   return (
     <div className="content">
       <div className="page" style={{ maxWidth: 960 }}>
-        <h1>Git Help Center</h1>
+        <h1>Git help center</h1>
         <p className="muted">Plain-language explanations of every Git command Git Baba uses: what it does, when to use it, when not to, and what can go wrong.</p>
         <SearchField className="mb" value={q} onChange={setQ} placeholder="Search commands (e.g. pull, undo, branch)…" />
         <div className="row wrap mb">

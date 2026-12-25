@@ -16,7 +16,7 @@ export const StatusBar = meta.story();
 export const Shortcuts = meta.story({
   render: () => <ShortcutsDialog onClose={fn()} />,
   play: async ({ canvasElement, userEvent }) => {
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Keyboard Shortcuts' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Keyboard shortcuts' }));
     const before = dialog.getAllByRole('heading').length;
     await userEvent.type(dialog.getByRole('searchbox', { name: 'Search shortcuts…' }), 'branch');
     await expect(dialog.getAllByRole('heading').length).toBeLessThan(before);

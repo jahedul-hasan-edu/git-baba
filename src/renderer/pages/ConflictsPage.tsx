@@ -3,7 +3,7 @@ import { CONFLICT_EVENT, peekOpenConflict, requestOpenFile, takeOpenConflict } f
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { parseConflictMarkers, resolveConflicts, type ConflictChoice, type ConflictSegment } from '../../shared/conflicts';
 import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '../../shared/types';
-import { Modal, Spinner } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { call } from '../services/api';
@@ -13,6 +13,7 @@ import { Segmented } from '../components/ui/Segmented';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 type Pick3 = 'ours' | 'theirs' | 'both';
 type Choices = Record<string, Record<number, Pick3>>;
@@ -289,7 +290,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
   };
 
   const empty = !op && conflicted.length === 0 && !session && files.length === 0;
-  if (!status || (empty && !settled)) return <div className="content"><Spinner label="Opening conflicts…" /></div>;
+  if (!status || (empty && !settled)) return <div className="content"><Loading fill label="Opening conflicts" /></div>;
   if (empty) {
     return (
       <div className="content">
@@ -352,11 +353,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
             ),
           );
   } else if (sel && !file) {
-    body = (
-      <div className="mc-note">
-        <Spinner label="Reading…" />
-      </div>
-    );
+    body = <Loading fill />;
   } else if (file && editor !== null) {
     body = (
       <div className="mc-editor">
@@ -653,7 +650,7 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
   };
   return (
     <Modal
-      title="Finish Bringing Your Changes"
+      title="Finish bringing your changes"
       size="sm"
       onClose={onClose}
       locked={busy}
@@ -674,7 +671,7 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
       <label className="check">
         <input type="checkbox" checked={dropBackup} onChange={(e) => setDropBackup(e.target.checked)} /> Delete the backup stash of the original changes
       </label>
-      {!dropBackup && <p className="small muted">The backup stays in Branches & Stash until you drop it.</p>}
+      {!dropBackup && <p className="small muted">The backup stays in Branches & stash until you drop it.</p>}
     </Modal>
   );
 }
@@ -698,7 +695,7 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
   };
   return (
     <Modal
-      title="Undo Bringing Your Changes"
+      title="Undo bringing your changes"
       icon={<Icon name="undo" />}
       size="sm"
       onClose={onClose}
@@ -730,7 +727,7 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
         <input type="radio" checked={!returnToSource} onChange={() => setReturnToSource(false)} />
         <div>
           <strong>Stay on {session.to} with a clean working tree</strong>
-          <div className="small muted">Your changes remain in the stash; apply or pop them later from Branches & Stash.</div>
+          <div className="small muted">Your changes remain in the stash; apply or pop them later from Branches & stash.</div>
         </div>
       </label>
     </Modal>

@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { AccountProfile, ContributionDay } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Skeleton, useGh } from '../../components/github/common';
+import { useGh } from '../../components/github/common';
 import { openExternal } from '../../components/github/SecureActionDialog';
 import { call } from '../../services/api';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -20,7 +21,7 @@ export function ProfileOverview({ onProfile }: { onProfile?: (p: AccountProfile)
 
   if (profile.error) return <ErrorPanel error={profile.error} />;
   const p = profile.data;
-  if (!p) return <Skeleton kind="profile" rows={4} label="Loading profile" />;
+  if (!p) return <Loading label="Loading profile" />;
   const c = p.contributions;
 
   return (
@@ -51,7 +52,7 @@ export function ProfileOverview({ onProfile }: { onProfile?: (p: AccountProfile)
         <Stat icon={<Icon name="commit" />} label="Commits" value={c.commits} />
         <Stat icon={<Icon name="pr" />} label="Pull requests" value={c.pullRequests} />
         <Stat icon={<Icon name="ok" />} label="Reviews" value={c.reviews} />
-        <Stat icon="!" label="Issues" value={c.issues} />
+        <Stat icon={<Icon name="issue" />} label="Issues" value={c.issues} />
         <Stat icon={<Icon name="box" />} label="Repos contributed to" value={c.reposContributed} />
         <Stat icon={<Icon name="flame" />} label="Current streak" value={c.currentStreak} suffix=" days" accent />
         <Stat icon={<Icon name="trophy" />} label="Longest streak" value={c.longestStreak} suffix=" days" />

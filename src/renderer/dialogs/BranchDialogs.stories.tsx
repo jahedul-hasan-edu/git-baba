@@ -32,9 +32,9 @@ const meta = preview.meta({
 
 export const Delete = meta.story({
   play: async ({ canvasElement, userEvent }) => {
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Delete Branch' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Delete branch' }));
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus());
-    const button = dialog.getByRole('button', { name: 'Authenticate & Delete' });
+    const button = dialog.getByRole('button', { name: 'Authenticate & delete' });
     await userEvent.click(await dialog.findByRole('checkbox', { name: /^Delete local/ }));
     await waitFor(() => expect(button).toBeEnabled());
     await expectBusyAfter(button, () => userEvent.click(button));
@@ -47,7 +47,7 @@ export const DeleteUnmergedOnRemote = meta.story({
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
     await expect(await body.findByText(/2 commit\(s\) exist only/)).toBeVisible();
-    await expect(body.getByRole('button', { name: 'Authenticate & Delete' })).toBeDisabled();
+    await expect(body.getByRole('button', { name: 'Authenticate & delete' })).toBeDisabled();
   },
 });
 

@@ -15,6 +15,7 @@ import { Tabs } from '../../components/ui/Tabs';
 import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 const isSha = (s: string) => /^[0-9a-f]{7,40}$/i.test(s);
 const label = (s: string) => (isSha(s) ? s.slice(0, 8) : s);
@@ -457,7 +458,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
 
                 {tab === 'commits' ? (
                   <div className="cx-detail">
-                    {fa?.status === 'loading' && <Skel />}
+                    {fa?.status === 'loading' && <Loading size="sm" />}
                     {fa?.status === 'error' && <Notice tone="danger">{fa.error.message}</Notice>}
                     {fa?.status === 'ok' &&
                       (fa.data.commits.length === 0 ? (
@@ -483,7 +484,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                   </div>
                 ) : (
                   <>
-                    {(!view || view.status === 'loading') && <Skel />}
+                    {(!view || view.status === 'loading') && <Loading size="sm" />}
                     {view?.status === 'error' && <Notice tone="danger">{view.error.message}</Notice>}
                     {view?.status === 'ok' && (
                       <ChangesView
@@ -507,16 +508,6 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
       </div>
     </div>,
     document.body,
-  );
-}
-
-function Skel() {
-  return (
-    <div className="cx-skel">
-      {[0, 1, 2, 3, 4].map((k) => (
-        <i key={k} style={{ ['--d' as string]: `${k * 80}ms` }} />
-      ))}
-    </div>
   );
 }
 
@@ -700,8 +691,8 @@ ${leftIsTarget ? st.t : f.status}`}>
               value={mode}
               onChange={setMode}
               options={[
-                { value: 'split', label: <><Icon name="split" size={14} /> Side by side</> },
-                { value: 'unified', label: <><Icon name="list" size={14} /> Unified</>, title: 'One column' },
+                { value: 'split', label: 'Side by side' },
+                { value: 'unified', label: 'Unified', title: 'One column' },
               ]}
             />
             <div className="cx-nav">
@@ -720,7 +711,7 @@ ${leftIsTarget ? st.t : f.status}`}>
         {mode === 'split' && (
           <div className="cx-sides">
             <span className={`cx-side ${leftIsTarget ? 'tgt' : 'base'}`}>◀ {left}</span>
-            <span className="cx-side src">{right} <Icon name="play" size={14} /></span>
+            <span className="cx-side src">{right} ▶</span>
           </div>
         )}
         <div className="cx-diff-body">

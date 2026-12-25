@@ -444,7 +444,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
   return (
     <Modal
-      title="Clone Repository"
+      title="Clone repository"
       size="md"
       onClose={running ? cancel : onClose}
       locked={busy && !running}
@@ -855,7 +855,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
       )}
       {confirmRemove && state?.leftoverFolder && (
         <ConfirmDialog
-          title="Remove Incomplete Clone Folder"
+          title="Remove incomplete clone folder"
           danger
           explanation={<>Deletes the folder created by this interrupted clone.</>}
           impact={`${state.leftoverFolder} and everything in it will be deleted. It did not exist before this clone started.`}

@@ -1,4 +1,4 @@
-import { expect, fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { backend, inApp, pending, repo } from '../../../../.storybook/backend';
 import { expectBusyAfter } from '../../../../.storybook/busy';
 import { ghContext, metadata, pullRequest } from '../../../../.storybook/github';
@@ -19,7 +19,7 @@ const meta = preview.meta({
 
 export const Default = meta.story({
   play: async ({ args, canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: '+ New' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'New' }));
     await expect(args.onCreate).toHaveBeenCalledOnce();
   },
 });
@@ -35,5 +35,12 @@ export const Empty = meta.story({
   beforeEach: () => backend({ 'gh:prList': { items: [], total: 0, endCursor: null, hasNextPage: false } }),
   play: async ({ canvas }) => {
     await expect(await canvas.findByText('No open pull requests')).toBeVisible();
+  },
+});
+
+export const Loading = meta.story({
+  beforeEach: () => backend({ 'gh:prList': pending }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Loading pull requests'));
   },
 });

@@ -10,7 +10,7 @@ import { DangerZone } from './DangerZone';
 import { RepoSecrets } from './RepoSecrets';
 import { RepoAccess } from './RepoAccess';
 
-const TITLES = { general: 'General', access: 'Security & Access', secrets: 'Secrets' } as const;
+const TITLES = { general: 'General', access: 'Security & access', secrets: 'Secrets' } as const;
 
 /**
  * Repository settings, one page per item under Settings in the repository sidebar:

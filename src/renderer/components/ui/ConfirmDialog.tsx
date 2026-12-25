@@ -53,7 +53,7 @@ export function ConfirmDialog({ title, explanation, impact, affected, confirmLab
           </Button>
           {onReview && (
             <Button onClick={onReview} disabled={busy}>
-              Review Changes
+              Review changes
             </Button>
           )}
           <Button variant={danger ? 'danger' : 'main'} solid={danger} onClick={() => void confirm()} disabled={blocked} busy={busy}>

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { PrAccessDiagnosis } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Modal, Spinner } from '../../components/ui/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { Button } from "../../components/ui/Button";
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 interface Props {
   repoId: string;
@@ -38,7 +39,7 @@ function tokenUrl(d: PrAccessDiagnosis): string {
 function Check({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
   return (
     <div className="diag-row">
-      <span className={ok ? 'text-ok' : warn ? 'text-warn' : 'text-danger'}>{ok ? <Icon name="ok" size={14} /> : warn ? '!' : <Icon name="close" size={14} />}</span>
+      <span className={ok ? 'text-ok' : warn ? 'text-warn' : 'text-danger'}>{ok ? <Icon name="ok" size={14} /> : warn ? <Icon name="warn" size={14} /> : <Icon name="close" size={14} />}</span>
       <div className="grow">{children}</div>
     </div>
   );
@@ -132,7 +133,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
       }
     >
       {diagError && <ErrorPanel error={diagError} />}
-      {!diag && !diagError && <Spinner label="Checking your token, the repository and the GitHub CLI…" />}
+      {!diag && !diagError && <Loading size="sm" label="Checking your token, the repository and the GitHub CLI" />}
       {diag && (
         <div className="fade-in">
           <h3>What Git Baba found</h3>

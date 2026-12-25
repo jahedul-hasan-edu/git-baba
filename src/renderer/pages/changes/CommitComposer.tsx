@@ -271,7 +271,7 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
             Commit
           </MenuItem>
           <MenuItem note="Commit, then push to the remote" hint={<kbd>Ctrl ⇧ ↵</kbd>} disabled={!canCommit} onClick={() => run('commit-push')}>
-            Commit &amp; Push
+            Commit &amp; push
           </MenuItem>
           <MenuItem note={amendHint} disabled={!amendAllowed || !canCommit} onClick={() => run('amend')}>
             Amend last commit

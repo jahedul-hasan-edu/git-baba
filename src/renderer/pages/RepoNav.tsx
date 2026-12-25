@@ -394,7 +394,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
           <div className="rn-sub">
             {([
               ['general', 'General'],
-              ['access', 'Security & Access'],
+              ['access', 'Security & access'],
               ...(showSecrets ? ([['secrets', 'Secrets']] as [SettingsSection, string][]) : []),
             ] as [SettingsSection, string][]).map(([id, label]) => (
               <button key={id} className={`rn-subitem ${tab === 'settings' && settingsSection === id ? 'on' : ''}`} disabled={locked} onClick={() => pickSetting(id)}>

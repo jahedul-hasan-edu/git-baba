@@ -40,7 +40,7 @@ export const StashChanges = meta.story({
   args: { hidden: true, status: { ...status, untracked: [{ path: 'notes.md', kind: 'untracked', area: 'untracked' }] } },
   play: async ({ canvasElement }) => {
     requestRailAction('stash');
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Stash Changes' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Stash changes' }));
     await waitFor(() => expect(dialog.getByRole('textbox')).toHaveFocus());
     await expect(dialog.getByRole('button', { name: 'Stash 1 change' })).toBeEnabled();
   },

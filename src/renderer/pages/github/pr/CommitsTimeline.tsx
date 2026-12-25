@@ -1,21 +1,21 @@
-import type { ReactNode } from 'react';
 import type { PrCommit, PrDetails } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { relTime, Skeleton, useGh } from '../../../components/github/common';
+import { relTime, useGh } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
 import { DiffStat } from './PrHero';
 import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
 import { Avatar } from '../../../components/ui/Avatar';
-import { Icon } from '../../../components/ui/Icon';
+import { Icon, type IconName } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
-export const CHECK_STATE: Record<string, { cls: string; icon: ReactNode; label: string }> = {
-  SUCCESS: { cls: 'ok', icon: <Icon name="ok" />, label: 'All checks passed' },
-  FAILURE: { cls: 'danger', icon: <Icon name="close" />, label: 'Some checks failed' },
-  ERROR: { cls: 'danger', icon: <Icon name="close" />, label: 'Checks errored' },
-  PENDING: { cls: 'warn', icon: <Icon name="dot" filled />, label: 'Checks running' },
-  EXPECTED: { cls: 'warn', icon: <Icon name="dot" />, label: 'Waiting for checks' },
+export const CHECK_STATE: Record<string, { cls: string; icon: IconName; label: string }> = {
+  SUCCESS: { cls: 'ok', icon: 'ok', label: 'All checks passed' },
+  FAILURE: { cls: 'danger', icon: 'close', label: 'Some checks failed' },
+  ERROR: { cls: 'danger', icon: 'close', label: 'Checks errored' },
+  PENDING: { cls: 'warn', icon: 'waiting', label: 'Checks running' },
+  EXPECTED: { cls: 'warn', icon: 'clock', label: 'Waiting for checks' },
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
@@ -25,7 +25,7 @@ export function CommitsTimeline({ repoId, pr, onOpen, onChecks }: { repoId: stri
   const { toast, showError } = useApp();
   const commits = useGh(() => call('gh:prCommits', { repoId, number: pr.number }), [repoId, pr.number, pr.headRefOid]);
   if (commits.error) return <ErrorPanel error={commits.error} />;
-  if (!commits.data) return <Skeleton kind="commits" rows={6} label="Loading commits" />;
+  if (!commits.data) return <Loading label="Loading commits" />;
 
   const groups: [string, PrCommit[]][] = [];
   for (const c of commits.data.commits) {
@@ -79,7 +79,7 @@ export function CommitsTimeline({ repoId, pr, onOpen, onChecks }: { repoId: stri
                         onChecks(c.oid);
                       }}
                     >
-                      {st?.icon ?? '–'}
+                      {st ? <Icon name={st.icon} size={14} /> : '–'}
                     </button>
                     <button
                       className="btn sm ghost mono"

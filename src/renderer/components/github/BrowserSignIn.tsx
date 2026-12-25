@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Spinner } from '../ui/Modal';
 import { ProviderMono } from '../ProviderMono';
 import { Icon } from '../ui/Icon';
+import { Loading } from '../ui/Loading';
 
 type Phase =
   | { kind: 'idle' }
@@ -99,7 +99,7 @@ export function BrowserSignIn({ repoId, onDone, compact }: { repoId: string; onD
 
       {phase.kind === 'starting' && (
         <div className="bsi-body">
-          <Spinner label="Asking GitHub for a sign-in code…" />
+          <Loading size="sm" label="Asking GitHub for a sign-in code" />
         </div>
       )}
 

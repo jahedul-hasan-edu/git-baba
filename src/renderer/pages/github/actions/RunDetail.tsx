@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RepoTag, WorkflowJob } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { duration, relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { duration, relTime, useGh, useMutation } from '../../../components/github/common';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call } from '../../../services/api';
@@ -14,6 +14,7 @@ import { Notice } from '../../../components/ui/Notice';
 import { SearchField } from '../../../components/ui/SearchField';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 const POLL_MS = 3000;
 
@@ -92,7 +93,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
       </div>
     );
   }
-  if (!r) return <div className="content"><Skeleton kind="checks" rows={6} label="Loading jobs" /></div>;
+  if (!r) return <div className="content"><Loading fill label="Loading jobs" /></div>;
 
   const state = runState(r.status, r.conclusion);
   const done = r.status === 'completed';

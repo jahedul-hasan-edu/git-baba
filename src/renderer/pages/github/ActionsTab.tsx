@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GhRepoContext, Workflow, WorkflowRun } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { duration, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
+import { duration, relTime, useGh, useMutation } from '../../components/github/common';
 import { Pill, PillItem } from '../../components/github/Pill';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { call } from '../../services/api';
@@ -16,6 +16,7 @@ import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 export function ActionsTab() {
   return <GitHubRepoShell what="GitHub Actions">{(ctx, repoId) => <Actions key={repoId} repoId={repoId} ctx={ctx} />}</GitHubRepoShell>;
@@ -205,7 +206,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
       </div>
 
       {runs.error && <ErrorPanel error={runs.error} />}
-      {runs.loading && !runs.data && <Skeleton kind="runs" rows={6} label="Loading workflow runs" />}
+      {runs.loading && !runs.data && <Loading label="Loading workflow runs" />}
       {runs.data && rows.length === 0 && <EmptyState>{list.length ? 'No run matches these filters.' : 'No workflow runs yet.'}</EmptyState>}
 
       <div className="acx-list">

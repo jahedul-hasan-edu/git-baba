@@ -13,8 +13,8 @@ import { Button } from '../../components/ui/Button';
 import { Menu, MenuItem } from '../../components/ui/Menu';
 import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Spinner } from '../../components/ui/Modal';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const SEARCH_FROM = 7;
@@ -113,7 +113,7 @@ export function WorktreeRail({ repoId, repoPath, repoName, worktrees, loading, b
       )}
 
       <div className="wtr-list" role="listbox" aria-label="Worktrees">
-        {loading && !worktrees && <Spinner label="Reading…" />}
+        {loading && !worktrees && <Loading size="sm" />}
         {list.map((w, i) => (
           <WorktreeItem
             key={w.path}

@@ -73,7 +73,7 @@ export function EmptyChanges({ repoId, status }: { repoId: string; status: RepoS
           sub={branch ? `From ${branch}` : 'From the current commit'}
           end={<kbd className="chg-kbd">Ctrl Shift N</kbd>}
           onClick={() => {
-            if (repoTab !== 'changes') setRepoTab('changes'); // the New Branch window lives on the History page
+            if (repoTab !== 'changes') setRepoTab('changes'); // the New branch window lives on the History page
             requestNewBranch(branch ?? undefined);
           }}
         />

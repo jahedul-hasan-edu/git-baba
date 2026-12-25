@@ -3,7 +3,7 @@ import type { ApiAuthInput, DispatchInput, GhRepoContext, RepoTag, Workflow } fr
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { ApiAuthPicker } from '../../../components/github/ApiAuthPicker';
-import { Modal, Spinner } from '../../../components/ui/Modal';
+import { Modal } from '../../../components/ui/Modal';
 import { call, toFriendly } from '../../../services/api';
 
 import { Select } from '../../../components/Select';
@@ -14,6 +14,7 @@ import { SearchField } from '../../../components/ui/SearchField';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { rove } from '../../../components/ui/rove';
 import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 interface Props {
   repoId: string;
   ctx: GhRepoContext;
@@ -152,7 +153,7 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             <div className="small muted mb">
               Workflow file <span className="mono">{workflow.path}</span> at <span className="branch-pill">{ref}</span>
             </div>
-            {!info && !error && <Spinner label="Reading workflow inputs…" />}
+            {!info && !error && <Loading size="sm" label="Reading the workflow inputs" />}
             {info && !info.dispatchable && <Notice tone="warn">This workflow has no “workflow_dispatch” trigger on {ref}, so it cannot be started manually. Pick another branch, or add the trigger.</Notice>}
             {info?.dispatchable && info.inputs.length === 0 && <div className="small muted">This workflow takes no inputs.</div>}
             {info?.inputs.map((i) => (

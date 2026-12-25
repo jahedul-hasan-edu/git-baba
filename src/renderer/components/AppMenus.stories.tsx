@@ -23,6 +23,6 @@ export const ShortcutsByKeyboard = meta.story({
     await canvas.findByText('Press ? for the shortcuts.');
     await expect(page.queryByRole('dialog')).toBeNull();
     await userEvent.keyboard('?');
-    await waitFor(() => expect(page.getByRole('dialog', { name: 'Keyboard Shortcuts' })).toBeVisible());
+    await waitFor(() => expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible());
   },
 });

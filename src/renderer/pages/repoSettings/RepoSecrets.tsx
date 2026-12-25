@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import type { GhRepoContext, GhSecret, SecretScope, SecretsOverview } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
+import { relTime, useGh, useMutation } from '../../components/github/common';
 import { openExternal, SecureActionDialog } from '../../components/github/SecureActionDialog';
 import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
@@ -14,6 +14,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Notice } from '../../components/ui/Notice';
 import { Badge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 interface Store {
   key: string;
   scope: SecretScope;
@@ -97,7 +98,7 @@ export function RepoSecrets({ repoId, ctx }: { repoId: string; ctx: GhRepoContex
   };
 
   if (overview.error) return <ErrorPanel error={overview.error} />;
-  if (!overview.data) return <Skeleton kind="secrets" rows={5} label="Reading secrets" />;
+  if (!overview.data) return <Loading label="Reading secrets" />;
 
   const current = list.find((s) => s.key === active) ?? list[0];
   const names = [...defined].sort();

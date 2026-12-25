@@ -3,7 +3,6 @@ import type { FileDiff, FriendlyError, PrPreview, PrResult } from '../../shared/
 import { CONFIGURED } from '../services/configuredAuth';
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Spinner } from '../components/ui/Modal';
 import { useAsync } from '../hooks/useAsync';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -11,6 +10,7 @@ import { useApp } from '../state/AppState';
 import { Select } from '../components/Select';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
+import { Loading } from '../components/ui/Loading';
 export function PullRequestPage() {
   const { activeRepo, revision, showError } = useApp();
   const repoId = activeRepo!.id;
@@ -72,7 +72,7 @@ export function PullRequestPage() {
     <div className="content">
       <div className="page" style={{ maxWidth: 1300 }}>
         <div className="card">
-          <h3>Create Pull Request</h3>
+          <h3>Create pull request</h3>
           <div className="row wrap">
             <div className="field" style={{ minWidth: 240 }}>
               <label>Source branch (changes from)</label>
@@ -92,14 +92,14 @@ export function PullRequestPage() {
               </Select>
             </div>
             <Button busy={busy && !preview} style={{ marginTop: 8 }} onClick={prepare} disabled={busy || !source || !target}>
-              Compare & Validate
+              Compare & validate
             </Button>
           </div>
           <p className="small muted">Target branches come from your last fetch. Fetch first to make sure they are up to date.</p>
         </div>
 
         {error && <ErrorPanel error={error} />}
-        {busy && !preview && <Spinner />}
+        {busy && !preview && <Loading size="sm" label="Comparing the branches" />}
 
         {result && (
           <Notice tone="ok">
@@ -182,7 +182,7 @@ export function PullRequestPage() {
                   </label>
                 </div>
                 <Button variant="main" className="block mt" busy={busy} onClick={create} disabled={!title.trim()}>
-                  Create Pull Request
+                  Create pull request
                 </Button>
               </div>
             )}

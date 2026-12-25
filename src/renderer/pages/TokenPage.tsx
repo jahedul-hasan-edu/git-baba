@@ -407,7 +407,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
       {confirm && (
         <ConfirmDialog
-          title={confirm.kind === 'keys' ? `Remove ${confirm.ids.length} Saved Key${confirm.ids.length > 1 ? 's' : ''}` : `Revoke ${confirm.ids.length} Token${confirm.ids.length > 1 ? 's' : ''}`}
+          title={confirm.kind === 'keys' ? `Remove ${confirm.ids.length} saved key${confirm.ids.length > 1 ? 's' : ''}` : `Revoke ${confirm.ids.length} token${confirm.ids.length > 1 ? 's' : ''}`}
           explanation={
             confirm.kind === 'keys' ? (
               <>Deletes the saved private key from this computer and unlinks it from repositories that use it.</>

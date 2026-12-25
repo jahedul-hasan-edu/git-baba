@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PrCheck, PrDetails, RefChecks, RepoMetadata } from '../../../../shared/github';
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { duration, relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { duration, relTime, useGh, useMutation } from '../../../components/github/common';
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../../services/api';
@@ -15,6 +15,7 @@ import { Notice } from '../../../components/ui/Notice';
 import { Segmented } from '../../../components/ui/Segmented';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 const CHECK_ICON: Record<PrCheck['status'], [ReactNode, string, string]> = {
   passed: [<Icon name="ok" />, 'ok', 'Passed'],
   failed: [<Icon name="close" />, 'danger', 'Failed'],
@@ -129,8 +130,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
               .slice()
               .reverse()
               .map((c) => (
-                <option key={c.oid} value={c.oid}>
-                  {c.checkState ? `${CHECK_STATE[c.checkState]?.icon ?? '–'} ` : '– '}
+                <option key={c.oid} value={c.oid} data-icon={(c.checkState && CHECK_STATE[c.checkState]?.icon) || 'commit'}>
                   {c.shortOid} · {c.headline.slice(0, 70)}
                 </option>
               ))}
@@ -155,7 +155,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
       {target.kind === 'pr' && <LabelGates repoId={repoId} pr={pr} metadata={metadata} canWrite={canWrite} checks={checks} onChanged={onChanged} onRefreshChecks={() => setTick((t) => t + 1)} />}
 
       {error && <ErrorPanel error={error} />}
-      {loading && !data && <Skeleton kind="checks" rows={4} />}
+      {loading && !data && <Loading label="Loading checks" />}
 
       {data && (
         <div className={loading ? 'is-loading' : ''}>
@@ -250,7 +250,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
       )}
       {rerun && (
         <ConfirmDialog
-          title="Re-run Check"
+          title="Re-run check"
           explanation={<>Starts “{rerun.name}” again on GitHub Actions.</>}
           impact="It uses Actions minutes and may run deployment steps defined in the workflow."
           confirmLabel="Re-run"

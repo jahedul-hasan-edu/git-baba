@@ -6,6 +6,7 @@ import { Notice } from '../components/ui/Notice';
 import { SearchField } from '../components/ui/SearchField';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 /** 'all' = the whole file; otherwise hunk → chosen line indexes. */
 export type FilePick = 'all' | Map<number, Set<number>>;
@@ -120,7 +121,7 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
   const totalPicked = [...picks.entries()].reduce((n, [p, v]) => n + (diffs.get(p) ? pickedLines(diffs.get(p)!, v) : 0), 0);
 
   if (error) return <Notice tone="danger">{error}</Notice>;
-  if (!data) return <div className="small muted mm-shimmer">Loading {source}’s own changes…</div>;
+  if (!data) return <Loading size="sm" label={`Reading ${source}’s own changes`} />;
   if (!data.files.length) return <EmptyState small>{source} has no changes of its own on top of {base}.</EmptyState>;
 
   return (

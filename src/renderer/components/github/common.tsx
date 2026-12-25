@@ -267,8 +267,6 @@ export function BodyText({ text, empty = 'No description provided.' }: { text: s
   return <div className="md-text">{text}</div>;
 }
 
-export { Skeleton } from '../Skeleton';
-
 export function Unavailable({ text }: { text: string }) {
   return (
     <Notice tone="info">

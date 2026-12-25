@@ -419,13 +419,13 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
         </button>
         <div className="bx-zoom" role="group" aria-label="Zoom">
           <button onClick={() => zoomTo(zoom * 0.8)} title="Zoom out (Ctrl −)">
-            −
+            <Icon name="minus" size={14} />
           </button>
           <button className="bx-zoom-n" onClick={() => zoomTo(1)} title="Reset zoom (Ctrl 0)">
             {Math.round(zoom * 100)}%
           </button>
           <button onClick={() => zoomTo(zoom * 1.25)} title="Zoom in (Ctrl +)">
-            +
+            <Icon name="plus" size={14} />
           </button>
         </div>
       </div>

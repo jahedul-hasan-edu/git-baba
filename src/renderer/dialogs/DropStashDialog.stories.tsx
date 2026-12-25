@@ -15,7 +15,7 @@ const meta = preview.meta({
 
 export const Default = meta.story({
   play: async ({ args, canvasElement, userEvent }) => {
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Drop Stash' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Drop stash' }));
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus());
     await userEvent.click(dialog.getByRole('button', { name: 'Drop stash' }));
     await waitFor(() => expect(args.onDropped).toHaveBeenCalledOnce());

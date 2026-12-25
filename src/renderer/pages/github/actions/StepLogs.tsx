@@ -8,6 +8,7 @@ import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
 import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from '../../../components/ui/Icon';
+import { BabaMini } from '../../../components/ui/Baba';
 
 type Step = WorkflowJob['steps'][number];
 
@@ -255,7 +256,7 @@ export function StepLogs({ repoId, runId, job, now }: Props) {
       )}
       {running && (
         <div className="logs-wait">
-          <span className="logs-wait-spin" />
+          <BabaMini />
           <div>
             <strong>Logs appear when this job finishes.</strong>
             <div className="small muted">Follow progress in the step timeline above — each step’s output opens here as soon as the job completes.</div>
@@ -398,12 +399,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
             </span>
           ) : (
             <span className="step-wait">
-              <span className="dots">
-                <i />
-                <i />
-                <i />
-              </span>
-              Loading the log…
+              <BabaMini /> Loading the log
             </span>
           )
         ) : (

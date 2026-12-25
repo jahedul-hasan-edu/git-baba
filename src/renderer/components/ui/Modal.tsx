@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { BabaMini } from './Baba';
 import { Button, IconButton } from './Button';
 import { Icon } from './Icon';
 import { useTopLayer } from './useTopLayer';
@@ -95,10 +96,11 @@ export function Modal({ title, icon, onClose, footer, size = 'md', children, flu
   );
 }
 
+/** Something small is loading, in a line of text. For a page, a panel or a dialog use Loading. */
 export function Spinner({ label }: { label?: string }) {
   return (
     <span className="row muted">
-      <span className="spinner" /> {label}
+      <BabaMini /> {label}
     </span>
   );
 }

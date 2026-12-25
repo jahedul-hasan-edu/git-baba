@@ -37,7 +37,7 @@ export const AlreadyPushed = meta.story({
     }),
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /undo/i }))[0]);
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'These Commits Were Already Pushed' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'These commits were already pushed' }));
     await waitFor(() => expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus());
     const button = dialog.getByRole('button', { name: 'Undo anyway' });
     await expectBusyAfter(button, () => userEvent.click(button));

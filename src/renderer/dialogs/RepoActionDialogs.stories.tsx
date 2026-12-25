@@ -16,7 +16,7 @@ const meta = preview.meta({
 
 export const Remove = meta.story({
   play: async ({ canvasElement, userEvent }) => {
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Remove Repository' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Remove repository' }));
     const button = dialog.getByRole('button', { name: 'Remove' });
     await expect(button).toBeDisabled();
     await waitFor(() => expect(dialog.getByRole('textbox')).toHaveFocus());

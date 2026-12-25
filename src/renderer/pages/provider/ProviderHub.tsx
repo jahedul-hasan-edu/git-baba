@@ -41,7 +41,7 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
 
   const open = (url: string | null) => url && void call('shell:openExternal', { url }).catch(showError);
   const published = !!status?.upstream && !status.upstreamGone;
-  const label = kind === 'pulls' ? info.tabs.pulls ?? 'Pull Requests' : info.tabs.pipelines ?? 'Pipelines';
+  const label = kind === 'pulls' ? info.tabs.pulls ?? 'Pull requests' : info.tabs.pipelines ?? 'Pipelines';
   const one = kind === 'pulls' ? (p.id === 'gitlab' ? 'merge request' : 'pull request') : 'pipeline';
   const create = branch && target && branch !== target ? links.newPull(branch, target) : null;
 

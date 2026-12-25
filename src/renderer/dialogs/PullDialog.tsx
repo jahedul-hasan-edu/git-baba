@@ -3,7 +3,7 @@ import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy, Se
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ResultCard } from '../components/ResultCard';
-import { Modal, Spinner, Working } from '../components/ui/Modal';
+import { Modal, Working } from '../components/ui/Modal';
 import { MethodGlyph } from '../pages/github/MergeDialog';
 import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
@@ -12,6 +12,7 @@ import { CONFIGURED } from '../services/configuredAuth';
 import { useApp } from '../state/AppState';import { DoneToast } from '../components/DoneToast';
 import { Tabs } from '../components/ui/Tabs';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 
 interface Props {
@@ -113,7 +114,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
       // Signs in with the configured sign-in only: a failure is a warning, not a choice.
       const friendly = toFriendly(err);
       logError('Pull', friendly);
-      toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+      toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & access.`, 'warning');
       onClose();
     }
   };
@@ -271,7 +272,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
 
       {(step === 'auth' || step === 'fetching') && (
         <div className="pl-auth">
-          {step === 'fetching' && <Spinner />}
+          {step === 'fetching' && <Loading size="sm" />}
           <div className="pl-safe">
             {direct ? <><Icon name="shield" size={14} /> Fetches and updates your branch in one step; it stops for review only if the security scan flags something.</> : <><Icon name="shield" size={14} /> Your files stay untouched until you confirm the reviewed changes.</>}
           </div>

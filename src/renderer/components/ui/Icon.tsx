@@ -1,9 +1,9 @@
-/** Line icons drawn in the text colour. Decorative: the control around it carries the name. */
 const PATHS = {
   // Controls
   close: 'M6 6l12 12M18 6L6 18',
   search: 'M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.2-4.2',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   more: 'M12.6 5a0.6 0.6 0 1 1-1.2 0 0.6 0.6 0 0 1 1.2 0zM12.6 12a0.6 0.6 0 1 1-1.2 0 0.6 0.6 0 0 1 1.2 0zM12.6 19a0.6 0.6 0 1 1-1.2 0 0.6 0.6 0 0 1 1.2 0z',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   external: 'M7 17L17 7M9 7h8v8',
@@ -113,6 +113,7 @@ const PATHS = {
 };
 
 export type IconName = keyof typeof PATHS;
+export const ICON_NAMES = Object.keys(PATHS) as IconName[];
 
 interface IconProps {
   name: IconName;
@@ -122,6 +123,7 @@ interface IconProps {
   filled?: boolean;
 }
 
+/** Line icons drawn in the text colour. Decorative: the control around it carries the name. */
 export function Icon({ name, size = 16, filled }: IconProps) {
   return (
     <svg className="ui-icon" viewBox="0 0 24 24" width={size} height={size} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

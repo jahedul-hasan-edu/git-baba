@@ -51,7 +51,7 @@ export const DroppingStash = meta.story({
     const [drop] = await canvas.findAllByTitle('Drop this stash');
     drop.focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Drop Stash' });
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Drop stash' });
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     // The stash list stays open behind it and must not cover it.
     const { left, top, width } = dialog.getBoundingClientRect();

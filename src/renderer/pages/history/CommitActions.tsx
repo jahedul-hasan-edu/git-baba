@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { GraphCommit, HistoryActionResult, RebasePreview, ResetMode, ResetPreview, ResetResult } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
-import { Modal, Spinner } from '../../components/ui/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { CreateBranchFromCommitDialog } from '../../dialogs/CreateBranchFromCommitDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
@@ -11,6 +11,7 @@ import { Notice } from '../../components/ui/Notice';import { DoneToast } from '.
 import { Button } from '../../components/ui/Button';
 import { Segmented } from '../../components/ui/Segmented';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 
 export type CommitAction =
@@ -111,7 +112,7 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
 
   return (
     <Modal
-      title={pick ? 'Cherry-pick Commit' : 'Revert Commit'}
+      title={pick ? 'Cherry-pick commit' : 'Revert commit'}
       icon={pick ? <Icon name="pick" /> : <Icon name="undo" />}
       onClose={onClose}
       locked={busy}
@@ -221,7 +222,7 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
 
   return (
     <Modal
-      title="Reset Branch to Commit"
+      title="Reset branch to commit"
       icon={<Icon name="history" />}
       size="lg"
       onClose={onClose}
@@ -238,7 +239,7 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
         </>
       }
     >
-      {!preview && !error && <Spinner label="Working out what this reset would change…" />}
+      {!preview && !error && <Loading size="sm" label="Working out what this reset would change" />}
       {error && <ErrorPanel error={error} />}
       {preview && (
         <>
@@ -354,7 +355,7 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
 
   return (
     <Modal
-      title="Rebase onto Commit"
+      title="Rebase onto commit"
       icon={<Icon name="rebase" />}
       size="lg"
       onClose={onClose}
@@ -377,7 +378,7 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!p && !error && <Spinner label="Working out which commits would be replayed…" />}
+      {!p && !error && <Loading size="sm" label="Working out which commits would be replayed" />}
       {result && (
         <ResultBanner
           r={result}
@@ -438,7 +439,7 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
   };
   return (
     <Modal
-      title="Check Out Commit"
+      title="Check out commit"
       icon={<Icon name="commit" />}
       onClose={onClose}
       locked={busy}
@@ -504,7 +505,7 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
   };
   return (
     <Modal
-      title="Create Tag"
+      title="Create tag"
       icon={<Icon name="tag" />}
       onClose={onClose}
       locked={busy}
@@ -593,7 +594,7 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
   };
   return (
     <Modal
-      title="Create Worktree"
+      title="Create worktree"
       icon={<Icon name="folders" />}
       onClose={onClose}
       locked={busy}

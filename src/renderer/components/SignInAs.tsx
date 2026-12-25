@@ -87,7 +87,7 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
         label={label}
         value={cur}
         onChange={(v) => cur !== v && pick(v)}
-        options={opts.map(([v, i, l, off]) => ({ value: v, label: `${i} ${l}`, disabled: !!off, title: off ?? (v === 'account' && account ? `As ${account}` : undefined) }))}
+        options={opts.map(([v, i, l, off]) => ({ value: v, label: <>{i} {l}</>, disabled: !!off, title: off ?? (v === 'account' && account ? `As ${account}` : undefined) }))}
       />
     </div>
   );

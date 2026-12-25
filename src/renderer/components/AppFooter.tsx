@@ -79,7 +79,7 @@ const SHORTCUTS: { group: string; icon: ReactNode; keys: [string[], string][] }[
       [['Ctrl', '1…9'], 'Switch repository tab'],
       [['Ctrl', '/'], 'Show these shortcuts'],
       [['?'], 'Show these shortcuts'],
-      [['F1'], 'Git Help Center'],
+      [['F1'], 'Git help center'],
       [['Esc'], 'Close a window or menu'],
     ],
   },
@@ -142,7 +142,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return SHORTCUTS.map((g) => ({ ...g, keys: g.keys.filter(([k, d]) => !s || d.toLowerCase().includes(s) || k.join(' ').toLowerCase().includes(s) || g.group.toLowerCase().includes(s)) })).filter((g) => g.keys.length);
   }, [q]);
   return (
-    <Modal title="Keyboard Shortcuts" icon={<Icon name="keyboard" />} size="lg" onClose={onClose}>
+    <Modal title="Keyboard shortcuts" icon={<Icon name="keyboard" />} size="lg" onClose={onClose}>
       <SearchField className="mb" autoFocus value={q} onChange={setQ} placeholder="Search shortcuts…" />
       <div className="kb-grid">
         {groups.map((g) => (
@@ -191,9 +191,9 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
         <img src={logoUrl} alt="" width={64} height={64} draggable={false} />
         <div>
           <h2 style={{ margin: 0 }}>Git Baba</h2>
-          <div className="muted">Review → Authenticate → Confirm</div>
+          <div className="muted">Review → authenticate → confirm</div>
           <button className="ft-edition about-edition" onClick={onEdition}>
-            <span className="ft-edition-dot" /> Community Edition · v{info?.version ?? '…'}
+            <span className="ft-edition-dot" /> Community edition · v{info?.version ?? '…'}
           </button>
         </div>
       </div>
@@ -225,7 +225,7 @@ export function EditionDialog({ onClose }: { onClose: () => void }) {
     ['Custom builds and deployment help', false, true],
   ];
   return (
-    <Modal title="Edition & License" icon={<Icon name="scale" />} onClose={onClose}>
+    <Modal title="Edition & license" icon={<Icon name="scale" />} onClose={onClose}>
       <div className="ed-grid">
         <div className="ed-card on">
           <Badge tone="ok">Your edition</Badge>

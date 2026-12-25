@@ -5,8 +5,6 @@ import { createPortal } from 'react-dom';
 import type { ChangeKind, FileChange, FileDiff, FriendlyError, RepoStatus } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { fileKey } from '../components/FileList';
-import { Spinner } from '../components/ui/Modal';
-import { Skeleton } from '../components/Skeleton';
 import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { StagePickDialog } from '../dialogs/StagePickDialog';
@@ -25,6 +23,7 @@ import { Menu, MenuItem, MenuSep } from '../components/ui/Menu';
 import { SearchField } from '../components/ui/SearchField';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 interface Props {
   status: RepoStatus | null;
@@ -269,7 +268,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
 
   if (error) return <div className="content"><ErrorPanel error={error} /></div>;
   if (!status)
-    // Same frame as the loaded panel; only the file list is a skeleton.
+    // Same frame as the loaded panel; Baba stands where the file list will be.
     return (
       <div className={`content flush ${docked ? 'ws-dock-wrap' : ''}`}>
         <div className={`split cb-split ${docked ? 'ws-dock' : ''}`}>
@@ -289,8 +288,8 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
                 <Icon name="undo" size={14} />
               </button>
             </div>
-            <div className="chg-list chg-list-skel">
-              <Skeleton kind="changes" rows={6} label="Reading repository status…" />
+            <div className="chg-list">
+              <Loading fill size="sm" label="Reading repository status" />
             </div>
             <CommitComposer repoId={repoId} message={message} setMessage={setMessage} staged={[]} branch={null} canCommit={false} primaryLabel="Commit" blockedReason={null} amendAllowed={false} amendHint="" busy={false} onCommit={() => undefined} />
           </div>
@@ -485,7 +484,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
             </button>
           ) : f.area === 'staged' ? (
             <button onClick={() => void unstage([f.path])} disabled={busy} title="Unstage (Space)">
-              −
+              <Icon name="minus" size={14} />
             </button>
           ) : (
             <>
@@ -493,7 +492,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
                 <Icon name="undo" size={14} />
               </button>
               <button onClick={() => void stage([f.path])} disabled={busy} title="Stage (Space)">
-                +
+                <Icon name="plus" size={14} />
               </button>
             </>
           )}
@@ -678,7 +677,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
           createPortal(
             <div className="ws-diff">
               <div className="ws-diff-body">
-                {diffLoading && !diff && <Spinner />}
+                {diffLoading && !diff && <Loading fill />}
                 {diff && <HunkDiff file={selected} diff={diff} busy={busy} onApply={applyPartial} onWhole={applyWhole} onClose={() => (setSelected(null), setDiff(null))} />}
                 {!diffLoading && !diff && <EmptyState>No textual changes for this file.</EmptyState>}
               </div>
@@ -716,7 +715,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
           )}
           {selected && diffLoading && !diff && (
             <div className="content">
-              <Spinner />
+              <Loading fill />
             </div>
           )}
           {selected && diff && <HunkDiff file={selected} diff={diff} busy={busy} onApply={applyPartial} onWhole={applyWhole} onClose={() => (setSelected(null), setDiff(null))} />}
@@ -732,11 +731,11 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
               Resolve in Conflicts
             </MenuItem>
           ) : menu.f.area === 'staged' ? (
-            <MenuItem icon="−" onClick={() => void unstage([menu.f.path])}>
+            <MenuItem icon={<Icon name="minus" />} onClick={() => void unstage([menu.f.path])}>
               Unstage
             </MenuItem>
           ) : (
-            <MenuItem icon="+" onClick={() => void stage([menu.f.path])}>
+            <MenuItem icon={<Icon name="plus" />} onClick={() => void stage([menu.f.path])}>
               Stage
             </MenuItem>
           )}
@@ -793,7 +792,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
       )}
       {discardLines && (
         <ConfirmDialog
-          title="Discard Selected Changes"
+          title="Discard selected changes"
           danger
           explanation={
             <>
@@ -817,7 +816,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
       )}
       {discard && (
         <ConfirmDialog
-          title="Discard Changes"
+          title="Discard changes"
           danger
           explanation={
             <>

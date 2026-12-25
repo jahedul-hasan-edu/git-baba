@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AccountRepo } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime, Skeleton } from '../../components/github/common';
+import { relTime } from '../../components/github/common';
 import { openExternal } from '../../components/github/SecureActionDialog';
 import { CloneDialog } from '../../dialogs/CloneDialog';
 import { call, toFriendly } from '../../services/api';
@@ -12,6 +12,7 @@ import { Segmented } from '../../components/ui/Segmented';
 import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 type Sort = 'pushed' | 'size' | 'commits' | 'stars' | 'name';
 type Scope = 'all' | 'local' | 'private' | 'public' | 'archived';
@@ -113,7 +114,7 @@ export function AccountRepos() {
       </div>
 
       {error && <ErrorPanel error={error} />}
-      {loading && list.length === 0 && <Skeleton kind="cards" rows={6} label="Loading repositories" />}
+      {loading && list.length === 0 && <Loading label="Loading repositories" />}
       {!loading && !error && shown.length === 0 && <EmptyState>No repository matches.</EmptyState>}
 
       <div className="arx-grid">

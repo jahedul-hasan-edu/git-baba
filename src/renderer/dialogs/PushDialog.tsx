@@ -8,7 +8,7 @@ import { logError } from '../services/errorLog';
 function pushProblem(e: FriendlyError): string {
   const v = e.pushRules?.violations[0];
   if (v) return `GitHub didn't accept the push: ${v.title.replace(/\.$/, '').toLowerCase()}. See Logs for details.`;
-  return `Push didn't go through — ${e.title.replace(/\.$/, '')}. Check Security & Access. See Logs for details.`;
+  return `Push didn't go through — ${e.title.replace(/\.$/, '')}. Check Security & access. See Logs for details.`;
 }
 
 interface Props {

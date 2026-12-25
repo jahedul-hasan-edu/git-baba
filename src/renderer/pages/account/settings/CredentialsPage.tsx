@@ -2,9 +2,9 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { AppInstallationInfo, RegisteredApp } from '../../../../shared/github';
 import type { KeyHandleInfo } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { relTime, useGh, useMutation } from '../../../components/github/common';
 import { openExternal } from '../../../components/github/SecureActionDialog';
-import { Modal } from '../../../components/ui/Modal';
+import { Modal, Spinner } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
@@ -13,6 +13,7 @@ import { Button } from '../../../components/ui/Button';
 import { Segmented } from '../../../components/ui/Segmented';
 import { EmptyState } from '../../../components/ui/EmptyState';
 import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 type Focus = 'accounts' | 'ssh' | 'gpg' | 'apps' | 'tokens' | 'pats' | 'oauth';
 
@@ -308,7 +309,7 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
           </div>
           <h4>Installations</h4>
           {installs.error && <ErrorPanel error={installs.error} />}
-          {!installs.data && !installs.error && <Skeleton kind="list" rows={2} />}
+          {!installs.data && !installs.error && <Loading size="sm" />}
           {installs.data?.length === 0 && <div className="small muted">Not installed anywhere yet.</div>}
           {installs.data?.map((i) => {
             const rs = repos[i.id];
@@ -329,7 +330,7 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
                     Configure <Icon name="external" size={14} />
                   </button>
                 </div>
-                {rs === 'loading' && <Skeleton kind="line" rows={1} />}
+                {rs === 'loading' && <Spinner />}
                 {Array.isArray(rs) && (
                   <div className="repo-chips">
                     {rs.map((r) => (
