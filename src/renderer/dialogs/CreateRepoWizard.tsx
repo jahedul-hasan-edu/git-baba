@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountCredentialInput, CreateRepoState, DirectorySelection, FriendlyError, RepoSummary } from '../../shared/types';
 import { AccountCredentialFields } from '../components/AccountCredentialFields';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { WorkflowSteps } from '../components/WorkflowSteps';
 import { call, onProgress, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -11,7 +11,7 @@ import { AddAccountDialog } from './AddAccountDialog';
 import { Select } from '../components/Select';
 import { githubHost } from '../hooks/useAllAccounts';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 
 type Stage = 'info' | 'summary' | 'workflow';
 const LOCAL = '__local';
@@ -185,8 +185,9 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
     return (
       <Modal
         title="Create Repository"
-        size="wide"
+        size="md"
         onClose={onClose}
+        dirty={!!(name || description)}
         locked={busy}
         footer={
           <>
@@ -350,7 +351,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   return (
     <Modal
       title="Create Repository"
-      size="wide"
+      size="md"
       onClose={done || cancelled ? (done ? finish : onClose) : cancelWorkflow}
       locked={busy || s.phase === 'running'}
       footer={
@@ -417,20 +418,14 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       )}
 
       {s.incomplete && (
-        <Snack kind={cancelled ? 'info' : 'warn'}>
-          <span className="icon">{cancelled ? 'ℹ' : '⚠'}</span>
-          <div>
-            {s.incomplete}
-          </div>
-        </Snack>
+        <Notice tone={cancelled ? 'info' : 'warn'}>
+          {s.incomplete}
+        </Notice>
       )}
       {done && (
-        <Snack kind="ok">
-          <span className="icon">✓</span>
-          <div>
-            <strong>Created.</strong> Make the first commit in Changes.
-          </div>
-        </Snack>
+        <Notice tone="ok">
+          <strong>Created.</strong> Make the first commit in Changes.
+        </Notice>
       )}
       <WorkflowSteps steps={s.steps} onReviewAuth={awaitingAuth ? () => setCredKey((k) => k + 1) : undefined} />
       </div>

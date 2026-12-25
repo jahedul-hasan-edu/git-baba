@@ -3,7 +3,7 @@ import { providerInfo, providerLinks } from '../../shared/providers';
 import { ProviderHub } from './provider/ProviderHub';
 import { createPortal } from 'react-dom';
 import { HEADER_REPO_SLOT } from '../components/AppHeader';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import type { PullResult } from '../../shared/types';
 import type { RepoAccess } from '../../shared/github';
 import { RepoSyncBar } from '../components/RepoSyncBar';
@@ -24,7 +24,8 @@ import { MissingWorktree } from './MissingWorktree';
 import { MissingRepo } from './MissingRepo';
 import { RepoSettingsPage } from './RepoSettingsPage';
 import { prefGet } from '../services/repoPrefs';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { useTopLayer } from '../components/ui/useTopLayer';
 
 // Screens load on demand (smaller start-up bundle).
 const WorkspacePage = lazy(() => import('./workspace/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
@@ -238,19 +239,20 @@ export function RepoView() {
         <>
           <div className="repo-banners">
           {otherAccount && repoTab === 'settings' && (
-            <Snack kind="warn">
-              <span className="icon">⇄</span>
-              <div className="grow">
-                <strong>This repository belongs to {otherAccount.login}.</strong>{' '}
-                {activeAccount ? `You are using ${activeAccount.login}. ` : ''}Switch to {otherAccount.login} to commit, push, pull and use pull requests or Actions here.
-              </div>
-              <button
-                className="btn sm primary"
-                onClick={() => void switchToOwner()}
-              >
-                Switch to {otherAccount.login}
-              </button>
-            </Snack>
+            <Notice
+              tone="warn"
+              action={
+                <button
+                  className="btn sm primary"
+                  onClick={() => void switchToOwner()}
+                >
+                  Switch to {otherAccount.login}
+                </button>
+              }
+            >
+              <strong>This repository belongs to {otherAccount.login}.</strong>{' '}
+              {activeAccount ? `You are using ${activeAccount.login}. ` : ''}Switch to {otherAccount.login} to commit, push, pull and use pull requests or Actions here.
+            </Notice>
           )}
           </div>
           {/* The left sidebar replaces the Changes / Code / Pull Requests / Actions / Settings tab bar. */}
@@ -271,7 +273,7 @@ export function RepoView() {
           {missingAccount ? (
             <div className="content">
               <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 'var(--fs-3xl)' }}>🔐</div>
+                <div style={{ fontSize: 'var(--fs-display)' }}>🔐</div>
                 <h2>Sign in to {missingAccount.login} to open this repository</h2>
                 <p className="muted">
                   {activeRepo.name}
@@ -286,7 +288,7 @@ export function RepoView() {
           ) : noAccount ? (
             <div className="content">
               <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 'var(--fs-3xl)' }}>🔐</div>
+                <div style={{ fontSize: 'var(--fs-display)' }}>🔐</div>
                 <h2>Sign in to GitHub to open this repository</h2>
                 <p className="muted">
                   {activeRepo.name} is on GitHub. Add your GitHub account once — Git Baba also picks up a sign-in already on this PC — and it stays signed in.
@@ -299,7 +301,7 @@ export function RepoView() {
           ) : locked && otherAccount ? (
             <div className="content">
               <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 'var(--fs-3xl)' }}>🔒</div>
+                <div style={{ fontSize: 'var(--fs-display)' }}>🔒</div>
                 <h2>Switch to {otherAccount.login} to open this repository</h2>
                 <p className="muted">
                   {activeRepo.name} belongs to {otherAccount.login}
@@ -450,12 +452,7 @@ function RepoIdentity() {
 function AccessNote({ access, onRecheck }: { access: RepoAccess; onRecheck: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener('mousedown', down);
-    return () => window.removeEventListener('mousedown', down);
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   // Hidden features, and ones that work with less (e.g. pull requests over REST only).
   const rows = ([
     ['⇄', 'Pull requests', access.pulls],

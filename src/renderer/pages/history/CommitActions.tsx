@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GraphCommit, HistoryActionResult, RebasePreview, ResetMode, ResetPreview, ResetResult } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
-import { Modal, Spinner } from '../../components/Modal';
+import { Modal, Spinner } from '../../components/ui/Modal';
 import { CreateBranchFromCommitDialog } from '../../dialogs/CreateBranchFromCommitDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Snack } from '../../components/Snack';import { DoneToast } from '../../components/DoneToast';
+import { LoadError } from '../../components/ui/LoadError';
+import { Notice } from '../../components/ui/Notice';import { DoneToast } from '../../components/DoneToast';
 
 
 export type CommitAction =
@@ -59,24 +60,21 @@ function CommitStack({ commits, mark, max = 8 }: { commits: GraphCommit[]; mark?
 
 function ResultBanner({ r, onConflicts }: { r: HistoryActionResult; onConflicts: () => void }) {
   return (
-    <Snack kind={r.outcome === 'conflicts' ? 'warn' : 'ok'}>
-      <span className="icon">{r.outcome === 'conflicts' ? '⚠' : '✓'}</span>
-      <div className="grow">
-        <strong>{r.message}</strong>
-        {r.conflicted.length > 0 && (
-          <div className="mono small" style={{ maxHeight: 120, overflow: 'auto' }}>
-            {r.conflicted.map((f) => (
-              <div key={f}>! {f}</div>
-            ))}
-          </div>
-        )}
-        {r.outcome === 'conflicts' && (
-          <button className="btn sm primary mt" onClick={onConflicts}>
-            Resolve conflicts now
-          </button>
-        )}
-      </div>
-    </Snack>
+    <Notice tone={r.outcome === 'conflicts' ? 'warn' : 'ok'}>
+      <strong>{r.message}</strong>
+      {r.conflicted.length > 0 && (
+        <div className="mono small" style={{ maxHeight: 120, overflow: 'auto' }}>
+          {r.conflicted.map((f) => (
+            <div key={f}>! {f}</div>
+          ))}
+        </div>
+      )}
+      {r.outcome === 'conflicts' && (
+        <button className="btn sm primary mt" onClick={onConflicts}>
+          Resolve conflicts now
+        </button>
+      )}
+    </Notice>
   );
 }
 
@@ -228,7 +226,7 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
     <Modal
       title="Reset Branch to Commit"
       icon="⟲"
-      size="wide"
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -258,8 +256,8 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
               <CommitLine c={commit} />
             </div>
           </div>
-          {sameAsHead && <Snack kind="info">The branch already points to this commit — choose another commit to reset to.</Snack>}
-          {preview.operation && <Snack kind="danger">A {preview.operation} is in progress. Finish or abort it first.</Snack>}
+          {sameAsHead && <Notice tone="info">The branch already points to this commit — choose another commit to reset to.</Notice>}
+          {preview.operation && <Notice tone="danger">A {preview.operation} is in progress. Finish or abort it first.</Notice>}
 
           <div className="ca-modes">
             {MODES.map((m) => (
@@ -361,7 +359,7 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
     <Modal
       title="Rebase onto Commit"
       icon="⤴"
-      size="wide"
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -405,10 +403,10 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
               <CommitLine c={commit} />
             </div>
           </div>
-          {p.upToDate && <Snack kind="info">{p.branch ?? 'HEAD'} already contains this commit — there is nothing to rebase.</Snack>}
-          {p.fastForward && !p.upToDate && <Snack kind="ok">Your branch has no commits of its own past this point: it simply moves forward. No commits are rewritten.</Snack>}
-          {dirty > 0 && <Snack kind="danger">You have {dirty} uncommitted change(s). Commit or stash them before rebasing.</Snack>}
-          {p.mergesDropped > 0 && <Snack kind="warn">{p.mergesDropped} merge commit(s) are flattened: their changes are kept, but the merge commits themselves are not recreated.</Snack>}
+          {p.upToDate && <Notice tone="info">{p.branch ?? 'HEAD'} already contains this commit — there is nothing to rebase.</Notice>}
+          {p.fastForward && !p.upToDate && <Notice tone="ok">Your branch has no commits of its own past this point: it simply moves forward. No commits are rewritten.</Notice>}
+          {dirty > 0 && <Notice tone="danger">You have {dirty} uncommitted change(s). Commit or stash them before rebasing.</Notice>}
+          {p.mergesDropped > 0 && <Notice tone="warn">{p.mergesDropped} merge commit(s) are flattened: their changes are kept, but the merge commits themselves are not recreated.</Notice>}
           {needsAck && (
             <label className="check">
               <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
@@ -462,13 +460,10 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
       }
     >
       <CommitLine c={commit} />
-      <Snack kind="info">
-        <span className="icon">ℹ</span>
-        <div>
-          Your files will show the project exactly as it was at this commit. You will not be on any branch (<em>detached HEAD</em>): new commits made here are easy to lose unless you create a branch.
-          Switch back to a branch any time from Branches.
-        </div>
-      </Snack>
+      <Notice tone="info">
+        Your files will show the project exactly as it was at this commit. You will not be on any branch (<em>detached HEAD</em>): new commits made here are easy to lose unless you create a branch.
+        Switch back to a branch any time from Branches.
+      </Notice>
       <p className="small muted">Uncommitted changes are carried along when possible; Git refuses if they would be overwritten.</p>
       {error && <ErrorPanel error={error} />}
     </Modal>
@@ -571,9 +566,12 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
   const [list, setList] = useState<{ path: string; head: string | null; branch: string | null }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReturnType<typeof toFriendly> | null>(null);
-  useEffect(() => {
-    call('history:worktrees', { repoId }).then(setList).catch(() => setList([]));
+  const [listError, setListError] = useState<unknown>(null);
+  const loadList = useCallback(() => {
+    setListError(null);
+    call('history:worktrees', { repoId }).then(setList).catch(setListError);
   }, [repoId]);
+  useEffect(loadList, [loadList]);
   const branchTaken = withBranch && branches.includes(branch.trim());
   const pick = async () => {
     try {
@@ -632,6 +630,7 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
         </div>
       )}
       {!withBranch && <div className="small muted">The worktree will be on a detached HEAD at {commit.shortHash}.</div>}
+      {!!listError && <LoadError what="the existing worktrees" error={listError} onRetry={loadList} />}
       {list.length > 1 && (
         <>
           <h4 className="mt">Existing worktrees</h4>

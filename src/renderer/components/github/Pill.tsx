@@ -1,21 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { useTopLayer } from '../ui/useTopLayer';
 
 /** Dropdown pills ("Status • Open ⌄") with a checklist menu, used by the Pull requests and Actions lists. */
 
 export function Pill({ label, value, tone, plain, alignRight, children }: { label: string; value: string | null; tone?: string; plain?: boolean; alignRight?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   return (
     <div className="prd2-pill-wrap" ref={ref}>
       <button className={`prd2-pill ${plain ? 'plain' : ''} ${value ? 'set' : ''} ${open ? 'open' : ''}`} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>

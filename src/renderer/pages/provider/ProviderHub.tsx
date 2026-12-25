@@ -5,7 +5,7 @@ import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { ProviderMono } from '../../components/ProviderMono';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
 
 /**
  * Pull / merge requests and pipelines for providers other than GitHub. Git Baba does not re-implement their
@@ -73,15 +73,18 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
                 </div>
               </div>
               {!published && (
-                <Snack kind="warn">
-                  <span className="icon">⬆</span>
-                  <div className="grow">
-                    <strong>{branch}</strong> is not on {info.name} yet. Publish it first so the {one} has something to show.
-                  </div>
-                  <button className="btn sm" onClick={() => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))}>
-                    Publish…
-                  </button>
-                </Snack>
+                <Notice
+
+                  tone="warn"
+
+                  action={
+                    <button className="btn sm" onClick={() => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))}>
+                      Publish…
+                    </button>
+                  }
+                >
+                  <strong>{branch}</strong> is not on {info.name} yet. Publish it first so the {one} has something to show.
+                </Notice>
               )}
               <div className="row" style={{ gap: 8 }}>
                 <button className="btn primary" disabled={!create} onClick={() => open(create)} title={create ?? undefined}>

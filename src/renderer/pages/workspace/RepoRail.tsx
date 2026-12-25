@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { BranchInfo, NewBranchChanges, RepoStatus, StashEntry, TagInfo } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { fitMenu, markScroll } from '../../components/menuFit';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { BranchChangesDialog } from '../../dialogs/BranchChangesDialog';
 import { DeleteBranchDialog, MergeBranchesDialog, PublishBranchDialog, SwitchBranchDialog } from '../../dialogs/BranchDialogs';
 import { ChangesChoice } from '../../dialogs/ChangesChoice';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useAsync } from '../../hooks/useAsync';
 import { call } from '../../services/api';
 import { requestQuickMerge } from '../../services/quickMerge';
@@ -16,6 +16,7 @@ import type { GraphFocus } from '../GitHistoryPage';
 import { type AddRequest } from './WorktreePanel';
 import { WorktreeRail } from './WorktreeRail';
 import { clearPendingNewBranch, takePendingNewBranch } from '../changes/CleanSlate';
+import { dialogOpen, useTopLayer } from '../../components/ui/useTopLayer';
 
 
 function readPref<T>(key: string, fallback: T): T {
@@ -130,7 +131,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
   }, []);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (document.querySelector('.modal-backdrop, .dt')) return;
+      if (dialogOpen()) return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && k === 'b') {
         e.preventDefault();
@@ -205,7 +206,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
           <Modal
             title="Stash Changes"
             icon="📦"
-            size="narrow"
+            size="sm"
             onClose={() => setStashing(null)}
             footer={
               <>
@@ -453,7 +454,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
       <Modal
         title="New Branch"
         icon="⎇"
-        size="narrow"
+        size="sm"
         onClose={() => setNewBranch(null)}
         footer={
           <>
@@ -558,7 +559,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
       <Modal
         title="Rename Branch"
         icon="✎"
-        size="narrow"
+        size="sm"
         onClose={() => setRenaming(null)}
         footer={
           <>
@@ -590,18 +591,13 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
 /** A context menu that stays inside the window and closes on outside click, Esc, scroll or resize. */
 function RailMenu({ menu, onClose, children }: { menu: Menu; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  useTopLayer(true, onClose, ref);
   useEffect(() => {
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onClose);
     window.addEventListener('resize', onClose);
     const onScroll = (e: Event) => !ref.current?.contains(e.target as Node) && onClose();
     document.addEventListener('scroll', onScroll, true);
     return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', onClose);
       window.removeEventListener('resize', onClose);
       document.removeEventListener('scroll', onScroll, true);

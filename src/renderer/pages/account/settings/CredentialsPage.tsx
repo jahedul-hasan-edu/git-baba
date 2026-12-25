@@ -4,11 +4,11 @@ import type { KeyHandleInfo } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
 import { openExternal } from '../../../components/github/SecureActionDialog';
-import { Modal } from '../../../components/Modal';
-import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
 
 type Focus = 'accounts' | 'ssh' | 'gpg' | 'apps' | 'tokens' | 'pats' | 'oauth';
 
@@ -48,10 +48,9 @@ export function CredentialsPage() {
         ))}
       </div>
       {l && !l.encryptionAvailable && (
-        <Snack kind="warn">
-          <span className="icon">⚠</span>
-          <div>No OS keychain — nothing is remembered here.</div>
-        </Snack>
+        <Notice tone="warn">
+          No OS keychain — nothing is remembered here.
+        </Notice>
       )}
 
       <div className="cred-detail">

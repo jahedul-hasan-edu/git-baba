@@ -3,15 +3,15 @@ import type { PrCheck, PrDetails, RefChecks, RepoMetadata } from '../../../../sh
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { duration, relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
-import { Modal } from '../../../components/Modal';
-import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../../services/api';
 import { CHECK_STATE } from './CommitsTimeline';
 import { LabelGates } from './LabelGates';
 
 import { Select } from '../../../components/Select';
 import { Hourglass } from '../../../components/Hourglass';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
 const CHECK_ICON: Record<PrCheck['status'], [string, string, string]> = {
   passed: ['✓', 'ok', 'Passed'],
   failed: ['✕', 'danger', 'Failed'],
@@ -237,8 +237,8 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
       )}
 
       {logs && (
-        <Modal title={`Logs — ${logs.name}`} size="wide" onClose={() => setLogs(null)} footer={<button className="btn" onClick={() => setLogs(null)}>Close</button>}>
-          {logs.truncated && <Snack kind="info">Only the last 512 KB are shown.</Snack>}
+        <Modal title={`Logs — ${logs.name}`} size="lg" onClose={() => setLogs(null)} footer={<button className="btn" onClick={() => setLogs(null)}>Close</button>}>
+          {logs.truncated && <Notice tone="info">Only the last 512 KB are shown.</Notice>}
           <pre className="log-view">{logs.text}</pre>
         </Modal>
       )}

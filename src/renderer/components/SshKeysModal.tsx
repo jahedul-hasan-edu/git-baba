@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SshKeyType, SshLocalKey, SshTestResult } from '../../shared/types';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Modal } from './Modal';
+import { Modal } from './ui/Modal';
 import { maskPublicKey } from './SshKeyFields';
 import { SecureActionDialog } from './github/SecureActionDialog';
 import { keyBody, keyFileNameProblem, passphraseStrength, shortFingerprint, suggestKeyFileName, takenKeyNames } from '../pages/account/settings/keyNames';
-import { Snack } from './Snack';
+import { Notice } from './ui/Notice';
 
 const nameOf = (k: SshLocalKey) => k.pubPath.replace(/^.*[\\/]/, '').replace(/\.pub$/, '');
 const typeOf = (k: SshLocalKey) => {
@@ -162,7 +162,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
           <KeyGlyph size={16} />
         </span>
       }
-      size="wide"
+      size="lg"
       onClose={onClose}
       footer={footer}
     >
@@ -187,7 +187,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="skm-main">
-          {error && <Snack kind="danger">{error}</Snack>}
+          {error && <Notice tone="danger">{error}</Notice>}
           {sel === 'new' ? (
             <>
               <h3 className="skm-h">New SSH key</h3>

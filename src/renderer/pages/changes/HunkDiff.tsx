@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileChange, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 type Sel = Map<number, Set<number>>;
 export type PartialAction = 'stage' | 'unstage' | 'discard';
@@ -39,17 +40,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
   const bodyRef = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const down = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMenu(false));
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [menu]);
+  useTopLayer(menu, () => setMenu(false), menuRef);
   const staged = file.area === 'staged';
   const splittable = (file.area === 'staged' || file.area === 'unstaged') && !diff.binary && !diff.truncated && diff.status !== 'renamed' && diff.status !== 'copied';
 

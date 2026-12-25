@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
+import { isValidElement, useEffect, useRef, type ReactNode } from 'react';
 import { useApp } from '../state/AppState';
 
 export interface ResultAction {
@@ -50,62 +50,4 @@ export function ResultCard({ tone, title, subtitle, actions = [], onClose }: Pro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
-}
-
-/**
- * A deliberate confirm: press and hold (mouse, touch, Enter or Space) until the bar fills. Releasing early
- * cancels. Replaces a separate "I confirm" checkbox for actions that change shared history.
- */
-export function HoldToConfirm({ label, holdingLabel = 'Keep holding…', disabled, danger, ms = 900, onConfirm }: { label: string; holdingLabel?: string; disabled?: boolean; danger?: boolean; ms?: number; onConfirm: () => void }) {
-  const [p, setP] = useState(0);
-  const raf = useRef<number | null>(null);
-  const start = useRef(0);
-  const done = useRef(false);
-
-  const stop = () => {
-    if (raf.current) cancelAnimationFrame(raf.current);
-    raf.current = null;
-    if (!done.current) setP(0);
-  };
-  const begin = () => {
-    if (disabled || raf.current) return;
-    done.current = false;
-    start.current = performance.now();
-    const tick = (t: number) => {
-      const v = Math.min(1, (t - start.current) / ms);
-      setP(v);
-      if (v >= 1) {
-        done.current = true;
-        raf.current = null;
-        onConfirm();
-        window.setTimeout(() => setP(0), 400);
-        return;
-      }
-      raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-  };
-  useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <button
-      className={`btn hold-btn ${danger ? 'danger solid' : 'primary'} ${p > 0 ? 'holding' : ''}`}
-      disabled={disabled}
-      onPointerDown={begin}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
-          e.preventDefault();
-          begin();
-        }
-      }}
-      onKeyUp={(e) => (e.key === 'Enter' || e.key === ' ') && stop()}
-      onBlur={stop}
-      title="Press and hold to confirm (mouse, Enter or Space)"
-    >
-      <span className="hold-fill" style={{ transform: `scaleX(${p})` }} aria-hidden />
-      <span className="hold-text">{p > 0 && p < 1 ? holdingLabel : label}</span>
-    </button>
-  );
 }

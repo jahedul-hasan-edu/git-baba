@@ -6,14 +6,11 @@ import { BranchPicker, type PickerItem } from '../../components/BranchPicker';
 import { DiffViewer, type DiffBlameSource } from '../../components/DiffViewer';
 import { call, toFriendly } from '../../services/api';
 import { prefGet, prefSet } from '../../services/repoPrefs';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { branchColor } from './graphStyle';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { LoadError } from '../../components/ui/LoadError';
 
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-const colorOf = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
 const isSha = (s: string) => /^[0-9a-f]{7,40}$/i.test(s);
 const label = (s: string) => (isSha(s) ? s.slice(0, 8) : s);
 type CommitInfo = { subject: string; body: string; author: string };
@@ -86,20 +83,21 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
 
   useEffect(() => save('gb.compare.lens', lens), [lens]);
 
+  const [refsError, setRefsError] = useState<unknown>(null);
+  const [refsTry, setRefsTry] = useState(0);
   useEffect(() => {
+    setRefsError(null);
     call('graph:refs', { repoId })
       .then((r) => {
         setRefs(r);
         setTarget((t) => t || r.current || r.branches[0] || '');
       })
-      .catch(() => setRefs({ current: null, branches: [], remotes: [], tags: [] }));
-  }, [repoId]);
+      .catch(setRefsError);
+  }, [repoId, refsTry]);
 
-  useEffect(() => {
-    const on = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onClose();
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [onClose]);
+  const box = useRef<HTMLDivElement>(null);
+  useTopLayer(true, onClose, box, { modal: true });
+  useEffect(() => box.current?.focus({ preventScroll: true }), []);
 
   const keyOf = (s: string) => `${s}\u0000${target}`;
 
@@ -235,8 +233,8 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
   const view: Res<{ files: CommitStatFile[]; diffs: FileDiff[] }> | undefined = lens === 'adds' ? fa : fd;
 
   return createPortal(
-    <div className="cx-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`cx ${dragging ? 'resizing' : ''}`} role="dialog" aria-label="Compare">
+    <div className="cx-backdrop">
+      <div ref={box} className={`cx ${dragging ? 'resizing' : ''}`} role="dialog" aria-modal="true" aria-label="Compare" tabIndex={-1}>
         <header className="cx-head">
           <span className="cx-logo">⇄</span>
           <div className="cx-headline">
@@ -268,6 +266,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
             </svg>
           </button>
         </header>
+        {!!refsError && <LoadError what="the branches and tags" error={refsError} onRetry={() => setRefsTry((n) => n + 1)} />}
 
         <div
           className={`cx-body ${mini ? 'mini' : ''} ${dragging ? 'dragging' : ''}`}
@@ -316,7 +315,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                   <div
                     key={s}
                     className={`cx-src ${focused === s ? 'on' : ''} ${hot ? 'hot' : ''}`}
-                    style={{ ['--c' as string]: colorOf(s), ['--d' as string]: `${i * 40}ms` }}
+                    style={{ ['--c' as string]: branchColor(s), ['--d' as string]: `${i * 40}ms` }}
                     onClick={() => setFocus(s)}
                     role="button"
                     tabIndex={0}
@@ -383,7 +382,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                     <div key={f} className={`cx-hot-row ${hotFile === f ? 'on' : ''}`} onMouseEnter={() => setHotFile(f)} onMouseLeave={() => setHotFile(null)} title={`${f}\n${by.join(', ')}`}>
                       <span className="mono ellipsis grow">{f.split('/').pop()}</span>
                       {by.map((b) => (
-                        <i key={b} className="cx-mini-dot" style={{ background: colorOf(b) }} />
+                        <i key={b} className="cx-mini-dot" style={{ background: branchColor(b) }} />
                       ))}
                     </div>
                   ))}
@@ -399,7 +398,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
 
           {/* ---------------- Comparison ---------------- */}
           <section className="cx-pane cx-main">
-            <div className={`cx-route ${mini ? 'with-toggle' : ''}`} style={{ ['--c' as string]: focused ? colorOf(focused) : 'var(--accent)' }}>
+            <div className={`cx-route ${mini ? 'with-toggle' : ''}`} style={{ ['--c' as string]: focused ? branchColor(focused) : 'var(--accent)' }}>
               {mini && (
                 <button className="cx-icon cx-unfold" onClick={() => setMini(false)} title={`Show sources (${sources.length})`}>
                   <PaneIcon />
@@ -454,7 +453,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                 {tab === 'commits' ? (
                   <div className="cx-detail">
                     {fa?.status === 'loading' && <Skel />}
-                    {fa?.status === 'error' && <Snack kind="danger">{fa.error.message}</Snack>}
+                    {fa?.status === 'error' && <Notice tone="danger">{fa.error.message}</Notice>}
                     {fa?.status === 'ok' &&
                       (fa.data.commits.length === 0 ? (
                         <div className="cx-empty">
@@ -481,7 +480,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                 ) : (
                   <>
                     {(!view || view.status === 'loading') && <Skel />}
-                    {view?.status === 'error' && <Snack kind="danger">{view.error.message}</Snack>}
+                    {view?.status === 'error' && <Notice tone="danger">{view.error.message}</Notice>}
                     {view?.status === 'ok' && (
                       <ChangesView
                         key={`${focused}|${target}|${lens}`}

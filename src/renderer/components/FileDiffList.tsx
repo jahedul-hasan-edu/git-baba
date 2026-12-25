@@ -3,8 +3,8 @@ import type { CommitStatFile, FileAtCommit, FileDiff } from '../../shared/types'
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { DiffViewer } from './DiffViewer';
-import { Modal } from './Modal';
-import { Snack } from './Snack';
+import { Modal } from './ui/Modal';
+import { Notice } from './ui/Notice';
 
 export function relative(iso: string): string {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -103,7 +103,7 @@ export function FileDiffList({ repoId, files, diffs, atCommit, search }: { repoI
         );
       })}
       {viewing && (
-        <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="wide" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
+        <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="lg" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
           {viewing.binary ? (
             <div className="empty">Binary file.</div>
           ) : (
@@ -116,7 +116,7 @@ export function FileDiffList({ repoId, files, diffs, atCommit, search }: { repoI
               ))}
             </pre>
           )}
-          {viewing.truncated && <Snack kind="warn">Only the first 1 MB is shown.</Snack>}
+          {viewing.truncated && <Notice tone="warn">Only the first 1 MB is shown.</Notice>}
         </Modal>
       )}
     </div>

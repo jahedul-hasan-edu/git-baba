@@ -4,13 +4,14 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { duration, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
 import { Face } from '../../components/github/Face';
 import { Pill, PillItem } from '../../components/github/Pill';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { DispatchDialog } from './actions/DispatchDialog';
 import { RunDetail } from './actions/RunDetail';
 import { elapsed, indexTags, openUrl, RunIcon, runState, STATE_LABEL, TagChip, tagsForRun, useTicker } from './actions/shared';
 import { GitHubRepoShell } from './GitHubRepoShell';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 export function ActionsTab() {
   return <GitHubRepoShell what="GitHub Actions">{(ctx, repoId) => <Actions key={repoId} repoId={repoId} ctx={ctx} />}</GitHubRepoShell>;
@@ -383,17 +384,7 @@ function RunProgress({ repoId, runId, elapsedMs }: { repoId: string; runId: numb
 function RunMenu({ run, canWrite, onOpen, onRerun, onRerunFailed, onCancel, onGitHub }: { run: WorkflowRun; canWrite: boolean; onOpen: () => void; onRerun: () => void; onRerunFailed: () => void; onCancel: () => void; onGitHub: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   const done = run.status === 'completed';
   const failedRun = done && run.conclusion !== 'success';
   const item = (label: string, ico: string, fn: () => void, opts: { disabled?: boolean; danger?: boolean } = {}) => (

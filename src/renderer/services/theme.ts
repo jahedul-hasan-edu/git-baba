@@ -10,7 +10,7 @@ export interface ThemeInfo {
 
 export const THEMES: ThemeInfo[] = [
   { id: 'system', label: 'Auto', hint: 'Follows Windows / macOS light or dark mode', swatch: ['#0f1115', '#ffffff', '#5b8cff'] },
-  { id: 'light', label: 'Light', hint: 'Bright, for daylight', swatch: ['#f5f7fa', '#ffffff', '#0969da'] },
+  { id: 'light', label: 'Light', hint: 'Bright, for daylight', swatch: ['#f5f7fa', '#ffffff', '#0860c4'] },
   { id: 'default', label: 'Dusk', hint: 'Git Baba’s default blue-grey dark', swatch: ['#0f1115', '#1b1f2a', '#5b8cff'] },
   { id: 'dark', label: 'Midnight', hint: 'Deeper, higher-contrast dark', swatch: ['#0a0c10', '#161b23', '#4493f8'] },
 ];

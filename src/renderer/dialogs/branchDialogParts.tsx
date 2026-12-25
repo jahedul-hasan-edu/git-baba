@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { CONFIGURED, type AuthSelection } from '../services/configuredAuth';
 
 /** Branch operations sign in with the repository's configured sign-in. */
@@ -23,7 +23,7 @@ export function Footer({ auth, busy, disabled, label, busyLabel, onCancel, onRun
 
 export function Result({ title, ok, children, onDone }: { title: string; ok: boolean; children: ReactNode; onDone: () => void }) {
   return (
-    <Modal title={title} icon={ok ? '✓' : '⚠'} size="narrow" onClose={onDone} footer={<button className="btn primary" onClick={onDone}>Done</button>}>
+    <Modal title={title} icon={ok ? '✓' : '⚠'} size="sm" onClose={onDone} footer={<button className="btn primary" onClick={onDone}>Done</button>}>
       {children}
     </Modal>
   );

@@ -13,12 +13,12 @@ import type {
 import { Footer, useAuthState } from './branchDialogParts';
 import { DoneToast } from '../components/DoneToast';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { PublishChanges } from './PublishChanges';
 import { ChangesChoice, changesSummary } from './ChangesChoice';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 
 export { MergeBranchesDialog } from './BranchMergeDialog';
 
@@ -191,7 +191,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       title={preview ? `Switch ${preview.current ?? 'detached HEAD'} → ${preview.target}` : 'Switch branch'}
       onClose={onClose}
       locked={busy}
-      size="wide"
+      size="lg"
       footer={
         <>
           <button
@@ -218,13 +218,10 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       {preview && (
         <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
           <div>
-            <Snack kind="warn">
-              <span className="icon">⚠</span>
-              <div>
-                You have <strong>{preview.files.length} uncommitted file(s)</strong> on {preview.current ?? 'detached HEAD'}. Nothing is lost whichever option you choose — Git Baba checked how each file fares on{' '}
-                <strong>{preview.target}</strong> without changing anything.
-              </div>
-            </Snack>
+            <Notice tone="warn">
+              You have <strong>{preview.files.length} uncommitted file(s)</strong> on {preview.current ?? 'detached HEAD'}. Nothing is lost whichever option you choose — Git Baba checked how each file fares on{' '}
+              <strong>{preview.target}</strong> without changing anything.
+            </Notice>
             <dl className="kv mb">
               <dt>Target</dt>
               <dd>
@@ -391,7 +388,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
         title={`New branch ${name}`}
         onClose={onClose}
         locked={busy}
-        size="wide"
+        size="lg"
         footer={
           <>
             <span className="spacer grow" />
@@ -449,7 +446,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
       title={`Create & Publish ${name}`}
       onClose={onClose}
       locked={busy}
-      size="wide"
+      size="lg"
       footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & Publish" busyLabel="Publishing…" onCancel={onClose} onRun={() => void run()} />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
@@ -484,12 +481,9 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             </div>
 
             {preview.remoteTrackingExists && (
-              <Snack kind="warn">
-                <span className="icon">⚠</span>
-                <div>
-                  {preview.remote?.name}/{name} already exists (as of your last fetch). Publishing only succeeds if it is a fast-forward — nothing is overwritten.
-                </div>
-              </Snack>
+              <Notice tone="warn">
+                {preview.remote?.name}/{name} already exists (as of your last fetch). Publishing only succeeds if it is a fast-forward — nothing is overwritten.
+              </Notice>
             )}
 
             {asks && (
@@ -617,7 +611,7 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
       icon="⚠"
       onClose={onClose}
       locked={busy}
-      size="wide"
+      size="lg"
       footer={<Footer auth={auth} busy={busy} disabled={!preview || blocked} label="Authenticate & Delete" busyLabel="Deleting…" onCancel={onClose} onRun={run} danger />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
@@ -659,10 +653,9 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
               </label>
             )}
             {lostCommits > 0 && (
-              <Snack kind="danger">
-                <span className="icon">⚠</span>
-                <div>{lostCommits} commit(s) exist only on what you are deleting and will no longer be on any branch.</div>
-              </Snack>
+              <Notice tone="danger">
+                {lostCommits} commit(s) exist only on what you are deleting and will no longer be on any branch.
+              </Notice>
             )}
             {needsTyping && (
               <div className="field">

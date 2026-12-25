@@ -6,6 +6,7 @@ import { relative } from '../../components/FileDiffList';
 import { requestQuickMerge } from '../../services/quickMerge';
 import type { CommitAction } from './CommitActions';
 import { authorColor, initials } from './graphStyle';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 interface Item {
   id: string;
@@ -109,15 +110,13 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
     if (menu && sub && row) fitSubmenu(sub, row, menu);
   }, [subOpen]);
 
+  useTopLayer(true, onClose, [ref, subRef]);
   useEffect(() => {
     ref.current?.focus();
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && !subRef.current?.contains(e.target as Node) && onClose();
     const blur = () => onClose();
-    window.addEventListener('mousedown', close);
     window.addEventListener('blur', blur);
     window.addEventListener('resize', blur);
     return () => {
-      window.removeEventListener('mousedown', close);
       window.removeEventListener('blur', blur);
       window.removeEventListener('resize', blur);
     };

@@ -4,7 +4,8 @@ import { call, toFriendly } from '../services/api';
 import { AppKeyFiles } from './AppKeyFiles';
 import { Select } from './Select';
 import { SshKeysModal } from './SshKeysModal';
-import { Snack } from './Snack';
+import { Notice } from './ui/Notice';
+import { LoadError } from './ui/LoadError';
 
 type Others = SignInConfig['others'];
 const OTHERS: [Others, string, string][] = [
@@ -34,11 +35,15 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
   savedSshName?: string | null;
 }) {
   const [keys, setKeys] = useState<SshLocalKey[] | null>(null);
+  const [keysError, setKeysError] = useState<unknown>(null);
   const [sshSetup, setSshSetup] = useState(false);
-  const loadKeys = useCallback(() => void call('ssh:listKeys').then((r) => setKeys(r.keys.filter((k) => k.match))).catch(() => setKeys([])), []);
+  const loadKeys = useCallback(() => {
+    setKeysError(null);
+    call('ssh:listKeys').then((r) => setKeys(r.keys.filter((k) => k.match))).catch(setKeysError);
+  }, []);
   useEffect(() => {
-    if (value.others === 'ssh' && keys === null) loadKeys();
-  }, [value.others, keys, loadKeys]);
+    if (value.others === 'ssh' && keys === null && !keysError) loadKeys();
+  }, [value.others, keys, keysError, loadKeys]);
   useEffect(() => {
     // Preselect the first key when none is chosen (and none is remembered yet).
     if (value.others === 'ssh' && !value.sshPub && !savedSshName && keys?.length) onChange({ ...value, sshPub: keys[0].pubPath });
@@ -90,7 +95,8 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
         {row('Commit', '✎', [['account', '👤', 'Account'], ['gpg', '🔏', 'GPG', 'Coming soon']], value.commit, (v) => onChange({ ...value, commit: v as SignInConfig['commit'] }))}
         {row('Others', '⇅', OTHERS.map(([v, i, l]) => [v, i, l]), value.others, (v) => onChange({ ...value, others: v as Others }))}
       </div>
-      {value.others === 'ssh' && (
+      {value.others === 'ssh' && !!keysError && <LoadError what="your SSH keys" error={keysError} onRetry={loadKeys} />}
+      {value.others === 'ssh' && !keysError && (
         <div className="cr-auth-pick">
           <span className="cr-auth-k">🔑 SSH key</span>
           {keys?.length ? (
@@ -104,7 +110,7 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
           ) : (
             <span className="muted small grow">{keys ? 'No SSH key yet' : 'Loading…'}</span>
           )}
-          <button type="button" className="btn ghost small" onClick={() => setSshSetup(true)}>
+          <button type="button" className="btn ghost sm" onClick={() => setSshSetup(true)}>
             {keys?.length ? 'Manage' : 'Set up SSH'}
           </button>
         </div>
@@ -119,12 +125,12 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
           <div className="cr-auth-pick">
             <span className="cr-auth-k">App ID</span>
             <input className="grow" value={value.appId ?? ''} onChange={(e) => (setAppState(null), onChange({ ...value, appId: e.target.value.replace(/\D/g, '') || undefined, appChecked: false }))} placeholder={keyPath ? 'Enter the App ID' : 'Choose a key first'} disabled={!keyPath} inputMode="numeric" aria-label="App ID" />
-            <button type="button" className="btn ghost small" disabled={!keyPath || !value.appId || appState?.busy} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
+            <button type="button" className="btn ghost sm" disabled={!keyPath || !value.appId || appState?.busy} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
               {appState?.busy ? '…' : value.appChecked ? `✓ ${appState?.name ?? 'Verified'}` : 'Check'}
             </button>
           </div>
-          {appState?.error && <Snack kind="warn">{appState.error}</Snack>}
-          {appState?.installed === false && <Snack kind="warn">{appState.name} is not installed on this repository.</Snack>}
+          {appState?.error && <Notice tone="warn">{appState.error}</Notice>}
+          {appState?.installed === false && <Notice tone="warn">{appState.name} is not installed on this repository.</Notice>}
         </>
       )}
       {sshSetup && <SshKeysModal onClose={() => (setSshSetup(false), loadKeys())} />}

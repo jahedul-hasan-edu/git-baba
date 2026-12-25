@@ -5,8 +5,8 @@ import { DiffViewer } from '../../components/DiffViewer';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { Avatar, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
-import { Modal, Spinner } from '../../components/Modal';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { Modal, Spinner } from '../../components/ui/Modal';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { BrowserSignIn } from '../../components/github/BrowserSignIn';
@@ -16,7 +16,8 @@ import { ChecksSecurity } from './pr/ChecksSecurity';
 import { CommitsTimeline } from './pr/CommitsTimeline';
 import { MergeBar } from './pr/MergeStatusPanel';
 import { PrHero } from './pr/PrHero';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 /** Markdown body for descriptions and comments; links open in the browser, never in the app window. */
 function MdBody({ text, empty = 'No description provided.' }: { text: string; empty?: string }) {
@@ -230,15 +231,11 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
 /** A comment card's ⋯ menu (Edit). */
 function MoreMenu({ items }: { items: [string, () => void][] }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open]);
+  const ref = useRef<HTMLSpanElement>(null);
+  useTopLayer(open, () => setOpen(false), ref);
   if (!items.length) return null;
   return (
-    <span className="pdv-more-wrap">
+    <span className="pdv-more-wrap" ref={ref}>
       <button className="pdv-icon" aria-label="More" onClick={() => setOpen((o) => !o)}>
         ⋯
       </button>
@@ -511,17 +508,20 @@ function CommitModal({ repoId, oid, message, prUrl, onClose }: { repoId: string;
     };
   }, [repoId, oid]);
   return (
-    <Modal title={`Commit ${oid.slice(0, 7)}`} size="wide" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+    <Modal title={`Commit ${oid.slice(0, 7)}`} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       <pre className="commit-body">{message}</pre>
       {!details && !error && <Spinner label="Loading commit from your local repository…" />}
       {error && (
-        <Snack kind="info">
-          <span className="icon">ℹ</span>
-          <div className="grow">This commit is not in your local repository yet (fetch the branch to see its diff here).</div>
-          <button className="btn sm" onClick={() => call('shell:openExternal', { url: `${prUrl}/commits/${oid}` }).catch(() => undefined)}>
-            View on GitHub
-          </button>
-        </Snack>
+        <Notice
+          tone="info"
+          action={
+            <button className="btn sm" onClick={() => call('shell:openExternal', { url: `${prUrl}/commits/${oid}` }).catch(() => undefined)}>
+              View on GitHub
+            </button>
+          }
+        >
+          This commit is not in your local repository yet (fetch the branch to see its diff here).
+        </Notice>
       )}
       {details && (
         <>

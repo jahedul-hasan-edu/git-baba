@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Modal } from "../../../components/Modal";
+import { Modal } from "../../../components/ui/Modal";
 import { openExternal } from "../../../components/github/SecureActionDialog";
 import { useApp } from "../../../state/AppState";
 import { AccountsPage } from "../../AccountsPage";
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
 
 type HandOff = "rename" | "delete" | null;
 
@@ -129,14 +129,11 @@ function HandOffDialog({
         </>
       }
     >
-      <Snack kind={del ? "danger" : "warn"}>
-        <span className="icon">⚠</span>
-        <div>
-          For your security GitHub only allows this on github.com, where it
-          re-asks for your password or passkey. Git Baba never handles it: it
-          opens the right page after you have checked the points below.
-        </div>
-      </Snack>
+      <Notice tone={del ? "danger" : "warn"}>
+        For your security GitHub only allows this on github.com, where it
+        re-asks for your password or passkey. Git Baba never handles it: it
+        opens the right page after you have checked the points below.
+      </Notice>
       <div className="checklist">
         {CHECKS[kind].map((c, i) => (
           <label key={c} className={`check-item ${ticks[i] ? "done" : ""}`}>

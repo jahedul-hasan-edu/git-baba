@@ -3,13 +3,13 @@ import type { FileDiff, FriendlyError, PrPreview, PrResult } from '../../shared/
 import { CONFIGURED } from '../services/configuredAuth';
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import { useAsync } from '../hooks/useAsync';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 
 import { Select } from '../components/Select';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 export function PullRequestPage() {
   const { activeRepo, revision, showError } = useApp();
   const repoId = activeRepo!.id;
@@ -81,7 +81,7 @@ export function PullRequestPage() {
                 ))}
               </Select>
             </div>
-            <span style={{ fontSize: 'var(--fs-xl)', marginTop: 10 }}>→</span>
+            <span style={{ fontSize: 'var(--fs-sm)', marginTop: 10 }}>→</span>
             <div className="field" style={{ minWidth: 240 }}>
               <label>Target branch (merge into)</label>
               <Select kind="branch" value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -101,32 +101,27 @@ export function PullRequestPage() {
         {busy && !preview && <Spinner />}
 
         {result && (
-          <Snack kind="ok">
-            <span className="icon">✓</span>
-            <div className="grow">
-              <strong>
-                Pull request #{result.number} created: {result.title}
-              </strong>
-              <div>
-                <a onClick={() => call('shell:openExternal', { url: result.url }).catch(showError)}>{result.url}</a>
-              </div>
+          <Notice tone="ok">
+            <strong>
+              Pull request #{result.number} created: {result.title}
+            </strong>
+            <div>
+              <a onClick={() => call('shell:openExternal', { url: result.url }).catch(showError)}>{result.url}</a>
             </div>
-          </Snack>
+          </Notice>
         )}
 
         {preview && !result && (
           <>
             {preview.blockers.map((b) => (
-              <Snack key={b} kind="danger">
-                <span className="icon">⛔</span>
-                <div>{b}</div>
-              </Snack>
+              <Notice key={b} tone="danger">
+                {b}
+              </Notice>
             ))}
             {preview.warnings.map((w) => (
-              <Snack key={w} kind="warn">
-                <span className="icon">⚠</span>
-                <div>{w}</div>
-              </Snack>
+              <Notice key={w} tone="warn">
+                {w}
+              </Notice>
             ))}
             <div className="card">
               <h3>

@@ -7,6 +7,7 @@ import { Markdown } from '../../components/Markdown';
 import { BinaryView, ImageStage, imageMime, isViewablePath } from './BinaryView';
 import { call } from '../../services/api';
 import { langFor, tokenize } from './syntax';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 
@@ -458,17 +459,7 @@ export type FileMenuItem = { icon: string; label: string; run: () => void; dange
 function MoreMenu({ items }: { items: FileMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', esc);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   const list = items.filter((i): i is Exclude<FileMenuItem, false> => !!i);
   if (!list.length) return null;
   return (

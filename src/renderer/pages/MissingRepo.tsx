@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { RepoSummary } from '../../shared/types';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 

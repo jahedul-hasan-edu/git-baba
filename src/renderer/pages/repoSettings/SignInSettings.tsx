@@ -46,7 +46,7 @@ export function SignInSettings() {
         <h3>Sign in as</h3>
         <span className="grow" />
         {saved && (
-          <button className="btn ghost small" onClick={() => void clear()} title="Ask how to sign in again">
+          <button className="btn ghost sm" onClick={() => void clear()} title="Ask how to sign in again">
             Clear
           </button>
         )}

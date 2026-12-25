@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { CommitDetails, CommitInfo, ResetPreview } from '../../../shared/types';
 import { relative } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { authorColor, initials } from '../history/graphStyle';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
 
 interface Undone {
   /** Branch tip before the undo — redo moves the branch back here. */
@@ -303,7 +303,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
           }
         >
           {ask.preview.operation ? (
-            <Snack kind="danger">A {ask.preview.operation} is in progress. Finish or abort it first.</Snack>
+            <Notice tone="danger">A {ask.preview.operation} is in progress. Finish or abort it first.</Notice>
           ) : (
             <p>
               {ask.preview.leaving.length - ask.preview.unpushed.length} of these commit(s) already exist on a remote branch. Undoing them rewrites history there would need a force push. Prefer “Revert” in Git History for

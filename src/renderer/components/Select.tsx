@@ -1,6 +1,7 @@
 import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { branchColor } from './BranchPicker';
+import { branchColor } from '../pages/history/graphStyle';
+import { useTopLayer } from './ui/useTopLayer';
 
 /**
  * Drop-in replacement for a native <select>: same `value`, `onChange={(e) => e.target.value}` and
@@ -156,15 +157,7 @@ export function Select({ value, onChange, children, kind = 'plain', disabled, ti
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (!pop.current?.contains(n) && !trig.current?.contains(n)) setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), [pop, trig]);
   useEffect(() => {
     if (!open) return;
     setQ('');
@@ -201,8 +194,7 @@ export function Select({ value, onChange, children, kind = 'plain', disabled, ti
       e.preventDefault();
       const r = rows[active];
       if (r?.kind === 'opt') choose(r.o);
-    } else if (e.key === 'Escape' || e.key === 'Tab') {
-      if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation());
+    } else if (e.key === 'Tab') {
       setOpen(false);
       trig.current?.focus();
     } else if (!showSearch && e.key.length === 1) {

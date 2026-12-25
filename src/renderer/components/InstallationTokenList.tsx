@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { InstallationTokenRecord, TokenSource, TokenStatus } from '../../shared/types';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Hourglass } from './Hourglass';

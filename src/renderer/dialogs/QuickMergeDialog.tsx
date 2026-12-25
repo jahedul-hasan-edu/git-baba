@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { Select } from '../components/Select';
 import { call } from '../services/api';
 import { QUICK_MERGE_EVENT, type QuickMergeRequest } from '../services/quickMerge';
 import { useApp } from '../state/AppState';
 import { MergeBranchesDialog } from './BranchMergeDialog';
+import { LoadError } from '../components/ui/LoadError';
 
 type How = 'direct' | 'bridge' | 'pr';
 type Refs = { current: string | null; branches: string[]; remotes: string[] };
@@ -33,7 +34,10 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
   const [how, setHow] = useState<How>('direct');
   const [go, setGo] = useState(false);
 
+  const [refsError, setRefsError] = useState<unknown>(null);
+  const [refsTry, setRefsTry] = useState(0);
   useEffect(() => {
+    setRefsError(null);
     call('graph:refs', { repoId })
       .then((r) => {
         setRefs(r);
@@ -41,9 +45,9 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
         setSource(src);
         setTarget((t) => t || (src === r.current ? pickMain(r, src) : r.current ?? pickMain(r, src)));
       })
-      .catch(() => setRefs({ current: null, branches: [], remotes: [] }));
+      .catch(setRefsError);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repoId]);
+  }, [repoId, refsTry]);
 
   if (go && how !== 'pr')
     return (
@@ -107,7 +111,7 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
     <Modal
       title="Merge"
       icon="⤵"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       footer={
         <>
@@ -120,7 +124,9 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
         </>
       }
     >
-      {!refs ? (
+      {refsError ? (
+        <LoadError what="the branches" error={refsError} onRetry={() => setRefsTry((n) => n + 1)} />
+      ) : !refs ? (
         <Spinner label="Loading branches…" />
       ) : (
         <div className="qm">

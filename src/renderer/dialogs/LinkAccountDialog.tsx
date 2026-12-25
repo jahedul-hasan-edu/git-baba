@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { providerInfo } from '../../shared/providers';
 import type { RepoSummary } from '../../shared/types';
 import { Avatar } from '../components/github/common';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { ProviderMono } from '../components/ProviderMono';
 import { connectionServes, useAllAccounts, type AnyAccount } from '../hooks/useAllAccounts';
 import { call } from '../services/api';
@@ -36,7 +36,7 @@ export function LinkAccountDialog({ repo, candidates, onDone }: { repo: RepoSumm
     <Modal
       title="Which account?"
       icon="👤"
-      size="narrow"
+      size="sm"
       onClose={() => onDone(repo)}
       locked={busy}
       footer={

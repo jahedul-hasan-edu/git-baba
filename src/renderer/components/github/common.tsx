@@ -6,7 +6,8 @@ import { useApp } from '../../state/AppState';
 import { AccountCredentialFields } from '../AccountCredentialFields';
 import { ErrorPanel } from '../ErrorPanel';
 import { Face } from './Face';
-import { Snack } from '../Snack';
+import { Notice } from '../ui/Notice';
+import { useTopLayer } from '../ui/useTopLayer';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -264,10 +265,9 @@ export { Skeleton } from '../Skeleton';
 
 export function Unavailable({ text }: { text: string }) {
   return (
-    <Snack kind="info">
-      <span className="icon">ℹ</span>
-      <div>{text}</div>
-    </Snack>
+    <Notice tone="info">
+      {text}
+    </Notice>
   );
 }
 
@@ -321,14 +321,7 @@ export function Picker({ title, options, selected, multi, disabled, disabledReas
     if (multi && a !== b) onChange(draft);
   }, [draft, selected, multi, onChange]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) commit();
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open, commit]);
+  useTopLayer(open, commit, ref);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -356,7 +349,7 @@ export function Picker({ title, options, selected, multi, disabled, disabledReas
       {open && (
         <div className="dropdown picker-menu">
           <div className="dropdown-title">{title}</div>
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…" onKeyDown={(e) => e.key === 'Escape' && commit()} />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…" />
           <div className="picker-options">
             {allowClear && !multi && selected.length > 0 && (
               <div className="dropdown-item muted" onClick={() => (setOpen(false), onChange([]))}>

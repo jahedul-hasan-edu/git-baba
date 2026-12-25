@@ -5,7 +5,7 @@ import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
 import { DiffStat } from './PrHero';
 import { Hourglass } from '../../../components/Hourglass';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
 
 export const CHECK_STATE: Record<string, { cls: string; icon: string; label: string }> = {
   SUCCESS: { cls: 'ok', icon: '✓', label: 'All checks passed' },
@@ -43,7 +43,7 @@ export function CommitsTimeline({ repoId, pr, onOpen, onChecks }: { repoId: stri
           <Hourglass /> Refresh
         </button>
       </div>
-      {commits.data.hasNextPage && <Snack kind="info">Showing the first 100 of {commits.data.total} commits.</Snack>}
+      {commits.data.hasNextPage && <Notice tone="info">Showing the first 100 of {commits.data.total} commits.</Notice>}
       <div className="ctl">
         {groups.map(([d, list]) => (
           <div key={d} className="ctl-day">

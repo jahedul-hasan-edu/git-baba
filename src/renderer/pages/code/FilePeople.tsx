@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { BlameInfo, FileCommit } from '../../../shared/types';
 import { loadBlame, whenText } from '../../components/DiffViewer';
 import { relative } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { authorColor, initials } from '../history/graphStyle';
 
@@ -63,7 +63,7 @@ export function FilePeople({ repoId, gitRef, path, onClose }: { repoId: string; 
   const name = path.split('/').pop() ?? path;
 
   return (
-    <Modal title={`People · ${name}`} size="wide" onClose={onClose}>
+    <Modal title={`People · ${name}`} size="lg" onClose={onClose}>
       {!history ? (
         <div className="fp-empty mm-shimmer">Reading the file's history…</div>
       ) : people.length === 0 ? (

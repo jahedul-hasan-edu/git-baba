@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { GhRepoContext } from "../../shared/github";
 import type { RemoteInfo } from "../../shared/types";
-import { ConfirmDialog } from "../dialogs/ConfirmDialog";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { RemoteChangeDialog } from "../dialogs/RemoteChangeDialog";
 import { useAsync } from "../hooks/useAsync";
 import { call } from "../services/api";

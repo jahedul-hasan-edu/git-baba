@@ -13,7 +13,8 @@ import { MergeBranchesDialog, PublishBranchDialog } from '../../dialogs/BranchDi
 import { PullRequestPage } from '../PullRequestPage';
 import { PrFixAssistant } from './PrFixAssistant';
 import { Hourglass } from '../../components/Hourglass';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 type Compare = ApiMap['gh:prCompare']['res'];
 
@@ -146,12 +147,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
     };
   }, [repoId, base, head, recheck]);
 
-  useEffect(() => {
-    if (!splitOpen) return;
-    const close = (e: MouseEvent) => !splitRef.current?.contains(e.target as Node) && setSplitOpen(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [splitOpen]);
+  useTopLayer(splitOpen, () => setSplitOpen(false), splitRef);
 
   const shownFiles = useMemo(() => {
     const q = fileFilter.trim().toLowerCase();
@@ -188,13 +184,16 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   if (legacy) {
     return (
       <div>
-        <Snack kind="info">
-          <span className="icon">ℹ</span>
-          <div className="grow">Creating with a GitHub App installation token or a personal access token (the original flow).</div>
-          <button className="btn sm" onClick={() => setLegacy(false)}>
-            Back
-          </button>
-        </Snack>
+        <Notice
+          tone="info"
+          action={
+            <button className="btn sm" onClick={() => setLegacy(false)}>
+              Back
+            </button>
+          }
+        >
+          Creating with a GitHub App installation token or a personal access token (the original flow).
+        </Notice>
         <PullRequestPage />
       </div>
     );
@@ -339,42 +338,39 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
         </span>
       </section>
 
-        {branches.length === 0 && <Snack kind="warn">No branches were found on GitHub. Push your branch first.</Snack>}
+        {branches.length === 0 && <Notice tone="warn">No branches were found on GitHub. Push your branch first.</Notice>}
         {compareError && <ErrorPanel error={compareError} onAction={() => setRecheck((n) => n + 1)} available={['retry']} />}
         {(compare?.problem || problemCode) && (
-          <Snack kind={problemCode === 'no-access' ? 'danger' : 'warn'}>
-            <span className="icon">{problemCode === 'unrelated' ? '⑂' : '⚠'}</span>
-            <div className="grow">
-              <div className="row" style={{ gap: 6 }}>
-                <strong className="grow">{compare?.problem?.title ?? error?.title}</strong>
-                <span className={`badge ${problemCode === 'no-access' ? 'danger' : problemCode === 'unrelated' ? 'warn' : 'info'}`}>
-                  {problemCode === 'no-access' ? 'Authentication / permission' : problemCode === 'unrelated' ? 'Branch history' : 'Remote state'}
-                </span>
-              </div>
-              <div className="small">{compare?.problem?.message ?? error?.message}</div>
-              <div className="row mt">
-                {problemCode === 'unrelated' &&
-                  (compare?.local.baseExists !== false ? (
-                    <button className="btn sm primary" onClick={() => setFix('bridge')}>
-                      Fix: prepare a merge branch &amp; continue
-                    </button>
-                  ) : (
-                    <span className="small muted">Check out {base} locally (Branches &amp; Stash → Remote branches) to prepare a merge branch.</span>
-                  ))}
-                {problemCode === 'head-missing' &&
-                  (compare?.local.headExists ? (
-                    <button className="btn sm primary" onClick={() => setFix('publish')}>
-                      Fix: publish {head} to GitHub
-                    </button>
-                  ) : (
-                    <span className="small muted">{head} does not exist locally either. Choose another compare branch.</span>
-                  ))}
-                <button className="btn sm ghost" onClick={() => setRecheck((n) => n + 1)}>
-                  <Hourglass /> Re-check
-                </button>
-              </div>
+          <Notice tone={problemCode === 'no-access' ? 'danger' : 'warn'}>
+            <div className="row" style={{ gap: 6 }}>
+              <strong className="grow">{compare?.problem?.title ?? error?.title}</strong>
+              <span className={`badge ${problemCode === 'no-access' ? 'danger' : problemCode === 'unrelated' ? 'warn' : 'info'}`}>
+                {problemCode === 'no-access' ? 'Authentication / permission' : problemCode === 'unrelated' ? 'Branch history' : 'Remote state'}
+              </span>
             </div>
-          </Snack>
+            <div className="small">{compare?.problem?.message ?? error?.message}</div>
+            <div className="row mt">
+              {problemCode === 'unrelated' &&
+                (compare?.local.baseExists !== false ? (
+                  <button className="btn sm primary" onClick={() => setFix('bridge')}>
+                    Fix: prepare a merge branch &amp; continue
+                  </button>
+                ) : (
+                  <span className="small muted">Check out {base} locally (Branches &amp; Stash → Remote branches) to prepare a merge branch.</span>
+                ))}
+              {problemCode === 'head-missing' &&
+                (compare?.local.headExists ? (
+                  <button className="btn sm primary" onClick={() => setFix('publish')}>
+                    Fix: publish {head} to GitHub
+                  </button>
+                ) : (
+                  <span className="small muted">{head} does not exist locally either. Choose another compare branch.</span>
+                ))}
+              <button className="btn sm ghost" onClick={() => setRecheck((n) => n + 1)}>
+                <Hourglass /> Re-check
+              </button>
+            </div>
+          </Notice>
         )}
         {fix === 'bridge' && (
           <MergeBranchesDialog
@@ -407,27 +403,29 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           />
         )}
         {compare?.existingPr && (
-          <Snack kind="warn">
-            <span className="icon">⚠</span>
-            <div className="grow">
-              A pull request already exists: <strong>#{compare.existingPr.number}</strong> {compare.existingPr.title}
-            </div>
-            <button className="btn sm" onClick={() => onCreated(compare.existingPr!.number)}>
-              View pull request
-            </button>
-          </Snack>
+          <Notice
+            tone="warn"
+            action={
+              <button className="btn sm" onClick={() => onCreated(compare.existingPr!.number)}>
+                View pull request
+              </button>
+            }
+          >
+            A pull request already exists: <strong>#{compare.existingPr.number}</strong> {compare.existingPr.title}
+          </Notice>
         )}
         {error && !problemCode && <ErrorPanel error={error} />}
         {canTryCli && (
-          <Snack kind="warn">
-            <span className="icon">🩺</span>
-            <div className="grow">
-              <strong>Git Baba can help you fix this.</strong> It checks your token and the GitHub CLI, then guides you step by step — asking only for what the fix needs.
-            </div>
-            <button className="btn sm primary" onClick={() => setFixing(true)}>
-              Fix this for me
-            </button>
-          </Snack>
+          <Notice
+            tone="warn"
+            action={
+              <button className="btn sm primary" onClick={() => setFixing(true)}>
+                Fix this for me
+              </button>
+            }
+          >
+            <strong>Git Baba can help you fix this.</strong> It checks your token and the GitHub CLI, then guides you step by step — asking only for what the fix needs.
+          </Notice>
         )}
         {fixing && (
           <PrFixAssistant
@@ -745,13 +743,13 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
 type CreateTab = 'write' | 'files' | 'commits';
 
 const TITLE_TYPES: { key: string; hint: string; color: string }[] = [
-  { key: 'feat', hint: 'A new feature', color: '#3fb950' },
-  { key: 'fix', hint: 'A bug fix', color: '#f85149' },
-  { key: 'refactor', hint: 'Code change that neither fixes a bug nor adds a feature', color: '#a371f7' },
-  { key: 'perf', hint: 'A performance improvement', color: '#d29922' },
-  { key: 'docs', hint: 'Documentation only', color: '#58a6ff' },
-  { key: 'test', hint: 'Tests only', color: '#39c5cf' },
-  { key: 'chore', hint: 'Build, tooling or maintenance', color: '#8b949e' },
+  { key: 'feat', hint: 'A new feature', color: 'var(--ok)' },
+  { key: 'fix', hint: 'A bug fix', color: 'var(--danger)' },
+  { key: 'refactor', hint: 'Code change that neither fixes a bug nor adds a feature', color: 'var(--selected-line)' },
+  { key: 'perf', hint: 'A performance improvement', color: 'var(--warn)' },
+  { key: 'docs', hint: 'Documentation only', color: 'var(--accent)' },
+  { key: 'test', hint: 'Tests only', color: 'var(--info)' },
+  { key: 'chore', hint: 'Build, tooling or maintenance', color: 'var(--text-3)' },
 ];
 
 const STATUS_MARK: Record<string, string> = { added: 'A', deleted: 'D', modified: 'M', renamed: 'R', copied: 'C', typechange: 'T' };
@@ -761,17 +759,7 @@ function PropRow({ label, values, options, onChange, render, empty }: { label: s
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
   const shown = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
   return (

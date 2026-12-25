@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import type { BranchInfo, WorktreeInfo, WorktreeLine, WorktreeSyncMode, WorktreeSyncResult } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { relative } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { authorColor, initials } from '../history/graphStyle';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
 import { useApp } from '../../state/AppState';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
@@ -149,7 +149,7 @@ export function SyncDialog(props: {
     <Modal
       title={title}
       icon="⇣"
-      size="wide"
+      size="lg"
       onClose={onClose}
       locked={running}
       footer={
@@ -320,10 +320,9 @@ export function SyncDialog(props: {
             </div>
           </div>
           {worktrees.some((w) => (w.changes ?? 0) > 0) && (
-            <Snack kind="info">
-              <span className="icon">ℹ</span>
-              <div>Uncommitted changes are set aside before updating and put back afterwards — nothing is lost.</div>
-            </Snack>
+            <Notice tone="info">
+              Uncommitted changes are set aside before updating and put back afterwards — nothing is lost.
+            </Notice>
           )}
           <div className="small muted">
             Updates {what} into {single ? 'this worktree' : 'each selected worktree'}, in its own folder. Nothing is pushed.

@@ -1,5 +1,5 @@
 import type { ErrorAction, FriendlyError } from '../../shared/types';
-import { Modal, useEnclosingModalClose } from './Modal';
+import { Modal, useEnclosingModalClose } from './ui/Modal';
 import { setSettingsSection } from '../services/settingsNav';
 import { useState } from 'react';
 import { call } from '../services/api';
@@ -115,7 +115,7 @@ export function GlobalErrorDialog() {
   const available: ErrorAction[] = ['resolve-conflicts', 'set-identity', 'open-settings'];
   if (reviewAuthHandler) available.push('review-auth');
   return (
-    <Modal title={error.title} icon="⚠" onClose={clearError} size="narrow" footer={<button className="btn" onClick={clearError}>Close</button>}>
+    <Modal title={error.title} icon="⚠" onClose={clearError} size="sm" footer={<button className="btn" onClick={clearError}>Close</button>}>
       <ErrorPanel error={error} onAction={handle} available={available} />
     </Modal>
   );

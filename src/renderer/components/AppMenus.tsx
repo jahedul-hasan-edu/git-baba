@@ -8,7 +8,8 @@ import { useApp } from '../state/AppState';
 import { applyTheme, THEMES, type Theme } from '../services/theme';
 import { AboutDialog, EditionDialog, ShortcutsDialog } from './AppFooter';
 import { Hourglass } from './Hourglass';
-import { Modal } from './Modal';
+import { Modal } from './ui/Modal';
+import { dialogOpen } from './ui/useTopLayer';
 
 type Dialog = 'shortcuts' | 'cheatsheet' | 'practices' | 'about' | 'edition' | 'update' | 'accounts-hub' | null;
 
@@ -54,7 +55,7 @@ export function AppMenus() {
       if ((e.ctrlKey || e.metaKey) && e.key === '/') {
         e.preventDefault();
         setDialog((d) => (d === 'shortcuts' ? null : 'shortcuts'));
-      } else if (e.key === '?' && !typing && !document.querySelector('.modal-backdrop')) {
+      } else if (e.key === '?' && !typing && !dialogOpen()) {
         e.preventDefault();
         setDialog('shortcuts');
       } else if (e.key === 'F1') {
@@ -166,7 +167,7 @@ function CheatSheetDialog({ onClose }: { onClose: () => void }) {
   const groups = CHEATS.map((g) => ({ ...g, rows: g.rows.filter(([c, d]) => !q || `${c} ${d}`.toLowerCase().includes(q.toLowerCase())) })).filter((g) => g.rows.length);
   const copy = (cmd: string) => void call('app:copyText', { text: cmd }).then(() => toast(`Copied “${cmd}”`));
   return (
-    <Modal title="Git cheat sheet" icon="📄" size="wide" onClose={onClose}>
+    <Modal title="Git cheat sheet" icon="📄" size="lg" onClose={onClose}>
       <input className="mb" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a command (e.g. undo, branch, push)…" />
       <div className="cs-grid">
         {groups.map((g) => (
@@ -259,7 +260,7 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
     <Modal
       title="Check for updates"
       icon="⟲"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       footer={
         <>

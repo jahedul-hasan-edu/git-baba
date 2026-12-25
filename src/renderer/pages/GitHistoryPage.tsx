@@ -20,25 +20,20 @@ import { CLOSE_DOCK_EVENT } from '../services/dock';
 import { HistoryQueryBar } from './history/HistoryQueryBar';
 import { BranchExplorer } from './history/BranchExplorer';
 import { RefActionsContext, RefChip, type RefActions } from './history/RefChip';
-import { Modal } from '../components/Modal';
+import { branchColor, LANE_COLORS } from './history/graphStyle';
+import { Modal } from '../components/ui/Modal';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { onCompareRequest } from '../services/compareRequest';
 import { useNavMode } from '../services/navMode';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { layerOpen } from '../components/ui/useTopLayer';
 
 const ROW_H = 58;
 /** One-line commit rows. */
 const CROW_H = 38;
 const LANE_W = 20;
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
 const laneX = (i: number) => i * LANE_W + LANE_W / 2;
-const color = (i: number) => COLORS[i % COLORS.length];
-/** Stable colour per branch name, so the same branch reads the same everywhere in the list. */
-const branchColor = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
+const color = (i: number) => LANE_COLORS[i % LANE_COLORS.length];
 
 function BranchChip({ name }: { name: string; title?: string }) {
   const remote = /^[^/]+\/./.test(name) && name.startsWith('origin/');
@@ -64,7 +59,7 @@ function TagChips({ refs, max = 2 }: { refs: string[]; max?: number }) {
   return (
     <>
       {shown.map((t) => (
-        <RefChip key={t} name={t} kind="tag" color="#f5b84a" />
+        <RefChip key={t} name={t} kind="tag" color="var(--warn)" />
       ))}
       {tags.length > max && (
         <span
@@ -597,7 +592,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         e.preventDefault();
         navigate(-1);
       }
-      if (document.querySelector('.modal-backdrop, .cm')) return;
+      if (layerOpen()) return;
       if (ws && e.key === 'w' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         return openWip();
@@ -1164,7 +1159,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         )}
       </div>
       {placement === 'modal' && modalOpen && ws && wip && (
-        <Modal title={`Working changes${ws.status?.branch ? ` · ${ws.status.branch}` : ''}`} icon="✎" size="wide" onClose={() => setModalOpen(false)}>
+        <Modal title={`Working changes${ws.status?.branch ? ` · ${ws.status.branch}` : ''}`} icon="✎" size={wsClean ? 'sm' : 'full'} flush onClose={() => setModalOpen(false)}>
           <div className="wip-modal">
             <ChangesPage status={ws.status} reload={ws.reload} error={ws.error} tree />
           </div>
@@ -1174,7 +1169,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         <Modal
           title={selectedCommit ? `${selectedCommit.shortHash} · ${selectedCommit.subject}` : 'Commit'}
           icon="◉"
-          size="wide"
+          size="full" flush
           onClose={() => setModalOpen(false)}
         >
           <div className="hist-modal-body hist-modal-split">{pane}</div>

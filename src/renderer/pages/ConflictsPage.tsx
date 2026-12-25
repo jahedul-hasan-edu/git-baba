@@ -3,9 +3,9 @@ import { CONFLICT_EVENT, peekOpenConflict, requestOpenFile, takeOpenConflict } f
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { parseConflictMarkers, resolveConflicts, type ConflictChoice, type ConflictSegment } from '../../shared/conflicts';
 import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '../../shared/types';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { CommitDialog } from '../dialogs/CommitDialog';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 
@@ -659,7 +659,7 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
   return (
     <Modal
       title="Finish Bringing Your Changes"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={

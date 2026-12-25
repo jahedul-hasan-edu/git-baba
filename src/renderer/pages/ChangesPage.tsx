@@ -5,11 +5,11 @@ import { createPortal } from 'react-dom';
 import type { ChangeKind, FileChange, FileDiff, FriendlyError, RepoStatus } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { fileKey } from '../components/FileList';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import { Skeleton } from '../components/Skeleton';
 import { fitMenu } from '../components/menuFit';
 import { CommitDialog } from '../dialogs/CommitDialog';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { StagePickDialog } from '../dialogs/StagePickDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -19,6 +19,7 @@ import { CleanSlate } from './changes/CleanSlate';
 import { EmptyChanges } from './changes/EmptyChanges';
 import { HunkDiff, type PartialAction } from './changes/HunkDiff';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { layerOpen, useTopLayer } from '../components/ui/useTopLayer';
 
 interface Props {
   status: RepoStatus | null;
@@ -84,12 +85,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
   /** ⋮ next to ↺ while there are conflicts: take one side for every conflicted file. */
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!more) return;
-    const down = (e: MouseEvent) => !moreRef.current?.contains(e.target as Node) && setMore(false);
-    window.addEventListener('mousedown', down);
-    return () => window.removeEventListener('mousedown', down);
-  }, [more]);
+  useTopLayer(more, () => setMore(false), moreRef);
   const [stats, setStats] = useState<{ staged: Record<string, [number, number]>; unstaged: Record<string, [number, number]> }>({ staged: {}, unstaged: {} });
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<{ f: FileChange; x: number; y: number } | null>(null);
@@ -233,7 +229,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
   useEffect(() => {
     if (!isDocked || !selected) return;
     const on = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('.modal-backdrop, .dt, .cm, .ctx-menu')) return;
+      if (e.key !== 'Escape' || layerOpen()) return;
       setSelected(null);
       setDiff(null);
     };
@@ -245,17 +241,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
   useLayoutEffect(() => {
     if (menu && menuRef.current) fitMenu(menuRef.current, menu.x, menu.y);
   }, [menu]);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => !menuRef.current?.contains(e.target as Node) && setMenu(null);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(null);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', key);
-    };
-  }, [menu]);
+  useTopLayer(!!menu, () => setMenu(null), menuRef);
 
   if (error) return <div className="content"><ErrorPanel error={error} /></div>;
   if (!status)

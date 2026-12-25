@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PrAccessDiagnosis } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Modal, Spinner } from '../../components/Modal';
+import { Modal, Spinner } from '../../components/ui/Modal';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 
@@ -113,7 +113,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
 
   return (
     <Modal
-      size="wide"
+      size="lg"
       icon="🩺"
       title="Fix pull request access"
       onClose={onClose}

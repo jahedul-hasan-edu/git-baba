@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { GraphCommit } from '../../shared/types';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { PublishBranchDialog } from './BranchDialogs';
@@ -42,7 +42,7 @@ export function CreateBranchFromCommitDialog({ repoId, commit, existing, onClose
 
   return (
     <Modal
-      size="narrow"
+      size="sm"
       icon="⎇"
       title="Create branch from commit"
       onClose={onClose}

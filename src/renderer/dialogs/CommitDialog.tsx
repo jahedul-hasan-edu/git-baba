@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommitInfo, CommitPreview, FriendlyError, SigningMethod } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { KindIcon } from '../components/FileList';
-import { Modal, Spinner, Working } from '../components/Modal';
+import { Modal, Spinner, Working } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 
@@ -111,8 +111,9 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
     <Modal
       title={title}
       icon="✓"
-      size="narrow"
+      size="sm"
       onClose={onClose}
+      dirty={!done && message !== initialMessage}
       locked={busy}
       working={busy && preview ? <Working icon="✓" from={`${preview.files.length} file${preview.files.length === 1 ? '' : 's'}`} to={`⎇ ${preview.branch ?? 'HEAD'}`} label={mode === 'commit' ? 'Committing' : `Continuing the ${opName}`} /> : null}
       footer={

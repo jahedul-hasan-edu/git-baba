@@ -4,6 +4,7 @@ import { fitMenu } from '../../components/menuFit';
 import { call } from '../../services/api';
 import { buildDraft, type DraftFile } from '../../services/commitDraft';
 import { useApp } from '../../state/AppState';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 const TYPES: [string, string, string][] = [
   ['feat', '✨', 'A new feature'],
@@ -159,26 +160,8 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
       fitMenu(moreRef.current, b.right - moreRef.current.offsetWidth, b.top - moreRef.current.offsetHeight - 6);
     }
   }, [moreMenu]);
-  useEffect(() => {
-    if (!typeMenu && !moreMenu) return;
-    const onDown = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (typeMenu && !typeRef.current?.contains(n) && !typeBtn.current?.contains(n)) setTypeMenu(false);
-      if (moreMenu && !moreRef.current?.contains(n) && !moreBtn.current?.contains(n)) setMoreMenu(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setTypeMenu(false);
-        setMoreMenu(false);
-      }
-    };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [typeMenu, moreMenu]);
+  useTopLayer(typeMenu, () => setTypeMenu(false), [typeRef, typeBtn]);
+  useTopLayer(moreMenu, () => setMoreMenu(false), [moreRef, moreBtn]);
 
   const run = (a: CommitAction) => {
     setMoreMenu(false);

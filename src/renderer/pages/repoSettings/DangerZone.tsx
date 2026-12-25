@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { GhRepoContext } from "../../../shared/github";
 import { SecureActionDialog } from "../../components/github/SecureActionDialog";
-import { Modal } from "../../components/Modal";
+import { Modal } from "../../components/ui/Modal";
 import { RemoveRepoDialog } from "../../dialogs/RepoActionDialogs";
 import { call } from "../../services/api";
 import { useApp } from "../../state/AppState";
@@ -44,7 +44,7 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
         <Modal
           title="Remove repository"
           icon="🗑"
-          size="narrow"
+          size="sm"
           onClose={() => setOpen(false)}
         >
           <div className="dz">

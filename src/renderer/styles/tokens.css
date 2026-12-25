@@ -1,0 +1,239 @@
+/*
+ * Design tokens: the only place with raw colours, sizes, shadows and layers (see DESIGN_SYSTEM.md, section 1).
+ * A theme changes tokens and nothing else. "Dusk" is :root; Midnight is 'dark'; Light is 'light'.
+ */
+:root {
+  color-scheme: dark;
+
+  /* ---------- colour: surfaces, lines, text ---------- */
+  --bg: #0f1115;
+  --bg-0: #0b0d10; /* the gap around raised panels */
+  --bg-2: #151821;
+  --bg-3: #1b1f2a;
+  --bg-4: #232836;
+  --border: #2a3040;
+  --border-2: #363d50;
+  --border-control: #646d85;
+  --text: #e6e8ee;
+  --text-2: #a8afc0;
+  --text-3: #8a92a6;
+  --on-fill: #ffffff; /* text and icons on violet or --danger-fill */
+  --on-status: #10141b; /* text and icons on a solid status colour */
+  --backdrop: rgba(5, 7, 12, 0.7);
+  --overlay: rgba(255, 255, 255, 0.03);
+
+  /* ---------- colour: violet = the main action and where you are ---------- */
+  --primary: #6a5be6;
+  --primary-hover: #6f60ec;
+  --primary-press: #5f50dd;
+  --selected-line: #7b6cf6;
+  --selected-text: #cfc8ff;
+  --selected-bg: color-mix(in srgb, var(--selected-line) 16%, var(--bg-2));
+  --neutral: #2b3242;
+  --neutral-hover: #353d50;
+
+  /* ---------- colour: blue = links and focus; green, amber, red = status ---------- */
+  --accent: #5b8cff;
+  --ok: #3ecf8e;
+  --warn: #f5b84a;
+  --danger: #e2848c;
+  --info: #6cc4ff;
+  --merged: #b18cff; /* merged pull requests */
+  --heart: #ff6b9a; /* donate */
+  --err-text: #e9a0a6;
+  --danger-fill: #b5505b;
+  --danger-fill-hover: #a04550;
+
+  --tint: 14%;
+  --accent-bg: color-mix(in srgb, var(--accent) var(--tint), transparent);
+  --ok-bg: color-mix(in srgb, var(--ok) var(--tint), transparent);
+  --warn-bg: color-mix(in srgb, var(--warn) var(--tint), transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) var(--tint), transparent);
+  --info-bg: color-mix(in srgb, var(--info) var(--tint), transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  --ok-line: color-mix(in srgb, var(--ok) 45%, transparent);
+  --warn-line: color-mix(in srgb, var(--warn) 45%, transparent);
+  --danger-line: color-mix(in srgb, var(--danger) 45%, transparent);
+  --info-line: color-mix(in srgb, var(--info) 45%, transparent);
+
+  /* The app icon's gradient: the logo and progress bars only. */
+  --brand-a: #5b8cff;
+  --brand-b: #8a5bff;
+
+  /* ---------- data colours: diffs, code, contribution map ---------- */
+  --add-bg: rgba(62, 207, 142, 0.13);
+  --add-gutter: rgba(62, 207, 142, 0.22);
+  --del-bg: color-mix(in srgb, var(--danger) 13%, transparent);
+  --del-gutter: color-mix(in srgb, var(--danger) 22%, transparent);
+  --code-bg: #0b0e14;
+  --code-bg-2: #0d1017;
+  --code-ln: #4b5263;
+  --hm-1: #0e4429;
+  --hm-2: #006d32;
+  --hm-3: #26a641;
+  --hm-4: #39d353;
+  --cv-kw: #6c95eb;
+  --cv-str: #c9a26d;
+  --cv-com: #85c46c;
+  --cv-num: #ed94c0;
+  --cv-fn: #39cc9b;
+  --cv-type: #c191ff;
+  --cv-deco: #e0b55f;
+  --cv-const: #66c3cc;
+  --cv-tag: #6c95eb;
+  --cv-attr: #bdbdbd;
+  --cv-punc: #9da5b4;
+  --cv-guide: rgba(255, 255, 255, 0.07);
+  --cv-caret: rgba(255, 255, 255, 0.045);
+
+  /* ---------- typography: weight and colour carry the hierarchy, not size ---------- */
+  --font-sans: 'Inter Variable', 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --fs-xs: 12px; /* meta, hints, badges, code: the smallest text in the app */
+  --fs-sm: 13px; /* everything else, titles included */
+  --fs-display: 28px; /* display numbers and large glyphs */
+  --fs-code: 12px; /* the diff focus view sets this from 12 to 18 */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh-body: 1.5;
+  --lh-heading: 1.3;
+  --lh-tight: 1.2;
+
+  /* ---------- spacing ---------- */
+  --s-1: 2px;
+  --s-2: 4px;
+  --s-3: 6px;
+  --s-4: 8px;
+  --s-5: 12px;
+  --s-6: 16px;
+  --s-7: 24px;
+
+  /* ---------- corners ---------- */
+  --radius-sm: 4px; /* checkboxes, parts inside a control */
+  --radius-md: 6px; /* controls, rows, menu items */
+  --radius: 8px; /* cards, menus, toasts, notices */
+  --radius-lg: 12px; /* dialogs */
+  --radius-full: 999px; /* badges, chips, avatars */
+
+  /* ---------- elevation: only things that float ---------- */
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.5);
+
+  /* ---------- sizes ---------- */
+  --size-sm: 26px; /* row and toolbar buttons, menu items, file rows */
+  --size: 32px; /* buttons, inputs, tabs, list rows */
+  --size-lg: 48px; /* two-line rows */
+  --titlebar-h: 34px;
+  --statusbar-h: 26px;
+
+  /* ---------- layers: inside one component use 0 to 3 ---------- */
+  --z-sticky: 10;
+  --z-bar: 20;
+  --z-dialog: 100;
+  --z-pop: 200;
+  --z-toast: 300;
+  --z-tip: 400;
+  --z-titlebar: 500;
+
+  /* ---------- motion ---------- */
+  --speed: 150ms;
+}
+
+:root[data-theme='dark'] {
+  --bg: #0a0c10;
+  --bg-0: color-mix(in srgb, var(--bg) 72%, #000);
+  --bg-2: #10141b;
+  --bg-3: #161b23;
+  --bg-4: #1e242e;
+  --border: #232a35;
+  --border-2: #2f3744;
+  --border-control: #5f6875;
+  --text: #f0f3f6;
+  --text-2: #9ea7b3;
+  --text-3: #848d99;
+  --overlay: rgba(255, 255, 255, 0.025);
+
+  --neutral: #262c37;
+  --neutral-hover: #303845;
+
+  --accent: #4493f8;
+  --ok: #3fb950;
+  --warn: #d29922;
+  --info: #58a6ff;
+
+  --add-bg: rgba(63, 185, 80, 0.15);
+  --add-gutter: rgba(63, 185, 80, 0.26);
+  --del-bg: color-mix(in srgb, var(--danger) 15%, transparent);
+  --del-gutter: color-mix(in srgb, var(--danger) 26%, transparent);
+  --code-bg: #05070a;
+  --code-bg-2: #080a0e;
+  --code-ln: #3d444d;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f5f7fa;
+  --bg-0: var(--bg);
+  --bg-2: #ffffff;
+  --bg-3: #f0f2f5;
+  --bg-4: #e4e8ee;
+  --border: #d8dee6;
+  --border-2: #c3cbd6;
+  --border-control: #808995;
+  --text: #1f2328;
+  --text-2: #4b5563;
+  --text-3: #5f6674;
+  --backdrop: rgba(31, 35, 40, 0.35);
+  --overlay: rgba(0, 0, 0, 0.03);
+
+  --primary: #6252e8;
+  --primary-hover: #5444d6;
+  --primary-press: #4a3bc4;
+  --selected-line: #6252e8;
+  --selected-text: #4a3bc4;
+  --neutral: #e4e8ef;
+  --neutral-hover: #d8dee8;
+
+  --accent: #0860c4;
+  --ok: #16702f;
+  --warn: #8a5c00;
+  --danger: #a8434f;
+  --info: #0550ae;
+  --merged: #7a3fd0;
+  --heart: #c2255c;
+  --on-status: #ffffff;
+  --err-text: #a8434f;
+  --tint: 10%;
+
+  --add-bg: rgba(46, 160, 67, 0.13);
+  --add-gutter: rgba(46, 160, 67, 0.24);
+  --del-bg: color-mix(in srgb, var(--danger) 10%, transparent);
+  --del-gutter: color-mix(in srgb, var(--danger) 20%, transparent);
+  --code-bg: #f6f8fa;
+  --code-bg-2: #f6f8fa;
+  --code-ln: #8c959f;
+  --hm-1: #9be9a8;
+  --hm-2: #40c463;
+  --hm-3: #30a14e;
+  --hm-4: #216e39;
+  --cv-kw: #0033b3;
+  --cv-str: #067d17;
+  --cv-com: #8c8c8c;
+  --cv-num: #1750eb;
+  --cv-fn: #00627a;
+  --cv-type: #871094;
+  --cv-deco: #9e880d;
+  --cv-const: #871094;
+  --cv-tag: #0033b3;
+  --cv-attr: #174ad4;
+  --cv-punc: #4c5260;
+  --cv-guide: rgba(0, 0, 0, 0.09);
+  --cv-caret: rgba(0, 0, 0, 0.045);
+
+  --shadow-pop: 0 16px 40px rgba(31, 35, 40, 0.18);
+  --shadow-dialog: 0 24px 60px rgba(31, 35, 40, 0.22);
+}
+

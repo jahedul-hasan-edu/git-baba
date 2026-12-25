@@ -6,6 +6,7 @@ import { Hourglass } from './Hourglass';
 import { ProviderMono } from './ProviderMono';
 import { providerInfo, type ProviderId } from '../../shared/providers';
 import { useAllAccounts } from '../hooks/useAllAccounts';
+import { useTopLayer } from './ui/useTopLayer';
 
 /** Items loaded per step (the feed itself carries the first page). */
 const PAGE = 5;
@@ -95,17 +96,7 @@ export function NotificationBell() {
     lastUnread.current = 0;
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, close]);
+  useTopLayer(open, close, ref);
 
   // New items arriving while the panel is open are shown as new, too.
   useEffect(() => {

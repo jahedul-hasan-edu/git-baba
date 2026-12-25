@@ -19,6 +19,11 @@ import {
   useTerminals,
   type TermTab,
 } from '../../services/terminals';
+import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Modal } from '../ui/Modal';
+import { Notice } from '../ui/Notice';
+import { useTopLayer } from '../ui/useTopLayer';
 
 const shortPath = (p: string) => p.replace(/^[A-Za-z]:\\Users\\[^\\]+|^\/(Users|home)\/[^/]+/, '~').replace(/\\/g, '/');
 
@@ -52,13 +57,13 @@ function Pane({ id, focused, onFocus, closable }: { id: string; focused: boolean
   );
 }
 
-function Panel({ repoId, name, path, mode }: { repoId: string; name: string; path: string; mode: 'modal' | 'dock' }) {
+function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string; path: string; mode: 'modal' | 'dock'; box?: React.RefObject<HTMLDivElement | null> }) {
   const s = useTerminals();
   const r = repoTerms(s, repoId);
   const tab = r.tabs.find((t) => t.key === r.active) ?? null;
   const label = (t: TermTab) => (t.n === 1 ? name : `${name} · ${t.n}`);
   return (
-    <div className={`term-panel ${mode}`}>
+    <div ref={box} className={`term-panel ${mode}`} {...(mode === 'modal' && { role: 'dialog', 'aria-modal': true, 'aria-label': `Terminal · ${name}`, tabIndex: -1 })}>
       <div className="term-bar">
         <div className="term-tabs">
           {r.tabs.map((t) => (
@@ -134,14 +139,8 @@ export function TerminalHost() {
   const activeId = activeRepo?.id ?? null;
   useEffect(() => showTerminalFor(activeId), [activeId]);
 
-  useEffect(() => {
-    if (s.mode !== 'modal') return;
-    const on = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !s.confirm && !document.querySelector('.modal-backdrop')) setMode('dock');
-    };
-    window.addEventListener('keydown', on);
-    return () => window.removeEventListener('keydown', on);
-  }, [s.mode, s.confirm]);
+  const box = useRef<HTMLDivElement>(null);
+  useTopLayer(!!repo && s.mode === 'modal', () => setMode('dock'), box, { modal: true });
 
   const drag = (e: React.MouseEvent) => {
     const y0 = e.clientY;
@@ -157,37 +156,14 @@ export function TerminalHost() {
 
   const overlays = (
     <>
-      {s.confirm &&
-        createPortal(
-          <div className="term-confirm-back" onMouseDown={() => answerConfirm(false)}>
-            <div className="term-confirm" onMouseDown={(e) => e.stopPropagation()}>
-              <p>{s.confirm.text}</p>
-              <div className="term-confirm-row">
-                <button className="btn sm" onClick={() => answerConfirm(false)}>
-                  Cancel
-                </button>
-                <button className="btn sm danger" autoFocus onClick={() => answerConfirm(true)}>
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
-      {s.error &&
-        createPortal(
-          <div className="term-confirm-back" onMouseDown={clearError}>
-            <div className="term-confirm" onMouseDown={(e) => e.stopPropagation()}>
-              <p>{s.error}</p>
-              <div className="term-confirm-row">
-                <button className="btn sm" autoFocus onClick={clearError}>
-                  OK
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+      {s.confirm && (
+        <ConfirmDialog title="Close terminal" impact={s.confirm.text} danger confirmLabel="Close and stop" onConfirm={() => answerConfirm(true)} onCancel={() => answerConfirm(false)} />
+      )}
+      {s.error && (
+        <Modal title="Terminal" size="sm" alert onClose={clearError} footer={<Button onClick={clearError}>Close</Button>}>
+          <Notice tone="danger">{s.error}</Notice>
+        </Modal>
+      )}
     </>
   );
 
@@ -196,8 +172,8 @@ export function TerminalHost() {
     return (
       <>
         {createPortal(
-          <div className="term-modal-back" onMouseDown={(e) => e.target === e.currentTarget && setMode('dock')}>
-            <Panel repoId={repo.id} name={repo.name} path={repo.path} mode="modal" />
+          <div className="modal-backdrop">
+            <Panel repoId={repo.id} name={repo.name} path={repo.path} mode="modal" box={box} />
           </div>,
           document.body,
         )}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GraphCommit } from '../../../shared/types';
-import { branchColor } from '../../components/BranchPicker';
+import { branchColor } from './graphStyle';
 import { relative } from '../../components/FileDiffList';
 import { requestRailAction } from '../../services/railActions';
 import { prefGet, prefSet } from '../../services/repoPrefs';
@@ -335,7 +335,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
         // A merge arrives at the merge commit; a new branch leaves its base commit.
         const bend = Math.min(60, Math.max(18, (xc - xp) / 2));
         const d = k > 0 ? `M${xp} ${yp}C${xc - bend} ${yp} ${xc - bend} ${yc} ${xc - 9} ${yc}` : `M${xp} ${yp}C${xp + bend} ${yp} ${xp + bend} ${yc} ${xp + bend * 2} ${yc}L${xc} ${yc}`;
-        out.push({ key: `${p}>${c.hash}`, d, kind: k > 0 ? 'merge' : 'branch', color: k > 0 ? 'var(--ok, #3fb950)' : lanes[lc].color, cols: [colOf.get(p)!, colOf.get(c.hash)!] });
+        out.push({ key: `${p}>${c.hash}`, d, kind: k > 0 ? 'merge' : 'branch', color: k > 0 ? 'var(--ok)' : lanes[lc].color, cols: [colOf.get(p)!, colOf.get(c.hash)!] });
       });
     }
     return out;
@@ -566,7 +566,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
             <svg width={width} height={height} className="bx-svg">
               <defs>
                 <marker id="bx-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M0 0L8 4L0 8z" fill="var(--ok, #3fb950)" />
+                  <path d="M0 0L8 4L0 8z" fill="var(--ok)" />
                 </marker>
               </defs>
               {lanes.map((l, i) => (

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Modal } from './Modal';
+import { Modal } from './ui/Modal';
 import { clearLogs, markLogsSeen, useLogs, type LogEntry } from '../services/errorLog';
 
 type Dialog = 'shortcuts' | 'about' | 'edition' | 'logs' | null;
@@ -138,7 +138,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return SHORTCUTS.map((g) => ({ ...g, keys: g.keys.filter(([k, d]) => !s || d.toLowerCase().includes(s) || k.join(' ').toLowerCase().includes(s) || g.group.toLowerCase().includes(s)) })).filter((g) => g.keys.length);
   }, [q]);
   return (
-    <Modal title="Keyboard Shortcuts" icon="⌨" size="wide" onClose={onClose}>
+    <Modal title="Keyboard Shortcuts" icon="⌨" size="lg" onClose={onClose}>
       <input className="mb" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shortcuts…" />
       <div className="kb-grid">
         {groups.map((g) => (
@@ -169,7 +169,7 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
     <Modal
       title="About Git Baba"
       icon="ℹ"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       footer={
         <>

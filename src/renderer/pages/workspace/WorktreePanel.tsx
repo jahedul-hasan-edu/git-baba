@@ -1,16 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { BranchInfo, WorktreeInfo } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { branchColor } from '../history/graphStyle';
 
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-export const branchColor = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const sepOf = (p: string) => (p.includes('\\') ? '\\' : '/');
 const parentOf = (p: string) => {
@@ -171,7 +166,7 @@ export function AddWorktreeDialog(props: {
           </div>
         </div>
       )}
-      {error && <Snack kind="danger">{error}</Snack>}
+      {error && <Notice tone="danger">{error}</Notice>}
     </Modal>
   );
 }

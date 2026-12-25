@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FriendlyError, RemoteChangeCheck } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 
@@ -125,7 +125,7 @@ export function RemoteChangeDialog({ repoId, name, url: initialUrl, onClose, onS
     <Modal
       title={title}
       icon="☁"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={

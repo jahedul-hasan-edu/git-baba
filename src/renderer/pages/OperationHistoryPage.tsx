@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Spinner } from '../components/Modal';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import { Spinner } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';

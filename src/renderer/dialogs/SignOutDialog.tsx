@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { AccountSummary } from '../../shared/types';
 import { Avatar } from '../components/github/common';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 
@@ -35,7 +35,7 @@ export function SignOutDialog({ initial, onClose }: { initial?: string; onClose:
     <Modal
       title="Sign out"
       icon="⎋"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={

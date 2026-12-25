@@ -13,6 +13,8 @@ import { requestQuickMerge } from '../services/quickMerge';
 import { requestAddWorktree, useNavMode } from '../services/navMode';
 import type { WorktreeInfo } from '../../shared/types';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { useTopLayer } from './ui/useTopLayer';
+import { LoadError } from './ui/LoadError';
 
 /** Opens the branch picker in the repository bar. */
 export const OPEN_BRANCH_PICKER = 'gb:open-branch-picker';
@@ -64,25 +66,6 @@ interface Props {
   onPush: () => void;
 }
 
-/** A right-click menu is showing (it sits above popovers and handles Escape itself). */
-const menuOpen = () => !!document.querySelector('.ctx-menu');
-
-/** Closes a popover on outside click / Escape. */
-function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, close: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
-    // Escape with a right-click menu open closes only that menu.
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !menuOpen() && close();
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, ref, close]);
-}
-
 /**
  * Branch picker, ahead/behind indicator and the sync controls of a repository: one Fetch/Pull button that
  * turns into "Pull ↓N" when there is something to bring in (counted locally and, for GitHub repositories,
@@ -92,6 +75,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const { revision, repoTab, setRepoTab, bump, refreshRepos, selectRepo, showError } = useApp();
   const [incoming, setIncoming] = useState<number | null>(null);
   const [lastCheck, setLastCheck] = useState<Date | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
   const [syncMenu, setSyncMenu] = useState(false);
   const [, setPullMode] = useState<PullMode>(readPullMode);
@@ -104,6 +88,8 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     }
   };
   const [branches, setBranches] = useState<BranchInfo[] | null>(null);
+  const [branchesError, setBranchesError] = useState<unknown>(null);
+  const [branchesTry, setBranchesTry] = useState(0);
   const navMode = useNavMode();
   const [wtList, setWtList] = useState<WorktreeInfo[]>([]);
   const wtMode = navMode === 'worktree' || wtList.some((w) => w.current && !w.main);
@@ -117,8 +103,8 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const [switching, setSwitching] = useState<{ target: string; kind: 'local' | 'remote' } | null>(null);
   const branchRef = useRef<HTMLDivElement>(null);
   const syncRef = useRef<HTMLDivElement>(null);
-  useDismiss(branchOpen, branchRef, useCallback(() => setBranchOpen(false), []));
-  useDismiss(syncMenu, syncRef, useCallback(() => setSyncMenu(false), []));
+  useTopLayer(branchOpen, useCallback(() => setBranchOpen(false), []), branchRef);
+  useTopLayer(syncMenu, useCallback(() => setSyncMenu(false), []), syncRef);
 
   // Background, read-only check for commits on the remote that have not been fetched yet.
   const checkRemote = useCallback(async () => {
@@ -127,8 +113,10 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
       const r = await call('gh:remoteAhead', { repoId });
       setIncoming(r.incoming);
       setLastCheck(new Date());
+      setCheckFailed(false);
     } catch {
       setIncoming(null);
+      setCheckFailed(true);
     }
   }, [repoId, isGitHub, disabled]);
 
@@ -186,6 +174,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   useEffect(() => {
     if (!branchOpen) return;
     setView('branches');
+    setBranchesError(null);
     // Worktree mode: only branches a worktree holds (the main folder included); Branch mode: every other branch. Local and remote alike.
     Promise.all([call('git:branches', { repoId }), call('git:worktrees', { repoId }).catch(() => [] as WorktreeInfo[])])
       .then(([all, wts]) => {
@@ -195,10 +184,10 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
         const short = (b: BranchInfo) => (b.remote ? b.name.split('/').slice(1).join('/') : b.name);
         setBranches(all.filter((b) => held.has(short(b)) === inWt));
       })
-      .catch(() => setBranches([]));
+      .catch(setBranchesError);
     void loadStashes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchOpen, repoId, navMode]);
+  }, [branchOpen, repoId, navMode, branchesTry]);
 
   const branch = st?.branch ?? (st?.detached ? 'detached HEAD' : '—');
   const ahead = st?.ahead ?? 0;
@@ -228,7 +217,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     ? `${st.branch} tracks ${st.upstream}. Publish creates ${st.branch} on the remote (it never updates ${st.upstream}).`
     : !hasUpstream
     ? 'This branch is not published yet'
-    : `${ahead} commit(s) to push · ${st?.behind ?? 0} fetched commit(s) to pull${incoming ? ` · ${incoming} new on the remote (not fetched yet)` : ''}${lastCheck ? `\nRemote checked ${lastCheck.toLocaleTimeString()}` : ''}`;
+    : `${ahead} commit(s) to push · ${st?.behind ?? 0} fetched commit(s) to pull${incoming ? ` · ${incoming} new on the remote (not fetched yet)` : ''}${lastCheck ? `\nRemote checked ${lastCheck.toLocaleTimeString()}` : ''}${checkFailed ? '\nThe last check of the remote failed' : ''}`;
 
   const slash = branch.lastIndexOf('/');
   const branchPre = st?.branch && slash > 0 ? branch.slice(0, slash) : st?.detached ? 'detached' : 'branch';
@@ -284,6 +273,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
             className="hb-pop pop-in"
             value={st?.branch ?? ''}
             items={branches ? toPickerItems(branches) : []}
+            problem={!!branchesError && <LoadError what="the branches" error={branchesError} onRetry={() => setBranchesTry((n) => n + 1)} />}
             recentKey="header-switch"
             hideSubject
             tree
@@ -292,7 +282,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
               if (repoTab !== 'changes') setRepoTab('changes');
               requestRailAction({ kind: 'branch-menu', name: it.name, x: e.clientX, y: e.clientY });
             }}
-            onClose={() => !menuOpen() && setBranchOpen(false)}
+            onClose={() => setBranchOpen(false)}
             onPick={(it) => {
               if (it.current) return setBranchOpen(false);
               // A branch another worktree holds: open that worktree instead of checking it out here.

@@ -14,6 +14,24 @@ if (os === 'win') {
   $('#get').href = $('a', first).href;
 } else if (os === 'mac') $('#get').textContent = 'Download for Mac';
 
+// ---- Every merge publishes a release, so the links follow the newest one. The page's own links are the fallback, also
+// for a file that isn't in the newest release yet (the Mac files arrive after the Windows ones).
+const REPO = 'jahedul-hasan-edu/git-baba';
+fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+  .then((r) => (r.ok ? r.json() : null))
+  .then((release) => {
+    const version = /^v(\d+\.\d+\.\d+)$/.exec(release?.tag_name ?? '')?.[1];
+    if (!version) return;
+    const names = new Set(release.assets.map((a) => a.name));
+    for (const a of $$('.files a')) {
+      const name = a.href.split('/').pop().replace(/\d+\.\d+\.\d+/, version);
+      if (names.has(name)) a.href = `https://github.com/${REPO}/releases/download/v${version}/${name}`;
+    }
+    for (const e of $$('[data-version]')) e.textContent = version;
+    if (os === 'win') $('#get').href = $('.files .mine a').href;
+  })
+  .catch(() => undefined);
+
 // ---- The page is a branch: one commit per section, drawn as you scroll.
 const main = $('main');
 const rail = $('.rail');

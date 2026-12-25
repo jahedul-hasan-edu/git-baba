@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef } from 'react';
-import { Modal, Spinner } from './components/Modal';
+import { Modal, Spinner } from './components/ui/Modal';
 import { AppFooter } from './components/AppFooter';
 import { AppHeader } from './components/AppHeader';
 import { TerminalHost } from './components/terminal/TerminalHost';
@@ -8,7 +8,7 @@ import { RepoSwitcher } from './components/RepoSwitcher';
 import { AddAccountDialog } from './dialogs/AddAccountDialog';
 import { TitleBar } from './components/TitleBar';
 import { RepoView } from './pages/RepoView';
-import { SNACK_ROOT_ID } from './components/Snack';
+import { Toasts } from './components/ui/Toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AppStateProvider, useApp } from './state/AppState';
 import { setPrefsRepo } from './services/repoPrefs';
@@ -53,7 +53,7 @@ function Main() {
       )}
       {accountsOpen && !signedIn && <AddAccountDialog account={activeAccount ?? undefined} onClose={() => setAccountsOpen(false)} />}
       {accountsOpen && signedIn && (
-        <Modal title="Manage accounts" icon="👤" size="wide" onClose={() => setAccountsOpen(false)}>
+        <Modal title="Manage accounts" icon="👤" size="lg" flush onClose={() => setAccountsOpen(false)}>
           <div className="acct-modal">
             <Suspense fallback={<Spinner label="Loading…" />}>
               <AccountCenter />
@@ -62,28 +62,7 @@ function Main() {
         </Modal>
       )}
       <GlobalErrorDialog />
-      <div className="toasts">
-        <div id={SNACK_ROOT_ID} className="snack-root" />
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast ${t.kind === 'progress' ? 'working' : t.kind}`} role="status">
-            <span className="toast-ico" aria-hidden>
-              {t.kind === 'success' ? '✓' : t.kind === 'warning' ? '!' : t.kind === 'progress' ? '' : 'i'}
-            </span>
-            <span className="toast-text">{t.text}</span>
-            {t.action && (
-              <button
-                className="toast-act"
-                onClick={() => {
-                  t.action!.run();
-                  dismissToast(t.id);
-                }}
-              >
-                {t.action.label}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <Toasts items={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

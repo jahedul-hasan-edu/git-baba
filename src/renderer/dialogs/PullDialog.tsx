@@ -3,7 +3,7 @@ import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy, Se
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ResultCard } from '../components/ResultCard';
-import { Modal, Spinner, Working } from '../components/Modal';
+import { Modal, Spinner, Working } from '../components/ui/Modal';
 import { MethodGlyph } from '../pages/github/MergeDialog';
 import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
@@ -253,7 +253,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
   const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   return (
-    <Modal title={title} onClose={cancel} size="wide" locked={busy} footer={footer} working={working}>
+    <Modal title={title} onClose={cancel} size="lg" locked={busy} footer={footer} working={working}>
       <div className="prx-steps">
         {bars.map(([label, detail], i) => (
           <div key={label} className={`prx-step ${i < phase ? 'done' : i === phase ? 'on' : ''} ${error && i === 0 ? 'failed' : ''}`}>

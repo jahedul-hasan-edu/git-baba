@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fontToken, stepFont } from '../../services/typeScale';
+import { stepFont } from '../../services/typeScale';
 import { createPortal } from 'react-dom';
 import type { CommitStatFile, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { fileIcon } from './CommitFilesExplorer';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { isTopLayer, useTopLayer } from '../../components/ui/useTopLayer';
 
 interface Folder {
   /** Full path of the folder ('' for the root). */
@@ -157,18 +158,17 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
     rail.current?.querySelector(`[data-p="${CSS.escape(path)}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [path]);
 
+  const box = useRef<HTMLDivElement>(null);
+  useTopLayer(true, onClose, box, { modal: true });
+  useEffect(() => box.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      // A window opened on top (e.g. the full file) handles its own keys first.
-      if (document.querySelector('.over-theater')) return;
+      // Escape and Tab go to whatever is on top; so do all keys while something is open over this view.
+      if (e.key === 'Escape' || e.key === 'Tab' || !isTopLayer(box)) return;
       const typing = (e.target as HTMLElement).tagName === 'INPUT';
       // The theater owns the keyboard while open: nothing reaches the page underneath.
       if (!typing) e.stopPropagation();
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      } else if (typing) return;
+      if (typing) return;
       else if (e.key === ']' || (e.altKey && e.key === 'ArrowDown')) (e.preventDefault(), go(1));
       else if (e.key === '[' || (e.altKey && e.key === 'ArrowUp')) (e.preventDefault(), go(-1));
       else if (e.key === 'n') (e.preventDefault(), jumpHunk(1));
@@ -246,7 +246,7 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
   };
 
   return createPortal(
-    <div className="dt" role="dialog" aria-modal="true">
+    <div ref={box} className="dt" role="dialog" aria-modal="true" aria-label="Changes" tabIndex={-1}>
       <header className="dt-head">
         <button className="dt-back" onClick={onClose} title="Back (Esc)">
           <span aria-hidden>←</span> Back
@@ -337,7 +337,7 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
             {prefs.tree ? renderFolder(tree, 0) : shown.map((f) => fileRow(f, 0, false))}
           </div>
         </aside>
-        <main className={`dt-main ${prefs.wrap ? '' : 'nowrap'}`} ref={main} style={{ ['--dt-fs' as string]: fontToken(prefs.size) }}>
+        <main className={`dt-main ${prefs.wrap ? '' : 'nowrap'}`} ref={main} style={{ ['--fs-code' as string]: `${prefs.size}px` }}>
           {diff ? <DiffViewer key={path} diff={diff} highlight={highlight} /> : <div className="empty">No textual changes for this file.</div>}
         </main>
       </div>

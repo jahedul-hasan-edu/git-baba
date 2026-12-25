@@ -3,9 +3,9 @@ import type { ApiAuthInput } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { call, toFriendly } from '../../services/api';
 import { ErrorPanel } from '../ErrorPanel';
-import { Modal } from '../Modal';
+import { Modal } from '../ui/Modal';
 import { ApiAuthPicker } from './ApiAuthPicker';
-import { Snack } from '../Snack';
+import { Notice } from '../ui/Notice';
 
 interface Props {
   title: string;
@@ -58,7 +58,7 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
     <Modal
       title={title}
       icon={icon}
-      size="wide"
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -75,12 +75,6 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
     >
       {error && <ErrorPanel error={error} />}
       {children}
-      {impact && (
-        <Snack kind={danger ? 'danger' : 'warn'}>
-          <span className="icon">⚠</span>
-          <div>{impact}</div>
-        </Snack>
-      )}
       <h4 style={{ margin: '14px 0 8px' }}>Authenticate this change</h4>
       <ApiAuthPicker repoId={repoId} purpose={title.toLowerCase()} needs={needs} methods={methods} onChange={onAuth} />
       {typeToConfirm && (
@@ -91,6 +85,7 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
           <input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" />
         </div>
       )}
+      {impact && <Notice tone={danger ? 'danger' : 'warn'}>{impact}</Notice>}
     </Modal>
   );
 }

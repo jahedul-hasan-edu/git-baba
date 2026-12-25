@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AccountSummary,
   CliAccountsStatus,
@@ -15,11 +15,12 @@ import {
 import { ErrorPanel } from "../components/ErrorPanel";
 import { Avatar } from "../components/github/common";
 import { openExternal } from "../components/github/SecureActionDialog";
-import { Modal, Spinner } from "../components/Modal";
+import { Modal, Spinner } from "../components/ui/Modal";
 import { Select } from "../components/Select";
 import { call, toFriendly } from "../services/api";
 import { useApp } from "../state/AppState";
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { LoadError } from "../components/ui/LoadError";
 
 export type SignInMethod = "browser" | "pat" | "ssh";
 type Step = "choose" | SignInMethod | "done";
@@ -132,7 +133,7 @@ export function AddAccountDialog({
     <Modal
       title={title}
       icon={step === "done" ? "✓" : undefined}
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -468,18 +469,15 @@ function BrowserStep({
   if (!cli.installed) {
     return (
       <div className="ax-step">
-        <Snack kind="info">
-          <span className="icon">ℹ</span>
-          <div>
-            Browser sign-in uses the free <strong>GitHub CLI</strong> (gh),
-            which isn’t installed on this computer. Install it, then come back —
-            or use a token for now.
-            <div className="small muted mt">
-              GitHub no longer accepts account passwords inside apps (since
-              2021), so the password is always typed on github.com.
-            </div>
+        <Notice tone="info">
+          Browser sign-in uses the free <strong>GitHub CLI</strong> (gh),
+          which isn’t installed on this computer. Install it, then come back —
+          or use a token for now.
+          <div className="small muted mt">
+            GitHub no longer accepts account passwords inside apps (since
+            2021), so the password is always typed on github.com.
           </div>
-        </Snack>
+        </Notice>
         <div className="row">
           <button
             className="btn primary"
@@ -516,15 +514,12 @@ function BrowserStep({
             </li>
           </ol>
           {addingAnother && (
-            <Snack kind="info">
-              <span className="icon">ℹ</span>
-              <div>
-                Adding another account? {host} approves the code as whoever is
-                signed in there. Sign in to the other account first — GitHub’s
-                avatar menu → <strong>Switch account</strong>, or open the code page in a
-                private window.
-              </div>
-            </Snack>
+            <Notice tone="info">
+              Adding another account? {host} approves the code as whoever is
+              signed in there. Sign in to the other account first — GitHub’s
+              avatar menu → <strong>Switch account</strong>, or open the code page in a
+              private window.
+            </Notice>
           )}
           {usable.length > 0 && (
             <div className="ax-cli-quick">
@@ -770,11 +765,14 @@ function SshStep({
   const [keyHandle, setKeyHandle] = useState("");
   const [who, setWho] = useState<SshWhoAmI | null>(null);
 
-  useEffect(() => {
+  const [keysError, setKeysError] = useState<unknown>(null);
+  const loadKeys = useCallback(() => {
+    setKeysError(null);
     call("ssh:listKeys")
       .then((r) => setKeys(r.keys.filter((k) => k.match)))
-      .catch(() => setKeys([]));
+      .catch(setKeysError);
   }, []);
+  useEffect(loadKeys, [loadKeys]);
 
   const check = async () => {
     setBusy(true);
@@ -821,6 +819,13 @@ function SshStep({
           browser sign-in or a token — you can upgrade any time.
         </span>
       </div>
+      {!!keysError && (
+        <LoadError
+          what="your SSH keys"
+          error={keysError}
+          onRetry={loadKeys}
+        />
+      )}
       <div className="field">
         <label>Key</label>
         <Select

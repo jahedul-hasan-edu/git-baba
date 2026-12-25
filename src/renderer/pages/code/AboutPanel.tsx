@@ -5,6 +5,7 @@ import type { CodeInfo, FriendlyError } from '../../../shared/types';
 import { Avatar, relTime, Skeleton } from '../../components/github/common';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { LoadError } from '../../components/ui/LoadError';
 
 const fmt = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : n.toLocaleString());
 const open = (url: string) => void call('shell:openExternal', { url }).catch(() => undefined);
@@ -32,7 +33,7 @@ export function LanguageBar({ languages }: { languages: Record<string, number> }
         {shown.map(([l, v]) => (
           <span key={l} style={{ width: `${(v / total) * 100}%`, background: languageColor(l) }} title={`${l} ${((v / total) * 100).toFixed(1)}%`} />
         ))}
-        {other > 0 && <span style={{ width: `${(other / total) * 100}%`, background: '#8b949e' }} title="Other" />}
+        {other > 0 && <span style={{ width: `${(other / total) * 100}%`, background: 'var(--text-3)' }} title="Other" />}
       </div>
       <div className="lang-list">
         {shown.map(([l, v]) => (
@@ -43,7 +44,7 @@ export function LanguageBar({ languages }: { languages: Record<string, number> }
         ))}
         {other > 0 && (
           <span className="lang-item">
-            <span className="lang-dot" style={{ background: '#8b949e' }} />
+            <span className="lang-dot" style={{ background: 'var(--text-3)' }} />
             <strong>Other</strong> <span className="muted">{((other / total) * 100).toFixed(1)}%</span>
           </span>
         )}
@@ -78,11 +79,14 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
     };
   }, [repoId, isGitHub, ghKey]);
 
+  const [authorsError, setAuthorsError] = useState<unknown>(null);
+  const [authorsTry, setAuthorsTry] = useState(0);
   useEffect(() => {
+    setAuthorsError(null);
     call('graph:authors', { repoId })
       .then(setAuthors)
-      .catch(() => setAuthors([]));
-  }, [repoId, revision]);
+      .catch(setAuthorsError);
+  }, [repoId, revision, authorsTry]);
 
   const needsSignIn = ghError && (ghError.code === 'session-required' || ghError.code === 'session-expired' || ghError.code === 'no-account');
   const people = gh?.contributors.length
@@ -218,7 +222,9 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
           <span className="ab-k">People</span>
           <span className="ab-count">{peopleTotal}</span>
         </div>
-        {people.length === 0 ? (
+        {people.length === 0 && authorsError ? (
+          <LoadError what="the contributors" error={authorsError} onRetry={() => setAuthorsTry((n) => n + 1)} />
+        ) : people.length === 0 ? (
           <span className="small muted">No commits yet.</span>
         ) : (
           <>
@@ -271,7 +277,7 @@ function LanguageRing({ languages }: { languages: Record<string, number> }) {
   if (!total) return <div className="small muted">No source files detected.</div>;
   const shown = entries.filter(([, v]) => v / total >= 0.001).slice(0, 6);
   const other = total - shown.reduce((n, [, v]) => n + v, 0);
-  const parts: [string, number, string][] = [...shown.map(([l, v]): [string, number, string] => [l, v, languageColor(l)]), ...(other > 0 ? [['Other', other, '#8b949e'] as [string, number, string]] : [])];
+  const parts: [string, number, string][] = [...shown.map(([l, v]): [string, number, string] => [l, v, languageColor(l)]), ...(other > 0 ? [['Other', other, 'var(--text-3)'] as [string, number, string]] : [])];
   let at = 0;
   const stops = parts
     .map(([, v, c]) => {

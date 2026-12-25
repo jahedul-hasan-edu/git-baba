@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Spinner } from '../Modal';
+import { Spinner } from '../ui/Modal';
 
 type Phase =
   | { kind: 'idle' }

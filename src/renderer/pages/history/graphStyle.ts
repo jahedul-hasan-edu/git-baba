@@ -6,6 +6,9 @@ const hash = (s: string) => {
   return h;
 };
 
+/** Stable colour per branch name, so a branch looks the same in every list, chip and graph. */
+export const branchColor = (name: string) => LANE_COLORS[hash(name) % LANE_COLORS.length];
+
 /** Stable avatar colour per author (by e-mail when known). */
 export const authorColor = (key: string) => `hsl(${hash(key.toLowerCase()) % 360} 55% 48%)`;
 

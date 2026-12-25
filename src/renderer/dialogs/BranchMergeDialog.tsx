@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { providerInfo, providerLinks } from '../../shared/providers';
 import type { BranchMergePreview, BranchMergeResult, ErrorAction, FriendlyError, MergeConflictStrategy, MergeIssue, MergeIssueCategory } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Spinner, Working } from '../components/Modal';
+import { Modal, Spinner, Working } from '../components/ui/Modal';
 import { ResultCard } from '../components/ResultCard';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import type { MergeMethod } from '../../shared/github';
 import { METHOD_TEXT } from '../pages/github/MergeDialog';
 import { Footer, Result, useAuthState } from './branchDialogParts';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 import { DoneToast } from '../components/DoneToast';
 
 /** What each method does to the target, in local terms. */
@@ -241,13 +241,10 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
     const pe = result.pushError ? categorizeError(result.pushError) : null;
     return (
       <Result title={result.outcome === 'conflicts' ? 'Merge Needs Your Decisions' : ok ? 'Merge Complete' : 'Merged Locally — Publishing Failed'} ok={ok} onDone={onDone}>
-        <Snack kind={result.outcome === 'conflicts' || result.pushError ? 'warn' : 'ok'}>
-          <span className="icon">{result.outcome === 'conflicts' ? '⚠' : '✓'}</span>
-          <div>
-            <strong>{result.message}</strong>
-            {result.newOid && <div className="small mono muted">{result.bridge ?? target} @ {result.newOid.slice(0, 8)}</div>}
-          </div>
-        </Snack>
+        <Notice tone={result.outcome === 'conflicts' || result.pushError ? 'warn' : 'ok'}>
+          <strong>{result.message}</strong>
+          {result.newOid && <div className="small mono muted">{result.bridge ?? target} @ {result.newOid.slice(0, 8)}</div>}
+        </Notice>
         {result.outcome === 'conflicts' && (
           <>
             <div className="card small mono" style={{ maxHeight: 160, overflow: 'auto' }}>
@@ -351,7 +348,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
   return (
     <Modal
       title={`${queue ? `Step ${queue.index + 1} of ${queue.total} · ` : ''}Merge`}
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={!!busy}
       working={busy === 'merge' ? <Working icon="⤵" from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working icon="↻" from="☁ remote" to="⎇ local" label="Fetching" /> : null}
@@ -399,29 +396,26 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
           </div>
 
           {issues.filter((i) => i.id !== 'conflicts').map((i) => (
-            <Snack key={i.id} kind={i.severity === 'blocker' ? (i.fix === 'merge-anyway' && mergeAnyway ? 'warn' : 'danger') : i.severity === 'warning' ? 'warn' : 'info'}>
-              <span className="icon">{i.severity === 'blocker' ? '⛔' : i.severity === 'warning' ? '⚠' : 'ℹ'}</span>
-              <div className="grow">
-                <strong>{i.title}</strong>
-                <div>{i.explanation}</div>
-                {i.id === 'conflicts' && preview.predictedConflicts && (
-                  <div className="mono" style={{ fontSize: 'var(--fs-xs)', maxHeight: 90, overflow: 'auto', margin: '4px 0' }}>
-                    {preview.predictedConflicts.map((f) => (
-                      <div key={f}>! {f}</div>
-                    ))}
-                  </div>
-                )}
-                {i.fix === 'merge-anyway' && (
-                  <label className="check">
-                    <input type="checkbox" checked={mergeAnyway} onChange={(e) => setMergeAnyway(e.target.checked)} />
-                    <span>
-                      <strong>Merge anyway</strong> — join the two histories
-                    </span>
-                  </label>
-                )}
-                {fixButton(i) && <div className="row mt">{fixButton(i)}</div>}
-              </div>
-            </Snack>
+            <Notice key={i.id} tone={i.severity === 'blocker' ? (i.fix === 'merge-anyway' && mergeAnyway ? 'warn' : 'danger') : i.severity === 'warning' ? 'warn' : 'info'}>
+              <strong>{i.title}</strong>
+              <div>{i.explanation}</div>
+              {i.id === 'conflicts' && preview.predictedConflicts && (
+                <div className="mono" style={{ fontSize: 'var(--fs-xs)', maxHeight: 90, overflow: 'auto', margin: '4px 0' }}>
+                  {preview.predictedConflicts.map((f) => (
+                    <div key={f}>! {f}</div>
+                  ))}
+                </div>
+              )}
+              {i.fix === 'merge-anyway' && (
+                <label className="check">
+                  <input type="checkbox" checked={mergeAnyway} onChange={(e) => setMergeAnyway(e.target.checked)} />
+                  <span>
+                    <strong>Merge anyway</strong> — join the two histories
+                  </span>
+                </label>
+              )}
+              {fixButton(i) && <div className="row mt">{fixButton(i)}</div>}
+            </Notice>
           ))}
 
           {!decided && (

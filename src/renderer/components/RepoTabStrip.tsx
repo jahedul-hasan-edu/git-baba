@@ -10,6 +10,7 @@ import { TERM_ICON } from './terminal/TerminalHost';
 import { repoBusy, toggleTerminal, useTerminals } from '../services/terminals';
 import { ProviderMono } from './ProviderMono';
 import { fitMenu, markScroll } from './menuFit';
+import { useTopLayer } from './ui/useTopLayer';
 
 const TAB_W = 184; // keep in sync with .rt-tab width + gap
 const ADD_W = 40; // the + button
@@ -87,20 +88,7 @@ export function RepoTabStrip() {
   useLayoutEffect(() => {
     if (more && moreRef.current) fitMenu(moreRef.current, more.x, more.y);
   }, [more]);
-  useEffect(() => {
-    if (!more) return;
-    const onDown = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (!moreRef.current?.contains(n) && !moreBtn.current?.contains(n)) setMore(null);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMore(null);
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [more]);
+  useTopLayer(!!more, () => setMore(null), [moreRef, moreBtn]);
   useEffect(() => {
     if (!hidden.length) setMore(null);
   }, [hidden.length]);

@@ -7,7 +7,7 @@ import {
   AddAccountDialog,
   type SignInMethod,
 } from "../dialogs/AddAccountDialog";
-import { ConfirmDialog } from "../dialogs/ConfirmDialog";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { SignOutDialog } from "../dialogs/SignOutDialog";
 import { call } from "../services/api";
 import { shortDate } from "../services/format";

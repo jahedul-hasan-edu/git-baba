@@ -6,17 +6,17 @@ import { useAllAccounts } from '../hooks/useAllAccounts';
 import { openAccountsHub } from '../services/accountsHub';
 import { AccountCredentialFields } from '../components/AccountCredentialFields';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { SshKeyFields } from '../components/SshKeyFields';
 import { WorkflowSteps } from '../components/WorkflowSteps';
 import { call, onProgress, toFriendly } from '../services/api';
 import { timeAgo } from '../services/format';
 import { useApp } from '../state/AppState';
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 import { Select } from '../components/Select';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
 type HttpsAuth = 'account' | 'system' | 'connection';
@@ -441,7 +441,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
   return (
     <Modal
       title="Clone Repository"
-      size="wide"
+      size="md"
       onClose={running ? cancel : onClose}
       locked={busy && !running}
       footer={
@@ -643,10 +643,9 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
           {/* 2. How to authenticate */}
           {from !== 'url' ? null : local ? (
-            <Snack kind="info">
-              <span className="icon">📁</span>
-              <div>Local folder — no sign-in needed.</div>
-            </Snack>
+            <Notice tone="info">
+              Local folder — no sign-in needed.
+            </Notice>
           ) : (
           <div className="clone-section">
             <div className="proto-pills" role="radiogroup" aria-label="Authentication">
@@ -705,12 +704,9 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   </div>
                   {httpsAuth === 'account' &&
                     (hostAccounts.length === 0 ? (
-                      <Snack kind="info">
-                        <span className="icon">ℹ</span>
-                        <div>
-                          No account for <strong>{host ?? 'this server'}</strong> — use a <a onClick={() => setProtocol('pat')}>token</a> or <a onClick={() => setHttpsAuth('system')}>this computer</a>.
-                        </div>
-                      </Snack>
+                      <Notice tone="info">
+                        No account for <strong>{host ?? 'this server'}</strong> — use a <a onClick={() => setProtocol('pat')}>token</a> or <a onClick={() => setHttpsAuth('system')}>this computer</a>.
+                      </Notice>
                     ) : source === 'github' ? (
                       <p className="small muted">
                         {credential && credential.accountId === accountId ? (
@@ -831,18 +827,14 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
             </div>
           )}
           {done && state.repo && (
-            <Snack kind="ok">
-              <span className="icon">✓</span>
-              <div>
-                <strong>{state.repo.name}</strong> cloned.
-              </div>
-            </Snack>
+            <Notice tone="ok">
+              <strong>{state.repo.name}</strong> cloned.
+            </Notice>
           )}
           {state.phase === 'cancelled' && (
-            <Snack kind="info">
-              <span className="icon">ℹ</span>
-              <div>Cancelled.{state.leftoverFolder ? ` Partial folder left at ${state.leftoverFolder}.` : ''}</div>
-            </Snack>
+            <Notice tone="info">
+              Cancelled.{state.leftoverFolder ? ` Partial folder left at ${state.leftoverFolder}.` : ''}
+            </Notice>
           )}
           <WorkflowSteps steps={state.steps} onReviewAuth={() => setAuthKey((k) => k + 1)} />
         </>

@@ -3,7 +3,7 @@ import type { GhGpgKey, GhSshKey, KeyListAccess, LocalGpgKey } from '../../../..
 import type { FriendlyError, SigningConfig, SshKeyType, SshLocalKey, SshTestResult } from '../../../../shared/types';
 import { relTime, useGh, useMutation } from '../../../components/github/common';
 import { openExternal, SecureActionDialog } from '../../../components/github/SecureActionDialog';
-import { Modal } from '../../../components/Modal';
+import { Modal } from '../../../components/ui/Modal';
 import { Select } from '../../../components/Select';
 import { maskPublicKey } from '../../../components/SshKeyFields';
 import { call, toFriendly } from '../../../services/api';
@@ -19,6 +19,7 @@ import {
   takenKeyNames,
 } from './keyNames';
 import { Hourglass } from '../../../components/Hourglass';
+import { useTopLayer } from '../../../components/ui/useTopLayer';
 
 const USER_METHODS: ('session' | 'pat')[] = ['session', 'pat'];
 const fileOf = (p: string) => p.replace(/^.*[\\/]/, '').replace(/\.pub$/i, '');
@@ -156,19 +157,7 @@ function ErrorStrip({ error, onRetry }: { error: FriendlyError; onRetry: () => v
 function Menu({ label, title, className = 'btn sm', items, disabled }: { label: ReactNode; title?: string; className?: string; disabled?: boolean; items: ({ label: ReactNode; hint?: string; onClick: () => void; danger?: boolean; disabled?: boolean } | null)[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', esc);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   return (
     <span className="kx-menu-wrap" ref={ref}>
       <button className={className} title={title} disabled={disabled} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>

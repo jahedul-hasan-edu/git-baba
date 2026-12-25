@@ -4,9 +4,9 @@ import { BranchPicker, toPickerItems } from '../components/BranchPicker';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { FileDiffList, relative } from '../components/FileDiffList';
 import { Avatar, Skeleton } from '../components/github/common';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 
 interface Props {
   repoId: string;
@@ -68,7 +68,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
 
   return (
     <Modal
-      size="wide"
+      size="lg"
       icon="⎇"
       title={
         <span className="row" style={{ gap: 8 }}>
@@ -121,13 +121,10 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
           </div>
 
           {identical ? (
-            <Snack kind="ok">
-              <span className="icon">✓</span>
-              <div>
-                <strong>Nothing new on {data.branch}.</strong> Every commit of this branch is already in {data.base}
-                {data.behind ? `, which is ${data.behind} commit(s) further ahead` : ''}.
-              </div>
-            </Snack>
+            <Notice tone="ok">
+              <strong>Nothing new on {data.branch}.</strong> Every commit of this branch is already in {data.base}
+              {data.behind ? `, which is ${data.behind} commit(s) further ahead` : ''}.
+            </Notice>
           ) : (
             <>
               <div className="row mb">

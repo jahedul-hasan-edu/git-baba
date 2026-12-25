@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CommitStatFile, FileAtCommit, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { FileDiffList } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { DiffTheater } from './DiffTheater';
 import { createPortal } from 'react-dom';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { dialogOpen, useTopLayer } from '../../components/ui/useTopLayer';
 
 type View = 'tree' | 'list' | 'stack';
 type Status = CommitStatFile['status'];
@@ -132,17 +133,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
       /* per-viewer convenience */
     }
   };
-  useEffect(() => {
-    if (!more) return;
-    const down = (e: MouseEvent) => !moreRef.current?.contains(e.target as Node) && setMore(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMore(false));
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [more]);
+  useTopLayer(more, () => setMore(false), moreRef);
   useEffect(() => {
     const close = () => setDocked(false);
     window.addEventListener(CLOSE_DOCK_EVENT, close);
@@ -225,7 +216,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   useEffect(() => {
     if (!docked) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT' || document.querySelector('.modal-backdrop')) return;
+      if ((e.target as HTMLElement).tagName === 'INPUT' || dialogOpen()) return;
       if (e.key === 'Escape') (e.preventDefault(), setDocked(false));
       if (e.key === ']') (e.preventDefault(), step(1));
       if (e.key === '[') (e.preventDefault(), step(-1));
@@ -524,26 +515,22 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           onViewFile={atCommit ? (f) => void openAt(f) : undefined}
         />
       )}
-      {viewing &&
-        createPortal(
-          <div className="over-theater">
-        <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="wide" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
-          {viewing.binary ? (
-            <div className="empty">Binary file.</div>
-          ) : (
-            <pre className="file-view">
-              {viewing.content.split('\n').map((l, i) => (
-                <div key={i}>
-                  <span className="ln-view">{i + 1}</span>
-                  {l}
-                </div>
-              ))}
-            </pre>
-          )}
-        </Modal>
-          </div>,
-          document.body,
+      {viewing && (
+        <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="lg" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
+        {viewing.binary ? (
+          <div className="empty">Binary file.</div>
+        ) : (
+          <pre className="file-view">
+            {viewing.content.split('\n').map((l, i) => (
+              <div key={i}>
+                <span className="ln-view">{i + 1}</span>
+                {l}
+              </div>
+            ))}
+          </pre>
         )}
+        </Modal>
+      )}
     </div>
   );
 }

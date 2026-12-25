@@ -1,14 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { relative } from './FileDiffList';
+import { branchColor } from '../pages/history/graphStyle';
+import { useTopLayer } from './ui/useTopLayer';
 
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-/** Stable colour per branch name (same palette as Git History). */
-export const branchColor = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
 
 export interface PickerItem {
   name: string;
@@ -200,6 +195,7 @@ export function BranchPickerPanel({
   hideSubject,
   onRowContextMenu,
   tree,
+  problem,
 }: {
   value: string;
   items: PickerItem[];
@@ -217,6 +213,8 @@ export function BranchPickerPanel({
   onRowContextMenu?: (it: PickerItem, e: React.MouseEvent) => void;
   /** Without a search, show branches as a folder tree (searching always lists flat matches). */
   tree?: boolean;
+  /** Shown in place of the list when it could not be loaded. */
+  problem?: ReactNode;
 }) {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -317,12 +315,6 @@ export function BranchPickerPanel({
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && rows[active]?.kind === 'folder' && !q) {
       e.preventDefault();
       toggleFolder((rows[active] as { key: string }).key, e.key === 'ArrowRight');
-    } else if (e.key === 'Escape') {
-      // A right-click menu over the panel closes first (it listens on the window).
-      if (document.querySelector('.ctx-menu')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
     } else if (e.key === 'Tab' && tabs.length) {
       e.preventDefault();
       setTab((t) => tabs[(tabs.indexOf(t) + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]);
@@ -351,7 +343,8 @@ export function BranchPickerPanel({
         </div>
       )}
       <div className="bp-list" ref={listRef}>
-        {rows.length === 0 && <div className="bp-none">{q ? `No branch matches “${q}”` : 'No branches'}</div>}
+        {problem}
+        {!problem && rows.length === 0 && <div className="bp-none">{q ? `No branch matches “${q}”` : 'No branches'}</div>}
         {rows.map((r, i) =>
           r.kind === 'head' ? (
             <div key={`h${i}`} className="bp-head">
@@ -481,15 +474,7 @@ export function BranchPicker({ value, onChange, items, special = [], placeholder
       document.removeEventListener('scroll', onWin, true);
     };
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (!popRef.current?.contains(n) && !triggerRef.current?.contains(n)) setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), [popRef, triggerRef]);
 
   const close = () => {
     setOpen(false);

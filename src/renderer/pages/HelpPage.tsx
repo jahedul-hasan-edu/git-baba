@@ -35,7 +35,7 @@ export function HelpPage() {
         {items.map((h) => (
           <div key={h.command} id={`help-${h.command.replace(' ', '-')}`} className="card help-card">
             <h3>
-              <code style={{ fontSize: 'var(--fs-md)' }}>{h.command}</code>
+              <code style={{ fontSize: 'var(--fs-sm)' }}>{h.command}</code>
               <span className="muted" style={{ fontWeight: 'var(--fw-regular)' }}>
                 — {h.summary}
               </span>

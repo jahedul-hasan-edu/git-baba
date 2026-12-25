@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TokenPermissionPreset } from '../../shared/api';
 import type { RegisteredApp } from '../../shared/github';
 import type { DetectedApp, FriendlyError, GeneratedTokenInfo, InstallationTokenRecord, KeyHandleInfo } from '../../shared/types';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
-import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { AppKeyFiles } from '../components/AppKeyFiles';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { LoadError } from '../components/ui/LoadError';
 
 /** Raised when the saved App keys change, so the "Sign in as" dropdown can reload them. */
 export const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -83,7 +84,11 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
   const [pickTokens, setPickTokens] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<null | { kind: 'keys'; ids: string[] } | { kind: 'tokens'; ids: string[] }>(null);
 
-  const loadApps = useCallback(() => call('gh:appsList').then(setApps).catch(() => setApps([])), []);
+  const [appsError, setAppsError] = useState<unknown>(null);
+  const loadApps = useCallback(() => {
+    setAppsError(null);
+    return call('gh:appsList').then(setApps).catch(setAppsError);
+  }, []);
   const loadTokens = useCallback(() => call('github:tokenList').then(setTokens).catch(() => undefined), []);
   useEffect(() => {
     void loadApps();
@@ -276,7 +281,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
   const body = (
     <div className="tk">
-      {error && <Snack kind="danger">{error.message}</Snack>}
+      {error && <Notice tone="danger">{error.message}</Notice>}
 
       {token ? (
         <div className="tk-result">
@@ -335,6 +340,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
         })}
       </div>
 
+      {!!appsError && <LoadError what="your saved apps" error={appsError} onRetry={() => void loadApps()} />}
       {apps.some((a) => a.hasKey) && (
         <div className="tk-list">
           <div className="tk-list-h">

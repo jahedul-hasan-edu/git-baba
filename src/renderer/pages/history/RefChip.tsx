@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { requestQuickMerge } from '../../services/quickMerge';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 export type RefKind = 'local' | 'remote' | 'tag' | 'made-on';
 
@@ -53,19 +54,12 @@ export function RefChip({ name, kind, color, head, remotes = [], title }: Props)
     const r = btn.current.getBoundingClientRect();
     if (pos.top < r.top) el.style.top = `${r.top - el.offsetHeight - 6}px`;
   }, [pos]);
+  useTopLayer(open, () => setOpen(false), [pop, btn]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !pop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false));
     const scroll = () => setOpen(false);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', key, true);
     document.addEventListener('scroll', scroll, true);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', key, true);
-      document.removeEventListener('scroll', scroll, true);
-    };
+    return () => document.removeEventListener('scroll', scroll, true);
   }, [open]);
 
   const run = (fn: () => void) => () => {

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import type { MergeAuthInput, MergeMethod, MergeResult, PreMergeReport, RequirementState } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Modal, Spinner, Working } from '../../components/Modal';
-import { HoldToConfirm, ResultCard } from '../../components/ResultCard';
+import { Modal, Spinner, Working } from '../../components/ui/Modal';
+import { ResultCard } from '../../components/ResultCard';
 import { SignInRequired } from '../../components/SignInRequired';
 import { DoneToast } from '../../components/DoneToast';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { Button } from '../../components/ui/Button';
 
 const ICON: Record<RequirementState, [string, string]> = {
   passed: ['✓', 'text-ok'],
@@ -141,13 +142,9 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          {busy ? (
-            <button className="btn primary" disabled>
-              Merging…
-            </button>
-          ) : (
-            <HoldToConfirm label={failed.length ? 'Hold to merge anyway' : 'Hold to merge'} danger={failed.length > 0} disabled={!canMerge} onConfirm={merge} />
-          )}
+          <Button variant={failed.length ? 'danger' : 'main'} solid={failed.length > 0} disabled={!canMerge} busy={busy} onClick={merge}>
+            {busy ? 'Merging…' : failed.length ? 'Merge anyway' : 'Merge'}
+          </Button>
         </>
       }
     >
@@ -167,8 +164,8 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
               @{report.headOid.slice(0, 7)}
             </span>
           </div>
-          {report.state === 'MERGED' && <Snack kind="ok">This pull request is already merged.</Snack>}
-          {report.state === 'CLOSED' && <Snack kind="danger">This pull request is closed. Reopen it before merging.</Snack>}
+          {report.state === 'MERGED' && <Notice tone="ok">This pull request is already merged.</Notice>}
+          {report.state === 'CLOSED' && <Notice tone="danger">This pull request is closed. Reopen it before merging.</Notice>}
 
           {/* Readiness: one compact meter; details on demand (open automatically when something failed). */}
           <button className={`mg-meter ${failed.length ? 'bad' : passed === total ? 'good' : 'mid'}`} onClick={() => setChecksOpen(!showChecks)} aria-expanded={showChecks}>

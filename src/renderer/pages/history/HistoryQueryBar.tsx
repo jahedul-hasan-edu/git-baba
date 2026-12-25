@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { branchColor } from '../../components/BranchPicker';
+import { branchColor } from './graphStyle';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 export interface QueryRefs {
   current: string | null;
@@ -58,12 +59,7 @@ export function HistoryQueryBar(p: Props) {
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener('mousedown', down);
-    return () => window.removeEventListener('mousedown', down);
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), box);
   // "/" focuses the bar from anywhere that is not a text field.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -203,8 +199,8 @@ export function HistoryQueryBar(p: Props) {
       else p.onStep?.(e.shiftKey);
       if (!prefix) setOpen(false);
     } else if (e.key === 'Escape') {
-      if (open) setOpen(false);
-      else p.onText('');
+      // The open list closes first (the top layer handles that); the next Escape clears the text.
+      if (!open) p.onText('');
     } else if (e.key === 'Backspace' && !raw && removable.length) {
       e.preventDefault();
       removable[removable.length - 1].remove!();

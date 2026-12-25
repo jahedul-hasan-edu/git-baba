@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RepoTag, WorkflowJob } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { duration, relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
-import { Modal } from '../../../components/Modal';
-import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
+import { Modal } from '../../../components/ui/Modal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
 import { StepLogs } from './StepLogs';
 import { PipelineGraph, StepTimeline } from './PipelineGraph';
 import { elapsed, indexTags, RunIcon, runState, STATE_LABEL, TagChip, tagsForRun, useTicker } from './shared';
 import { Hourglass } from '../../../components/Hourglass';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
 
 const POLL_MS = 3000;
 
@@ -276,8 +276,8 @@ function LogViewer({ logs, onClose }: { logs: { name: string; text: string; trun
   const matches = q ? rows.filter((x) => x.text.toLowerCase().includes(q)).length : 0;
 
   return (
-    <Modal title={`Logs — ${logs.name}`} size="wide" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
-      {logs.truncated && <Snack kind="info">Only the last 512 KB are shown.</Snack>}
+    <Modal title={`Logs — ${logs.name}`} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+      {logs.truncated && <Notice tone="info">Only the last 512 KB are shown.</Notice>}
       <div className="row mb">
         <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the log…" spellCheck={false} />
         {q && <span className="small muted nowrap">{matches} match(es)</span>}

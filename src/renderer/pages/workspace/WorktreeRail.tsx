@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BranchInfo, WorktreeInfo } from '../../../shared/types';
 import { relative } from '../../components/FileDiffList';
 import { fitMenu } from '../../components/menuFit';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { PaneIcon } from '../../components/PaneIcon';
 import { DeleteBranchDialog } from '../../dialogs/BranchDialogs';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { AddWorktreeDialog, branchColor, type AddRequest } from './WorktreePanel';
+import { AddWorktreeDialog, type AddRequest } from './WorktreePanel';
+import { branchColor } from '../history/graphStyle';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const SEARCH_FROM = 7;
@@ -265,17 +267,10 @@ type MenuItem = { icon: string; label: string; run: () => void; danger?: boolean
 
 function WorktreeMenu({ menu, items, onClose }: { menu: { x: number; y: number }; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  useTopLayer(true, onClose, ref);
   useEffect(() => {
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && onClose();
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', key);
     window.addEventListener('blur', onClose);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('blur', onClose);
-    };
+    return () => window.removeEventListener('blur', onClose);
   }, [onClose]);
   useLayoutEffect(() => {
     if (ref.current) fitMenu(ref.current, menu.x, menu.y);
@@ -355,7 +350,7 @@ function RemoveWorktreeDialog({ repoId, w, branches, otherHolders, onClose, onDo
   return (
     <Modal
       title={w.prunable ? 'Forget worktree' : 'Delete worktree'}
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={

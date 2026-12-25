@@ -9,7 +9,7 @@ import { ConnectFlow } from './ConnectFlow';
 import { AccountRepos, LISTABLE } from './AccountRepos';
 import { CloneDialog } from '../dialogs/CloneDialog';
 import { Avatar } from './github/common';
-import { Modal } from './Modal';
+import { Modal } from './ui/Modal';
 import { ProviderMono } from './ProviderMono';
 
 type Rail = 'all' | ProviderId;
@@ -148,7 +148,7 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
   );
 
   return (
-    <Modal title="Accounts" icon="👥" size="wide" onClose={onClose}>
+    <Modal title="Accounts" icon="👥" size="lg" flush onClose={onClose}>
       <div className="acx">
         <nav className="acx-rail" aria-label="Providers">
           <button className="acx-add" onClick={() => (rail === 'all' ? setAdding((x) => (x === 'pick' ? null : 'pick')) : startAdding(rail))} title={rail === 'all' ? 'Add an account on any provider' : `Add a ${providerInfo(rail).name} account`}>

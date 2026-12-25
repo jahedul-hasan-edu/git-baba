@@ -8,10 +8,10 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
 import { Avatar, Skeleton } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
-import { Modal, Spinner } from '../../components/Modal';
+import { Modal, Spinner } from '../../components/ui/Modal';
 import { SwitchBranchDialog } from '../../dialogs/BranchDialogs';
 import { CommitDialog } from '../../dialogs/CommitDialog';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { PushDialog } from '../../dialogs/PushDialog';
 import { JUMP_EVENT, takeJump } from '../../services/jump';
 import { call, toFriendly } from '../../services/api';
@@ -61,6 +61,9 @@ export function CodePage() {
   const [infoError, setInfoError] = useState<FriendlyError | null>(null);
   const [dir, setDir] = useState('');
   const [view, setView] = useState<View>({ kind: 'tree' });
+  /** What to do once the user agrees to drop unsaved edits (null: not asking). */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const leaveEdit = (go: () => void) => (view.kind === 'edit' && view.content !== view.original ? setLeaving(() => go) : go());
   const [entries, setEntries] = useState<CodeEntry[] | null>(null);
   const [treeError, setTreeError] = useState<FriendlyError | null>(null);
   const [lastCommits, setLastCommits] = useState<Record<string, CodeLastCommit | null>>({});
@@ -104,17 +107,18 @@ export function CodePage() {
   });
   const setLocal = (on: boolean) => {
     if (on === local) return;
-    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
-    setLocalState(on);
-    setEntries(null);
-    setReadme(null);
-    setSearchInput('');
-    if (view.kind === 'edit') setView({ kind: 'tree' });
-    try {
-      prefSet('gb.code.source', on ? 'local' : 'remote');
-    } catch {
-      // per-viewer convenience only
-    }
+    leaveEdit(() => {
+      setLocalState(on);
+      setEntries(null);
+      setReadme(null);
+      setSearchInput('');
+      if (view.kind === 'edit') setView({ kind: 'tree' });
+      try {
+        prefSet('gb.code.source', on ? 'local' : 'remote');
+      } catch {
+        // per-viewer convenience only
+      }
+    });
   };
 
   const viewRef = ref ?? info?.ref ?? null;
@@ -315,12 +319,13 @@ export function CodePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRepo?.id]);
   const changeRef = (r: string) => {
-    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
-    setRef(r);
-    setSearchInput('');
-    setReadme(null);
-    setEntries(null);
-    if (view.kind !== 'file') setView({ kind: 'tree' });
+    leaveEdit(() => {
+      setRef(r);
+      setSearchInput('');
+      setReadme(null);
+      setEntries(null);
+      if (view.kind !== 'file') setView({ kind: 'tree' });
+    });
   };
 
   const onLink = (fromDir: string) => async (href: string) => {
@@ -400,9 +405,10 @@ export function CodePage() {
   };
 
   const cancelEdit = () => {
-    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
-    if (view.kind === 'edit' && !view.create) openFile(view.path);
-    else setView({ kind: 'tree' });
+    leaveEdit(() => {
+      if (view.kind === 'edit' && !view.create) openFile(view.path);
+      else setView({ kind: 'tree' });
+    });
   };
 
 
@@ -699,7 +705,7 @@ export function CodePage() {
               )}
               {empty ? (
                 <div className="empty">
-                  <div style={{ fontSize: 'var(--fs-3xl)' }}>🌱</div>
+                  <div style={{ fontSize: 'var(--fs-display)' }}>🌱</div>
                   <strong>This repository is empty.</strong>
                   <div className="small">Add a README or any file to make the first commit.</div>
                   <button className="btn primary mt" disabled={!canWrite} onClick={() => setView({ kind: 'edit', path: 'README.md', create: true, original: '', content: `# ${activeRepo!.name}\n\n` })}>
@@ -768,7 +774,7 @@ export function CodePage() {
       </div>
 
       {aboutOpen && (
-        <Modal title="Repository details" size="narrow" onClose={() => setAboutOpen(false)}>
+        <Modal title="Repository details" size="sm" onClose={() => setAboutOpen(false)}>
           <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
         </Modal>
       )}
@@ -812,6 +818,19 @@ export function CodePage() {
         />
       )}
       {people && <FilePeople repoId={repoId} gitRef={people.ref} path={people.path} onClose={() => setPeople(null)} />}
+      {leaving && (
+        <ConfirmDialog
+          title="Discard edits"
+          danger
+          impact="Your unsaved edits to this file are lost."
+          confirmLabel="Discard edits"
+          onCancel={() => setLeaving(null)}
+          onConfirm={() => {
+            setLeaving(null);
+            leaving();
+          }}
+        />
+      )}
       {dialog?.kind === 'delete' && (
         <ConfirmDialog
           title="Delete File"

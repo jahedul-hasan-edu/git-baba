@@ -3,7 +3,7 @@ import type { GhRepoContext, GhSecret, SecretScope, SecretsOverview } from '../.
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
 import { openExternal, SecureActionDialog } from '../../components/github/SecureActionDialog';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 
@@ -334,8 +334,9 @@ function SecretEditor({ repoId, ctx, stores: list, initial, onClose, onDone }: {
     <Modal
       title={exists ? `Update ${upper}` : 'New secret'}
       icon="🔐"
-      size="wide"
+      size="lg"
       onClose={close}
+      dirty={!!value}
       footer={
         <>
           <button className="btn cancel" onClick={close}>
@@ -411,7 +412,7 @@ function NewEnvDialog({ repoId, onClose, onDone }: { repoId: string; onClose: ()
   return (
     <Modal
       title="New environment"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       footer={
         <>

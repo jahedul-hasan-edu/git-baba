@@ -1,5 +1,8 @@
 import { createPortal } from 'react-dom';
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button, IconButton } from './Button';
+import { Icon } from './Icon';
+import { useTopLayer } from './useTopLayer';
 
 const ModalCloseContext = createContext<(() => void) | null>(null);
 
@@ -13,46 +16,81 @@ interface Props {
   icon?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
-  size?: 'narrow' | 'normal' | 'wide';
+  /** sm: confirmations and short forms. md: normal forms. lg: lists with details. full: diffs and history. */
+  size?: 'sm' | 'md' | 'lg' | 'full';
   children: ReactNode;
-  /** Prevent closing with Escape while an operation is running. */
+  /** The content fills the dialog edge to edge and scrolls itself. */
+  flush?: boolean;
+  /** A question about something that can't be undone: focus starts on Cancel. */
+  alert?: boolean;
+  /** Something was typed: Escape and × ask before throwing it away. */
+  dirty?: boolean;
+  /** An operation is running: the dialog can't be closed. */
   locked?: boolean;
   /** While set, an animated "working" overlay covers the dialog body (see `Working`). */
   working?: ReactNode;
 }
 
-export function Modal({ title, icon, onClose, footer, size = 'normal', children, locked, working }: Props) {
-  const backdrop = useRef<HTMLDivElement>(null);
+const FIELD = 'input:not(:disabled):not([type="hidden"]):not([readonly]), select:not(:disabled), textarea:not(:disabled):not([readonly])';
+
+export function Modal({ title, icon, onClose, footer, size = 'md', children, flush, alert, dirty, locked, working }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const [asking, setAsking] = useState(false);
+  const typingIn = useRef<Element | null>(null);
+  const keepEditing = () => {
+    setAsking(false);
+    if (typingIn.current instanceof HTMLElement) typingIn.current.focus();
+  };
+
+  const close = () => {
+    if (locked) return;
+    if (asking) keepEditing();
+    else if (dirty) {
+      typingIn.current = document.activeElement;
+      setAsking(true);
+    } else onClose();
+  };
+  useTopLayer(true, close, box, { modal: true });
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || locked) return;
-      // With stacked dialogs, Escape closes only the top-most one.
-      const all = document.querySelectorAll('.modal-backdrop');
-      if (all.length && all[all.length - 1] !== backdrop.current) return;
-      onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, locked]);
+    const el = box.current;
+    // An autoFocus field inside has already taken it.
+    if (!el || el.contains(document.activeElement)) return;
+    const start = el.querySelector<HTMLElement>(alert ? '.modal-footer button:not(:disabled)' : `.modal-body :is(${FIELD})`);
+    (start ?? el).focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return createPortal(
-    <div ref={backdrop} className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className={`modal ${size === 'normal' ? '' : size}`}>
+    <div className="modal-backdrop">
+      <div ref={box} className={`modal modal-${size}`} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="modal-header">
-          {icon && <span style={{ fontSize: 'var(--fs-xl)' }}>{icon}</span>}
-          <h2>{title}</h2>
-          <button className="btn ghost sm" onClick={onClose} disabled={locked} aria-label="Close">
-            ✕
-          </button>
+          {icon && <span aria-hidden>{icon}</span>}
+          <h2 id={titleId}>{title}</h2>
+          <IconButton label="Close" onClick={close} disabled={locked}>
+            <Icon name="close" size={14} />
+          </IconButton>
         </div>
-        <div className={`modal-body ${working ? 'is-working' : ''}`}>
+        <div className={`modal-body ${flush ? 'modal-flush' : ''} ${working ? 'is-working' : ''}`}>
           <ModalCloseContext.Provider value={onClose}>{children}</ModalCloseContext.Provider>
           {working && <div className="modal-working">{working}</div>}
         </div>
-        {footer && <div className="modal-footer">{footer}</div>}
+        {asking ? (
+          <div className="modal-footer" role="alert">
+            <span className="grow">Discard what you typed?</span>
+            <Button autoFocus onClick={keepEditing}>
+              Keep editing
+            </Button>
+            <Button variant="danger" solid onClick={onClose}>
+              Discard
+            </Button>
+          </div>
+        ) : (
+          footer && <div className="modal-footer">{footer}</div>
+        )}
       </div>
-    </div>
-,
+    </div>,
     document.body,
   );
 }

@@ -11,6 +11,7 @@ import { call, onNotify } from '../services/api';
 import { useApp } from '../state/AppState';
 import { fitMenu, markScroll } from './menuFit';
 import { openTab, replaceTab, REPO_PICKER_EVENT, type RepoPickerRequest } from '../services/repoTabs';
+import { useTopLayer } from './ui/useTopLayer';
 
 /** "jahedul-hasan-kaz, inride" / "jahedul-hasan-kaz, personal" / "local repository". */
 export function repoSubtitle(r: RepoSummary): string {
@@ -110,6 +111,13 @@ function groupByAccount(list: RepoSummary[]): Group[] {
 
 type RepoDialog = { kind: 'duplicate' | 'contributors' | 'lastCommit' | 'remove'; repo: RepoSummary };
 
+/** The tab strip's + button opens the panel itself, so a click on it does not count as outside. */
+const addButton = {
+  get current() {
+    return document.querySelector<HTMLElement>('.rt-add');
+  },
+};
+
 /**
  * The repository picker: a dropdown on the repository name in the header, grouped by account, with the
  * same right-click menu the sidebar had. Also hosts File → Add repository (open / create / clone).
@@ -188,31 +196,14 @@ export function RepoSwitcher() {
     listRef.current?.querySelector('.rs-item.cur')?.scrollIntoView({ block: 'nearest' });
   }, [cursor, open]);
 
-  // Outside click / Esc / window blur close the panel and the context menu.
+  // Outside click and Esc close the panel, then the context menu over it; so does leaving the window.
+  useTopLayer(open, () => setOpen(false), [panelRef, triggerRef, addButton]);
+  useTopLayer(!!ctxMenu, () => setCtxMenu(null), ctxRef);
   useEffect(() => {
     if (!open && !ctxMenu) return;
-    const onDown = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (ctxRef.current?.contains(n)) return;
-      setCtxMenu(null);
-      // The + button toggles the panel itself.
-      if (panelRef.current?.contains(n) || triggerRef.current?.contains(n) || (n instanceof Element && n.closest('.rt-add'))) return;
-      setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (ctxMenu) setCtxMenu(null);
-      else setOpen(false);
-    };
     const onBlur = () => close();
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('blur', onBlur);
-    };
+    return () => window.removeEventListener('blur', onBlur);
   }, [open, ctxMenu]);
 
   // Keep the context menu inside the window.
@@ -398,7 +389,7 @@ export function RepoSwitcher() {
 
       {ctxMenu &&
         createPortal(
-          <div ref={ctxRef} className="ctx-menu" style={{ left: ctxMenu.x, top: ctxMenu.y, zIndex: 210 }} onScroll={(e) => markScroll(e.currentTarget)} onContextMenu={(e) => e.preventDefault()}>
+          <div ref={ctxRef} className="ctx-menu" style={{ left: ctxMenu.x, top: ctxMenu.y }} onScroll={(e) => markScroll(e.currentTarget)} onContextMenu={(e) => e.preventDefault()}>
             <div className="ctx-head">
               <strong className="ellipsis">{ctxMenu.repo.name}</strong>
               <span className="small muted ellipsis">{repoSubtitle(ctxMenu.repo)}</span>

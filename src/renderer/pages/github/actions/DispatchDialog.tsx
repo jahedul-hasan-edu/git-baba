@@ -3,11 +3,11 @@ import type { ApiAuthInput, DispatchInput, GhRepoContext, RepoTag, Workflow } fr
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { ApiAuthPicker } from '../../../components/github/ApiAuthPicker';
-import { Modal, Spinner } from '../../../components/Modal';
+import { Modal, Spinner } from '../../../components/ui/Modal';
 import { call, toFriendly } from '../../../services/api';
 
 import { Select } from '../../../components/Select';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
 interface Props {
   repoId: string;
   ctx: GhRepoContext;
@@ -84,7 +84,7 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
     <Modal
       title={`Run “${workflow.name}”`}
       icon="▶"
-      size="wide"
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -150,7 +150,7 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
               Workflow file <span className="mono">{workflow.path}</span> at <span className="branch-pill">{ref}</span>
             </div>
             {!info && !error && <Spinner label="Reading workflow inputs…" />}
-            {info && !info.dispatchable && <Snack kind="warn">This workflow has no “workflow_dispatch” trigger on {ref}, so it cannot be started manually. Pick another branch, or add the trigger.</Snack>}
+            {info && !info.dispatchable && <Notice tone="warn">This workflow has no “workflow_dispatch” trigger on {ref}, so it cannot be started manually. Pick another branch, or add the trigger.</Notice>}
             {info?.dispatchable && info.inputs.length === 0 && <div className="small muted">This workflow takes no inputs.</div>}
             {info?.inputs.map((i) => (
               <div key={i.name} className={`field ${i.required && !values[i.name]?.trim() ? 'invalid' : ''}`}>
@@ -209,10 +209,9 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             </dl>
           </div>
           {isProd && (
-            <Snack kind="warn">
-              <span className="icon">⚠</span>
-              <div>This looks like a deployment or release workflow. It runs with the repository's secrets and may change live environments.</div>
-            </Snack>
+            <Notice tone="warn">
+              This looks like a deployment or release workflow. It runs with the repository's secrets and may change live environments.
+            </Notice>
           )}
           <h4 style={{ margin: '12px 0 8px' }}>Authenticate this run</h4>
           <ApiAuthPicker repoId={repoId} action="deploy" purpose="run this workflow" needs="“Actions: write” (fine-grained) or the “repo” / “workflow” scope (classic)" onChange={onAuth} />

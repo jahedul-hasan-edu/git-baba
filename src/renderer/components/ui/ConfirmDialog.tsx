@@ -1,11 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Modal } from '../components/Modal';
-import { Snack } from '../components/Snack';
+import type { FriendlyError } from '../../../shared/types';
+import { toFriendly } from '../../services/api';
+import { ErrorPanel } from '../ErrorPanel';
+import { Button } from './Button';
+import { Modal } from './Modal';
+import { Notice } from './Notice';
 
 interface Props {
   title: string;
   /** What the operation does. */
-  explanation: ReactNode;
+  explanation?: ReactNode;
   /** What will change / be lost. */
   impact: ReactNode;
   affected?: string[];
@@ -18,15 +22,19 @@ interface Props {
   onReview?: () => void;
 }
 
-/** Explanation → Impact → Confirmation, with Cancel always available. */
+/** What happens, what it touches, then what is lost right above the buttons. Focus starts on Cancel. */
 export function ConfirmDialog({ title, explanation, impact, affected, confirmLabel, danger, typeToConfirm, onConfirm, onCancel, onReview }: Props) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<FriendlyError | null>(null);
   const blocked = !!typeToConfirm && typed !== typeToConfirm;
   const confirm = async () => {
     setBusy(true);
+    setError(null);
     try {
       await onConfirm();
+    } catch (err) {
+      setError(toFriendly(err));
     } finally {
       setBusy(false);
     }
@@ -34,61 +42,46 @@ export function ConfirmDialog({ title, explanation, impact, affected, confirmLab
   return (
     <Modal
       title={title}
-      icon="⚠"
       onClose={onCancel}
-      size="narrow"
+      size="sm"
+      alert
       locked={busy}
       footer={
         <>
-          <button className="btn cancel" onClick={onCancel} disabled={busy}>
+          <Button onClick={onCancel} disabled={busy}>
             Cancel
-          </button>
+          </Button>
           {onReview && (
-            <button className="btn" onClick={onReview} disabled={busy}>
+            <Button onClick={onReview} disabled={busy}>
               Review Changes
-            </button>
+            </Button>
           )}
-          <button className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={confirm} disabled={blocked || busy}>
-            {busy ? 'Working…' : confirmLabel}
-          </button>
+          <Button variant={danger ? 'danger' : 'main'} solid={danger} onClick={() => void confirm()} disabled={blocked} busy={busy}>
+            {confirmLabel}
+          </Button>
         </>
       }
     >
-      {danger && (
-        <Snack kind="danger">
-          <span className="icon">⚠</span>
-          <div>
-            <strong>WARNING</strong>
-            <div>{impact}</div>
-          </div>
-        </Snack>
-      )}
-      <h4>What this does</h4>
-      <div className="mb">{explanation}</div>
-      {!danger && (
-        <>
-          <h4>Impact</h4>
-          <div className="mb">{impact}</div>
-        </>
-      )}
-      {affected && affected.length > 0 && (
-        <>
-          <h4>Affected files: {affected.length}</h4>
-          <div className="card mono small" style={{ maxHeight: 160, overflow: 'auto' }}>
+      <div className="ui-stack">
+        {error && <ErrorPanel error={error} />}
+        {explanation && <div>{explanation}</div>}
+        {affected && affected.length > 0 && (
+          <div className="ui-affected" tabIndex={0} aria-label={`Affected files: ${affected.length}`}>
             {affected.map((f) => (
               <div key={f}>{f}</div>
             ))}
           </div>
-        </>
-      )}
-      {typeToConfirm && (
-        <div className="field">
-          <label>
-            Type <code>{typeToConfirm}</code> to confirm
-          </label>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus spellCheck={false} />
-        </div>
-      )}
+        )}
+        <Notice tone={danger ? 'danger' : 'info'}>{impact}</Notice>
+        {typeToConfirm && (
+          <div className="field">
+            <label htmlFor="type-to-confirm">
+              Type <code>{typeToConfirm}</code> to confirm
+            </label>
+            <input id="type-to-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus spellCheck={false} autoComplete="off" />
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

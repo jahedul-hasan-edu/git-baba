@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RepoSummary } from '../../shared/types';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
 
 const norm = (p: string) => p.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -104,26 +104,23 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
 
   return (
     <div className="content mw">
-      <Snack kind="warn">
-        <span className="icon">⚠</span>
+      <Notice tone="warn">
+        <strong>This worktree's folder was deleted</strong>
         <div>
-          <strong>This worktree's folder was deleted</strong>
-          <div>
-            <span className="mono">{repo.path}</span> no longer exists.{' '}
-            {parent
-              ? stale
-                ? `Git still keeps a stale record of it in ${parent.name}, which is cleaned up when you recreate or remove it.`
-                : `It was removed outside Git Baba, and Git no longer lists it as a worktree of ${parent.name}.`
-              : 'It was removed outside Git Baba.'}{' '}
-            Committed work is safe in the repository; only changes that were never committed in that folder are gone.
-          </div>
-          {guessInParent && parent && (
-            <div className="mw-note">
-              Its branch <span className="mono">{guess}</span> is now checked out in <strong>{parent.name}</strong>. You can keep working there, or hand the branch back to this worktree below.
-            </div>
-          )}
+          <span className="mono">{repo.path}</span> no longer exists.{' '}
+          {parent
+            ? stale
+              ? `Git still keeps a stale record of it in ${parent.name}, which is cleaned up when you recreate or remove it.`
+              : `It was removed outside Git Baba, and Git no longer lists it as a worktree of ${parent.name}.`
+            : 'It was removed outside Git Baba.'}{' '}
+          Committed work is safe in the repository; only changes that were never committed in that folder are gone.
         </div>
-      </Snack>
+        {guessInParent && parent && (
+          <div className="mw-note">
+            Its branch <span className="mono">{guess}</span> is now checked out in <strong>{parent.name}</strong>. You can keep working there, or hand the branch back to this worktree below.
+          </div>
+        )}
+      </Notice>
 
       <div className="mw-cards">
         <div className="mw-card is-pick">

@@ -111,9 +111,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     (text: string, kind: Toast['kind'] = 'success', action?: ToastAction) => {
       const id = ++toastId.current;
       // The same message again replaces the one showing (and restarts its time) instead of stacking.
-      setToasts((t) => [...t.filter((x) => !(x.text === text && x.kind === kind)), { id, kind, text, action }]);
-      // A snackbar with a button stays a little longer, so there is time to use it; progress stays until dismissed.
-      if (kind !== 'progress') setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 10000 : 5000);
+      // At most three at once: the oldest result makes room (progress stays until its work is done).
+      setToasts((t) => {
+        const next = [...t.filter((x) => !(x.text === text && x.kind === kind)), { id, kind, text, action }];
+        while (next.length > 3) {
+          const oldest = next.findIndex((x) => x.kind !== 'progress');
+          if (oldest < 0) break;
+          next.splice(oldest, 1);
+        }
+        return next;
+      });
       return id;
     },
     [],

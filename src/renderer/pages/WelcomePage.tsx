@@ -9,7 +9,8 @@ import { CreateRepoWizard } from '../dialogs/CreateRepoWizard';
 import { useAddExisting } from '../dialogs/LinkAccountDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { dialogOpen } from '../components/ui/useTopLayer';
 
 type Detected = { kind: 'github' | 'url' | 'ssh' | 'folder'; label: string; url: string; provider?: ProviderId } | null;
 
@@ -68,7 +69,7 @@ export function WelcomePage() {
   // Single-key shortcuts while nothing is typed into a field: O open, N create, C clone, / quick box.
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (dialog || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-backdrop')) return;
+      if (dialog || e.ctrlKey || e.metaKey || e.altKey || dialogOpen()) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const k = e.key.toLowerCase();
@@ -100,12 +101,9 @@ export function WelcomePage() {
         </div>
 
         {info && !info.gitVersion && (
-          <Snack kind="danger">
-            <span className="icon">⚠</span>
-            <div>
-              Git was not found. Install Git from <a onClick={() => void call('shell:openExternal', { url: 'https://git-scm.com/downloads' }).catch(() => undefined)}>git-scm.com</a> and restart the app.
-            </div>
-          </Snack>
+          <Notice tone="danger">
+            Git was not found. Install Git from <a onClick={() => void call('shell:openExternal', { url: 'https://git-scm.com/downloads' }).catch(() => undefined)}>git-scm.com</a> and restart the app.
+          </Notice>
         )}
 
         <form

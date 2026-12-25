@@ -4,7 +4,8 @@ import type { BlameInfo, DiffHunk, DiffLine, FileDiff } from '../../shared/types
 import { initials } from '../pages/history/graphStyle';
 import { call } from '../services/api';
 import { relative } from './FileDiffList';
-import { Snack } from './Snack';
+import { Notice } from './ui/Notice';
+import { useTopLayer } from './ui/useTopLayer';
 
 const RENDER_LIMIT = 3000;
 
@@ -183,7 +184,7 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
       </div>
       {diff.binary && <div className="empty">Binary file — contents cannot be shown as text.</div>}
       {!diff.binary && diff.hunks.length === 0 && <div className="empty">{diff.truncated ? 'File is too large to display.' : modeChange ? 'Only the file mode changed.' : 'No content changes.'}</div>}
-      {diff.truncated && diff.hunks.length > 0 && <Snack kind="warn">This diff is very large and was truncated.</Snack>}
+      {diff.truncated && diff.hunks.length > 0 && <Notice tone="warn">This diff is very large and was truncated.</Notice>}
       <table className={`diff ${oldB || newB ? 'blamed' : ''}`} onMouseMove={oldB || newB ? onMove : undefined} onMouseLeave={leave}>
         {mode === 'split' ? (
           <colgroup>
@@ -285,17 +286,7 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
 function ViewMenu({ mode, onMode }: { mode: 'unified' | 'split'; onMode: (m: 'unified' | 'split') => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false));
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   return (
     <div className="hd-more" ref={ref}>
       <button className={`hd-more-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title="View options" aria-haspopup="menu" aria-expanded={open}>

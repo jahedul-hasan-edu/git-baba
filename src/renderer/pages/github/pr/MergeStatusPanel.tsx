@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { GhRepoContext, MergeMethod, PrDetails } from '../../../../shared/github';
 import { relTime } from '../../../components/github/common';
 import { useGhCli } from './ghCli';
 import { mergeVerdict } from './mergeVerdict';
 import { prefGet, prefSet } from '../../../services/repoPrefs';
+import { useTopLayer } from '../../../components/ui/useTopLayer';
 
 const METHOD_LABEL: Record<MergeMethod, string> = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and merge' };
 const METHOD_KEY = 'gb.prMergeMethod';
@@ -39,12 +40,7 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
   };
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setMenu(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [menu]);
+  useTopLayer(menu, () => setMenu(false), box);
 
   const s = pr.checksSummary;
   if (pr.state !== 'OPEN') {

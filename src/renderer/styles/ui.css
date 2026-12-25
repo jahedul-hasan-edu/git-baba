@@ -1,0 +1,128 @@
+/*
+ * Shared components (components/ui). Values come from tokens.css; states come from HTML and ARIA attributes.
+ * The older `.btn` names share the button rules here, so every button looks the same while screens move to
+ * <Button> one at a time.
+ */
+
+/* ---------- focus: one ring everywhere ---------- */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- buttons ---------- */
+.ui-btn, .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+  min-height: var(--size);
+  padding: 0 var(--s-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--neutral);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: default;
+  transition: background-color var(--speed) ease-out, border-color var(--speed) ease-out, color var(--speed) ease-out;
+}
+.ui-btn:hover:not(:disabled), .btn:hover:not(:disabled) { background: var(--neutral-hover); }
+.ui-btn:disabled, .btn:disabled { opacity: 0.5; }
+
+.ui-btn-main, .btn.primary { background: var(--primary); color: var(--on-fill); }
+.ui-btn-main:hover:not(:disabled), .btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.ui-btn-main:active:not(:disabled), .btn.primary:active:not(:disabled) { background: var(--primary-press); }
+
+.ui-btn-quiet, .btn.ghost { background: transparent; color: var(--text-2); }
+.ui-btn-quiet:hover:not(:disabled), .btn.ghost:hover:not(:disabled) { background: var(--bg-4); color: var(--text); }
+
+.ui-btn-danger, .btn.danger { background: transparent; border-color: var(--danger-line); color: var(--danger); }
+.ui-btn-danger:hover:not(:disabled), .btn.danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
+.btn.ghost.danger { border-color: transparent; }
+.ui-btn-danger.ui-btn-solid, .btn.danger.solid { background: var(--danger-fill); border-color: transparent; color: var(--on-fill); }
+.ui-btn-danger.ui-btn-solid:hover:not(:disabled), .btn.danger.solid:hover:not(:disabled) { background: var(--danger-fill-hover); border-color: transparent; }
+
+.ui-btn-sm, .btn.sm { min-height: var(--size-sm); padding: 0 var(--s-4); font-size: var(--fs-xs); }
+.ui-btn-icon { width: var(--size); padding: 0; flex: none; }
+.ui-btn-icon.ui-btn-sm { width: var(--size-sm); }
+.btn.block { width: 100%; }
+/* Needs the user's attention before it is used (e.g. a sync that has something waiting). */
+.btn.attention { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
+.btn.attention:hover:not(:disabled) { background: var(--warn-bg); border-color: var(--warn); }
+.ui-btn .spinner { width: 12px; height: 12px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
+.ui-icon { flex: none; }
+
+/* ---------- dialogs: size is set here and nowhere else ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: var(--titlebar-h) 0 0;
+  z-index: var(--z-dialog);
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: var(--s-5);
+  background: var(--backdrop);
+}
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+  box-shadow: var(--shadow-dialog);
+}
+.modal:focus { outline: none; }
+.modal-sm { width: min(520px, 100%); }
+.modal-lg { width: min(1100px, 100%); height: min(720px, 100%); }
+.modal-full { width: 100%; height: 100%; }
+.modal-header, .modal-footer { flex: none; display: flex; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--s-6); }
+.modal-header { border-bottom: 1px solid var(--border); }
+.modal-header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.modal-footer { justify-content: flex-end; border-top: 1px solid var(--border); }
+.modal-body { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--s-6); overflow: auto; }
+.modal-body.modal-flush { display: flex; padding: 0; overflow: hidden; }
+.modal-body.is-working { overflow: hidden; }
+.ui-stack { display: flex; flex-direction: column; gap: var(--s-5); }
+.ui-stack > .field { margin: 0; }
+.ui-affected { max-height: 160px; padding: var(--s-4) var(--s-5); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-3); font-family: var(--font-mono); font-size: var(--fs-xs); }
+
+/* ---------- notices: messages that belong to what is on screen ---------- */
+.ui-notice {
+  --tone: var(--info);
+  --tone-bg: var(--info-bg);
+  --tone-line: var(--info-line);
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+  padding: var(--s-4) var(--s-5);
+  border: 1px solid var(--tone-line);
+  border-radius: var(--radius);
+  background: var(--tone-bg);
+}
+.ui-notice-ok { --tone: var(--ok); --tone-bg: var(--ok-bg); --tone-line: var(--ok-line); }
+.ui-notice-warn { --tone: var(--warn); --tone-bg: var(--warn-bg); --tone-line: var(--warn-line); }
+.ui-notice-danger { --tone: var(--danger); --tone-bg: var(--danger-bg); --tone-line: var(--danger-line); }
+.ui-notice > .ui-icon { align-self: flex-start; margin-top: var(--s-1); color: var(--tone); }
+.ui-notice-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ui-notice-body p { margin: 0; }
+.ui-notice > .ui-btn, .ui-notice > .btn { flex: none; }
+.ui-stack > .ui-notice, .repo-modal > .ui-notice { margin: 0; }
+
+/* ---------- toasts: results of something that finished ---------- */
+.ui-toasts { position: fixed; right: var(--s-5); bottom: calc(var(--statusbar-h) + var(--s-5)); z-index: var(--z-toast); display: flex; flex-direction: column; gap: var(--s-4); width: min(400px, calc(100vw - 24px)); }
+.ui-toasts:empty { display: none; }
+.ui-toast { --tone: var(--info); display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5); border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--bg-2); box-shadow: var(--shadow-pop); animation: ui-toast-in var(--speed) ease-out; }
+.ui-toast-success { --tone: var(--ok); }
+.ui-toast-warning { --tone: var(--warn); }
+.ui-toast-ico { display: grid; place-items: center; flex: none; color: var(--tone); }
+.ui-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@keyframes ui-toast-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn, .btn { transition: none; }
+  .ui-toast { animation: none; }
+}

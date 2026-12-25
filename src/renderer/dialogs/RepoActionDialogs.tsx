@@ -4,11 +4,12 @@ import type { AuthContext, CommitDetails, FriendlyError, RepoContributor, RepoSu
 import { CONFIGURED } from '../services/configuredAuth';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { FileDiffList } from '../components/FileDiffList';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { shortDate, timeAgo } from '../services/format';
 
 import { Select } from '../components/Select';
+import { LoadError } from '../components/ui/LoadError';
 function initials(name: string): string {
   const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
@@ -54,7 +55,7 @@ export function DuplicateRepoDialog({ repo, onClose, onDone }: { repo: RepoSumma
     <Modal
       title="Duplicate Repository"
       icon="⧉"
-      size="narrow"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -187,7 +188,7 @@ function CommitView({ repoId, hash, banner }: { repoId: string; hash: string; ba
       <div className="last-commit-hero">
         <Avatar name={commit.author} size={40} />
         <div className="grow" style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 'var(--fw-semibold)', fontSize: 'var(--fs-md)' }}>{commit.subject}</div>
+          <div style={{ fontWeight: 'var(--fw-semibold)', fontSize: 'var(--fs-sm)' }}>{commit.subject}</div>
           <div className="small muted">
             <strong style={{ color: 'var(--text-2)' }}>{commit.author}</strong> &lt;{commit.email}&gt; committed {timeAgo(commit.date)} · {shortDate(commit.date)}
           </div>
@@ -212,8 +213,12 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
   const [tags, setTags] = useState<TagInfo[] | null>(null);
   const [tagName, setTagName] = useState<string | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
+  const [tagsError, setTagsError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setError(null);
+    setTagsError(null);
     call('git:status', { repoId: repo.id })
       .then((st) => setHead(st.headOid ?? null))
       .catch((err) => setError(toFriendly(err)));
@@ -222,13 +227,13 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
         setTags(t);
         setTagName(t[0]?.name ?? null);
       })
-      .catch(() => setTags([]));
-  }, [repo.id]);
+      .catch(setTagsError);
+  }, [repo.id, attempt]);
 
   const tag = tags?.find((t) => t.name === tagName) ?? null;
 
   return (
-    <Modal title={`Last Commit & Tag · ${repo.name}`} icon="◉" size="wide" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+    <Modal title={`Last Commit & Tag · ${repo.name}`} icon="◉" size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       <div className="segmented mb" role="tablist">
         <button className={tab === 'commit' ? 'on' : ''} onClick={() => setTab('commit')}>
           ◉ Last commit
@@ -250,7 +255,8 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
 
       {tab === 'tag' && (
         <>
-          {tags === null && <Spinner label="Loading tags…" />}
+          {!!tagsError && <LoadError what="the tags" error={tagsError} onRetry={() => setAttempt((n) => n + 1)} />}
+          {tags === null && !tagsError && <Spinner label="Loading tags…" />}
           {tags && tags.length === 0 && <div className="empty small">This repository has no tags yet.</div>}
           {tags && tag && (
             <CommitView
@@ -293,17 +299,20 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
+  const [optionsError, setOptionsError] = useState<unknown>(null);
+  const [optionsTry, setOptionsTry] = useState(0);
   const needsAuth = !!options?.remoteUrl && !/^(file:|[a-z]:[\\/]|\/|\.)/i.test(options.remoteUrl);
 
   useEffect(() => {
+    setOptionsError(null);
     if (!repo.exists) {
       setOptions({ authOptions: [], remoteUrl: null } as unknown as AuthContext & { remoteUrl: string | null });
       return;
     }
     call('repo:authOptions', { repoId: repo.id, purpose: 'fetch' })
       .then(setOptions)
-      .catch(() => setOptions({ authOptions: [], remoteUrl: null } as unknown as AuthContext & { remoteUrl: string | null }));
-  }, [repo.id, repo.exists]);
+      .catch(setOptionsError);
+  }, [repo.id, repo.exists, optionsTry]);
 
   const ready = typed === repo.name && (!needsAuth || !!auth.input) && !busy;
 
@@ -342,7 +351,8 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
         {deleteFolder ? <span className="pu-chip warn" title={repo.path}>🗑 Folder → Recycle Bin</span> : <span className="pu-chip ok" title={repo.path}>📁 Files stay on disk</span>}
       </div>
       {error && <ErrorPanel error={error} onAction={() => void run()} available={['retry']} />}
-      {!options && <Spinner />}
+      {!!optionsError && <LoadError what="how this repository signs in" error={optionsError} onRetry={() => setOptionsTry((n) => n + 1)} />}
+      {!options && !optionsError && <Spinner />}
       <label className="field">
         <span>
           Type <strong>{repo.name}</strong> to confirm
