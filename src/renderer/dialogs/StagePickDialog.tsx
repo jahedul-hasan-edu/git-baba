@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { FileChange } from '../../shared/types';
 import { KindIcon } from '../components/FileList';
-import { Modal, Working } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { Icon } from '../components/ui/Icon';
 
 /**
@@ -37,8 +37,8 @@ export function StagePickDialog({ files, onCancel, onStage }: { files: FileChang
       icon={<Icon name="ok" />}
       size="sm"
       onClose={onCancel}
-      locked={busy}
-      working={busy ? <Working from={`${n} file${n === 1 ? '' : 's'}`} to="staged" label="Staging" /> : null}
+      busy={busy}
+      working={`Staging ${n} file${n === 1 ? '' : 's'}`}
       footer={
         <>
           <span className="small muted grow" title="Only the staging area changes — your files stay as they are">

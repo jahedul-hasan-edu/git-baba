@@ -2221,7 +2221,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 /* ===== Update check ===== */
 .up-hero { display: flex; align-items: center; gap: var(--s-5); padding: var(--s-5); border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--bg-2); }
 .up-ico { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 50%; font-size: var(--fs-sm); background: var(--bg-4); }
-.up-hero.busy .up-ico { background: none; }
 .up-hero.up-to-date .up-ico { background: var(--ok-bg); color: var(--ok); }
 .up-hero.available { border-color: color-mix(in srgb, var(--brand-b) 55%, var(--border)); }
 .up-hero.available .up-ico { background: linear-gradient(135deg, var(--brand-a), var(--brand-b)); color: var(--on-fill); }
@@ -3041,7 +3040,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .cf-drop input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; outline: none; font-family: var(--font-mono); font-size: var(--fs-sm); }
 .cf-paste, .cf-eye, .cf-go { flex: none; width: 34px; height: 34px; border: 0; border-radius: var(--radius); background: var(--bg-3); color: var(--text-2); font-size: var(--fs-sm); cursor: default; }
 .cf-paste { background: color-mix(in srgb, var(--pc) 22%, var(--bg-3)); }
-.cf-wait { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .cf-go { background: var(--pc); color: var(--on-fill); font-weight: var(--fw-bold); }
 .cf-paste:disabled, .cf-eye:disabled, .cf-go:disabled { opacity: 0.5; cursor: default; }
 .cf-kind { flex: none; font-size: var(--fs-xs); padding: 1px var(--s-4); border-radius: var(--radius-full); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 50%, transparent); }
@@ -3121,20 +3119,11 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .fx-split > .fx-diff .fx-diff-head { position: static; }
 @media (max-width: 860px) { .fx-split { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 35%) 1fr; } }
 
-/* ===== Calm action windows: result card, working overlay, compact commit / pull ===== */
+/* ===== Calm action windows: result card, compact commit / pull ===== */
 .rc { position: relative; flex-direction: column; align-items: center; text-align: center; gap: var(--s-4); width: min(400px, calc(100vw - 32px)); padding: var(--s-7) var(--s-7) var(--s-6); border-radius: var(--radius-lg); background: radial-gradient(90% 60% at 50% 0%, color-mix(in srgb, var(--rc) 12%, transparent), transparent 70%), var(--bg-2); }
 
 .rc-chips { justify-content: center; margin-top: var(--s-1); }
 .rc-chip { height: 24px; padding: 0 var(--s-5); border-radius: var(--radius-lg); }
-
-/* Working overlay: covers the dialog body while git runs. */
-.modal-working { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: color-mix(in srgb, var(--bg-2) 86%, transparent); backdrop-filter: blur(3px); animation: wk-in 0.2s ease-out; }
-@keyframes wk-in { from { opacity: 0; } to { opacity: 1; } }
-.wk { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); width: min(440px, 90%); }
-.wk-scene { display: flex; align-items: center; justify-content: center; gap: var(--s-5); width: 100%; }
-.wk-end { flex: 0 1 auto; min-width: 0; max-width: 40%; padding: var(--s-3) var(--s-5); border-radius: var(--radius-full); font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: var(--fw-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
-.wk-end.to { background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
-.wk-label { font-size: var(--fs-sm); color: var(--text-2); }
 
 /* Commit dialog, compact */
 .cmt { display: flex; flex-direction: column; gap: var(--s-5); }

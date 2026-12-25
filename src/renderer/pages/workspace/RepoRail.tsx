@@ -146,13 +146,17 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
     return () => window.removeEventListener('keydown', on);
   }, []);
 
-  const act = async (fn: () => Promise<unknown>, success?: string) => {
+  /** What a dialog's action does now, in a few words; '' when none runs. */
+  const [working, setWorking] = useState('');
+  const act = async (fn: () => Promise<unknown>, success?: string, what = '') => {
+    setWorking(what);
     try {
       await fn();
       if (success) toast(success);
     } catch (err) {
       showError(err);
     }
+    setWorking('');
     bump();
   };
   const copy = (text: string, what: string) => void call('app:copyText', { text }).then(() => toast(`${what} copied`), showError);
@@ -431,6 +435,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
           setNewBranch(null);
         },
         changes === 'stash' ? `Created ${name}. Your changes are stashed on ${currentName ?? 'the previous branch'}.` : changes === 'leave' ? `Created ${name}. You stay on ${currentName ?? 'the current branch'} with your changes.` : `Created ${name}`,
+        `Creating ${name}`,
       );
     return (
       <Modal
@@ -438,12 +443,14 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
         icon={<Icon name="branch" />}
         size="sm"
         onClose={() => setNewBranch(null)}
+        busy={!!working}
+        working={working}
         footer={
           <>
             <button className="btn cancel" onClick={() => setNewBranch(null)}>
               Cancel
             </button>
-            <button className="btn" disabled={!ok} onClick={create} title="Create the branch on this computer only (nothing is pushed)">
+            <button className="btn" disabled={!ok || !!working} onClick={create} title="Create the branch on this computer only (nothing is pushed)">
               Create locally
             </button>
             <button
@@ -536,19 +543,21 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
       act(async () => {
         await call('git:renameBranch', { repoId, name: r.branch.name, newName: name });
         setRenaming(null);
-      }, `Renamed ${r.branch.name} → ${name}`);
+      }, `Renamed ${r.branch.name} → ${name}`, `Renaming ${r.branch.name}`);
     return (
       <Modal
         title="Rename branch"
         icon={<Icon name="edit" />}
         size="sm"
         onClose={() => setRenaming(null)}
+        busy={!!working}
+        working={working}
         footer={
           <>
             <button className="btn cancel" onClick={() => setRenaming(null)}>
               Cancel
             </button>
-            <button className="btn primary" disabled={!ok} onClick={go}>
+            <button className="btn primary" disabled={!ok || !!working} onClick={go}>
               Rename
             </button>
           </>

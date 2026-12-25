@@ -8,6 +8,7 @@ import '../src/renderer/styles/tokens.css';
 import '../src/renderer/styles.css';
 import '../src/renderer/styles/ui.css';
 import './preview.css';
+import { resetLoader } from '../src/renderer/services/loader';
 import { THEMES } from '../src/renderer/services/theme';
 import { backend } from './backend';
 
@@ -48,6 +49,7 @@ export default definePreview({
   beforeEach: () => {
     // View preferences a story saved must not reach the next one.
     for (const key of Object.keys(localStorage)) if (key.startsWith('gb.')) localStorage.removeItem(key);
+    resetLoader();
     backend({});
   },
   decorators: [

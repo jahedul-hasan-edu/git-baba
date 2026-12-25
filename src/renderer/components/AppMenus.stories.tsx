@@ -1,5 +1,6 @@
 import { expect, mocked, waitFor, within } from 'storybook/test';
 import { backend, inApp, pending } from '../../../.storybook/backend';
+import { expectLoader } from '../../../.storybook/busy';
 import preview from '../../../.storybook/preview';
 import { onNotify } from '../services/api';
 import { AppMenus } from './AppMenus';
@@ -29,17 +30,30 @@ export const ShortcutsByKeyboard = meta.story({
 });
 
 /** Help, "Check for updates" in the window's own menu. */
+const askForUpdates = () =>
+  mocked(onNotify).mockImplementation((listen) => {
+    const timer = setTimeout(() => listen({ type: 'menu', id: 'update' }));
+    return () => clearTimeout(timer);
+  });
+
 export const CheckingForUpdates = meta.story({
   beforeEach: () => {
     backend({ 'app:checkUpdate': pending });
-    mocked(onNotify).mockImplementation((listen) => {
-      const timer = setTimeout(() => listen({ type: 'menu', id: 'update' }));
-      return () => clearTimeout(timer);
-    });
+    askForUpdates();
   },
   play: async ({ canvasElement }) => {
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Check for updates' });
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Check again' })).toBeDisabled());
-    await expect(dialog.querySelector('.ui-baba')).toBeInTheDocument();
+    await expectLoader(canvasElement.ownerDocument.body, 'Checking for updates');
+  },
+});
+
+export const UpToDate = meta.story({
+  beforeEach: () => {
+    backend({ 'app:checkUpdate': { current: '1.0.0', latest: '1.0.0', url: null, notes: null, publishedAt: null, status: 'up-to-date' } });
+    askForUpdates();
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await waitFor(() => expect(page.getByRole('dialog', { name: 'Check for updates' })).toBeVisible());
+    await expect(page.getByText('You have the latest version')).toBeVisible();
   },
 });

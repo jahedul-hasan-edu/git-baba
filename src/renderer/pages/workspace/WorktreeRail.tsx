@@ -353,7 +353,8 @@ function RemoveWorktreeDialog({ repoId, w, branches, otherHolders, onClose, onDo
       size="sm"
       alert
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Deleting ${folderOf(w.path)}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>

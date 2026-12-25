@@ -253,7 +253,8 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
       title="This change is preventing the push"
       icon={<Icon name="warn" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Undoing the change in the commits"
       footer={
         <>
           <button className="btn" onClick={onClose} disabled={busy}>

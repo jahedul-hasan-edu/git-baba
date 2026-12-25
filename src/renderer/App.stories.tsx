@@ -26,7 +26,7 @@ const answers = {
   'gh:access': { login: 'octo-dev', via: 'token' as const, role: 'write' as const, visible: true, fineGrained: false, pulls: { ok: true }, actions: { ok: true }, checkedAt: hoursAgo(0) },
 };
 
-const loader = (root: HTMLElement) => root.querySelector('.repo-opening');
+const loader = (root: HTMLElement) => root.querySelector('.app-loader');
 
 const meta = preview.meta({
   component: App,
@@ -53,7 +53,7 @@ export const Opening = meta.story({
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
     await waitFor(() => expect(loader(canvasElement)).toHaveTextContent('Opening harbor'));
-    await expect(canvasElement.querySelector('.shell')).toHaveClass('opening-busy');
+    await expect(canvasElement.querySelector('.shell')).toHaveClass('loader-busy');
   },
 });
 
@@ -65,7 +65,7 @@ export const Opened = meta.story({
     await waitFor(() => expect(loader(canvasElement)).toHaveTextContent('Opening harbor'));
     await waitFor(() => expect(loader(canvasElement)).toHaveTextContent('Ready'), { timeout: 4000 });
     await waitFor(() => expect(loader(canvasElement)).toBeNull(), { timeout: 4000 });
-    await expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/);
+    await expect(canvasElement.querySelector('.shell')).not.toHaveClass(/loader-/);
   },
 });
 
@@ -88,7 +88,7 @@ export const QuickOpening = meta.story({
     // The first opening also loads the page's code, which can take longer.
     await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
     await after(600, null);
-    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/), { timeout: 4000 });
+    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/loader-/), { timeout: 4000 });
 
     const seen: string[] = [];
     const watch = new MutationObserver(() => loader(canvasElement) && seen.push('loader'));
@@ -112,6 +112,6 @@ export const FolderMissing = meta.story({
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
     await canvas.findByText('Folder not found');
-    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/), { timeout: 4000 });
+    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/loader-/), { timeout: 4000 });
   },
 });

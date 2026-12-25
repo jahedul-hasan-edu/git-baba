@@ -1,6 +1,6 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { backend, inApp, pending, signedInRepo } from '../../../../.storybook/backend';
-import { expectBusyAfter } from '../../../../.storybook/busy';
+import { expectBusyAfter, expectLoader } from '../../../../.storybook/busy';
 import preview from '../../../../.storybook/preview';
 import { MergeDialog } from './MergeDialog';
 
@@ -26,7 +26,7 @@ export const Ready = meta.story({
   play: async ({ canvasElement, userEvent }) => {
     const button = await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Merge' });
     await waitFor(() => expect(button).toBeEnabled());
-    await expectBusyAfter(button, () => userEvent.click(button));
+    await expectBusyAfter(button, () => userEvent.click(button), 'Merging #128 into main');
   },
 });
 
@@ -41,6 +41,6 @@ export const RequirementNotMet = meta.story({
 export const Checking = meta.story({
   beforeEach: () => backend({ 'repo:list': [signedInRepo], 'gh:preMerge': pending }),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText('Checking the current GitHub state')).toBeVisible());
+    await expectLoader(canvasElement.ownerDocument.body, 'Checking the current GitHub state');
   },
 });

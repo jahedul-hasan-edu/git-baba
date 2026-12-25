@@ -8,10 +8,10 @@ import { useApp } from '../state/AppState';
 import { applyTheme, THEMES, type Theme } from '../services/theme';
 import { AboutDialog, EditionDialog, ShortcutsDialog } from './AppFooter';
 import { Hourglass } from './Hourglass';
+import { Loading } from './ui/Loading';
 import { Modal } from './ui/Modal';
 import { dialogOpen } from './ui/useTopLayer';
 import { SearchField } from './ui/SearchField';
-import { Baba, BabaMini } from './ui/Baba';
 import { Icon } from './ui/Icon';
 
 type Dialog = 'shortcuts' | 'cheatsheet' | 'practices' | 'about' | 'edition' | 'update' | 'accounts-hub' | null;
@@ -265,10 +265,12 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
       icon={<Icon name="history" />}
       size="sm"
       onClose={onClose}
+      busy={busy && !!res}
+      working="Checking for updates"
       footer={
         <>
           <button className="btn" onClick={() => void check()} disabled={busy}>
-            {busy ? <BabaMini /> : <Hourglass />} Check again
+            <Hourglass /> Check again
           </button>
           <span className="spacer" />
           {res?.status === 'available' && res.url && (
@@ -282,18 +284,22 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <div className={`up-hero ${busy ? 'busy' : res?.status ?? ''}`}>
-        <span className="up-ico" aria-hidden>
-          {busy ? <Baba size={42} /> : res?.status === 'available' ? <Icon name="up" size={14} /> : res?.status === 'up-to-date' ? <Icon name="ok" size={14} /> : '?'}
-        </span>
-        <div>
-          <strong>{busy ? 'Checking…' : res?.status === 'available' ? `Version ${res.latest} is available` : res?.status === 'up-to-date' ? 'You have the latest version' : 'Could not tell'}</strong>
-          <div className="small muted">
-            {busy ? 'Asking GitHub for the newest release.' : res?.message ?? `You are on v${res?.current ?? info?.version ?? '…'}${res?.latest ? ` · newest is v${res.latest}` : ''}${res?.publishedAt ? ` (${new Date(res.publishedAt).toLocaleDateString()})` : ''}.`}
+      {!res ? (
+        <Loading size="sm" label="Checking for updates" />
+      ) : (
+        <div className={`up-hero ${res.status}`}>
+          <span className="up-ico" aria-hidden>
+            {res.status === 'available' ? <Icon name="up" size={14} /> : res.status === 'up-to-date' ? <Icon name="ok" size={14} /> : '?'}
+          </span>
+          <div>
+            <strong>{res.status === 'available' ? `Version ${res.latest} is available` : res.status === 'up-to-date' ? 'You have the latest version' : 'Could not tell'}</strong>
+            <div className="small muted">
+              {res.message ?? `You are on v${res.current ?? info?.version ?? '…'}${res.latest ? ` · newest is v${res.latest}` : ''}${res.publishedAt ? ` (${new Date(res.publishedAt).toLocaleDateString()})` : ''}.`}
+            </div>
           </div>
         </div>
-      </div>
-      {!busy && res?.status === 'available' && res.notes && <pre className="up-notes">{res.notes}</pre>}
+      )}
+      {res?.status === 'available' && res.notes && <pre className="up-notes">{res.notes}</pre>}
     </Modal>
   );
 }

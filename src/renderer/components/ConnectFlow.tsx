@@ -2,11 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import type { ProviderConnection } from '../../shared/types';
 import { providerInfo, type ProviderId } from '../../shared/providers';
 import { call, toFriendly } from '../services/api';
+import { useTask } from '../services/loader';
 import { useApp } from '../state/AppState';
 import { ProviderMono } from './ProviderMono';
 import { Avatar } from './ui/Avatar';
 import { Icon } from './ui/Icon';
-import { BabaMini } from './ui/Baba';
 
 /** Recognises a pasted token by its shape, so the user sees at once whether it is the right kind. */
 function tokenKind(provider: ProviderId, t: string): { ok: boolean; label: string } | null {
@@ -71,6 +71,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
   const [reveal, setReveal] = useState(false);
   const [phase, setPhase] = useState<Phase>({ k: 'idle' });
   const tokenRef = useRef<HTMLInputElement>(null);
+  useTask(phase.k === 'checking' ? { text: 'Checking the token', dialog: true } : null);
 
   const where = provider === 'azure' ? !!org.trim() : provider === 'bitbucket' ? !!username.trim() : !!host.trim();
   const page = tokenPage(provider, host.trim() || info.host || '', org.trim());
@@ -253,15 +254,9 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
                 <button className="cf-eye" onClick={() => setReveal((r) => !r)} title={reveal ? 'Hide' : 'Show'} disabled={!token}>
                   {reveal ? <Icon name="eye-off" size={14} /> : <Icon name="eye" size={14} />}
                 </button>
-                {phase.k === 'checking' ? (
-                  <span className="cf-wait" role="img" aria-label="Checking">
-                    <BabaMini />
-                  </span>
-                ) : (
-                  <button className="cf-go" disabled={!token.trim() || !where} onClick={() => void check()} title="Check and connect">
-                    →
-                  </button>
-                )}
+                <button className="cf-go" disabled={!token.trim() || !where || phase.k === 'checking'} onClick={() => void check()} title="Check and connect">
+                  →
+                </button>
               </div>
               {phase.k === 'error' && <div className="cf-err">{phase.msg}</div>}
             </div>

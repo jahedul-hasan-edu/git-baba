@@ -47,7 +47,8 @@ export function CreateBranchFromCommitDialog({ repoId, commit, existing, onClose
       icon={<Icon name="branch" />}
       title="Create branch from commit"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Creating ${trimmed}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>

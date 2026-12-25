@@ -24,7 +24,6 @@ import { Button } from "../components/ui/Button";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { Loading } from '../components/ui/Loading';
-import { BabaMini } from '../components/ui/Baba';
 
 export type SignInMethod = "browser" | "pat" | "ssh";
 type Step = "choose" | SignInMethod | "done";
@@ -93,6 +92,8 @@ export function AddAccountDialog({
   const [enterpriseOn, setEnterpriseOn] = useState(!!(account?.apiBaseUrl ?? expectApiBaseUrl));
   const [enterprise, setEnterprise] = useState(account?.apiBaseUrl ?? expectApiBaseUrl ?? "");
   const [busy, setBusy] = useState(false);
+  /** The one-time code is on screen, for the person to type on GitHub. */
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const apiBaseUrl =
@@ -139,7 +140,9 @@ export function AddAccountDialog({
       icon={step === "done" ? <Icon name="ok" /> : undefined}
       size="sm"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={step === "pat" ? "Checking the token" : step === "ssh" ? "Checking the SSH key" : `Signing in to ${host}`}
+      locked={waiting}
       footer={
         step === "done" ? (
           <button className="btn primary" onClick={onClose}>
@@ -225,6 +228,7 @@ export function AddAccountDialog({
           accountLogin={account?.login}
           busy={busy}
           setBusy={setBusy}
+          setWaiting={setWaiting}
           onError={setError}
           onBack={() => go("choose")}
           onUseToken={() => go("pat")}
@@ -356,6 +360,7 @@ function BrowserStep({
   accountLogin,
   busy,
   setBusy,
+  setWaiting,
   onError,
   onBack,
   onUseToken,
@@ -364,6 +369,7 @@ function BrowserStep({
   remember: boolean;
   accountId?: string;
   accountLogin?: string;
+  setWaiting: (w: boolean) => void;
   onUseToken: () => void;
   onDone: (r: {
     state: import("../../shared/types").AccountsState;
@@ -410,6 +416,8 @@ function BrowserStep({
         .then(() => setCopied(true))
         .catch(() => undefined);
       openExternal(c.url);
+      setBusy(false);
+      setWaiting(true);
       const r = await call("accounts:browserLoginFinish", {
         loginId: c.loginId,
         remember,
@@ -424,6 +432,7 @@ function BrowserStep({
       onError(cancelled.current ? null : toFriendly(err));
     } finally {
       setBusy(false);
+      setWaiting(false);
     }
   };
 
@@ -590,7 +599,7 @@ function BrowserStep({
             </div>
           )}
           <div className="ax-wait small">
-            <BabaMini /> Waiting for you to finish on GitHub…
+            <Icon name="clock" size={14} /> Waiting for you to finish on GitHub…
             <button className="btn sm cancel" onClick={cancel}>
               Cancel
             </button>

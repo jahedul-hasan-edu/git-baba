@@ -433,7 +433,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
   if (!onClose) return body;
   return (
-    <Modal title="Create GitHub App token" icon={<span className="tk-head-ico"><Svg d={BOT} size={16} /></span>} onClose={onClose} footer={footer}>
+    <Modal title="Create GitHub App token" icon={<span className="tk-head-ico"><Svg d={BOT} size={16} /></span>} onClose={onClose} busy={busy} working="Creating the token" footer={footer}>
       {body}
     </Modal>
   );

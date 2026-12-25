@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommitInfo, CommitPreview, FriendlyError, SigningMethod } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { KindIcon } from '../components/FileList';
-import { Modal, Working } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Icon } from '../components/ui/Icon';
@@ -28,7 +28,9 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
   const signInRef = useRef(repos.find((r) => r.id === repoId)?.settings.signIn);
   const [signing, setSigning] = useState<SigningMethod>('none');
   const [error, setError] = useState<FriendlyError | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** What runs now, in a few words; '' when nothing does. */
+  const [working, setWorking] = useState('');
+  const busy = !!working;
   const [done, setDone] = useState<CommitInfo | 'continued' | null>(null);
   const [idName, setIdName] = useState('');
   const [idEmail, setIdEmail] = useState('');
@@ -62,20 +64,20 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
   const identityMissing = !!preview && (!preview.identity.name || !preview.identity.email);
 
   const saveIdentity = async () => {
-    setBusy(true);
+    setWorking('Saving your name and email');
     try {
       await call('git:setIdentity', { repoId, name: idName, email: idEmail });
       await load();
     } catch (err) {
       setError(toFriendly(err));
     } finally {
-      setBusy(false);
+      setWorking('');
     }
   };
 
   const confirm = async () => {
     if (!preview) return;
-    setBusy(true);
+    setWorking(mode === 'commit' ? `Committing to ${preview.branch ?? 'HEAD'}` : `Continuing the ${opName}`);
     setError(null);
     try {
       if (mode === 'commit') {
@@ -96,7 +98,7 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
       // The confirmation id is single-use; prepare a fresh review.
       await load();
     } finally {
-      setBusy(false);
+      setWorking('');
     }
   };
 
@@ -116,8 +118,8 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
       size="sm"
       onClose={onClose}
       dirty={!done && message !== initialMessage}
-      locked={busy}
-      working={busy && preview ? <Working from={`${preview.files.length} file${preview.files.length === 1 ? '' : 's'}`} to={<><Icon name="branch" size={14} /> {preview.branch ?? 'HEAD'}</>} label={mode === 'commit' ? 'Committing' : `Continuing the ${opName}`} /> : null}
+      busy={busy}
+      working={working}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>

@@ -1,31 +1,46 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { useTask } from '../../services/loader';
 import { Baba } from './Baba';
+import { useDialog, type Dialog } from './dialog';
 
 interface LoadingProps {
   /** What is going on, when that says something useful: "Reading history", not "Loading". */
   label?: string;
-  /** md: a page or a panel. sm: a card, or a part of a dialog. */
+  /** md: a page or a panel. sm: a card. */
   size?: 'sm' | 'md';
   /** The only thing in its page or panel: Baba stands in the middle of the full height. */
   fill?: boolean;
 }
 
 /**
- * The first load of a page, a panel or a dialog: Baba, and one line about what is going on. Nothing shows for the
- * first 200ms, so quick loads don't flash. In a button or a line of text use Spinner.
+ * The first load of a page or a panel: Baba, and one line about what is going on. Nothing shows for the first 200ms,
+ * so quick loads don't flash. In a button or a line of text use Spinner.
+ *
+ * Baba never shows in a dialog. A dialog opens once its first load is done, with Baba in the middle of the app until
+ * then; a part of it that loads later shows only the line of text.
  */
 export function Loading({ label, size = 'md', fill }: LoadingProps) {
+  const dialog = useDialog();
+  const [opening] = useState(() => !!dialog && !dialog.shown());
+  if (dialog && opening) return <OpeningDialog dialog={dialog} label={label} />;
   return (
     <div className={`ui-loading ui-loading-${size} ${fill ? 'ui-loading-fill' : ''}`} aria-busy="true">
-      <Baba size={size === 'sm' ? 56 : 88} />
+      {!dialog && <Baba size={size === 'sm' ? 56 : 88} />}
       <div className="ui-loading-text">
         <span role="status" aria-label={label ? undefined : 'Loading'}>
-          {label}
+          {label ?? (dialog && 'Loading…')}
         </span>
         <Seconds />
       </div>
     </div>
   );
+}
+
+/** Keeps the dialog out of sight while its first load runs, and has Baba say so in the middle of the app. */
+function OpeningDialog({ dialog, label }: { dialog: Dialog; label?: string }) {
+  useLayoutEffect(() => dialog.hold(), [dialog]);
+  useTask({ text: label, dialog: true });
+  return null;
 }
 
 /** From this many seconds on, the time so far shows. */

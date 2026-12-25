@@ -314,6 +314,7 @@ export function AccountsPage() {
             .filter((r) => r.account?.id === removing.id)
             .map((r) => r.name)}
           confirmLabel="Remove account"
+          working={`Removing ${removing.login}`}
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
             await act(

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { providerInfo, providerLinks } from '../../shared/providers';
 import type { BranchMergePreview, BranchMergeResult, ErrorAction, FriendlyError, MergeConflictStrategy, MergeIssue, MergeIssueCategory } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Working } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { ResultCard } from '../components/ResultCard';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -354,8 +354,8 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
       title={`${queue ? `Step ${queue.index + 1} of ${queue.total} · ` : ''}Merge`}
       size="sm"
       onClose={onClose}
-      locked={!!busy}
-      working={busy === 'merge' ? <Working from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="branch" size={14} /> local</>} label="Fetching" /> : null}
+      busy={!!busy}
+      working={busy === 'fetch' ? 'Fetching' : busy === 'ff' ? `Updating ${target}` : `${method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} ${source} into ${mode === 'bridge' ? bridge : target}`}
       footer={
         <Footer
           auth={auth}

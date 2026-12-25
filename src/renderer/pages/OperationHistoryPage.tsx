@@ -66,6 +66,7 @@ export function OperationHistoryPage() {
           explanation="Deletes the local operation log."
           impact="Repositories, files and commits are not affected."
           confirmLabel="Clear history"
+          working="Clearing the history"
           onCancel={() => setConfirmClear(false)}
           onConfirm={async () => {
             await call('history:clear');

@@ -584,6 +584,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
           impact={<>Any conflict resolutions you made during this {opLabel} are discarded. Commits that existed before are not affected.</>}
           affected={conflicted.map((c) => c.path)}
           confirmLabel={`Abort ${opLabel}`}
+          working={`Aborting the ${opLabel}`}
           danger
           onCancel={() => setConfirmAbort(false)}
           onConfirm={async () => {
@@ -653,7 +654,8 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
       title="Finish bringing your changes"
       size="sm"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Bringing your changes to ${session.to}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
@@ -699,7 +701,8 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
       icon={<Icon name="undo" />}
       size="sm"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Undoing the switch"
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>

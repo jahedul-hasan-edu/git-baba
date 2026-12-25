@@ -115,7 +115,8 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
       title={pick ? 'Cherry-pick commit' : 'Revert commit'}
       icon={pick ? <Icon name="pick" /> : <Icon name="undo" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`${pick ? 'Cherry-picking' : 'Reverting'} ${commit.shortHash}`}
       footer={
         result ? (
           <button className="btn primary" onClick={onClose}>
@@ -226,7 +227,8 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
       icon={<Icon name="history" />}
       size="lg"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Resetting ${preview?.branch ?? 'HEAD'}`}
       footer={
         <>
           {preview && <span className="small muted grow"><Icon name="undo" size={14} /> A backup is saved — you can undo this reset right after.</span>}
@@ -359,7 +361,8 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
       icon={<Icon name="rebase" />}
       size="lg"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Rebasing ${p?.branch ?? 'HEAD'}`}
       footer={
         result ? (
           <button className="btn primary" onClick={onClose}>
@@ -442,7 +445,8 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
       title="Check out commit"
       icon={<Icon name="commit" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Checking out ${commit.shortHash}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
@@ -508,7 +512,8 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
       title="Create tag"
       icon={<Icon name="tag" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Creating the tag ${name.trim()}`}
       footer={
         <>
           <span className="small muted grow">The tag is created locally; publish it with <Icon name="up" size={14} /> Push.</span>
@@ -597,7 +602,8 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
       title="Create worktree"
       icon={<Icon name="folders" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Creating the worktree"
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>

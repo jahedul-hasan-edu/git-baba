@@ -1,6 +1,7 @@
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import preview from '../../../../.storybook/preview';
 import { Loading } from './Loading';
+import { Modal } from './Modal';
 
 const meta = preview.meta({
   component: Loading,
@@ -15,7 +16,7 @@ export const Page = meta.story({
   },
 });
 
-/** In a card, or a part of a dialog. */
+/** In a card. */
 export const Small = meta.story({ args: { label: 'Checking both branches', size: 'sm' } });
 
 /** Without a line of text it still says "Loading" to screen readers. */
@@ -36,4 +37,23 @@ export const FillsItsPanel = meta.story({
     ),
   ],
   parameters: { layout: 'fullscreen', docs: { story: { inline: false, height: '420px' } } },
+});
+
+/** A part of an open dialog: only the line of text, because Baba never shows in a dialog. */
+export const InADialog = meta.story({
+  args: { label: 'Reading your keys', size: 'sm' },
+  decorators: [
+    (Story) => (
+      <Modal title="Accounts" flush onClose={() => undefined}>
+        <Story />
+      </Modal>
+    ),
+  ],
+  parameters: { layout: 'fullscreen', docs: { story: { inline: false, height: '360px' } } },
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog', { name: 'Accounts' });
+    await waitFor(() => expect(within(dialog).getByRole('status')).toBeVisible());
+    await expect(dialog).toHaveTextContent('Reading your keys');
+    await expect(dialog.querySelector('.ui-baba, .ui-baba-mini')).toBeNull();
+  },
 });

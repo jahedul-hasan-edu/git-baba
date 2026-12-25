@@ -181,7 +181,8 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
       icon={<Icon name="target" />}
       size="lg"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Bringing changes into ${into === 'new-branch' ? name.trim() : target}`}
       footer={
         <>
           <span className="small muted grow">

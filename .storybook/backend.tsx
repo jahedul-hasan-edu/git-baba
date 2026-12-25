@@ -3,6 +3,7 @@ import type { Decorator } from '@storybook/react-vite';
 import { mocked } from 'storybook/test';
 import type { ApiMap, Channel } from '../src/shared/api';
 import type { AccountsState, RepoStatus, RepoSummary } from '../src/shared/types';
+import { AppLoader } from '../src/renderer/components/AppLoader';
 import { call, onNotify, onProgress } from '../src/renderer/services/api';
 import { AppStateProvider, useApp } from '../src/renderer/state/AppState';
 
@@ -89,12 +90,21 @@ function OpenRepo({ children }: { children: ReactNode }) {
   return activeRepo ? children : null;
 }
 
+/** Baba in the middle of the app, as App has it, for a story that needs nothing else of the app. `inApp` and `inWindow` have it too. */
+export const withLoader: Decorator = (Story) => (
+  <>
+    <Story />
+    <AppLoader />
+  </>
+);
+
 /** Renders the story inside the app's state with the sample repository open. */
 export const inApp: Decorator = (Story) => (
   <AppStateProvider>
     <OpenRepo>
       <Story />
     </OpenRepo>
+    <AppLoader />
   </AppStateProvider>
 );
 
@@ -106,5 +116,6 @@ export const inWindow: Decorator = (Story) => (
         <Story />
       </div>
     </OpenRepo>
+    <AppLoader />
   </AppStateProvider>
 );

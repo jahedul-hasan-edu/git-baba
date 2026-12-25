@@ -66,6 +66,8 @@ jobs:
           cache: npm
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
       - run: npm ci --ignore-scripts
+      # The browser the stories are tested in.
+      - run: npx playwright install chromium
       - run: npm run typecheck
       - run: npm test
       - name: Set the version

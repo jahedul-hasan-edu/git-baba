@@ -14,7 +14,6 @@ import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs'
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
-import { BabaMini } from '../components/ui/Baba';
 import { Icon } from '../components/ui/Icon';
 
 type Stage = 'info' | 'summary' | 'workflow';
@@ -45,6 +44,8 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   const [credential, setCredential] = useState<AccountCredentialInput | null>(null);
   const [credKey, setCredKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  /** Created: its sign-in is saved and the repository list is read again. */
+  const [settling, setSettling] = useState(false);
   const [addingAccount, setAddingAccount] = useState(false);
   const onCred = useCallback((c: AccountCredentialInput | null) => setCredential(c), []);
 
@@ -84,9 +85,11 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
         toast(`Sign-in settings not saved: ${toFriendly(err).message}`, 'warning');
       }
     };
+    setSettling(true);
     void apply()
       .then(() => refreshRepos())
-      .then(() => bump());
+      .then(() => bump())
+      .finally(() => setSettling(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.phase, state?.repoId]);
 
@@ -192,7 +195,8 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
         size="md"
         onClose={onClose}
         dirty={!!(name || description)}
-        locked={busy}
+        busy={busy}
+        working={`Creating ${name}`}
         footer={
           <>
             <span className="spacer" />
@@ -354,7 +358,8 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       title="Create repository"
       size="md"
       onClose={done || cancelled ? (done ? finish : onClose) : cancelWorkflow}
-      locked={busy || s.phase === 'running'}
+      busy={busy || settling || s.phase === 'running'}
+      working={`Creating ${s.summary.name}`}
       footer={
         <>
           {s.githubUrl && (
@@ -404,7 +409,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       <div className="repo-modal">
       {error && <ErrorPanel error={error} />}
       <div className="clone-run-head">
-        {s.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${s.phase}`} />}
+        <span className={`clone-run-dot ${s.phase}`} />
         <strong className="ellipsis">{s.summary.localOnly ? s.summary.name : `${s.summary.owner}/${s.summary.name}`}</strong>
         <span className="mono small muted ellipsis grow" title={s.summary.localPath}>
           → {s.summary.localPath}

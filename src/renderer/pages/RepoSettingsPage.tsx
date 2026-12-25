@@ -228,6 +228,7 @@ export function RepoSettingsPage({
           }
           impact="You can add it again any time."
           confirmLabel="Remove remote"
+          working={`Removing ${confirm.remote}`}
           onCancel={() => setConfirm(null)}
           onConfirm={async () => {
             try {

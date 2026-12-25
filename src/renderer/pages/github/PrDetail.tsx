@@ -213,6 +213,7 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
           explanation={closeConfirm === 'closed' ? <>Closes #{number} without merging. It can be reopened later.</> : <>Reopens #{number}.</>}
           impact="No code is merged, pushed or deleted."
           confirmLabel={closeConfirm === 'closed' ? 'Close pull request' : 'Reopen pull request'}
+          working={closeConfirm === 'closed' ? 'Closing the pull request' : 'Reopening the pull request'}
           onCancel={() => setCloseConfirm(null)}
           onConfirm={async () => {
             await run(() => call('gh:prState', { repoId, number, state: closeConfirm, confirmed: true }), closeConfirm === 'closed' ? 'Pull request closed' : 'Pull request reopened');
@@ -586,7 +587,8 @@ function ReviewSubmitDialog({
     <Modal
       title="Review"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Sending the review"
       footer={
         <>
           <span className="grow" />

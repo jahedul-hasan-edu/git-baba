@@ -129,7 +129,8 @@ export function RemoteChangeDialog({ repoId, name, url: initialUrl, onClose, onS
       icon={<Icon name="cloud" />}
       size="sm"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Saving ${name}`}
       footer={
         <>
           <span className="rc-sum grow">{check ? summary(check) : ''}</span>

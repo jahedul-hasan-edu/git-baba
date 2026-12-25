@@ -39,7 +39,8 @@ export function LinkAccountDialog({ repo, candidates, onDone }: { repo: RepoSumm
       icon={<Icon name="user" />}
       size="sm"
       onClose={() => onDone(repo)}
-      locked={busy}
+      busy={busy}
+      working={`Linking ${repo.name}`}
       footer={
         <>
           <button className="btn cancel" onClick={() => onDone(repo)} disabled={busy}>

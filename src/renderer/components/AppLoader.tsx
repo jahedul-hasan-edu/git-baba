@@ -1,69 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
+import { useLoader } from '../services/loader';
 import { Baba } from './ui/Baba';
+import { Button } from './ui/Button';
 import { Seconds } from './ui/Loading';
-
-/** Nothing shows for an opening shorter than this, so quick ones don't flash (DESIGN_SYSTEM.md, 3.2). */
-const SHOW_AFTER_MS = 200;
-/** Once shown it stays at least this long, so it never blinks. */
-const MIN_BUSY_MS = 500;
-/** How long the happy face stays before the blur clears. */
-const DONE_MS = 550;
-/** Matches the fade in ui.css (.repo-opening). */
-const FADE_MS = 200;
-
-export type OpeningPhase = 'hidden' | 'busy' | 'done' | 'closing';
-export interface Opening {
-  phase: OpeningPhase;
-  name: string;
-}
+import { useTopLayer } from './ui/useTopLayer';
 
 /**
- * Turns "this repository is opening" (its name, or null) into the loader's phases. Give the phase to `.shell`
- * (class `opening-<phase>`) and to <RepoOpening>. `away`: another screen is showing, so the loader leaves at
- * once, without saying "Ready".
+ * Baba over the lightly blurred app, for the work that `useTask` reports: a repository that opens, or the action
+ * of a dialog, which steps aside meanwhile. App renders it once.
  */
-export function useRepoOpening(name: string | null, away = false): Opening {
-  const [opening, setOpening] = useState<Opening>({ phase: 'hidden', name: '' });
-  const phase = useRef<OpeningPhase>('hidden');
-  const shownAt = useRef(0);
-
-  useEffect(() => {
-    const timers: number[] = [];
-    const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
-    const go = (next: OpeningPhase, label?: string) => {
-      phase.current = next;
-      setOpening((o) => ({ phase: next, name: label ?? o.name }));
-    };
-    if (name !== null) {
-      const show = () => {
-        if (phase.current !== 'busy') shownAt.current = performance.now();
-        go('busy', name);
-      };
-      if (phase.current === 'hidden') later(SHOW_AFTER_MS, show);
-      else show(); // another repository was picked while the loader is up
-    } else if (away) {
-      if (phase.current !== 'hidden') go('hidden');
-    } else if (phase.current !== 'hidden') {
-      const wait = Math.max(0, MIN_BUSY_MS - (performance.now() - shownAt.current));
-      later(wait, () => go('done'));
-      later(wait + DONE_MS, () => go('closing'));
-      later(wait + DONE_MS + FADE_MS, () => go('hidden'));
-    }
-    return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [name, away]);
-
-  return opening;
-}
-
-/** Baba over the lightly blurred app while a repository opens. The app underneath stays usable. */
-export function RepoOpening({ phase, name }: Opening) {
+export function AppLoader() {
+  const { phase, task } = useLoader();
+  const box = useRef<HTMLDivElement>(null);
+  const stop = phase === 'busy' ? task.stop : undefined;
+  useTopLayer(!!stop, () => stop?.run(), box, { modal: true });
   if (phase === 'hidden') return null;
-  const ready = phase !== 'busy';
+  const done = phase !== 'busy' && !!task.done;
   return (
-    <div className={`repo-opening ${phase}`}>
-      <Baba mood={ready ? 'done' : 'busy'} />
-      <span role="status">{ready ? 'Ready' : `Opening ${name}`}</span>
-      {!ready && <Seconds key={name} />}
+    <div ref={box} className={`app-loader ${phase} ${task.dialog ? 'over' : ''}`}>
+      <Baba mood={done ? 'done' : 'busy'} progress={task.progress} />
+      <div className="app-loader-text">
+        <span role="status" aria-label={task.text ? undefined : 'Working'}>
+          {done ? task.done : task.text}
+        </span>
+        {phase === 'busy' && <Seconds key={task.text} />}
+      </div>
+      {stop && <Button onClick={stop.run}>{stop.label}</Button>}
     </div>
   );
 }

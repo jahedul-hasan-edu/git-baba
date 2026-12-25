@@ -79,7 +79,8 @@ export function AddWorktreeDialog(props: {
       title="New worktree"
       icon={<Icon name="folders" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Creating the worktree"
       footer={
         <>
           <label className="check small" style={{ marginRight: 'auto' }}>

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { MergeAuthInput, MergeMethod, MergeResult, PreMergeReport, RequirementState } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Modal, Working } from '../../components/ui/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { ResultCard } from '../../components/ResultCard';
 import { SignInRequired } from '../../components/SignInRequired';
 import { DoneToast } from '../../components/DoneToast';
@@ -130,8 +130,8 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
     <Modal
       title={`Merge pull request #${number}`}
       onClose={onClose}
-      locked={busy}
-      working={busy && report ? <Working from={report.headRefName} to={report.baseRefName} label="Merging on GitHub" /> : null}
+      busy={busy}
+      working={`Merging #${number} into ${report?.baseRefName ?? 'the base branch'}`}
       footer={
         <>
           <span className="small muted grow ellipsis mg-sum">

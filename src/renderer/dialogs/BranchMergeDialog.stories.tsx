@@ -1,6 +1,6 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { backend, hoursAgo, inApp, pending, repo } from '../../../.storybook/backend';
-import { expectBusyAfter } from '../../../.storybook/busy';
+import { expectBusyAfter, expectLoader } from '../../../.storybook/busy';
 import preview from '../../../.storybook/preview';
 import { MergeBranchesDialog } from './BranchMergeDialog';
 
@@ -39,13 +39,22 @@ export const UpdatingTarget = meta.story({
   play: async ({ canvasElement, userEvent }) => {
     const button = await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Fix: update main from remote' });
     await waitFor(() => expect(button).toBeEnabled());
-    await expectBusyAfter(button, () => userEvent.click(button));
+    await expectBusyAfter(button, () => userEvent.click(button), 'Updating main');
+  },
+});
+
+/** The dialog steps aside while it merges. */
+export const Merging = meta.story({
+  play: async ({ canvasElement, userEvent }) => {
+    const button = await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Merge into main' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await expectBusyAfter(button, () => userEvent.click(button), 'Merging feature/login-form into main');
   },
 });
 
 export const Checking = meta.story({
   beforeEach: () => backend({ 'git:mergePreview': pending }),
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText('Checking both branches')).toBeVisible());
+    await expectLoader(canvasElement.ownerDocument.body, 'Checking both branches');
   },
 });

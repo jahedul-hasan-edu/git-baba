@@ -827,6 +827,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
           impact="This operation will overwrite local changes. Git cannot undo it."
           affected={discard}
           confirmLabel={`Discard ${discard.length} file(s)`}
+          working={`Discarding ${discard.length} file${discard.length === 1 ? '' : 's'}`}
           onCancel={() => setDiscard(null)}
           onReview={() => {
             const f = [...status.unstaged, ...status.untracked].find((x) => x.path === discard[0]);

@@ -287,7 +287,8 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
           size="sm"
           alert
           onClose={() => setAsk(null)}
-          locked={busy}
+          busy={busy}
+          working="Undoing the commits"
           footer={
             <>
               <button className="btn cancel" onClick={() => setAsk(null)} disabled={busy}>

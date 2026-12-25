@@ -1,5 +1,6 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { backend, hoursAgo, inApp, pending } from '../../../.storybook/backend';
+import { expectLoader } from '../../../.storybook/busy';
 import preview from '../../../.storybook/preview';
 import type { CloneState } from '../../shared/types';
 import { CloneDialog } from './CloneDialog';
@@ -27,9 +28,17 @@ export const LoadingRepositories = meta.story({
   beforeEach: () => backend({ 'clone:listRepos': pending, 'clone:resolveFolder': { path: 'C:\\work', exists: true, isDirectory: true, selectionId: null } }),
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
-    await waitFor(() => expect(body.getByRole('button', { name: 'Load repositories' })).toHaveAttribute('aria-busy', 'true'));
+    await waitFor(() => expect(body.getByRole('button', { name: 'Repository' })).toHaveTextContent('Loading repositories…'));
+    await expect(body.getByRole('button', { name: 'Load repositories' })).toBeDisabled();
   },
 });
+
+/** An answer the story gives when it wants to. */
+function later<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
 
 const cloning: CloneState = {
   workflowId: 'w1',
@@ -44,14 +53,22 @@ const cloning: CloneState = {
   leftoverFolder: null,
 };
 
+/** The dialog steps aside, and Baba's ring fills with the real progress. Cancelling brings it back. */
 export const Cloning = meta.story({
-  beforeEach: () =>
+  beforeEach: () => {
+    const authenticating = later<CloneState>();
+    const cancelled: CloneState = { ...cloning, phase: 'cancelled', progress: null };
     backend({
       'clone:listRepos': { login: 'octo-dev', repos },
       'clone:resolveFolder': { path: 'C:\\work', exists: true, isDirectory: true, selectionId: 's1' },
       'clone:start': cloning,
-      'clone:authenticate': pending,
-    }),
+      'clone:authenticate': () => authenticating.promise,
+      'clone:cancel': () => {
+        authenticating.resolve(cancelled);
+        return cancelled;
+      },
+    });
+  },
   play: async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
     const repository = await body.findByRole('button', { name: 'Repository' });
@@ -59,6 +76,9 @@ export const Cloning = meta.story({
     await userEvent.click(repository);
     await userEvent.click(await body.findByRole('option', { name: /beacon/ }));
     await userEvent.click(body.getByRole('button', { name: 'Clone' }));
-    await waitFor(() => expect(body.getByText('Receiving objects')).toBeVisible());
+    await expectLoader(canvasElement.ownerDocument.body, 'Cloning acme/beacon');
+    await userEvent.click(body.getByRole('button', { name: 'Cancel clone' }));
+    await waitFor(() => expect(body.getByRole('dialog', { name: 'Clone repository' })).toBeVisible(), { timeout: 3000 });
+    await expect(body.getByText('Cancelled.')).toBeVisible();
   },
 });

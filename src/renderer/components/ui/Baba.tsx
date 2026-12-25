@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
+import { useDialog } from './dialog';
+import { Icon } from './Icon';
 
 interface BabaProps {
   /** busy: the ring in its hand turns. done: a hop, happy eyes and the green check. */
@@ -187,9 +189,10 @@ export function Baba({ mood = 'busy', progress, size = 116 }: BabaProps) {
 
 /**
  * Baba as small as an icon, for a button or a line of text: the same body with fewer, thicker parts. CSS moves it,
- * so a list can hold many. Decorative, like Baba.
+ * so a list can hold many. Decorative, like Baba. Baba never shows in a dialog: a still clock stands there instead.
  */
 export function BabaMini() {
+  if (useDialog()) return <Icon name="clock" size={14} />;
   return (
     <svg className="ui-baba-mini" viewBox="0 0 24 32" aria-hidden focusable="false">
       <g className="ui-baba-mini-body">

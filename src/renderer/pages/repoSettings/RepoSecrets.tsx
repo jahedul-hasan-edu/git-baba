@@ -246,6 +246,7 @@ export function RepoSecrets({ repoId, ctx }: { repoId: string; ctx: GhRepoContex
           icon={<Icon name="trash" />}
           danger
           confirmLabel="Delete secret"
+          working={`Deleting ${deleting.name}`}
           repoId={repoId}
           needs="admin access, or “Secrets: write” (fine-grained)"
           typeToConfirm={deleting.name}
@@ -301,6 +302,7 @@ function SecretEditor({ repoId, ctx, stores: list, initial, onClose, onDone }: {
         title={`${exists ? 'Update' : 'Create'} secret ${upper}`}
         icon={<Icon name="lock" />}
         confirmLabel={exists ? 'Replace value' : 'Save secret'}
+        working={`Saving ${upper}`}
         repoId={repoId}
         needs={store.scope === 'org' ? 'organisation admin, or “Organization secrets: write”' : 'admin access, or “Secrets: write” (fine-grained)'}
         impact={exists ? 'The current value is replaced for every workflow run that starts from now on.' : undefined}
@@ -416,6 +418,8 @@ function NewEnvDialog({ repoId, onClose, onDone }: { repoId: string; onClose: ()
       title="New environment"
       size="sm"
       onClose={onClose}
+      busy={busy}
+      working={`Creating ${name.trim()}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose}>

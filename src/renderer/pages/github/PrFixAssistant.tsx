@@ -120,7 +120,8 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
       icon={<Icon name="wrench" />}
       title="Fix pull request access"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Creating the pull request"
       footer={
         <>
           <span className="small muted grow">

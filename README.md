@@ -43,6 +43,7 @@ Checks:
 
 ```bash
 npm run typecheck
+npm run check:ui  # the UI rules (UI_CONSTITUTION.md); every build runs them too
 npm test
 npm run gate    # Rust formatting, lint and tests
 ```

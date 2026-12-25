@@ -1,10 +1,13 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { pending, withLoader } from '../../../../.storybook/backend';
+import { expectBusyAfter } from '../../../../.storybook/busy';
 import preview from '../../../../.storybook/preview';
 import { ConfirmDialog } from './ConfirmDialog';
 
 const meta = preview.meta({
   component: ConfirmDialog,
   tags: ['ai-generated'],
+  decorators: [withLoader],
   parameters: { layout: 'fullscreen', docs: { story: { inline: false, height: '400px' } } },
   args: { onConfirm: fn(), onCancel: fn() },
 });
@@ -31,6 +34,15 @@ export const TypeToConfirm = meta.story({
     await expect(confirm).toBeDisabled();
     await userEvent.type(dialog.getByRole('textbox'), 'release/2.4');
     await expect(confirm).toBeEnabled();
+  },
+});
+
+/** It runs: the question steps aside for Baba. */
+export const Working = meta.story({
+  args: { title: 'Drop stash', impact: 'The stashed changes are deleted.', confirmLabel: 'Drop stash', working: 'Dropping the stash', danger: true, onConfirm: fn(pending) },
+  play: async ({ canvasElement, userEvent }) => {
+    const button = within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Drop stash' });
+    await expectBusyAfter(button, () => userEvent.click(button), 'Dropping the stash');
   },
 });
 

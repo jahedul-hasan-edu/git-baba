@@ -246,6 +246,7 @@ function AppsRegistry({ onChanged }: { onChanged: () => void }) {
           }
           impact="Repositories linked to it lose access to the key until you link another App. The App itself stays on GitHub — uninstall or delete it there if you want."
           confirmLabel="Remove"
+          working={`Removing ${removing.name}`}
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
             const r = await run(() => call('gh:appsRemove', { id: removing.id, confirmed: true }));
@@ -378,7 +379,8 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
       title="Register a GitHub App"
       icon={<Icon name="app" />}
       onClose={close}
-      locked={busy}
+      busy={busy}
+      working="Checking the App"
       footer={
         <>
           <button className="btn cancel" onClick={close} disabled={busy}>

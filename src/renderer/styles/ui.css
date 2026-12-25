@@ -221,6 +221,9 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
   box-shadow: var(--shadow-dialog);
 }
 .modal:focus { outline: none; }
+/* Its first load or its action runs: Baba is in the middle of the app and the dialog is out of sight. The backdrop still keeps clicks off the app. */
+.modal-backdrop.aside { background: none; }
+.modal-backdrop.aside > .modal { visibility: hidden; }
 .modal-sm { width: min(520px, 100%); }
 .modal-lg { width: min(1100px, 100%); height: min(720px, 100%); }
 .modal-full { width: 100%; height: 100%; }
@@ -230,7 +233,6 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .modal-footer { justify-content: flex-end; border-top: 1px solid var(--border); }
 .modal-body { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--s-6); overflow: auto; }
 .modal-body.modal-flush { display: flex; padding: 0; overflow: hidden; }
-.modal-body.is-working { overflow: hidden; }
 .ui-stack { display: flex; flex-direction: column; gap: var(--s-5); }
 .ui-stack > .field { margin: 0; }
 .ui-affected { max-height: 160px; padding: var(--s-4) var(--s-5); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-3); font-family: var(--font-mono); font-size: var(--fs-xs); }
@@ -291,7 +293,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 /* As small as an icon, or 18px in a notice of its own. On a button it takes the button's text colour. */
 .ui-baba-mini { --line-a: var(--brand-a); --line-b: var(--brand-b); --node: var(--baba-node); --ring: var(--ok); display: inline-block; flex: none; width: 14px; aspect-ratio: 3 / 4; vertical-align: middle; overflow: visible; }
 .ui-btn .ui-baba-mini, .btn .ui-baba-mini, .ui-busy > .ui-baba-mini { --line-a: currentColor; --line-b: currentColor; --node: currentColor; --ring: currentColor; }
-.logs-wait .ui-baba-mini, .cf-wait .ui-baba-mini { width: 18px; }
+.logs-wait .ui-baba-mini { width: 18px; }
 /* In a status mark it fills the mark; in a badge it keeps the badge's height. */
 .run-ico > .ui-baba-mini { width: 75%; }
 :is(.badge, .ui-badge, .mr-icon, .check-dot, .checks-hero-meta > span) > .ui-baba-mini { width: 10px; }
@@ -311,11 +313,11 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-loading-text { position: relative; min-height: 1lh; color: var(--text-2); font-size: var(--fs-sm); text-align: center; }
 .ui-seconds { position: absolute; top: 100%; left: 0; right: 0; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; text-align: center; }
 /* One Baba at a time: the big one speaks for the whole window. */
-.shell:is(.opening-busy, .opening-done) .ui-loading { visibility: hidden; }
+.shell:is(.loader-busy, .loader-done) .ui-loading { visibility: hidden; }
 
-/* ---------- opening a repository: Baba over the lightly blurred app; the title bar stays sharp ----------
+/* ---------- the app's loader (a repository opens, a dialog's action runs): Baba over the lightly blurred app; the title bar stays sharp ----------
    The blur is a backdrop: a filter on the app itself would put the Changes panel behind the header it rises over. */
-.repo-opening {
+.app-loader {
   position: fixed;
   inset: var(--titlebar-h) 0 0;
   z-index: calc(var(--z-dialog) - 1); /* over the header and the panels, under dialogs */
@@ -333,12 +335,14 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
   pointer-events: none;
   animation: ui-fade-in 200ms ease-out backwards;
 }
-.repo-opening .ui-baba { pointer-events: auto; }
-.repo-opening.closing { opacity: 0; transition: opacity 200ms ease-out; }
-.repo-opening > .ui-seconds { top: calc(50% + 78px); }
+.app-loader.over { z-index: calc(var(--z-dialog) + 1); } /* over the dialog that stepped aside */
+.app-loader :is(.ui-baba, .ui-btn) { pointer-events: auto; }
+.app-loader.closing { opacity: 0; transition: opacity 200ms ease-out; }
+.app-loader-text { position: relative; min-height: 1lh; max-width: 90%; overflow-wrap: anywhere; text-align: center; }
+.app-loader > .ui-btn { margin-top: var(--s-5); text-shadow: none; }
 @keyframes ui-fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .ui-baba-mini-hand, .ui-baba-mini-body, .repo-opening { animation: none; }
+  .ui-baba-mini-hand, .ui-baba-mini-body, .app-loader { animation: none; }
   .ui-loading { animation-duration: 1ms; }
-  .repo-opening.closing { transition: none; }
+  .app-loader.closing { transition: none; }
 }

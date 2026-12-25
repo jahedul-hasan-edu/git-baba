@@ -193,7 +193,8 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
     <Modal
       title={preview ? `Switch ${preview.current ?? 'detached HEAD'} → ${preview.target}` : 'Switch branch'}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Switching to ${preview?.target ?? target}`}
       size="lg"
       footer={
         <>
@@ -390,7 +391,8 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
       <Modal
         title={`New branch ${name}`}
         onClose={onClose}
-        locked={busy}
+        busy={busy}
+        working={`Creating ${name}`}
         size="lg"
         footer={
           <>
@@ -448,7 +450,8 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
     <Modal
       title={`Create & publish ${name}`}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Publishing ${name}`}
       size="lg"
       footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & publish" onCancel={onClose} onRun={() => void run()} />}
     >
@@ -613,7 +616,8 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
       title="Delete branch"
       icon={<Icon name="warn" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Deleting ${branch}`}
       size="sm"
       alert
       footer={<Footer auth={auth} busy={busy} disabled={!preview || blocked} label="Authenticate & delete" onCancel={onClose} onRun={run} danger />}
