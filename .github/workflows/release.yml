@@ -1,7 +1,9 @@
 name: Release
 
-# Merging into `main` releases: every installer is built, then the version is committed to `main`,
-# tagged and published. Nothing is tagged when a build fails.
+# Merging into `main` releases: once the Windows files are built, the version is committed to `main`,
+# tagged and published. Nothing is tagged when that build fails. The Mac files are added to the same
+# release when they are ready: GitHub's Mac machines can be out of capacity for hours. If they were
+# cancelled, use "Re-run failed jobs" on the run: it builds them and adds them.
 #
 # The first release is 1.0.0, then every merge adds a patch (scripts/next-version.cjs). For a minor
 # or major version: Actions → Release → Run workflow on `main`, and choose the bump.
@@ -45,25 +47,16 @@ jobs:
           echo "Version: $v"
           echo "v=$v" >> "$GITHUB_OUTPUT"
 
-  build:
+  windows:
     needs: version
     strategy:
-      fail-fast: false
       matrix:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             bundles: nsis,msi
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            bundles: dmg
-            arch: arm64
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            bundles: dmg
-            arch: x64
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &build
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -108,8 +101,25 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  mac:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bundles: dmg
+            arch: arm64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            bundles: dmg
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    steps: *build
+
   release:
-    needs: [version, build]
+    needs: [version, windows]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -123,7 +133,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
-          merge-multiple: true
+          name: git-baba-x86_64-pc-windows-msvc
       # Refused when `main` has moved on meanwhile: the run of the newer merge releases instead.
       - name: Commit and tag the version
         run: |
@@ -143,3 +153,25 @@ jobs:
           cd out
           sha256sum * > SHA256SUMS.txt
           gh release create "v$V" * --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "Git Baba $V" --generate-notes
+
+  mac-files:
+    needs: [version, mac, release]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          pattern: git-baba-*-apple-darwin
+          merge-multiple: true
+      - name: Add the Mac files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.version.outputs.v }}
+        run: |
+          gh release download "v$V" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt
+          cd out
+          sha256sum * >> ../SHA256SUMS.txt
+          gh release upload "v$V" * ../SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber

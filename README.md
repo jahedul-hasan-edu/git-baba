@@ -79,7 +79,7 @@ Saved sign-ins are encrypted, with the key kept in the system keychain. Nothing 
 
 ## Release
 
-Merging into `main` publishes a release. The [release workflow](.github/workflows/release.yml) builds every installer, tags the version and commits it to `main`.
+Merging into `main` publishes a release. The [release workflow](.github/workflows/release.yml) builds the Windows files, tags the version and publishes it. The Mac files are added to the same release when their build finishes.
 
 - **Version:** the first release is 1.0.0, then each merge adds a patch.
 - **Minor or major version:** run the workflow by hand on `main` and choose the bump.
