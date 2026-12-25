@@ -41,7 +41,7 @@ export function DirectPull({ repoId, onClose, onDone }: Props) {
       } catch (err) {
         const friendly = toFriendly(err);
         logError('Pull', friendly);
-        toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+        toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & access.`, 'warning');
         onClose();
       }
     })();

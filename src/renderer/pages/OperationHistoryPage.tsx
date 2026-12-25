@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Spinner } from '../components/Modal';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { SearchField } from '../components/ui/SearchField';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Loading } from '../components/ui/Loading';
 
 const CLS: Record<string, string> = { SUCCESS: 'ok', WARNING: 'warn', FAILED: 'danger', CANCELLED: '' };
 
@@ -20,16 +22,16 @@ export function OperationHistoryPage() {
       <div className="page">
         <div className="row mb">
           <h1 className="grow" style={{ margin: 0 }}>
-            Operation History
+            Operation history
           </h1>
-          <input style={{ width: 260 }} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter…" />
+          <SearchField value={filter} onChange={setFilter} label="Filter operations" placeholder="Filter…" />
           <button className="btn danger" onClick={() => setConfirmClear(true)} disabled={!history.data?.length}>
             Clear
           </button>
         </div>
         <p className="small muted">A local log of operations. It never contains credentials, private keys or tokens.</p>
         {history.error && <ErrorPanel error={history.error} />}
-        {history.loading && !history.data && <Spinner />}
+        {history.loading && !history.data && <Loading size="sm" />}
         <table className="list">
           <thead>
             <tr>
@@ -56,11 +58,11 @@ export function OperationHistoryPage() {
             ))}
           </tbody>
         </table>
-        {history.data?.length === 0 && <div className="empty">No operations yet.</div>}
+        {history.data?.length === 0 && <EmptyState>No operations yet.</EmptyState>}
       </div>
       {confirmClear && (
         <ConfirmDialog
-          title="Clear Operation History"
+          title="Clear operation history"
           explanation="Deletes the local operation log."
           impact="Repositories, files and commits are not affected."
           confirmLabel="Clear history"

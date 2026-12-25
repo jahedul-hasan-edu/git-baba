@@ -1,21 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { MergeAuthInput, MergeMethod, MergeResult, PreMergeReport, RequirementState } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Modal, Spinner, Working } from '../../components/Modal';
-import { HoldToConfirm, ResultCard } from '../../components/ResultCard';
+import { Modal, Working } from '../../components/ui/Modal';
+import { ResultCard } from '../../components/ResultCard';
 import { SignInRequired } from '../../components/SignInRequired';
 import { DoneToast } from '../../components/DoneToast';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
-const ICON: Record<RequirementState, [string, string]> = {
-  passed: ['✓', 'text-ok'],
-  failed: ['✕', 'text-danger'],
-  pending: ['●', 'text-warn'],
-  warning: ['⚠', 'text-warn'],
-  info: ['ℹ', 'muted'],
+const ICON: Record<RequirementState, [ReactNode, string]> = {
+  passed: [<Icon name="ok" />, 'text-ok'],
+  failed: [<Icon name="close" />, 'text-danger'],
+  pending: [<Icon name="dot" filled />, 'text-warn'],
+  warning: [<Icon name="warn" />, 'text-warn'],
+  info: [<Icon name="info" />, 'muted'],
 };
 
 export const METHOD_TEXT: Record<MergeMethod, [string, string]> = {
@@ -105,11 +108,11 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
         tone={result.merged ? 'ok' : 'warn'}
         title={result.merged ? <>Merged #{number} into {report?.baseRefName ?? 'the base branch'}</> : 'Merge not completed'}
         subtitle={result.merged ? METHOD_TEXT[method][0] : result.message}
-        chips={report ? [<>⎇ {report.headRefName} → {report.baseRefName}</>] : []}
+        chips={report ? [<><Icon name="branch" size={14} /> {report.headRefName} → {report.baseRefName}</>] : []}
         sha={result.sha}
         actions={[
-          ...(result.merged ? [{ label: '⬇ Pull into local', primary: true, run: () => (onClose(), window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'pull' }))) }] : []),
-          ...(gh ? [{ label: 'View on GitHub ↗', run: () => void call('shell:openExternal', { url: `https://github.com/${gh.owner}/${gh.repo}/pull/${number}` }).catch(() => undefined) }] : []),
+          ...(result.merged ? [{ label: <><Icon name="down" size={14} /> Pull into local</>, primary: true, run: () => (onClose(), window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'pull' }))) }] : []),
+          ...(gh ? [{ label: <>View on GitHub <Icon name="external" size={14} /></>, run: () => void call('shell:openExternal', { url: `https://github.com/${gh.owner}/${gh.repo}/pull/${number}` }).catch(() => undefined) }] : []),
         ]}
         note={`Signed in with ${result.authDescription}. Your local copy updates when you pull.`}
         onClose={onClose}
@@ -128,7 +131,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
       title={`Merge pull request #${number}`}
       onClose={onClose}
       locked={busy}
-      working={busy && report ? <Working icon="⤵" from={report.headRefName} to={report.baseRefName} label="Merging on GitHub" /> : null}
+      working={busy && report ? <Working from={report.headRefName} to={report.baseRefName} label="Merging on GitHub" /> : null}
       footer={
         <>
           <span className="small muted grow ellipsis mg-sum">
@@ -141,18 +144,14 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          {busy ? (
-            <button className="btn primary" disabled>
-              Merging…
-            </button>
-          ) : (
-            <HoldToConfirm label={failed.length ? 'Hold to merge anyway' : 'Hold to merge'} danger={failed.length > 0} disabled={!canMerge} onConfirm={merge} />
-          )}
+          <Button variant={failed.length ? 'danger' : 'main'} solid={failed.length > 0} disabled={!canMerge} busy={busy} onClick={merge}>
+            {failed.length ? 'Merge anyway' : 'Merge'}
+          </Button>
         </>
       }
     >
       {loadError && <ErrorPanel error={loadError} onAction={() => load()} available={['retry']} />}
-      {!report && !loadError && <Spinner label="Checking the current GitHub state…" />}
+      {!report && !loadError && <Loading size="sm" label="Checking the current GitHub state" />}
       {report && (
         <div className="mg">
           <div className="mg-flow">
@@ -167,8 +166,8 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
               @{report.headOid.slice(0, 7)}
             </span>
           </div>
-          {report.state === 'MERGED' && <Snack kind="ok">This pull request is already merged.</Snack>}
-          {report.state === 'CLOSED' && <Snack kind="danger">This pull request is closed. Reopen it before merging.</Snack>}
+          {report.state === 'MERGED' && <Notice tone="ok">This pull request is already merged.</Notice>}
+          {report.state === 'CLOSED' && <Notice tone="danger">This pull request is closed. Reopen it before merging.</Notice>}
 
           {/* Readiness: one compact meter; details on demand (open automatically when something failed). */}
           <button className={`mg-meter ${failed.length ? 'bad' : passed === total ? 'good' : 'mid'}`} onClick={() => setChecksOpen(!showChecks)} aria-expanded={showChecks}>
@@ -229,7 +228,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
                 <textarea rows={2} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Extended description (optional)" />
               ) : (
                 <button className="cc-addbody" onClick={() => setShowBody(true)}>
-                  + Add description
+                  <Icon name="plus" size={14} /> Add description
                 </button>
               )}
             </div>
@@ -238,7 +237,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
           {saved ? (
             <div className="mg-as">
               <span className="small muted">Merge as</span>
-              <span className="sia-saved">{saved === 'app' ? '🤖 GitHub App' : `👤 ${report.account}`}</span>
+              <span className="sia-saved">{saved === 'app' ? <><Icon name="bot" size={14} /> GitHub App</> : <><Icon name="user" size={14} /> {report.account}</>}</span>
             </div>
           ) : (
             <SignInRequired onOpen={onClose} />

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import type { AccountSummary } from '../../shared/types';
-import { Avatar } from '../components/github/common';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from '../components/ui/Button';
+import { Avatar } from '../components/ui/Avatar';
+import { Icon } from '../components/ui/Icon';
 
 /**
  * Asks which account to sign out of. Signing out ends its session, forgets its saved sign-in and takes it
@@ -34,8 +36,8 @@ export function SignOutDialog({ initial, onClose }: { initial?: string; onClose:
   return (
     <Modal
       title="Sign out"
-      icon="⎋"
-      size="narrow"
+      icon={<Icon name="sign-out" />}
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -43,9 +45,9 @@ export function SignOutDialog({ initial, onClose }: { initial?: string; onClose:
           <button className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn danger" disabled={!chosen || busy} onClick={() => chosen && void go(chosen)}>
-            {busy ? 'Signing out…' : chosen ? `Sign out of ${chosen.login}` : 'Sign out'}
-          </button>
+          <Button variant="danger" solid busy={busy} disabled={!chosen} onClick={() => chosen && void go(chosen)}>
+            {chosen ? `Sign out of ${chosen.login}` : 'Sign out'}
+          </Button>
         </>
       }
     >
@@ -56,7 +58,7 @@ export function SignOutDialog({ initial, onClose }: { initial?: string; onClose:
         {list.map((a) => (
           <button key={a.id} role="radio" aria-checked={pick === a.id} className={`so-item ${pick === a.id ? 'on' : ''}`} onClick={() => setPick(a.id)} disabled={busy}>
             <span className="so-radio" aria-hidden />
-            <Avatar login={a.login} size={28} />
+            <Avatar name={a.login} size={28} />
             <span className="grow so-text">
               <strong>{a.login}</strong>
               <span className="small muted">{a.name ?? (a.apiBaseUrl ? new URL(a.apiBaseUrl).host : 'github.com')}</span>

@@ -3,7 +3,7 @@ import type { GhRepoContext, RepoMetadata } from '../../../shared/github';
 import type { BranchChanges, BranchInfo, FriendlyError } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Avatar, relTime } from '../../components/github/common';
+import { relTime } from '../../components/github/common';
 import { BranchPicker, type PickerItem } from '../../components/BranchPicker';
 import { Markdown } from '../../components/Markdown';
 import { call, toFriendly } from '../../services/api';
@@ -13,7 +13,15 @@ import { MergeBranchesDialog, PublishBranchDialog } from '../../dialogs/BranchDi
 import { PullRequestPage } from '../PullRequestPage';
 import { PrFixAssistant } from './PrFixAssistant';
 import { Hourglass } from '../../components/Hourglass';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Button, IconButton } from '../../components/ui/Button';
+import { Menu, MenuItem, OptionRow } from '../../components/ui/Menu';
+import { SearchField } from '../../components/ui/SearchField';
+import { rove } from '../../components/ui/rove';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 type Compare = ApiMap['gh:prCompare']['res'];
 
@@ -146,12 +154,9 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
     };
   }, [repoId, base, head, recheck]);
 
-  useEffect(() => {
-    if (!splitOpen) return;
-    const close = (e: MouseEvent) => !splitRef.current?.contains(e.target as Node) && setSplitOpen(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [splitOpen]);
+  useTopLayer(splitOpen, () => setSplitOpen(false), splitRef);
+  const typeRef = useRef<HTMLDivElement>(null);
+  useTopLayer(typeOpen, () => setTypeOpen(false), typeRef);
 
   const shownFiles = useMemo(() => {
     const q = fileFilter.trim().toLowerCase();
@@ -188,13 +193,16 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
   if (legacy) {
     return (
       <div>
-        <Snack kind="info">
-          <span className="icon">ℹ</span>
-          <div className="grow">Creating with a GitHub App installation token or a personal access token (the original flow).</div>
-          <button className="btn sm" onClick={() => setLegacy(false)}>
-            Back
-          </button>
-        </Snack>
+        <Notice
+          tone="info"
+          action={
+            <button className="btn sm" onClick={() => setLegacy(false)}>
+              Back
+            </button>
+          }
+        >
+          Creating with a GitHub App installation token or a personal access token (the original flow).
+        </Notice>
         <PullRequestPage />
       </div>
     );
@@ -259,20 +267,20 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
     { label: 'Title', state: title.trim() ? 'ok' : 'bad' },
   ];
   /** One short line by the Create button: can it merge cleanly, or what stands in the way. */
-  const mergeState: { tone: 'ok' | 'warn' | 'bad' | 'wait'; label: string } = comparing
+  const mergeState: { tone: 'ok' | 'warn' | 'bad' | 'wait'; label: ReactNode } = comparing
     ? { tone: 'wait', label: 'Checking…' }
     : problemCode === 'unrelated'
-      ? { tone: 'bad', label: '✕ Unrelated histories' }
+      ? { tone: 'bad', label: <><Icon name="close" size={14} /> Unrelated histories</> }
       : compare?.problem || problemCode
-        ? { tone: 'bad', label: '✕ Can’t compare' }
+        ? { tone: 'bad', label: <><Icon name="close" size={14} /> Can’t compare</> }
         : compare?.existingPr
           ? { tone: 'warn', label: `Already open: #${compare.existingPr.number}` }
           : compare && compare.totalCommits === 0
             ? { tone: 'warn', label: 'Nothing to merge' }
             : compare && compare.behindBy > 0
-              ? { tone: 'warn', label: `⚠ May conflict · ${compare.behindBy} behind ${base}` }
+              ? { tone: 'warn', label: <><Icon name="warn" size={14} /> May conflict · {compare.behindBy} behind {base}</> }
               : compare
-                ? { tone: 'ok', label: '✓ Can merge cleanly' }
+                ? { tone: 'ok', label: <><Icon name="ok" size={14} /> Can merge cleanly</> }
                 : { tone: 'wait', label: head ? 'Checking…' : 'Pick a branch' };
   const insert = (snippet: string) => {
     setBody((b) => `${b}${b && !b.endsWith('\n') ? '\n\n' : ''}${snippet}`);
@@ -310,7 +318,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             Pull requests
           </button>
           <span className="np-crumb here" aria-current="page">
-            + New pull request
+            <Icon name="plus" size={14} /> New pull request
           </span>
         </nav>
       </header>
@@ -321,7 +329,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           <BranchPicker value={head} onChange={setHead} items={pickerItems} placeholder="Choose the branch with your changes…" recentKey="pr-head" title="Merge from" />
         </div>
         <button className="np-swap" onClick={() => head && (setBase(head), setHead(base))} disabled={!head} title="Swap from and into">
-          ⇄
+          <Icon name="pr" size={14} />
         </button>
         <span className="np-k">Into</span>
         <div className="np-bp">
@@ -339,42 +347,39 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
         </span>
       </section>
 
-        {branches.length === 0 && <Snack kind="warn">No branches were found on GitHub. Push your branch first.</Snack>}
+        {branches.length === 0 && <Notice tone="warn">No branches were found on GitHub. Push your branch first.</Notice>}
         {compareError && <ErrorPanel error={compareError} onAction={() => setRecheck((n) => n + 1)} available={['retry']} />}
         {(compare?.problem || problemCode) && (
-          <Snack kind={problemCode === 'no-access' ? 'danger' : 'warn'}>
-            <span className="icon">{problemCode === 'unrelated' ? '⑂' : '⚠'}</span>
-            <div className="grow">
-              <div className="row" style={{ gap: 6 }}>
-                <strong className="grow">{compare?.problem?.title ?? error?.title}</strong>
-                <span className={`badge ${problemCode === 'no-access' ? 'danger' : problemCode === 'unrelated' ? 'warn' : 'info'}`}>
-                  {problemCode === 'no-access' ? 'Authentication / permission' : problemCode === 'unrelated' ? 'Branch history' : 'Remote state'}
-                </span>
-              </div>
-              <div className="small">{compare?.problem?.message ?? error?.message}</div>
-              <div className="row mt">
-                {problemCode === 'unrelated' &&
-                  (compare?.local.baseExists !== false ? (
-                    <button className="btn sm primary" onClick={() => setFix('bridge')}>
-                      Fix: prepare a merge branch &amp; continue
-                    </button>
-                  ) : (
-                    <span className="small muted">Check out {base} locally (Branches &amp; Stash → Remote branches) to prepare a merge branch.</span>
-                  ))}
-                {problemCode === 'head-missing' &&
-                  (compare?.local.headExists ? (
-                    <button className="btn sm primary" onClick={() => setFix('publish')}>
-                      Fix: publish {head} to GitHub
-                    </button>
-                  ) : (
-                    <span className="small muted">{head} does not exist locally either. Choose another compare branch.</span>
-                  ))}
-                <button className="btn sm ghost" onClick={() => setRecheck((n) => n + 1)}>
-                  <Hourglass /> Re-check
-                </button>
-              </div>
+          <Notice tone={problemCode === 'no-access' ? 'danger' : 'warn'}>
+            <div className="row" style={{ gap: 6 }}>
+              <strong className="grow">{compare?.problem?.title ?? error?.title}</strong>
+              <span className={`badge ${problemCode === 'no-access' ? 'danger' : problemCode === 'unrelated' ? 'warn' : 'info'}`}>
+                {problemCode === 'no-access' ? 'Authentication / permission' : problemCode === 'unrelated' ? 'Branch history' : 'Remote state'}
+              </span>
             </div>
-          </Snack>
+            <div className="small">{compare?.problem?.message ?? error?.message}</div>
+            <div className="row mt">
+              {problemCode === 'unrelated' &&
+                (compare?.local.baseExists !== false ? (
+                  <button className="btn sm primary" onClick={() => setFix('bridge')}>
+                    Fix: prepare a merge branch &amp; continue
+                  </button>
+                ) : (
+                  <span className="small muted">Check out {base} locally (Branches &amp; stash → Remote branches) to prepare a merge branch.</span>
+                ))}
+              {problemCode === 'head-missing' &&
+                (compare?.local.headExists ? (
+                  <button className="btn sm primary" onClick={() => setFix('publish')}>
+                    Fix: publish {head} to GitHub
+                  </button>
+                ) : (
+                  <span className="small muted">{head} does not exist locally either. Choose another compare branch.</span>
+                ))}
+              <button className="btn sm ghost" onClick={() => setRecheck((n) => n + 1)}>
+                <Hourglass /> Re-check
+              </button>
+            </div>
+          </Notice>
         )}
         {fix === 'bridge' && (
           <MergeBranchesDialog
@@ -407,27 +412,29 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           />
         )}
         {compare?.existingPr && (
-          <Snack kind="warn">
-            <span className="icon">⚠</span>
-            <div className="grow">
-              A pull request already exists: <strong>#{compare.existingPr.number}</strong> {compare.existingPr.title}
-            </div>
-            <button className="btn sm" onClick={() => onCreated(compare.existingPr!.number)}>
-              View pull request
-            </button>
-          </Snack>
+          <Notice
+            tone="warn"
+            action={
+              <button className="btn sm" onClick={() => onCreated(compare.existingPr!.number)}>
+                View pull request
+              </button>
+            }
+          >
+            A pull request already exists: <strong>#{compare.existingPr.number}</strong> {compare.existingPr.title}
+          </Notice>
         )}
         {error && !problemCode && <ErrorPanel error={error} />}
         {canTryCli && (
-          <Snack kind="warn">
-            <span className="icon">🩺</span>
-            <div className="grow">
-              <strong>Git Baba can help you fix this.</strong> It checks your token and the GitHub CLI, then guides you step by step — asking only for what the fix needs.
-            </div>
-            <button className="btn sm primary" onClick={() => setFixing(true)}>
-              Fix this for me
-            </button>
-          </Snack>
+          <Notice
+            tone="warn"
+            action={
+              <button className="btn sm primary" onClick={() => setFixing(true)}>
+                Fix this for me
+              </button>
+            }
+          >
+            <strong>Git Baba can help you fix this.</strong> It checks your token and the GitHub CLI, then guides you step by step — asking only for what the fix needs.
+          </Notice>
         )}
         {fixing && (
           <PrFixAssistant
@@ -442,12 +449,11 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
         )}
 
       <section className={`np-card np-title ${title.trim() ? '' : 'is-blank'}`}>
-        <div className="prc-typepick">
+        <div className="prc-typepick" ref={typeRef}>
           <button
             className={`prc-type-pill ${titleType ? 'on' : ''}`}
             style={{ ['--tc' as string]: TITLE_TYPES.find((t) => t.key === titleType)?.color ?? 'var(--text-3)' }}
             onClick={() => setTypeOpen((o) => !o)}
-            onBlur={() => setTimeout(() => setTypeOpen(false), 120)}
             title="Kind of change — adds a prefix such as “feat:” to the title"
             aria-haspopup="menu"
             aria-expanded={typeOpen}
@@ -455,25 +461,21 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             {titleType ?? 'type'} <span className="prc-caret">▾</span>
           </button>
           {typeOpen && (
-            <div className="prc-type-menu pop-in" role="menu">
+            <Menu className="prc-type-menu" align="left" label="Kind of change">
               {TITLE_TYPES.map((t) => (
-                <button
+                <MenuItem
                   key={t.key}
-                  role="menuitemradio"
-                  aria-checked={titleType === t.key}
-                  className={`prc-type ${titleType === t.key ? 'on' : ''}`}
-                  style={{ ['--tc' as string]: t.color }}
-                  onMouseDown={(e) => e.preventDefault()}
+                  checked={titleType === t.key}
+                  hint={t.hint}
                   onClick={() => {
                     setType(t.key);
                     setTypeOpen(false);
                   }}
                 >
-                  <span className="mono">{t.key}</span>
-                  <span className="small muted">{t.hint}</span>
-                </button>
+                  {t.key}
+                </MenuItem>
               ))}
-            </div>
+            </Menu>
           )}
         </div>
         <input className="np-title-input" value={titleText} onChange={(e) => setTitle(titleType ? `${titleType}: ${e.target.value}` : e.target.value)} placeholder="Name this pull request" maxLength={256} spellCheck />
@@ -500,15 +502,15 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="What changed and why? Markdown supported." />
           )}
           <div className="np-desc-bar">
-            <button onClick={() => insert('## Summary\n- ')}>+ Summary</button>
-            <button onClick={() => insert('## Testing\n- [ ] ')}>+ Testing</button>
-            {compare && compare.commits.length > 0 && <button onClick={() => insert(compare.commits.map((c) => `- ${c.message.split('\n')[0]}`).join('\n'))}>+ Commit list</button>}
+            <button onClick={() => insert('## Summary\n- ')}><Icon name="plus" size={14} /> Summary</button>
+            <button onClick={() => insert('## Testing\n- [ ] ')}><Icon name="plus" size={14} /> Testing</button>
+            {compare && compare.commits.length > 0 && <button onClick={() => insert(compare.commits.map((c) => `- ${c.message.split('\n')[0]}`).join('\n'))}><Icon name="plus" size={14} /> Commit list</button>}
             <span className="spacer" />
             <button className={`np-ghost ${preview ? 'on' : ''}`} onClick={() => setPreview((p) => !p)} title="Show how the description will look">
               {preview ? 'Edit' : 'Preview'}
             </button>
             <button className="np-ai" onClick={draftBody} disabled={!compare || compare.commits.length === 0} title="Draft a description from the commits and the changed areas (written locally, nothing is sent anywhere)">
-              ✦ Write it for me
+              <Icon name="sparkle" size={14} /> Write it for me
             </button>
           </div>
         </section>
@@ -523,11 +525,11 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           {tab === 'files' && (
             <div className="prc-files">
               {!changes ? (
-                <div className="prc-files-empty muted small">{changesNote ?? (head ? 'Reading the changes…' : 'Pick a branch to see its changes.')}</div>
+                <EmptyState className="prc-files-empty">{changesNote ?? (head ? 'Reading the changes…' : 'Pick a branch to see its changes.')}</EmptyState>
               ) : (
                 <>
                   <div className="prc-tree">
-                    <input className="prc-tree-filter" value={fileFilter} onChange={(e) => setFileFilter(e.target.value)} placeholder="Filter files…" spellCheck={false} />
+                    <SearchField className="prc-tree-filter" value={fileFilter} onChange={setFileFilter} placeholder="Filter files…" />
                     <div className="prc-tree-list">
                       {shownFiles.map((f) => (
                         <button key={f.path} className={`prc-file ${f.path === selFile ? 'on' : ''}`} onClick={() => setSelFile(f.path)} title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}>
@@ -571,7 +573,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
                         <DiffViewer diff={selDiff} hideHeader />
                       </>
                     ) : (
-                      <div className="prc-files-empty muted small">Select a file to see its changes.</div>
+                      <EmptyState>Select a file to see its changes.</EmptyState>
                     )}
                   </div>
                 </>
@@ -581,7 +583,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           {tab === 'commits' && (
             <div className="prc-commit-list">
               {!compare || compare.commits.length === 0 ? (
-                <div className="prc-files-empty muted small">{comparing ? 'Comparing branches…' : 'No commits to show yet.'}</div>
+                <EmptyState>{comparing ? 'Comparing branches…' : 'No commits to show yet.'}</EmptyState>
               ) : (
                 <ol className="prc-commits">
                   {compare.commits.map((c) => (
@@ -619,7 +621,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           {!detailsOpen && reviewers.length > 0 && (
             <span className="np-faces">
               {reviewers.slice(0, 4).map((r) => (
-                <Avatar key={r} login={r} size={18} />
+                <Avatar key={r} name={r} />
               ))}
             </span>
           )}
@@ -633,7 +635,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
               onChange={setReviewers}
               render={(v) => (
                 <>
-                  <Avatar login={v} size={16} /> {v}
+                  <Avatar name={v} /> {v}
                 </>
               )}
               empty="None — branch rules and CODEOWNERS may still add some"
@@ -645,7 +647,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
               onChange={setAssignees}
               render={(v) => (
                 <>
-                  <Avatar login={v} size={16} /> {v === ctx.account ? 'You' : v}
+                  <Avatar name={v} /> {v === ctx.account ? 'You' : v}
                 </>
               )}
               empty="None"
@@ -701,39 +703,34 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
           <button className="btn cancel" onClick={onCancel}>
             Cancel
           </button>
-          <div className="prc-split" ref={splitRef}>
-            <button className={`btn primary ${draft ? 'is-draft' : ''}`} disabled={busy || blockers.length > 0} onClick={() => void create()} title={blockers.join('\n')}>
-              {busy ? 'Creating…' : draft ? '✎ Create draft' : 'Create pull request'}
-            </button>
-            <button className={`btn primary prc-split-caret ${draft ? 'is-draft' : ''}`} onClick={() => setSplitOpen((o) => !o)} aria-label="Choose how to open it" disabled={busy}>
+          <div className="ui-split" ref={splitRef}>
+            <Button variant={draft ? 'neutral' : 'main'} icon={draft && <Icon name="edit" />} busy={busy} disabled={blockers.length > 0} onClick={() => void create()} title={blockers.join('\n')}>
+              {draft ? 'Create draft' : 'Create pull request'}
+            </Button>
+            <IconButton variant={draft ? 'neutral' : 'main'} size="md" className="ui-split-caret" label="Choose how to open it" onClick={() => setSplitOpen((o) => !o)} disabled={busy} aria-haspopup="menu" aria-expanded={splitOpen}>
               ▾
-            </button>
+            </IconButton>
             {splitOpen && (
-              <div className="prc-split-menu pop-in" role="menu">
+              <Menu up label="How to open it">
                 {(
                   [
                     [false, 'Ready for review', 'Opens now and notifies reviewers.'],
                     [true, 'Draft', 'Shares the work in progress; it can’t be merged until marked ready.'],
                   ] as [boolean, string, string][]
                 ).map(([d, l, hint]) => (
-                  <button
+                  <MenuItem
                     key={l}
-                    role="menuitemradio"
-                    aria-checked={draft === d}
-                    className={draft === d ? 'on' : ''}
+                    checked={draft === d}
+                    note={hint}
                     onClick={() => {
                       setDraft(d);
                       setSplitOpen(false);
                     }}
                   >
-                    <span className="prc-split-check">{draft === d ? '✓' : ''}</span>
-                    <span>
-                      <strong>{l}</strong>
-                      <span className="small muted">{hint}</span>
-                    </span>
-                  </button>
+                    {l}
+                  </MenuItem>
                 ))}
-              </div>
+              </Menu>
             )}
           </div>
         </div>
@@ -745,13 +742,13 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
 type CreateTab = 'write' | 'files' | 'commits';
 
 const TITLE_TYPES: { key: string; hint: string; color: string }[] = [
-  { key: 'feat', hint: 'A new feature', color: '#3fb950' },
-  { key: 'fix', hint: 'A bug fix', color: '#f85149' },
-  { key: 'refactor', hint: 'Code change that neither fixes a bug nor adds a feature', color: '#a371f7' },
-  { key: 'perf', hint: 'A performance improvement', color: '#d29922' },
-  { key: 'docs', hint: 'Documentation only', color: '#58a6ff' },
-  { key: 'test', hint: 'Tests only', color: '#39c5cf' },
-  { key: 'chore', hint: 'Build, tooling or maintenance', color: '#8b949e' },
+  { key: 'feat', hint: 'A new feature', color: 'var(--ok)' },
+  { key: 'fix', hint: 'A bug fix', color: 'var(--danger)' },
+  { key: 'refactor', hint: 'Code change that neither fixes a bug nor adds a feature', color: 'var(--selected-line)' },
+  { key: 'perf', hint: 'A performance improvement', color: 'var(--warn)' },
+  { key: 'docs', hint: 'Documentation only', color: 'var(--accent)' },
+  { key: 'test', hint: 'Tests only', color: 'var(--info)' },
+  { key: 'chore', hint: 'Build, tooling or maintenance', color: 'var(--text-3)' },
 ];
 
 const STATUS_MARK: Record<string, string> = { added: 'A', deleted: 'D', modified: 'M', renamed: 'R', copied: 'C', typechange: 'T' };
@@ -761,17 +758,7 @@ function PropRow({ label, values, options, onChange, render, empty }: { label: s
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   const toggle = (v: string) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v]);
   const shown = options.filter((o) => o.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -792,15 +779,14 @@ function PropRow({ label, values, options, onChange, render, empty }: { label: s
         Edit
       </button>
       {open && (
-        <div className="np-pick pop-in">
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find ${label.toLowerCase()}…`} spellCheck={false} />
-          <div className="np-pick-list">
-            {shown.length === 0 && <div className="small muted" style={{ padding: 8 }}>No matches</div>}
+        <div className="ui-menu ui-pick np-pick" onKeyDown={(e) => rove(e, 'option', 'y')}>
+          <SearchField autoFocus value={q} onChange={setQ} placeholder={`Find ${label.toLowerCase()}…`} />
+          {shown.length === 0 && <EmptyState small>No matches</EmptyState>}
+          <div className="ui-pick-list" role="listbox" aria-label={label} aria-multiselectable>
             {shown.map((o) => (
-              <button key={o} className={values.includes(o) ? 'on' : ''} onClick={() => toggle(o)}>
-                <span className="np-pick-check">{values.includes(o) ? '✓' : ''}</span>
+              <OptionRow key={o} selected={values.includes(o)} onClick={() => toggle(o)}>
                 {render(o)}
-              </button>
+              </OptionRow>
             ))}
           </div>
         </div>

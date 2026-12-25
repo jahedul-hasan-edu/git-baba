@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Modal } from './Modal';
+import { Modal } from './ui/Modal';
 import { clearLogs, markLogsSeen, useLogs, type LogEntry } from '../services/errorLog';
+import { SearchField } from './ui/SearchField';
+import { EmptyState } from './ui/EmptyState';
+import { Badge } from './ui/Badge';
+import { Icon } from './ui/Icon';
 
 type Dialog = 'shortcuts' | 'about' | 'edition' | 'logs' | null;
 
@@ -30,7 +34,7 @@ export function AppFooter() {
       )}
       {info && !info.encryptionAvailable && (
         <span className="ft-item static ft-warn" title="Operating-system encryption is not available; tokens are not remembered">
-          🔓 no secure storage
+          <Icon name="unlock" size={14} /> no secure storage
         </span>
       )}
       <span className="spacer" />
@@ -42,11 +46,11 @@ export function AppFooter() {
         }}
         title={logs.unseen ? `${logs.unseen} new problem${logs.unseen === 1 ? '' : 's'} — open Logs` : 'Recent problems and their reasons'}
       >
-        ☰ Logs
+        <Icon name="list" size={14} /> Logs
         {logs.unseen > 0 && <span className="ft-logs-n">{logs.unseen}</span>}
       </button>
       <button className="ft-item" onClick={() => setDialog('shortcuts')} title="Keyboard shortcuts (Ctrl+/)">
-        ⌨ Shortcuts
+        <Icon name="keyboard" size={14} /> Shortcuts
       </button>
       {/* Plan indicator at the far right of the status bar, like GitKraken's. */}
       <button className="ft-plan" onClick={() => setDialog('edition')} title="Community edition — free and open source. See editions and license">
@@ -67,21 +71,21 @@ export function AppFooter() {
   );
 }
 
-const SHORTCUTS: { group: string; icon: string; keys: [string[], string][] }[] = [
+const SHORTCUTS: { group: string; icon: ReactNode; keys: [string[], string][] }[] = [
   {
     group: 'Everywhere',
-    icon: '🌐',
+    icon: <Icon name="globe" />,
     keys: [
       [['Ctrl', '1…9'], 'Switch repository tab'],
       [['Ctrl', '/'], 'Show these shortcuts'],
       [['?'], 'Show these shortcuts'],
-      [['F1'], 'Git Help Center'],
+      [['F1'], 'Git help center'],
       [['Esc'], 'Close a window or menu'],
     ],
   },
   {
     group: 'Changes workspace',
-    icon: '◉',
+    icon: <Icon name="commit" />,
     keys: [
       [['Ctrl', 'B'], 'Show / hide the repositories sidebar'],
       [['Ctrl', 'Shift', 'B'], 'Show / hide the branches sidebar'],
@@ -98,7 +102,7 @@ const SHORTCUTS: { group: string; icon: string; keys: [string[], string][] }[] =
   },
   {
     group: 'Branches sidebar',
-    icon: '⎇',
+    icon: <Icon name="branch" />,
     keys: [
       [['Click'], 'Show the branch or tag in the graph'],
       [['Double-click'], 'Switch to the branch'],
@@ -108,7 +112,7 @@ const SHORTCUTS: { group: string; icon: string; keys: [string[], string][] }[] =
   },
   {
     group: 'Staging & commit',
-    icon: '✎',
+    icon: <Icon name="edit" />,
     keys: [
       [['Space'], 'Stage / unstage the file'],
       [['Del'], 'Discard the file’s changes'],
@@ -121,7 +125,7 @@ const SHORTCUTS: { group: string; icon: string; keys: [string[], string][] }[] =
   },
   {
     group: 'Diff focus view',
-    icon: '⤢',
+    icon: <Icon name="full" />,
     keys: [
       [['[', ']'], 'Previous / next file'],
       [['P', 'N'], 'Previous / next change'],
@@ -138,8 +142,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     return SHORTCUTS.map((g) => ({ ...g, keys: g.keys.filter(([k, d]) => !s || d.toLowerCase().includes(s) || k.join(' ').toLowerCase().includes(s) || g.group.toLowerCase().includes(s)) })).filter((g) => g.keys.length);
   }, [q]);
   return (
-    <Modal title="Keyboard Shortcuts" icon="⌨" size="wide" onClose={onClose}>
-      <input className="mb" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search shortcuts…" />
+    <Modal title="Keyboard shortcuts" icon={<Icon name="keyboard" />} size="lg" onClose={onClose}>
+      <SearchField className="mb" autoFocus value={q} onChange={setQ} placeholder="Search shortcuts…" />
       <div className="kb-grid">
         {groups.map((g) => (
           <section key={g.group} className="kb-group">
@@ -168,13 +172,13 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
   return (
     <Modal
       title="About Git Baba"
-      icon="ℹ"
-      size="narrow"
+      icon={<Icon name="info" />}
+      size="sm"
       onClose={onClose}
       footer={
         <>
           <button className="btn" onClick={() => call('app:copyText', { text: details }).then(() => toast('Version details copied'), showError)}>
-            ⧉ Copy details
+            <Icon name="copy" size={14} /> Copy details
           </button>
           <span className="spacer" />
           <button className="btn primary" onClick={onClose}>
@@ -187,9 +191,9 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
         <img src={logoUrl} alt="" width={64} height={64} draggable={false} />
         <div>
           <h2 style={{ margin: 0 }}>Git Baba</h2>
-          <div className="muted">Review → Authenticate → Confirm</div>
+          <div className="muted">Review → authenticate → confirm</div>
           <button className="ft-edition about-edition" onClick={onEdition}>
-            <span className="ft-edition-dot" /> Community Edition · v{info?.version ?? '…'}
+            <span className="ft-edition-dot" /> Community edition · v{info?.version ?? '…'}
           </button>
         </div>
       </div>
@@ -202,7 +206,7 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
         <dt>Platform</dt>
         <dd className="mono">{info?.platform ?? '…'}</dd>
         <dt>Secure storage</dt>
-        <dd>{info?.encryptionAvailable ? '✓ available' : 'not available'}</dd>
+        <dd>{info?.encryptionAvailable ? <><Icon name="ok" size={14} /> available</> : 'not available'}</dd>
         <dt>License</dt>
         <dd>MIT</dd>
       </dl>
@@ -221,15 +225,15 @@ export function EditionDialog({ onClose }: { onClose: () => void }) {
     ['Custom builds and deployment help', false, true],
   ];
   return (
-    <Modal title="Edition & License" icon="⚖" onClose={onClose}>
+    <Modal title="Edition & license" icon={<Icon name="scale" />} onClose={onClose}>
       <div className="ed-grid">
         <div className="ed-card on">
-          <div className="ed-badge">Your edition</div>
+          <Badge tone="ok">Your edition</Badge>
           <h3>Community</h3>
           <div className="small muted">Free · open source · MIT license</div>
         </div>
         <div className="ed-card">
-          <div className="ed-badge muted">On request</div>
+          <Badge>On request</Badge>
           <h3>Commercial support</h3>
           <div className="small muted">For teams that want help and guarantees</div>
         </div>
@@ -239,8 +243,8 @@ export function EditionDialog({ onClose }: { onClose: () => void }) {
           {rows.map(([label, c, p]) => (
             <tr key={label}>
               <td>{label}</td>
-              <td className={c ? 'text-ok' : 'muted'}>{c ? '✓' : '—'}</td>
-              <td className={p ? 'text-ok' : 'muted'}>{p ? '✓' : '—'}</td>
+              <td className={c ? 'text-ok' : 'muted'}>{c ? <Icon name="ok" size={14} /> : '—'}</td>
+              <td className={p ? 'text-ok' : 'muted'}>{p ? <Icon name="ok" size={14} /> : '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -261,7 +265,7 @@ function LogsDialog({ entries, onClose }: { entries: LogEntry[]; onClose: () => 
   return (
     <Modal
       title="Logs"
-      icon="☰"
+      icon={<Icon name="list" />}
       onClose={onClose}
       footer={
         <>
@@ -276,11 +280,7 @@ function LogsDialog({ entries, onClose }: { entries: LogEntry[]; onClose: () => 
       }
     >
       {entries.length === 0 ? (
-        <div className="lg-empty">
-          <span aria-hidden>✓</span>
-          <div>No problems recorded</div>
-          <div className="small muted">When something fails, the reason shows up here.</div>
-        </div>
+        <EmptyState icon={<Icon name="ok" />}>No problems recorded</EmptyState>
       ) : (
         <div className="lg-list">
           {entries.map((e) => {
@@ -315,7 +315,7 @@ function LogsDialog({ entries, onClose }: { entries: LogEntry[]; onClose: () => 
                       </details>
                     )}
                     <button className="btn sm" onClick={() => copy(e)}>
-                      ⧉ Copy
+                      <Icon name="copy" size={14} /> Copy
                     </button>
                   </div>
                 )}

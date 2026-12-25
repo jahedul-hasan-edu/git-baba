@@ -2,11 +2,18 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from 'react-dom';
 import type { BlameInfo, FileAtCommit } from '../../../shared/types';
 import { loadBlame, whenText } from '../../components/DiffViewer';
-import { authorColor, initials } from '../history/graphStyle';
+import { authorColor } from '../history/graphStyle';
 import { Markdown } from '../../components/Markdown';
 import { BinaryView, ImageStage, imageMime, isViewablePath } from './BinaryView';
 import { call } from '../../services/api';
 import { langFor, tokenize } from './syntax';
+import { Fragment } from 'react';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Segmented } from '../../components/ui/Segmented';
+import { Menu, MenuItem, MenuSep } from '../../components/ui/Menu';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 
@@ -230,21 +237,24 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
           {name}
         </span>
         {md && !viewer && (
-          <div className="segmented cv-mode">
-            <button className={mode === 'preview' ? 'on' : ''} onClick={() => setMode('preview')}>
-              Preview
-            </button>
-            <button className={mode === 'code' ? 'on' : ''} onClick={() => setMode('code')}>
-              Code
-            </button>
-          </div>
+          <Segmented
+            size="sm"
+            className="cv-mode"
+            label="Show as"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'preview', label: 'Preview' },
+              { value: 'code', label: 'Code' },
+            ]}
+          />
         )}
         <span className="spacer" />
         <div className="cv-actions">
           {toolbar}
           <MoreMenu
             items={[
-              mode === 'code' && !file.binary && !viewer && { icon: '↩', label: 'Wrap lines', checked: wrap, run: () => setWrap((w) => !w) },
+              mode === 'code' && !file.binary && !viewer && { icon: <Icon name="wrap" />, label: 'Wrap lines', checked: wrap, run: () => setWrap((w) => !w) },
               ...(menu ?? []),
             ]}
           />
@@ -253,7 +263,7 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
       {viewer ? (
         <BinaryView repoId={source!.repoId} gitRef={source!.ref} path={file.path} />
       ) : file.binary ? (
-        <div className="empty">This is a binary file and cannot be displayed.</div>
+        <EmptyState>This is a binary file and cannot be displayed.</EmptyState>
       ) : mode === 'preview' && svg ? (
         <ImageStage src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(file.content)}`} size={new Blob([file.content]).size} name={file.path} />
       ) : mode === 'preview' ? (
@@ -316,7 +326,7 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
         createPortal(
           <div ref={card} className="bl-card" role="tooltip" style={{ ['--bl' as string]: authorColor(hv.c.email || hv.c.author) }}>
             <div className="bl-card-head">
-              <span className="bl-avatar">{initials(hv.c.author)}</span>
+              <Avatar name={hv.c.author} size={28} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="bl-author">
                   <span className="ellipsis">{hv.c.author}</span>
@@ -338,7 +348,7 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
         )}
       <div className="cv-status">
         {mode === 'code' && !file.binary && !viewer && <span>{active ? `Ln ${active}` : `${lines.length} lines`}</span>}
-        {bl && mode === 'code' && <span className="cv-blame-on" title="Hover a line to see who changed it and when">👤 {Object.keys(bl.commits).length} commit{Object.keys(bl.commits).length === 1 ? '' : 's'} · {new Set(Object.values(bl.commits).map((c) => c.email || c.author)).size} author{new Set(Object.values(bl.commits).map((c) => c.email || c.author)).size === 1 ? '' : 's'}</span>}
+        {bl && mode === 'code' && <span className="cv-blame-on" title="Hover a line to see who changed it and when"><Icon name="user" size={14} /> {Object.keys(bl.commits).length} commit{Object.keys(bl.commits).length === 1 ? '' : 's'} · {new Set(Object.values(bl.commits).map((c) => c.email || c.author)).size} author{new Set(Object.values(bl.commits).map((c) => c.email || c.author)).size === 1 ? '' : 's'}</span>}
         {t && <span className="cv-found">{hits.length ? `${hits.length} match${hits.length === 1 ? '' : 'es'}` : 'no matches'}</span>}
         <span className="spacer" />
         {!file.binary && !viewer && (
@@ -452,23 +462,13 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
   );
 }
 
-export type FileMenuItem = { icon: string; label: string; run: () => void; danger?: boolean; disabled?: boolean; title?: string; checked?: boolean } | false;
+export type FileMenuItem = { icon: ReactNode; label: string; run: () => void; danger?: boolean; disabled?: boolean; title?: string; checked?: boolean } | false;
 
 /** The "⋯" menu of a file: wrap, copy and delete, out of the way of reading. */
 function MoreMenu({ items }: { items: FileMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', esc);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   const list = items.filter((i): i is Exclude<FileMenuItem, false> => !!i);
   if (!list.length) return null;
   return (
@@ -481,27 +481,16 @@ function MoreMenu({ items }: { items: FileMenuItem[] }) {
         </svg>
       </button>
       {open && (
-        <div className="dropdown cv-more-pop pop-in" role="menu">
+        <Menu label="More actions" onClick={() => setOpen(false)}>
           {list.map((it, i) => (
-            <div key={it.label}>
-              {it.danger && i > 0 && <div className="dropdown-sep" />}
-              <div
-                role="menuitem"
-                className={`dropdown-item ${it.danger ? 'danger' : ''} ${it.disabled ? 'disabled' : ''}`}
-                title={it.title}
-                onClick={() => {
-                  if (it.disabled) return;
-                  setOpen(false);
-                  it.run();
-                }}
-              >
-                <span className="ctx-ico">{it.icon}</span>
-                <span className="grow">{it.label}</span>
-                {it.checked && <span className="cv-check">✓</span>}
-              </div>
-            </div>
+            <Fragment key={it.label}>
+              {it.danger && i > 0 && <MenuSep />}
+              <MenuItem icon={it.icon} hint={it.checked ? <Icon name="ok" /> : undefined} danger={it.danger} disabled={it.disabled} title={it.title} onClick={it.run}>
+                {it.label}
+              </MenuItem>
+            </Fragment>
           ))}
-        </div>
+        </Menu>
       )}
     </div>
   );

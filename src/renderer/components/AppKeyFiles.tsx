@@ -1,4 +1,7 @@
 import { useAppKeyFolder, type KeyFile } from '../services/appKeys';
+import { EmptyState } from './ui/EmptyState';
+import { Badge } from './ui/Badge';
+import { Icon } from './ui/Icon';
 
 /** The .pem files in the App key folder, to pick one. Handles no folder, a missing folder and an empty one. */
 export function AppKeyFiles({ value, onPick }: { value: string | null; onPick: (f: KeyFile) => void }) {
@@ -7,11 +10,11 @@ export function AppKeyFiles({ value, onPick }: { value: string | null; onPick: (
   return (
     <div className="akf">
       <div className="akf-head">
-        <span aria-hidden>📁</span>
+        <span aria-hidden><Icon name="folder" size={14} /></span>
         <span className={`akf-path mono ellipsis ${state === 'missing' ? 'bad' : ''}`} title={folder ?? undefined}>
           {folder ?? 'No key folder'}
         </span>
-        {state === 'missing' && <span className="akf-tag">not found</span>}
+        {state === 'missing' && <Badge tone="danger">not found</Badge>}
         <button type="button" className="akf-btn" onClick={() => void pick()}>
           {folder ? 'Change' : 'Choose folder'}
         </button>
@@ -26,8 +29,8 @@ export function AppKeyFiles({ value, onPick }: { value: string | null; onPick: (
           ))}
         </div>
       )}
-      {state === 'empty' && <div className="akf-empty">No .pem files in this folder</div>}
-      {state === 'missing' && <div className="akf-empty">Folder moved or deleted — choose it again</div>}
+      {state === 'empty' && <EmptyState small>No .pem files in this folder</EmptyState>}
+      {state === 'missing' && <EmptyState small>Folder moved or deleted — choose it again</EmptyState>}
     </div>
   );
 }

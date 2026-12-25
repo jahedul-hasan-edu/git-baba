@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { providerInfo } from '../../../shared/providers';
 import { FilePeople } from './FilePeople';
 import { isViewablePath } from './BinaryView';
@@ -6,12 +6,11 @@ import { CodeTree } from './CodeTree';
 import type { CodeEntry, CodeInfo, CodeLastCommit, CodeSearchHit, FileAtCommit, FriendlyError, RepoStatus } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
-import { Avatar, Skeleton } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
-import { Modal, Spinner } from '../../components/Modal';
+import { Modal, Spinner } from '../../components/ui/Modal';
 import { SwitchBranchDialog } from '../../dialogs/BranchDialogs';
 import { CommitDialog } from '../../dialogs/CommitDialog';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { PushDialog } from '../../dialogs/PushDialog';
 import { JUMP_EVENT, takeJump } from '../../services/jump';
 import { call, toFriendly } from '../../services/api';
@@ -19,6 +18,13 @@ import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
 import { CodeEditor, FileView, formatBytes, resolveMdImage } from './FileView';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { Button } from '../../components/ui/Button';
+import { Segmented } from '../../components/ui/Segmented';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 type View =
   | { kind: 'tree' }
@@ -45,12 +51,12 @@ function resolveLink(fromDir: string, href: string): string {
   return out.join('/');
 }
 
-function entryIcon(e: Pick<CodeEntry, 'type' | 'name'>): string {
-  if (e.type === 'dir') return '📁';
-  if (e.type === 'submodule') return '📦';
-  if (e.type === 'symlink') return '↪';
-  if (README_RE.test(e.name)) return '📖';
-  return '📄';
+function entryIcon(e: Pick<CodeEntry, 'type' | 'name'>): ReactNode {
+  if (e.type === 'dir') return <Icon name="folder" />;
+  if (e.type === 'submodule') return <Icon name="box" />;
+  if (e.type === 'symlink') return <Icon name="link" />;
+  if (README_RE.test(e.name)) return <Icon name="book" />;
+  return <Icon name="file" />;
 }
 
 export function CodePage() {
@@ -61,6 +67,9 @@ export function CodePage() {
   const [infoError, setInfoError] = useState<FriendlyError | null>(null);
   const [dir, setDir] = useState('');
   const [view, setView] = useState<View>({ kind: 'tree' });
+  /** What to do once the user agrees to drop unsaved edits (null: not asking). */
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const leaveEdit = (go: () => void) => (view.kind === 'edit' && view.content !== view.original ? setLeaving(() => go) : go());
   const [entries, setEntries] = useState<CodeEntry[] | null>(null);
   const [treeError, setTreeError] = useState<FriendlyError | null>(null);
   const [lastCommits, setLastCommits] = useState<Record<string, CodeLastCommit | null>>({});
@@ -104,17 +113,18 @@ export function CodePage() {
   });
   const setLocal = (on: boolean) => {
     if (on === local) return;
-    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
-    setLocalState(on);
-    setEntries(null);
-    setReadme(null);
-    setSearchInput('');
-    if (view.kind === 'edit') setView({ kind: 'tree' });
-    try {
-      prefSet('gb.code.source', on ? 'local' : 'remote');
-    } catch {
-      // per-viewer convenience only
-    }
+    leaveEdit(() => {
+      setLocalState(on);
+      setEntries(null);
+      setReadme(null);
+      setSearchInput('');
+      if (view.kind === 'edit') setView({ kind: 'tree' });
+      try {
+        prefSet('gb.code.source', on ? 'local' : 'remote');
+      } catch {
+        // per-viewer convenience only
+      }
+    });
   };
 
   const viewRef = ref ?? info?.ref ?? null;
@@ -160,7 +170,12 @@ export function CodePage() {
         const paths = list.map((e) => e.path).slice(0, 200);
         // Local: last commits come from the checked-out branch (untracked and ignored files have none).
         const commitsRef = local ? (info?.current ?? viewRef) : viewRef;
-        if (paths.length && info?.lastCommit) void call('code:lastCommits', { repoId, ref: commitsRef, paths }).then((m) => !cancelled && setLastCommits(m)).catch(() => undefined);
+        // Empty means still reading: a path without a commit, or a failed read, is null.
+        const none = Object.fromEntries(paths.map((p) => [p, null]));
+        if (paths.length && info?.lastCommit)
+          void call('code:lastCommits', { repoId, ref: commitsRef, paths })
+            .then((m) => !cancelled && setLastCommits({ ...none, ...m }))
+            .catch(() => !cancelled && setLastCommits(none));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -183,6 +198,7 @@ export function CodePage() {
     return m;
   }, [status, canWrite]);
 
+  const readingCommits = !!info?.lastCommit && !!entries?.length && Object.keys(lastCommits).length === 0;
   // New files in this folder that are not committed yet are listed too, marked "new".
   const shownEntries = useMemo(() => {
     if (!entries) return null;
@@ -315,12 +331,13 @@ export function CodePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRepo?.id]);
   const changeRef = (r: string) => {
-    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
-    setRef(r);
-    setSearchInput('');
-    setReadme(null);
-    setEntries(null);
-    if (view.kind !== 'file') setView({ kind: 'tree' });
+    leaveEdit(() => {
+      setRef(r);
+      setSearchInput('');
+      setReadme(null);
+      setEntries(null);
+      if (view.kind !== 'file') setView({ kind: 'tree' });
+    });
   };
 
   const onLink = (fromDir: string) => async (href: string) => {
@@ -400,9 +417,10 @@ export function CodePage() {
   };
 
   const cancelEdit = () => {
-    if (view.kind === 'edit' && view.content !== view.original && !window.confirm('Discard your unsaved edits?')) return;
-    if (view.kind === 'edit' && !view.create) openFile(view.path);
-    else setView({ kind: 'tree' });
+    leaveEdit(() => {
+      if (view.kind === 'edit' && !view.create) openFile(view.path);
+      else setView({ kind: 'tree' });
+    });
   };
 
 
@@ -415,7 +433,7 @@ export function CodePage() {
     return (
       <nav className="prc-crumbs code-crumbs" aria-label="Folder">
         <button className={`prc-crumb ${parts.length ? 'back' : 'here'}`} onClick={() => goDir('')} title="Repository root">
-          <span className="prc-crumb-ico">⌂</span> {activeRepo!.name}
+          <span className="prc-crumb-ico"><Icon name="home" size={14} /></span> {activeRepo!.name}
         </button>
         {shown.map((i) => {
           if (i === -1) {
@@ -430,11 +448,11 @@ export function CodePage() {
           const last = i === parts.length - 1;
           return last ? (
             <span key={sub} className="prc-crumb here" aria-current="page" title={sub}>
-              <span className="prc-crumb-ico">{isFile ? '📄' : '📂'}</span> {parts[i]}
+              <span className="prc-crumb-ico">{isFile ? <Icon name="file" size={14} /> : <Icon name="folder" size={14} />}</span> {parts[i]}
             </span>
           ) : (
             <button key={sub} className="prc-crumb back" onClick={() => goDir(sub)} title={sub}>
-              <span className="prc-crumb-ico">📁</span> {parts[i]}
+              <span className="prc-crumb-ico"><Icon name="folder" size={14} /></span> {parts[i]}
             </button>
           );
         })}
@@ -451,8 +469,8 @@ export function CodePage() {
   }
   if (!info) {
     return (
-      <div className="content code-page code-skel">
-        <Skeleton kind="code" rows={8} label="Reading the repository" />
+      <div className="content">
+        <Loading fill label="Reading the repository" />
       </div>
     );
   }
@@ -474,34 +492,20 @@ export function CodePage() {
               </svg>
             </button>
           )}
-          <div className="code-src" role="radiogroup" aria-label="Files from">
-            <button role="radio" aria-checked={!local} className={!local ? 'on' : ''} onClick={() => setLocal(false)} title={`Files as committed on ${viewRef ?? 'this branch'}`}>
-              Remote
-            </button>
-            <button role="radio" aria-checked={local} className={local ? 'on' : ''} onClick={() => setLocal(true)} title="Your folder on disk: every file, ignored ones included">
-              Local
-            </button>
-          </div>
-          <div className="code-search">
-            <span className="muted">⌕</span>
-            <input
-              ref={searchBox}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && setSearchInput('')}
-              placeholder="Go to file or search code…"
-              spellCheck={false}
-            />
-            {searchInput ? (
-              <button className="btn ghost sm" onClick={() => setSearchInput('')} title="Clear search">
-                ✕
-              </button>
-            ) : (
-              <kbd title="Press t or / to search">t</kbd>
-            )}
-          </div>
+          <Segmented
+            label="Files from"
+            value={local}
+            onChange={setLocal}
+            options={[
+              { value: false, label: 'Remote', title: `Files as committed on ${viewRef ?? 'this branch'}` },
+              { value: true, label: 'Local', title: 'Your folder on disk: every file, ignored ones included' },
+            ]}
+          />
+          <SearchField ref={searchBox} className="code-search" value={searchInput} onChange={setSearchInput} placeholder="Go to file or search code…">
+            {!searchInput && <kbd title="Press t or / to search">t</kbd>}
+          </SearchField>
           <button className="btn primary" disabled={!canWrite} onClick={startCreate} title={canWrite ? 'Create a new file in this folder' : `Switch to ${viewRef} to add files`}>
-            ＋ Add file
+            <Icon name="plus" size={14} /> Add file
           </button>
           <button className="code-more" onClick={() => setAboutOpen(true)} title="About, releases, environments, people" aria-label="Repository details" aria-haspopup="dialog">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
@@ -515,7 +519,7 @@ export function CodePage() {
         {!canWrite && (
           <div className="branch-bar readonly slide-down">
             <span className="branch-bar-text">
-              👁 Browsing <span className="branch-pill">{viewRef}</span> read-only. Your working copy is on <span className="branch-pill">{info.current ?? 'detached HEAD'}</span>.
+              <Icon name="eye" size={14} /> Browsing <span className="branch-pill">{viewRef}</span> read-only. Your working copy is on <span className="branch-pill">{info.current ?? 'detached HEAD'}</span>.
             </span>
             <span className="spacer" />
             {(isLocalBranch || isRemoteBranch) && (
@@ -562,7 +566,7 @@ export function CodePage() {
                     <div className="result-files">
                       {search.files.map((f) => (
                         <div key={f} className="result-file" onClick={() => openFile(f)}>
-                          📄 <span className="mono">{f}</span>
+                          <Icon name="file" size={14} /> <span className="mono">{f}</span>
                         </div>
                       ))}
                     </div>
@@ -581,7 +585,7 @@ export function CodePage() {
                 ).map(([path, hits]) => (
                   <div key={path} className="hit-group">
                     <div className="hit-path" onClick={() => openFile(path)}>
-                      📄 <span className="mono">{path}</span> <span className="badge">{hits.length}</span>
+                      <Icon name="file" size={14} /> <span className="mono">{path}</span> <span className="badge">{hits.length}</span>
                     </div>
                     {hits.slice(0, 8).map((h, i) => (
                       <div key={i} className="hit-line" onClick={() => openFile(path, h.line)}>
@@ -623,9 +627,9 @@ export function CodePage() {
                     Save
                   </button>
                   {!entries?.find((e) => e.path === view.path)?.ignored && (
-                    <button className="btn sm primary" onClick={() => void save(true)} disabled={saving || (!view.create && view.content === view.original)}>
-                      {saving ? 'Saving…' : 'Save & commit…'}
-                    </button>
+                    <Button variant="main" size="sm" busy={saving} onClick={() => void save(true)} disabled={!view.create && view.content === view.original}>
+                      Save & commit…
+                    </Button>
                   )}
                 </>
               }
@@ -638,7 +642,7 @@ export function CodePage() {
               {changes.get(view.path) && <span className={`change-tag ${changes.get(view.path)}`}>{changes.get(view.path) === 'added' ? 'new' : changes.get(view.path)}</span>}
             </div>
             {fileError && <ErrorPanel error={fileError} />}
-            {!file && !fileError && <Skeleton kind="source" rows={6} />}
+            {!file && !fileError && <Loading />}
             {file && file.path === view.path && (
               <>
                 <FileView
@@ -650,19 +654,19 @@ export function CodePage() {
                   onLink={onLink(parentOf(file.path))}
                   toolbar={
                     <button className="btn sm" disabled={!canWrite || file.binary || isViewablePath(file.path) || changes.get(file.path) === 'deleted'} title={isCurrent ? 'Edit this file' : `Switch to ${viewRef} to edit`} onClick={() => void startEdit(file.path)}>
-                      ✎ Edit
+                      <Icon name="edit" size={14} /> Edit
                     </button>
                   }
                   menu={[
-                    { icon: '👥', label: 'People who changed it', run: () => setPeople({ path: file.path, ref: file.hash === 'WORKTREE' ? null : viewRef! }) },
+                    { icon: <Icon name="users" />, label: 'People who changed it', run: () => setPeople({ path: file.path, ref: file.hash === 'WORKTREE' ? null : viewRef! }) },
                     !file.binary && !isViewablePath(file.path) && {
-                      icon: '⧉',
+                      icon: <Icon name="copy" />,
                       label: 'Copy contents',
                       run: () => void navigator.clipboard.writeText(file.content).then(() => toast('File contents copied'), showError),
                     },
-                    { icon: '⎘', label: 'Copy path', run: () => void call('app:copyText', { text: file.path }).then(() => toast('Path copied'), showError) },
+                    { icon: <Icon name="copy" />, label: 'Copy path', run: () => void call('app:copyText', { text: file.path }).then(() => toast('Path copied'), showError) },
                     {
-                      icon: '🗑',
+                      icon: <Icon name="trash" />,
                       label: 'Delete file',
                       danger: true,
                       disabled: !canWrite || changes.get(file.path) === 'deleted',
@@ -680,15 +684,15 @@ export function CodePage() {
             <div className="card code-card flush-card">
               {info.lastCommit && (
                 <div className="last-commit">
-                  <Avatar login={info.lastCommit.author} size={24} />
+                  <Avatar name={info.lastCommit.author} size={28} />
                   <strong>{info.lastCommit.author}</strong>
                   <span className="grow ellipsis muted" title={info.lastCommit.subject}>
                     {info.lastCommit.subject}
                   </span>
                   <span className="mono small muted">{info.lastCommit.hash.slice(0, 7)}</span>
                   <span className="small muted">· {relative(info.lastCommit.date)}</span>
-                  <button className="btn sm ghost" onClick={() => setRepoTab('graph')} title="Open Git History">
-                    🕘 <strong>{info.commitCount.toLocaleString()}</strong> commits
+                  <button className="btn sm ghost" onClick={() => setRepoTab('graph')} title="Open Git history">
+                    <Icon name="history" size={14} /> <strong>{info.commitCount.toLocaleString()}</strong> commits
                   </button>
                 </div>
               )}
@@ -698,21 +702,23 @@ export function CodePage() {
                 </div>
               )}
               {empty ? (
-                <div className="empty">
-                  <div style={{ fontSize: 'var(--fs-3xl)' }}>🌱</div>
-                  <strong>This repository is empty.</strong>
-                  <div className="small">Add a README or any file to make the first commit.</div>
-                  <button className="btn primary mt" disabled={!canWrite} onClick={() => setView({ kind: 'edit', path: 'README.md', create: true, original: '', content: `# ${activeRepo!.name}\n\n` })}>
-                    ＋ Add a README
-                  </button>
-                </div>
+                <EmptyState
+                  icon={<Icon name="file" />}
+                  action={
+                    <Button variant="main" disabled={!canWrite} onClick={() => setView({ kind: 'edit', path: 'README.md', create: true, original: '', content: `# ${activeRepo!.name}\n\n` })}>
+                      <Icon name="plus" size={14} /> Add a README
+                    </Button>
+                  }
+                >
+                  This repository is empty.
+                </EmptyState>
               ) : !shownEntries ? (
-                <Skeleton kind="code" rows={6} />
+                <Loading />
               ) : (
                 <div className="file-table">
                   {dir && (
                     <div className="file-tr" onClick={() => goDir(parentOf(dir))}>
-                      <span className="fi">📁</span>
+                      <span className="fi"><Icon name="folder" size={14} /></span>
                       <a className="fname">..</a>
                     </div>
                   )}
@@ -733,14 +739,14 @@ export function CodePage() {
                           {e.ignored && <span className="change-tag ignored" title="Excluded by .gitignore: never committed">ignored</span>}
                         </span>
                         <span className="fmsg ellipsis muted" title={lc?.subject}>
-                          {lc === undefined && e.size !== null ? <span className="sk sk-inline" /> : lc?.subject}
+                          {idx === 0 && readingCommits ? <Spinner /> : lc?.subject}
                         </span>
                         <span className="fsize small muted">{e.type === 'file' ? formatBytes(e.size) : ''}</span>
                         <span className="fdate small muted">{lc ? relative(lc.date) : ''}</span>
                       </div>
                     );
                   })}
-                  {shownEntries.length === 0 && !treeError && <div className="empty small">This folder is empty.</div>}
+                  {shownEntries.length === 0 && !treeError && <EmptyState small>This folder is empty.</EmptyState>}
                 </div>
               )}
             </div>
@@ -748,11 +754,11 @@ export function CodePage() {
             {readme && readmeEntry && readme.path === readmeEntry.path && (
               <div className="card code-card readme-card fade-in">
                 <div className="readme-head">
-                  <span>📖</span>
+                  <span><Icon name="book" size={14} /></span>
                   <strong className="grow">{readme.path}</strong>
                   {canWrite && (
                     <button className="btn sm ghost" onClick={() => void startEdit(readme.path)} title="Edit README">
-                      ✎
+                      <Icon name="edit" size={14} />
                     </button>
                   )}
                 </div>
@@ -768,7 +774,7 @@ export function CodePage() {
       </div>
 
       {aboutOpen && (
-        <Modal title="Repository details" size="narrow" onClose={() => setAboutOpen(false)}>
+        <Modal title="Repository details" size="sm" onClose={() => setAboutOpen(false)}>
           <AboutPanel repoId={repoId} info={info} isGitHub={isGitHub} providerName={otherProvider ? providerInfo(otherProvider.id).name : null} />
         </Modal>
       )}
@@ -812,6 +818,19 @@ export function CodePage() {
         />
       )}
       {people && <FilePeople repoId={repoId} gitRef={people.ref} path={people.path} onClose={() => setPeople(null)} />}
+      {leaving && (
+        <ConfirmDialog
+          title="Discard edits"
+          danger
+          impact="Your unsaved edits to this file are lost."
+          confirmLabel="Discard edits"
+          onCancel={() => setLeaving(null)}
+          onConfirm={() => {
+            setLeaving(null);
+            leaving();
+          }}
+        />
+      )}
       {dialog?.kind === 'delete' && (
         <ConfirmDialog
           title="Delete File"

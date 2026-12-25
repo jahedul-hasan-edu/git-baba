@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import type { BlameInfo, FileCommit } from '../../../shared/types';
 import { loadBlame, whenText } from '../../components/DiffViewer';
 import { relative } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
 import { call } from '../../services/api';
-import { authorColor, initials } from '../history/graphStyle';
+import { authorColor } from '../history/graphStyle';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Modal } from '../../components/ui/Modal';
+import { Avatar } from '../../components/ui/Avatar';
+import { Loading } from '../../components/ui/Loading';
 
 interface Person {
   key: string;
@@ -63,11 +66,11 @@ export function FilePeople({ repoId, gitRef, path, onClose }: { repoId: string; 
   const name = path.split('/').pop() ?? path;
 
   return (
-    <Modal title={`People · ${name}`} size="wide" onClose={onClose}>
+    <Modal title={`People · ${name}`} size="lg" onClose={onClose}>
       {!history ? (
-        <div className="fp-empty mm-shimmer">Reading the file's history…</div>
+        <Loading size="sm" label="Reading the file's history" />
       ) : people.length === 0 ? (
-        <div className="fp-empty">No commits have touched this file yet.</div>
+        <EmptyState>No commits have touched this file yet.</EmptyState>
       ) : (
         <div className="fp">
           <div className="fp-sum">
@@ -98,7 +101,7 @@ export function FilePeople({ repoId, gitRef, path, onClose }: { repoId: string; 
               return (
                 <div key={p.key} className={`fp-person ${isOpen ? 'open' : ''}`} style={{ ['--c' as string]: c }}>
                   <button className="fp-row" onClick={() => setOpen(isOpen ? null : p.key)} aria-expanded={isOpen}>
-                    <span className="fp-av">{initials(p.name)}</span>
+                    <Avatar name={p.name} size={28} />
                     <span className="fp-who">
                       <span className="fp-name ellipsis">{p.name}</span>
                       <span className="fp-meta">

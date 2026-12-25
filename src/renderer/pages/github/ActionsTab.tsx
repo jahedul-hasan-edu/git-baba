@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GhRepoContext, Workflow, WorkflowRun } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { duration, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
-import { Face } from '../../components/github/Face';
+import { duration, relTime, useGh, useMutation } from '../../components/github/common';
 import { Pill, PillItem } from '../../components/github/Pill';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { DispatchDialog } from './actions/DispatchDialog';
 import { RunDetail } from './actions/RunDetail';
 import { elapsed, indexTags, openUrl, RunIcon, runState, STATE_LABEL, TagChip, tagsForRun, useTicker } from './actions/shared';
 import { GitHubRepoShell } from './GitHubRepoShell';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Menu, MenuItem, MenuSep } from '../../components/ui/Menu';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 export function ActionsTab() {
   return <GitHubRepoShell what="GitHub Actions">{(ctx, repoId) => <Actions key={repoId} repoId={repoId} ctx={ctx} />}</GitHubRepoShell>;
@@ -117,18 +123,13 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
         {wf && (
           <>
             <button className="acx-ghost" disabled={!canWrite} title={canWrite ? 'Run this workflow manually (workflow_dispatch)' : 'Requires write access'} onClick={() => setDispatch(wf)}>
-              ▶ Run workflow
+              <Icon name="play" size={14} /> Run workflow
             </button>
           </>
         )}
-        <div className="prd2-search">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5 14 14" />
-          </svg>
-          <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (search ? setSearch('') : e.currentTarget.blur())} placeholder="Search runs, tags, people" spellCheck={false} />
-          <kbd title="Press / to search">/</kbd>
-        </div>
+        <SearchField ref={searchRef} className="prd2-search" value={search} onChange={setSearch} onKeyDown={(e) => e.key === 'Escape' && !search && e.currentTarget.blur()} placeholder="Search runs, tags, people">
+          {!search && <kbd title="Press / to search">/</kbd>}
+        </SearchField>
       </header>
 
       <div className="prd2-bar">
@@ -138,7 +139,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
               <PillItem on={!wf} onClick={() => (setWf(null), close())}>
                 All workflows
               </PillItem>
-              <div className="prd2-sep" />
+              <MenuSep />
               {(workflows.data ?? []).map((w) => (
                 <PillItem key={w.id} on={wf?.id === w.id} tone={wfLast(w) ?? 'none'} onClick={() => (setWf(w), close())}>
                   {w.name}
@@ -154,7 +155,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
               <PillItem on={!branch} onClick={() => (setBranch(''), close())}>
                 All branches
               </PillItem>
-              <div className="prd2-sep" />
+              <MenuSep />
               {(branches.length ? branches : [ctx.defaultBranch]).map((b) => (
                 <PillItem key={b} on={branch === b} onClick={() => (setBranch(b), close())}>
                   {b}
@@ -169,7 +170,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
               <PillItem on={!tagFilter} onClick={() => (setTagFilter(''), close())}>
                 All tags
               </PillItem>
-              <div className="prd2-sep" />
+              <MenuSep />
               {(tags.data ?? []).slice(0, 200).map((t) => (
                 <PillItem key={t.name} on={tagFilter === t.name} onClick={() => (setTagFilter(t.name), close())}>
                   {t.name}
@@ -205,8 +206,8 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
       </div>
 
       {runs.error && <ErrorPanel error={runs.error} />}
-      {runs.loading && !runs.data && <Skeleton kind="runs" rows={6} label="Loading workflow runs" />}
-      {runs.data && rows.length === 0 && <div className="empty">{list.length ? 'No run matches these filters.' : 'No workflow runs yet.'}</div>}
+      {runs.loading && !runs.data && <Loading label="Loading workflow runs" />}
+      {runs.data && rows.length === 0 && <EmptyState>{list.length ? 'No run matches these filters.' : 'No workflow runs yet.'}</EmptyState>}
 
       <div className="acx-list">
         {rows.map(({ r, tags: rt, state }) => {
@@ -224,7 +225,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
                   {r.attempt > 1 && <span className="acx-num">· attempt {r.attempt}</span>}
                 </div>
                 <div className="acx-meta">
-                  {r.actor && <Face login={r.actor} size={18} />}
+                  {r.actor && <Avatar name={r.actor} />}
                   <span>
                     <strong>{r.actor ?? 'someone'}</strong> {r.event === 'schedule' ? 'scheduled' : 'started'} {relTime(r.createdAt)}
                   </span>
@@ -248,7 +249,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
                   <span className="acx-dur">Queued</span>
                 ) : (
                   <span className="acx-dur" title={`Finished ${relTime(r.updatedAt)}`}>
-                    ⏱ {duration(t)}
+                    <Icon name="clock" size={14} /> {duration(t)}
                   </span>
                 )}
               </div>
@@ -383,31 +384,21 @@ function RunProgress({ repoId, runId, elapsedMs }: { repoId: string; runId: numb
 function RunMenu({ run, canWrite, onOpen, onRerun, onRerunFailed, onCancel, onGitHub }: { run: WorkflowRun; canWrite: boolean; onOpen: () => void; onRerun: () => void; onRerunFailed: () => void; onCancel: () => void; onGitHub: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   const done = run.status === 'completed';
   const failedRun = done && run.conclusion !== 'success';
-  const item = (label: string, ico: string, fn: () => void, opts: { disabled?: boolean; danger?: boolean } = {}) => (
-    <button
-      className={`acx-mi ${opts.danger ? 'danger' : ''}`}
+  const item = (label: string, ico: ReactNode, fn: () => void, opts: { disabled?: boolean; danger?: boolean } = {}) => (
+    <MenuItem
+      icon={ico}
+      danger={opts.danger}
       disabled={opts.disabled}
       onClick={() => {
         setOpen(false);
         fn();
       }}
     >
-      <span className="acx-mi-ico">{ico}</span>
       {label}
-    </button>
+    </MenuItem>
   );
   return (
     <div className="acx-menu" ref={ref} onClick={(e) => e.stopPropagation()}>
@@ -419,14 +410,14 @@ function RunMenu({ run, canWrite, onOpen, onRerun, onRerunFailed, onCancel, onGi
         </svg>
       </button>
       {open && (
-        <div className="acx-pop pop-in" role="menu">
-          {item('Open', '↗', onOpen)}
-          {item('Re-run', '↻', onRerun, { disabled: !canWrite || !done })}
-          {item('Re-run failed jobs', '↻', onRerunFailed, { disabled: !canWrite || !failedRun })}
-          {item('Open on GitHub', '⧉', onGitHub)}
-          <div className="prd2-sep" />
-          {item('Cancel run', '⊘', onCancel, { disabled: !canWrite || done, danger: true })}
-        </div>
+        <Menu label="Run actions">
+          {item('Open', <Icon name="external" />, onOpen)}
+          {item('Re-run', <Icon name="refresh" />, onRerun, { disabled: !canWrite || !done })}
+          {item('Re-run failed jobs', <Icon name="refresh" />, onRerunFailed, { disabled: !canWrite || !failedRun })}
+          {item('Open on GitHub', <Icon name="external" />, onGitHub)}
+          <MenuSep />
+          {item('Cancel run', <Icon name="block" />, onCancel, { disabled: !canWrite || done, danger: true })}
+        </Menu>
       )}
     </div>
   );

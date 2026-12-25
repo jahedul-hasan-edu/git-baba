@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AccountCredentialInput, AccountSummary, AuthInput, CloneState, DirectoryCheck, FriendlyError, RemoteRepoEntry, RepoSummary, SshKeyInput } from '../../shared/types';
 import { detectProvider, providerInfo, type RepoProvider } from '../../shared/providers';
 import { ProviderMono } from '../components/ProviderMono';
@@ -6,17 +6,22 @@ import { useAllAccounts } from '../hooks/useAllAccounts';
 import { openAccountsHub } from '../services/accountsHub';
 import { AccountCredentialFields } from '../components/AccountCredentialFields';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { SshKeyFields } from '../components/SshKeyFields';
 import { WorkflowSteps } from '../components/WorkflowSteps';
 import { call, onProgress, toFriendly } from '../services/api';
 import { timeAgo } from '../services/format';
 import { useApp } from '../state/AppState';
-import { ConfirmDialog } from './ConfirmDialog';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 import { Select } from '../components/Select';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
+import { Avatar } from '../components/ui/Avatar';
+import { BabaMini } from '../components/ui/Baba';
+import { Icon } from '../components/ui/Icon';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
 type HttpsAuth = 'account' | 'system' | 'connection';
@@ -440,8 +445,8 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
   return (
     <Modal
-      title="Clone Repository"
-      size="wide"
+      title="Clone repository"
+      size="md"
       onClose={running ? cancel : onClose}
       locked={busy && !running}
       footer={
@@ -470,14 +475,14 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
               {state?.phase === 'cancelled' || state?.phase === 'failed' ? 'Close' : 'Cancel'}
             </button>
             {state?.phase !== 'failed' && state?.phase !== 'cancelled' ? (
-              <button
-                className="btn primary"
+              <Button
+                variant="main"
+                busy={busy}
                 onClick={authenticateAndClone}
-                disabled={busy}
                 title={missing.length ? `Still needed:\n${missing.map((m) => `• ${m.text}`).join('\n')}` : undefined}
               >
-                {busy ? 'Authenticating…' : state ? 'Retry authentication' : 'Clone'}
-              </button>
+                {state ? 'Retry authentication' : 'Clone'}
+              </Button>
             ) : (
               <button
                 className="btn primary"
@@ -521,11 +526,11 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                 </optgroup>
               ))}
               <optgroup label="Other">
-                <option value="url" data-icon="🔗">
+                <option value="url" data-icon="link">
                   Any URL
                 </option>
               </optgroup>
-              <option value={ADD} data-icon="＋">
+              <option value={ADD} data-icon="plus">
                 Add account…
               </option>
             </Select>
@@ -556,20 +561,19 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   aria-label="Repository"
                 >
                   {available.map((r) => (
-                    <option key={r.fullName} value={r.fullName} data-icon={r.private ? '🔒' : '🌐'} data-desc={[r.description, r.fork ? 'fork' : '', r.archived ? 'archived' : '', r.updatedAt ? timeAgo(r.updatedAt) : ''].filter(Boolean).join(' · ') || undefined}>
+                    <option key={r.fullName} value={r.fullName} data-icon={r.private ? 'lock' : 'globe'} data-desc={[r.description, r.fork ? 'fork' : '', r.archived ? 'archived' : '', r.updatedAt ? timeAgo(r.updatedAt) : ''].filter(Boolean).join(' · ') || undefined}>
                       {r.fullName}
                     </option>
                   ))}
                 </Select>
-                <button
-                  className="btn icon"
+                <Button
+                  busy={loadingRepos}
                   onClick={() => void loadRepos()}
-                  disabled={locked || loadingRepos || (ghList && (!credential || credential.accountId !== accountId))}
+                  disabled={locked || (ghList && (!credential || credential.accountId !== accountId))}
                   title={remoteRepos ? 'Reload repositories' : 'Load repositories'}
                   aria-label="Load repositories"
-                >
-                  {loadingRepos ? '…' : '↻'}
-                </button>
+                  icon={<Icon name="refresh" />}
+                />
               </div>
               {ghList && hostAccounts.length === 0 && <Req show>No account for this server.</Req>}
             </div>
@@ -589,7 +593,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                     <div className="clone-target">
                       {local ? (
                         <>
-                          📁 Folder on this computer · <strong>{target.repo}</strong>
+                          <Icon name="folder" size={14} /> Folder on this computer · <strong>{target.repo}</strong>
                         </>
                       ) : (
                         <>
@@ -611,7 +615,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
           <div className={`field ${flag('dest') || flag('folder') ? 'invalid' : ''}`}>
             <label>Save to</label>
             <div className="clone-dest">
-              <span className="clone-dest-ico" aria-hidden>📁</span>
+              <span className="clone-dest-ico" aria-hidden><Icon name="folder" size={14} /></span>
               <input
                 className="clone-dest-parent mono"
                 value={state?.summary.destination ? nodeParent(state.summary.destination) : destPath}
@@ -643,25 +647,32 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
           {/* 2. How to authenticate */}
           {from !== 'url' ? null : local ? (
-            <Snack kind="info">
-              <span className="icon">📁</span>
-              <div>Local folder — no sign-in needed.</div>
-            </Snack>
+            <Notice tone="info">
+              Local folder — no sign-in needed.
+            </Notice>
           ) : (
           <div className="clone-section">
-            <div className="proto-pills" role="radiogroup" aria-label="Authentication">
-              {(
+            <Segmented
+              className="mb"
+              label="Authentication"
+              value={protocol}
+              onChange={setProtocol}
+              disabled={locked}
+              options={(
                 [
-                  ['https', 'HTTPS', '🔐'],
-                  ['pat', otherInfo?.connect ? otherInfo.connect.tokenName : 'Token', '🔑'],
-                  ['ssh', 'SSH', '🗝'],
-                ] as [Protocol, string, string][]
-              ).map(([id, label, ico]) => (
-                <button key={id} className={`proto-pill ${protocol === id ? 'on' : ''}`} onClick={() => setProtocol(id)} disabled={locked} aria-pressed={protocol === id}>
-                  <span aria-hidden>{ico}</span> {label}
-                </button>
-              ))}
-            </div>
+                  ['https', 'HTTPS', <Icon name="lock" />],
+                  ['pat', otherInfo?.connect ? otherInfo.connect.tokenName : 'Token', <Icon name="key" />],
+                  ['ssh', 'SSH', <Icon name="key" />],
+                ] as [Protocol, string, ReactNode][]
+              ).map(([value, label, ico]) => ({
+                value,
+                label: (
+                  <>
+                    <span aria-hidden>{ico}</span> {label}
+                  </>
+                ),
+              }))}
+            />
 
             <div className={`auth-panel ${flag('auth') ? 'invalid' : ''}`}>
               {protocol === 'https' && other && otherInfo && (
@@ -675,19 +686,19 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   <div className="cl-prov-opts">
                     {otherConns.map((c) => (
                       <button key={c.id} className={`cl-prov-opt ${httpsAuth === 'connection' && connId === c.id ? 'on' : ''}`} onClick={() => (setHttpsAuth('connection'), setConnId(c.id))} disabled={locked}>
-                        <span className="cl-av">{(c.displayName ?? c.username).slice(0, 2).toUpperCase()}</span>
+                        <Avatar name={c.username} size={28} />
                         <span className="ellipsis">{c.username}</span>
-                        <i>✓</i>
+                        <i><Icon name="ok" size={14} /></i>
                       </button>
                     ))}
                     {otherInfo.connect && (
                       <button className="cl-prov-opt add" onClick={() => openAccountsHub(other.id)} disabled={locked}>
-                        <span className="cl-av">＋</span>
+                        <span className="cl-av"><Icon name="plus" size={14} /></span>
                         <span>Connect</span>
                       </button>
                     )}
                     <button className={`cl-prov-opt ${httpsAuth === 'system' ? 'on' : ''}`} onClick={() => setHttpsAuth('system')} disabled={locked} title={other.id === 'codecommit' ? 'Your AWS CLI credential helper' : 'The Git credential manager on this computer'}>
-                      <span className="cl-av">{other.id === 'codecommit' ? '☁' : '⚙'}</span>
+                      <span className="cl-av">{other.id === 'codecommit' ? <Icon name="cloud" size={14} /> : <Icon name="settings" size={14} />}</span>
                       <span>{other.id === 'codecommit' ? 'AWS CLI' : 'This computer'}</span>
                     </button>
                   </div>
@@ -695,26 +706,26 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
               )}
               {protocol === 'https' && !other && (
                 <>
-                  <div className="segmented mb">
-                    <button className={httpsAuth === 'account' ? 'on' : ''} onClick={() => setHttpsAuth('account')} disabled={locked}>
-                      Account
-                    </button>
-                    <button className={httpsAuth === 'system' ? 'on' : ''} onClick={() => setHttpsAuth('system')} disabled={locked}>
-                      This computer
-                    </button>
-                  </div>
+                  <Segmented
+                    className="mb"
+                    label="Sign in with"
+                    value={httpsAuth}
+                    onChange={setHttpsAuth}
+                    disabled={locked}
+                    options={[
+                      { value: 'account', label: 'Account' },
+                      { value: 'system', label: 'This computer' },
+                    ]}
+                  />
                   {httpsAuth === 'account' &&
                     (hostAccounts.length === 0 ? (
-                      <Snack kind="info">
-                        <span className="icon">ℹ</span>
-                        <div>
-                          No account for <strong>{host ?? 'this server'}</strong> — use a <a onClick={() => setProtocol('pat')}>token</a> or <a onClick={() => setHttpsAuth('system')}>this computer</a>.
-                        </div>
-                      </Snack>
+                      <Notice tone="info">
+                        No account for <strong>{host ?? 'this server'}</strong> — use a <a onClick={() => setProtocol('pat')}>token</a> or <a onClick={() => setHttpsAuth('system')}>this computer</a>.
+                      </Notice>
                     ) : source === 'github' ? (
                       <p className="small muted">
                         {credential && credential.accountId === accountId ? (
-                          <>✓ {account?.login}</>
+                          <><Icon name="ok" size={14} /> {account?.login}</>
                         ) : (
                           <>Sign in as <strong>{account?.login}</strong> above.</>
                         )}
@@ -762,7 +773,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                           disabled={busy}
                         />
                         <button type="button" className="btn sm ghost" onClick={() => setShowToken((s) => !s)} title={showToken ? 'Hide token' : 'Show token'}>
-                          {showToken ? '🙈' : '👁'}
+                          {showToken ? <Icon name="eye-off" size={14} /> : <Icon name="eye" size={14} />}
                         </button>
                       </div>
                       
@@ -774,7 +785,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   </div>
                   <div className="row small">
                     <span className="grow" />
-                    <a onClick={() => open(tokenUrl)}>New token ↗</a>
+                    <a onClick={() => open(tokenUrl)}>New token <Icon name="external" size={14} /></a>
                   </div>
                 </>
               )}
@@ -784,7 +795,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   <SshKeyFields key={authKey} savedKey={null} onChange={onSsh} />
                   <div className="row small mt">
                     <span className="grow" />
-                    <a onClick={() => open(sshUrl)}>Add key on {host ?? 'GitHub'} ↗</a>
+                    <a onClick={() => open(sshUrl)}>Add key on {host ?? 'GitHub'} <Icon name="external" size={14} /></a>
                   </div>
                 </>
               )}
@@ -795,7 +806,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
           <div className={`cr-preview ${missing.length ? '' : 'ready'}`}>
             <span className="cr-preview-ico" aria-hidden>
-              {local ? '📁' : available.find((r) => r.fullName === listValue)?.private ? '🔒' : '🌐'}
+              {local ? <Icon name="folder" size={14} /> : available.find((r) => r.fullName === listValue)?.private ? <Icon name="lock" size={14} /> : <Icon name="globe" size={14} />}
             </span>
             <span className="grow ellipsis">
               <strong>{target ? (local ? target.repo : `${target.owner}/${target.repo}`) : 'repository'}</strong>
@@ -810,7 +821,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
         <>
           {state.phase !== 'awaiting-auth' && (
             <div className="clone-run-head">
-              <span className={`clone-run-dot ${state.phase}`} />
+              {state.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${state.phase}`} />}
               <strong className="ellipsis">{state.summary.repository}</strong>
               <span className="mono small muted ellipsis grow" title={state.summary.destination}>
                 → {state.summary.destination}
@@ -831,25 +842,21 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
             </div>
           )}
           {done && state.repo && (
-            <Snack kind="ok">
-              <span className="icon">✓</span>
-              <div>
-                <strong>{state.repo.name}</strong> cloned.
-              </div>
-            </Snack>
+            <Notice tone="ok">
+              <strong>{state.repo.name}</strong> cloned.
+            </Notice>
           )}
           {state.phase === 'cancelled' && (
-            <Snack kind="info">
-              <span className="icon">ℹ</span>
-              <div>Cancelled.{state.leftoverFolder ? ` Partial folder left at ${state.leftoverFolder}.` : ''}</div>
-            </Snack>
+            <Notice tone="info">
+              Cancelled.{state.leftoverFolder ? ` Partial folder left at ${state.leftoverFolder}.` : ''}
+            </Notice>
           )}
           <WorkflowSteps steps={state.steps} onReviewAuth={() => setAuthKey((k) => k + 1)} />
         </>
       )}
       {confirmRemove && state?.leftoverFolder && (
         <ConfirmDialog
-          title="Remove Incomplete Clone Folder"
+          title="Remove incomplete clone folder"
           danger
           explanation={<>Deletes the folder created by this interrupted clone.</>}
           impact={`${state.leftoverFolder} and everything in it will be deleted. It did not exist before this clone started.`}

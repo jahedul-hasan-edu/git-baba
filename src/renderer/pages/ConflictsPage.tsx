@@ -3,11 +3,17 @@ import { CONFLICT_EVENT, peekOpenConflict, requestOpenFile, takeOpenConflict } f
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { parseConflictMarkers, resolveConflicts, type ConflictChoice, type ConflictSegment } from '../../shared/conflicts';
 import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '../../shared/types';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { CommitDialog } from '../dialogs/CommitDialog';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
+import { Menu, MenuItem } from '../components/ui/Menu';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 type Pick3 = 'ours' | 'theirs' | 'both';
 type Choices = Record<string, Record<number, Pick3>>;
@@ -284,16 +290,13 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
   };
 
   const empty = !op && conflicted.length === 0 && !session && files.length === 0;
-  if (!status || (empty && !settled)) return <div className="content"><Spinner label="Opening conflicts…" /></div>;
+  if (!status || (empty && !settled)) return <div className="content"><Loading fill label="Opening conflicts" /></div>;
   if (empty) {
     return (
       <div className="content">
-        <div className="empty">
-          ✓ No conflicts.{' '}
-          <button className="btn sm" onClick={() => setRepoTab('changes')}>
-            Back to changes
-          </button>
-        </div>
+        <EmptyState icon={<Icon name="ok" />} action={<Button onClick={() => setRepoTab('changes')}>Back to changes</Button>}>
+          No conflicts.
+        </EmptyState>
       </div>
     );
   }
@@ -350,11 +353,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
             ),
           );
   } else if (sel && !file) {
-    body = (
-      <div className="mc-note">
-        <Spinner label="Reading…" />
-      </div>
-    );
+    body = <Loading fill />;
   } else if (file && editor !== null) {
     body = (
       <div className="mc-editor">
@@ -515,26 +514,25 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
                   <Svg d={IC.more} />
                 </button>
                 {menu === 'file' && (
-                  <div className="mc-menu">
-                    <button onClick={() => (setMenu(null), decideFile(file.path, 'ours'))}>Current for this file</button>
-                    <button onClick={() => (setMenu(null), decideFile(file.path, 'theirs'))}>Incoming for this file</button>
-                    {file.hasMarkers && !file.binary && <button onClick={() => (setMenu(null), decideFile(file.path, 'both'))}>Both for this file</button>}
-                    {decidedIn(file.path) > 0 && <button onClick={() => (setMenu(null), clearFile(file.path))}>Clear my choices</button>}
-                    {!file.binary && <button onClick={() => (setMenu(null), setEditor(file.content))}>Edit manually</button>}
+                  <Menu label="File actions" onClick={() => setMenu(null)}>
+                    <MenuItem onClick={() => decideFile(file.path, 'ours')}>Current for this file</MenuItem>
+                    <MenuItem onClick={() => decideFile(file.path, 'theirs')}>Incoming for this file</MenuItem>
+                    {file.hasMarkers && !file.binary && <MenuItem onClick={() => decideFile(file.path, 'both')}>Both for this file</MenuItem>}
+                    {decidedIn(file.path) > 0 && <MenuItem onClick={() => clearFile(file.path)}>Clear my choices</MenuItem>}
+                    {!file.binary && <MenuItem onClick={() => setEditor(file.content)}>Edit manually</MenuItem>}
                     {selInfo?.canUndo && (
-                      <button
-                        onClick={() => {
-                          setMenu(null);
+                      <MenuItem
+                        onClick={() =>
                           void run(async () => {
                             await call('conflict:undo', { repoId, path: file.path });
                             clearFile(file.path);
-                          }, 'Original conflict restored');
-                        }}
+                          }, 'Original conflict restored')
+                        }
                       >
                         Restore original
-                      </button>
+                      </MenuItem>
                     )}
-                  </div>
+                  </Menu>
                 )}
               </span>
             )}
@@ -567,9 +565,9 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
         <span className="mc-foot-n">
           {done} of {total} conflict{total === 1 ? '' : 's'} resolved
         </span>
-        <button className="mc-confirm" disabled={busy || left > 0 || !loaded} onClick={() => void confirm()}>
-          <Svg d={IC.check} /> {busy ? 'Working…' : confirmLabel}
-        </button>
+        <Button variant="main" icon={<Svg d={IC.check} />} busy={busy} disabled={left > 0 || !loaded} onClick={() => void confirm()}>
+          {confirmLabel}
+        </Button>
       </div>
     </div>
   );
@@ -629,13 +627,7 @@ function Seg({ value, onPick, both = true }: { value?: Pick3; onPick: (v: Pick3)
   ];
   if (both) opts.push(['both', 'Both']);
   return (
-    <span className="mc-seg" role="radiogroup">
-      {opts.map(([v, l]) => (
-        <button key={v} role="radio" aria-checked={value === v} className={value === v ? `on ${v}` : ''} onClick={() => onPick(v)}>
-          {l}
-        </button>
-      ))}
-    </span>
+    <Segmented size="sm" className={`mc-seg ${value ?? ''}`} label="Side to keep" value={value ?? null} onChange={onPick} options={opts.map(([v, l]) => ({ value: v, label: l }))} />
   );
 }
 
@@ -658,8 +650,8 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
   };
   return (
     <Modal
-      title="Finish Bringing Your Changes"
-      size="narrow"
+      title="Finish bringing your changes"
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -667,9 +659,9 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" onClick={finish} disabled={busy}>
-            {busy ? 'Finishing…' : 'Finish'}
-          </button>
+          <Button variant="main" busy={busy} onClick={finish}>
+            Finish
+          </Button>
         </>
       }
     >
@@ -679,7 +671,7 @@ function FinishSwitchDialog({ repoId, session, onClose }: { repoId: string; sess
       <label className="check">
         <input type="checkbox" checked={dropBackup} onChange={(e) => setDropBackup(e.target.checked)} /> Delete the backup stash of the original changes
       </label>
-      {!dropBackup && <p className="small muted">The backup stays in Branches & Stash until you drop it.</p>}
+      {!dropBackup && <p className="small muted">The backup stays in Branches & stash until you drop it.</p>}
     </Modal>
   );
 }
@@ -703,8 +695,9 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
   };
   return (
     <Modal
-      title="Undo Bringing Your Changes"
-      icon="↩"
+      title="Undo bringing your changes"
+      icon={<Icon name="undo" />}
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -712,9 +705,9 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" onClick={undo} disabled={busy}>
-            {busy ? 'Undoing…' : 'Undo'}
-          </button>
+          <Button variant="main" busy={busy} onClick={undo}>
+            Undo
+          </Button>
         </>
       }
     >
@@ -734,7 +727,7 @@ function UndoSwitchDialog({ repoId, session, onClose }: { repoId: string; sessio
         <input type="radio" checked={!returnToSource} onChange={() => setReturnToSource(false)} />
         <div>
           <strong>Stay on {session.to} with a clean working tree</strong>
-          <div className="small muted">Your changes remain in the stash; apply or pop them later from Branches & Stash.</div>
+          <div className="small muted">Your changes remain in the stash; apply or pop them later from Branches & stash.</div>
         </div>
       </label>
     </Modal>

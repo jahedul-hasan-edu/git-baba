@@ -4,6 +4,7 @@ import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { requestBranchPicker } from '../../components/RepoSyncBar';
 import { requestNewBranch } from './CleanSlate';
+import { ChangesTabs } from './ChangesTabs';
 
 /** The Changes panel with nothing to commit: "All caught up" and what to do next. */
 export function EmptyChanges({ repoId, status }: { repoId: string; status: RepoStatus }) {
@@ -33,14 +34,7 @@ export function EmptyChanges({ repoId, status }: { repoId: string; status: RepoS
   return (
     <div className="chg chg-empty-panel">
 
-      <div className="chg-tabs" role="tablist">
-        <button role="tab" aria-selected className="on">
-          Changes <span className="chg-tab-n">0</span>
-        </button>
-        <button role="tab" aria-selected={false}>
-          Staged <span className="chg-tab-n">0</span>
-        </button>
-      </div>
+      <ChangesTabs changes={0} staged={0} />
 
       <div className="chg-empty-scroll">
       <div className="chg-caught">
@@ -79,7 +73,7 @@ export function EmptyChanges({ repoId, status }: { repoId: string; status: RepoS
           sub={branch ? `From ${branch}` : 'From the current commit'}
           end={<kbd className="chg-kbd">Ctrl Shift N</kbd>}
           onClick={() => {
-            if (repoTab !== 'changes') setRepoTab('changes'); // the New Branch window lives on the History page
+            if (repoTab !== 'changes') setRepoTab('changes'); // the New branch window lives on the History page
             requestNewBranch(branch ?? undefined);
           }}
         />

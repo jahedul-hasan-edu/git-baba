@@ -1,11 +1,11 @@
 import type { DefaultSource } from '../../../shared/authDefaults';
 import type { AuthMethod, SigningMethod } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Skeleton } from '../../components/github/common';
 import { useAsync } from '../../hooks/useAsync';
 import { SignInSettings } from './SignInSettings';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Loading } from '../../components/ui/Loading';
 
 export const REMOTE_LABEL: Record<AuthMethod, string> = { ssh: 'SSH key', pat: 'Personal access token', system: 'Git identity (unsigned)', 'github-app': 'GitHub App', none: 'None' };
 export const SIGN_LABEL: Record<SigningMethod, string> = { none: 'Unsigned (Git identity)', gpg: 'GPG signed', ssh: 'SSH signed', x509: 'X.509 signed' };
@@ -24,7 +24,7 @@ export function RepoAccess() {
   const overview = useAsync(() => call('repo:accessOverview', { repoId: repo.id }), [repo.id, revision]);
   if (overview.error) return <ErrorPanel error={overview.error} onAction={() => void overview.reload()} available={['retry']} />;
   const o = overview.data;
-  if (!o) return <Skeleton kind="settings" rows={3} label="Reading your setup" />;
+  if (!o) return <Loading label="Reading your setup" />;
 
   return (
     <div className="access">

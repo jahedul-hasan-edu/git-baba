@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { RepoTag, WorkflowRun } from '../../../../shared/github';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
+import { Baba, BabaMini } from '../../../components/ui/Baba';
+import { Icon } from '../../../components/ui/Icon';
 
 export type RunState = 'running' | 'queued' | 'success' | 'failure' | 'cancelled' | 'skipped' | 'neutral' | 'waiting';
 
@@ -28,17 +30,15 @@ export const STATE_LABEL: Record<RunState, string> = {
   neutral: 'Neutral',
 };
 
-/** Animated status glyph: spinning ring while running, pulse while queued, a check that pops on success. */
+/** What a run is doing: Baba while it works, a clock while it waits, a check that pops on success. */
 export function RunIcon({ status, conclusion, size = 18 }: { status: string; conclusion: string | null; size?: number }) {
   const s = runState(status, conclusion);
   return (
     <span className={`run-ico ${s}`} style={{ width: size, height: size }} title={STATE_LABEL[s]} aria-label={STATE_LABEL[s]}>
       {s === 'running' ? (
-        <svg viewBox="0 0 20 20" width={size} height={size}>
-          <circle cx="10" cy="10" r="7.5" className="track" />
-          <circle cx="10" cy="10" r="7.5" className="arc" />
-          <circle cx="10" cy="10" r="2.6" className="core" />
-        </svg>
+        size > 24 ? <Baba size={size} /> : <BabaMini />
+      ) : s === 'queued' || s === 'waiting' ? (
+        <Icon name="clock" size={size} />
       ) : s === 'success' ? (
         <svg viewBox="0 0 20 20" width={size} height={size}>
           <circle cx="10" cy="10" r="9" className="disc" />
@@ -109,9 +109,9 @@ export function TagChip({ name }: { name: string }) {
         });
       }}
     >
-      <span className="run-tag-ico">{copied ? '✓' : '🏷'}</span>
+      <span className="run-tag-ico">{copied ? <Icon name="ok" size={14} /> : <Icon name="tag" size={14} />}</span>
       <span className="run-tag-name">{name}</span>
-      <span className="run-tag-copy">{copied ? 'copied' : '⧉'}</span>
+      <span className="run-tag-copy">{copied ? 'copied' : <Icon name="copy" size={14} />}</span>
     </button>
   );
 }

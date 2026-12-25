@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { RepoSummary } from '../../shared/types';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Icon } from '../components/ui/Icon';
 
 /** A repository whose folder was moved or deleted: point it at the new folder, or take it off the list. */
 export function MissingRepo({ repo }: { repo: RepoSummary }) {
@@ -39,14 +40,14 @@ export function MissingRepo({ repo }: { repo: RepoSummary }) {
 
   return (
     <div className="mrp">
-      <span className="mrp-ico" aria-hidden>⚠</span>
+      <span className="mrp-ico" aria-hidden><Icon name="warn" size={14} /></span>
       <div className="mrp-text">
         <strong>Folder not found</strong>
         <code title={repo.path}>{repo.path}</code>
       </div>
       <div className="mrp-acts">
         <button className="btn primary sm" onClick={() => void locate()} disabled={!!busy}>
-          {busy === 'locate' ? <Spinner /> : '📁'} Locate folder…
+          {busy === 'locate' ? <Spinner /> : <Icon name="folder" size={14} />} Locate folder…
         </button>
         <button className="btn ghost sm" onClick={() => void remove()} disabled={!!busy}>
           {busy === 'remove' ? <Spinner /> : null} Remove

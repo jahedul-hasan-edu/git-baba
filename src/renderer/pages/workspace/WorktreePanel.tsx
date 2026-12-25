@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { BranchInfo, WorktreeInfo } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { branchColor } from '../history/graphStyle';
+import { Button } from '../../components/ui/Button';
+import { Segmented } from '../../components/ui/Segmented';
+import { Icon } from '../../components/ui/Icon';
 
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-export const branchColor = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const sepOf = (p: string) => (p.includes('\\') ? '\\' : '/');
 const parentOf = (p: string) => {
@@ -78,8 +76,8 @@ export function AddWorktreeDialog(props: {
 
   return (
     <Modal
-      title="New Worktree"
-      icon="🗂"
+      title="New worktree"
+      icon={<Icon name="folders" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -90,20 +88,22 @@ export function AddWorktreeDialog(props: {
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!can} onClick={() => void submit()}>
-            {busy ? 'Creating…' : 'Create worktree'}
-          </button>
+          <Button variant="main" busy={busy} disabled={!can} onClick={() => void submit()}>
+            Create worktree
+          </Button>
         </>
       }
     >
-      <div className="segmented mb" role="tablist">
-        <button className={mode === 'existing' ? 'on' : ''} onClick={() => setMode('existing')}>
-          ⎇ Existing branch
-        </button>
-        <button className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>
-          ＋ New branch
-        </button>
-      </div>
+      <Segmented
+        className="mb"
+        label="Branch"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'existing', label: <><Icon name="branch" size={14} /> Existing branch</> },
+          { value: 'new', label: <><Icon name="plus" size={14} /> New branch</> },
+        ]}
+      />
 
       {mode === 'existing' ? (
         <div className="field">
@@ -126,7 +126,7 @@ export function AddWorktreeDialog(props: {
               value={base}
               onChange={setBase}
               items={toPickerItems([...local, ...remote])}
-              special={[{ name: '', label: 'Current commit (HEAD)', icon: '◉', subject: 'Start from where this window is' }]}
+              special={[{ name: '', label: 'Current commit (HEAD)', icon: <Icon name="commit" />, subject: 'Start from where this window is' }]}
               recentKey="branch-start"
             />
           </div>
@@ -154,24 +154,24 @@ export function AddWorktreeDialog(props: {
 
       {mode === 'new' && base && (
         <div className="small muted mb">
-          ⇣ This worktree keeps up with <strong>{base.replace(/^[^/]+\//, (m) => (remote.some((b) => b.name === base) ? '' : m))}</strong>: when anyone adds commits there, it offers to bring them in.
+          <Icon name="down" size={14} /> This worktree keeps up with <strong>{base.replace(/^[^/]+\//, (m) => (remote.some((b) => b.name === base) ? '' : m))}</strong>: when anyone adds commits there, it offers to bring them in.
         </div>
       )}
       {branch && folder && (
         <div className="wt-preview" style={{ ['--bc' as string]: branchColor(branch) }}>
           <div className="wt-preview-row">
-            <span>🏠</span>
+            <span><Icon name="home" size={14} /></span>
             <span className="ellipsis grow">{repoName}</span>
             <span className="muted small">this repository</span>
           </div>
           <div className="wt-preview-row new">
-            <span>🗂</span>
+            <span><Icon name="folders" size={14} /></span>
             <span className="ellipsis grow mono">{folderOf(folder)}</span>
-            <span className="wt-branch">⎇ {branch}</span>
+            <span className="wt-branch"><Icon name="branch" size={14} /> {branch}</span>
           </div>
         </div>
       )}
-      {error && <Snack kind="danger">{error}</Snack>}
+      {error && <Notice tone="danger">{error}</Notice>}
     </Modal>
   );
 }

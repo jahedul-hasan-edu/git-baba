@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { providerInfo } from '../../shared/providers';
 import type { RepoSummary } from '../../shared/types';
-import { Avatar } from '../components/github/common';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { ProviderMono } from '../components/ProviderMono';
 import { connectionServes, useAllAccounts, type AnyAccount } from '../hooks/useAllAccounts';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Avatar } from '../components/ui/Avatar';
+import { Icon } from '../components/ui/Icon';
 
 /**
  * "Which account is this repository for?" — asked after adding an existing folder when it is not obvious (several
@@ -35,8 +36,8 @@ export function LinkAccountDialog({ repo, candidates, onDone }: { repo: RepoSumm
   return (
     <Modal
       title="Which account?"
-      icon="👤"
-      size="narrow"
+      icon={<Icon name="user" />}
+      size="sm"
       onClose={() => onDone(repo)}
       locked={busy}
       footer={
@@ -61,7 +62,7 @@ export function LinkAccountDialog({ repo, candidates, onDone }: { repo: RepoSumm
         <div className="lnk-list" role="radiogroup" aria-label="Account">
           {candidates.map((a) => (
             <button key={a.key} role="radio" aria-checked={pick === a.key} className={`lnk-opt ${pick === a.key ? 'on' : ''}`} onClick={() => setPick(a.key)}>
-              <Avatar login={a.login} size={26} />
+              <Avatar name={a.login} size={28} />
               <span className="grow ellipsis">
                 <strong>{a.login}</strong>
                 <span className="small muted"> {a.host}</span>
@@ -70,7 +71,7 @@ export function LinkAccountDialog({ repo, candidates, onDone }: { repo: RepoSumm
             </button>
           ))}
           <button role="radio" aria-checked={pick === null} className={`lnk-opt ${pick === null ? 'on' : ''}`} onClick={() => setPick(null)}>
-            <span className="lnk-none">○</span>
+            <span className="lnk-none"><Icon name="dot" size={14} /></span>
             <span className="grow">No account</span>
             <span className="lnk-radio" aria-hidden />
           </button>

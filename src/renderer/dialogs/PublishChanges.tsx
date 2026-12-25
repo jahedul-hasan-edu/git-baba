@@ -3,6 +3,8 @@ import type { ChangeArea, ChangeKind, FileDiff, RepoStatus } from '../../shared/
 import { DiffViewer } from '../components/DiffViewer';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Switch } from '../components/ui/Switch';
+import { Icon } from '../components/ui/Icon';
 
 interface Entry {
   path: string;
@@ -139,8 +141,7 @@ export function PublishChanges(props: {
         </div>
         {listOnly ? null : canCommit ? (
           <label className="pc-switch" title="Commit these changes on the new branch and publish them with it">
-            <input type="checkbox" checked={include} disabled={off} onChange={(e) => onInclude(e.target.checked)} />
-            <span className="pc-knob" aria-hidden />
+            <Switch checked={include} disabled={off} onChange={(e) => onInclude(e.target.checked)} />
             <span>{include ? 'Going out' : stayLabel}</span>
           </label>
         ) : (
@@ -193,7 +194,7 @@ export function PublishChanges(props: {
                       setConfirm(e.path);
                     }}
                   >
-                    ↶
+                    <Icon name="undo" size={14} />
                   </button>
                 )}
                 <span className="pc-chev">›</span>
@@ -223,7 +224,7 @@ export function PublishChanges(props: {
           <>
             <span className="small muted grow">{include && !listOnly ? `Committed on ${branch}, then published.` : stayText}</span>
             <button className="link small" disabled={off} onClick={() => setConfirm('*')}>
-              ↶ Undo all
+              <Icon name="undo" size={14} /> Undo all
             </button>
           </>
         )}
@@ -239,7 +240,7 @@ export function PublishChanges(props: {
             ))}
             {!message.trim() && (
               <button className="pc-suggest" onClick={() => onMessage(messageFromBranch(branch))}>
-                ✨ {messageFromBranch(branch)}
+                <Icon name="sparkle" size={14} /> {messageFromBranch(branch)}
               </button>
             )}
           </div>

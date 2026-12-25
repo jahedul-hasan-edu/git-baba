@@ -5,8 +5,16 @@ import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AccountCredentialFields } from '../AccountCredentialFields';
 import { ErrorPanel } from '../ErrorPanel';
-import { Face } from './Face';
-import { Snack } from '../Snack';
+import { Notice } from '../ui/Notice';
+import { useTopLayer } from '../ui/useTopLayer';
+import { Button } from '../ui/Button';
+import { EmptyState } from '../ui/EmptyState';
+import { OptionRow } from '../ui/Menu';
+import { SearchField } from '../ui/SearchField';
+import { rove } from '../ui/rove';
+import { Badge } from '../ui/Badge';
+import { ProviderMono } from '../ProviderMono';
+import { Icon } from '../ui/Icon';
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -86,13 +94,15 @@ export function SessionGate({ children, what }: { children: ReactNode; what: str
   if (!activeAccount) {
     return (
       <div className="content">
-        <div className="empty">
-          <h3>No GitHub account</h3>
-          <p>Add a GitHub account to use {what}.</p>
-          <button className="btn primary" onClick={() => setView('accounts')}>
-            Manage accounts
-          </button>
-        </div>
+        <EmptyState
+          action={
+            <Button variant="main" onClick={() => setView('accounts')}>
+              Manage accounts
+            </Button>
+          }
+        >
+          Add a GitHub account to use {what}.
+        </EmptyState>
       </div>
     );
   }
@@ -118,7 +128,7 @@ export function SessionGate({ children, what }: { children: ReactNode; what: str
     <div className="content">
       <div className="page" style={{ maxWidth: 620 }}>
         <div className="card">
-          <h3>🔐 Sign in to {activeAccount.login}</h3>
+          <h3><Icon name="lock" size={14} /> Sign in to {activeAccount.login}</h3>
           <p className="small">
             {what} load data from GitHub as the account selected in the header. You sign in once: the token is checked with GitHub and kept encrypted in the OS keychain, so you
             stay signed in until you sign out. If you change your GitHub password or the token is revoked, Git Baba asks you to sign in again.
@@ -130,9 +140,9 @@ export function SessionGate({ children, what }: { children: ReactNode; what: str
           />
           <div className="row mt">
             <span className="small muted grow">Open a repository of the other account and the app moves to it.</span>
-            <button className="btn primary" disabled={!credential || busy} onClick={signIn}>
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
+            <Button variant="main" busy={busy} disabled={!credential} onClick={signIn}>
+              Sign in
+            </Button>
           </div>
         </div>
       </div>
@@ -156,7 +166,7 @@ export function GhContextBar({ ctx, extra }: { ctx: GhRepoContext; extra?: React
       <span className="muted small">
         {ctx.via === 'gh' ? (
           <span title="Connected with your GitHub sign-in (GitHub CLI) because the account token cannot read this repository">
-            🐙 connected as <strong>{ctx.account}</strong>
+            <ProviderMono id="github" size={16} /> connected as <strong>{ctx.account}</strong>
           </span>
         ) : (
           <>
@@ -201,10 +211,6 @@ export function duration(ms: number | null | undefined): string {
 }
 
 /** Avatar from initials (remote images are blocked by the content security policy on purpose). */
-export function Avatar({ login, size = 20 }: { login: string | null | undefined; size?: number }) {
-  return <Face login={login ?? '?'} size={size} />;
-}
-
 export function LabelChip({ label, onRemove }: { label: Pick<GhLabel, 'name' | 'color'>; onRemove?: () => void }) {
   const c = `#${label.color || '888888'}`;
   return (
@@ -219,21 +225,22 @@ export function LabelChip({ label, onRemove }: { label: Pick<GhLabel, 'name' | '
   );
 }
 
+/** Merged keeps its own colour: it is neither good nor bad news. */
 export function PrStateBadge({ state, isDraft }: { state: string; isDraft?: boolean }) {
-  if (state === 'MERGED') return <span className="pr-state merged">⇋ Merged</span>;
-  if (state === 'CLOSED') return <span className="pr-state closed">✕ Closed</span>;
-  if (isDraft) return <span className="pr-state draft">◌ Draft</span>;
-  return <span className="pr-state open">⇄ Open</span>;
+  if (state === 'MERGED') return <Badge className="pr-merged">Merged</Badge>;
+  if (state === 'CLOSED') return <Badge tone="danger">Closed</Badge>;
+  if (isDraft) return <Badge>Draft</Badge>;
+  return <Badge tone="ok">Open</Badge>;
 }
 
 export function ChecksIcon({ state }: { state: CheckState }) {
   if (!state) return null;
-  const map: Record<string, [string, string, string]> = {
-    SUCCESS: ['✓', 'ok', 'All checks passed'],
-    FAILURE: ['✕', 'danger', 'Some checks failed'],
-    ERROR: ['✕', 'danger', 'Some checks errored'],
-    PENDING: ['●', 'warn', 'Checks in progress'],
-    EXPECTED: ['●', 'warn', 'Waiting for checks'],
+  const map: Record<string, [ReactNode, string, string]> = {
+    SUCCESS: [<Icon name="ok" />, 'ok', 'All checks passed'],
+    FAILURE: [<Icon name="close" />, 'danger', 'Some checks failed'],
+    ERROR: [<Icon name="close" />, 'danger', 'Some checks errored'],
+    PENDING: [<Icon name="dot" filled />, 'warn', 'Checks in progress'],
+    EXPECTED: [<Icon name="dot" filled />, 'warn', 'Waiting for checks'],
   };
   const [icon, cls, title] = map[state] ?? ['?', '', state];
   return (
@@ -260,14 +267,11 @@ export function BodyText({ text, empty = 'No description provided.' }: { text: s
   return <div className="md-text">{text}</div>;
 }
 
-export { Skeleton } from '../Skeleton';
-
 export function Unavailable({ text }: { text: string }) {
   return (
-    <Snack kind="info">
-      <span className="icon">ℹ</span>
-      <div>{text}</div>
-    </Snack>
+    <Notice tone="info">
+      {text}
+    </Notice>
   );
 }
 
@@ -321,14 +325,7 @@ export function Picker({ title, options, selected, multi, disabled, disabledReas
     if (multi && a !== b) onChange(draft);
   }, [draft, selected, multi, onChange]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) commit();
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open, commit]);
+  useTopLayer(open, commit, ref);
 
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -349,46 +346,37 @@ export function Picker({ title, options, selected, multi, disabled, disabledReas
       <button className="picker-trigger" disabled={disabled} title={disabled ? disabledReason : undefined} onClick={() => (open ? commit() : setOpen(true))}>
         {trigger ?? (
           <>
-            <span>{title}</span> <span className="muted">⚙</span>
+            <span>{title}</span> <span className="muted"><Icon name="settings" size={14} /></span>
           </>
         )}
       </button>
       {open && (
-        <div className="dropdown picker-menu">
-          <div className="dropdown-title">{title}</div>
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter…" onKeyDown={(e) => e.key === 'Escape' && commit()} />
-          <div className="picker-options">
+        <div className="ui-menu ui-pick ui-menu-left picker-menu" onKeyDown={(e) => rove(e, 'option', 'y')}>
+          <SearchField autoFocus value={q} onChange={setQ} label={title} placeholder={`${title}…`} />
+          <div className="ui-pick-list" role="listbox" aria-label={title} aria-multiselectable={multi || undefined}>
             {allowClear && !multi && selected.length > 0 && (
-              <div className="dropdown-item muted" onClick={() => (setOpen(false), onChange([]))}>
+              <OptionRow selected={false} onClick={() => (setOpen(false), onChange([]))}>
                 Clear selection
-              </div>
+              </OptionRow>
             )}
-            {filtered.map((o) => {
-              const on = (multi ? draft : selected).includes(o.value);
-              return (
-                <div key={o.value} className={`dropdown-item ${on ? 'active' : ''}`} onClick={() => toggle(o.value)}>
-                  <span style={{ width: 14 }}>{on ? '✓' : ''}</span>
-                  {o.color && <span className="dot" style={{ background: `#${o.color}` }} />}
-                  <div className="grow">
-                    <div>{o.label}</div>
-                    {o.hint && <div className="small muted">{o.hint}</div>}
-                  </div>
-                </div>
-              );
-            })}
-            {filtered.length === 0 && !onCreate && <div className="small muted" style={{ padding: 8 }}>No matches.</div>}
+            {filtered.map((o) => (
+              <OptionRow key={o.value} selected={(multi ? draft : selected).includes(o.value)} icon={o.color && <span className="dot" style={{ background: `#${o.color}` }} />} note={o.hint} onClick={() => toggle(o.value)}>
+                {o.label}
+              </OptionRow>
+            ))}
             {onCreate && q.trim() && !options.some((o) => o.label.toLowerCase() === q.trim().toLowerCase()) && (
-              <div
-                className="dropdown-item"
+              <OptionRow
+                selected={false}
                 onClick={() => {
                   onCreate(q.trim());
                   setQ('');
                 }}
               >
                 + {createLabel ?? 'Create'} “{q.trim()}”
-              </div>
+              </OptionRow>
             )}
           </div>
+          {filtered.length === 0 && !onCreate && <EmptyState small>No matches</EmptyState>}
           {multi && (
             <div className="row" style={{ padding: 6 }}>
               <span className="spacer" />

@@ -2,16 +2,20 @@ import { useCallback, useEffect, useState } from "react";
 import type { SessionStatus } from "../../shared/github";
 import type { AccountsState, AccountSummary } from "../../shared/types";
 import { accountLabel, accountStatus } from "../components/AccountSwitcher";
-import { Avatar } from "../components/github/common";
+import { Avatar } from "../components/ui/Avatar";
 import {
   AddAccountDialog,
   type SignInMethod,
 } from "../dialogs/AddAccountDialog";
-import { ConfirmDialog } from "../dialogs/ConfirmDialog";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { SignOutDialog } from "../dialogs/SignOutDialog";
 import { call } from "../services/api";
 import { shortDate } from "../services/format";
 import { useApp } from "../state/AppState";
+import { Button } from "../components/ui/Button";
+import { Menu, MenuItem, MenuSep } from "../components/ui/Menu";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Icon } from "../components/ui/Icon";
 
 /**
  * Accounts known to Git Baba, one compact row each: status at a glance (signed in / remembered / SSH only /
@@ -111,31 +115,28 @@ export function AccountsPage() {
         {/* While signed in, accounts are added from the avatar menu; here only when nobody is signed in. */}
         {!session?.active && (
           <button className="btn primary sm" onClick={() => setDialog({})}>
-            ＋ Add account
+            <Icon name="plus" size={14} /> Add account
           </button>
         )}
       </div>
 
       {list.length === 0 && (
-        <div className="ax-acc-empty">
-          <div className="ax-acc-empty-ico">👋</div>
-          <div className="grow">
-            <strong>No GitHub account yet</strong>
-            <div className="small muted">
-              Your repositories already work. Sign in to add pull requests,
-              Actions, your profile and private-repository cloning.
+        <EmptyState
+          icon={<Icon name="user" />}
+          action={
+            <div className="row">
+              <Button
+                variant="main"
+                onClick={() => setDialog({ initial: "browser" })}
+              >
+                Sign in with browser
+              </Button>
+              <Button onClick={() => setDialog({})}>Other ways…</Button>
             </div>
-          </div>
-          <button
-            className="btn primary sm"
-            onClick={() => setDialog({ initial: "browser" })}
-          >
-            🌐 Sign in with browser
-          </button>
-          <button className="btn sm" onClick={() => setDialog({})}>
-            Other ways…
-          </button>
-        </div>
+          }
+        >
+          No GitHub account yet. Your repositories already work without one.
+        </EmptyState>
       )}
 
       <div className="ax-acc-list">
@@ -154,7 +155,7 @@ export function AccountsPage() {
               className={`ax-acc-row ${a.active ? "active" : ""}`}
             >
               <span className="ax-av-wrap">
-                <Avatar login={a.login} size={34} />
+                <Avatar name={a.login} size={28} />
                 <span className={`ax-dot ${s.tone}`} />
               </span>
               <div className="ax-acc-main">
@@ -190,13 +191,13 @@ export function AccountsPage() {
                     Sign out
                   </button>
                 ) : a.remembered ? (
-                  <button
-                    className="btn sm"
-                    disabled={busyId === a.id}
+                  <Button
+                    size="sm"
+                    busy={busyId === a.id}
                     onClick={() => quickSignIn(a)}
                   >
-                    {busyId === a.id ? "Signing in…" : "Sign in"}
-                  </button>
+                    Sign in
+                  </Button>
                 ) : (
                   <button
                     className={`btn sm ${a.method === "ssh" ? "primary" : ""}`}
@@ -207,7 +208,7 @@ export function AccountsPage() {
                         : undefined
                     }
                   >
-                    {a.method === "ssh" ? "⬆ Upgrade" : "Sign in…"}
+                    {a.method === "ssh" ? <><Icon name="up" size={14} /> Upgrade</> : "Sign in…"}
                   </button>
                 )}
                 {!a.active && (
@@ -230,32 +231,32 @@ export function AccountsPage() {
                     aria-expanded={menu === a.id}
                     onClick={() => setMenu((m) => (m === a.id ? null : a.id))}
                   >
-                    ⋯
+                    <Icon name="more" size={14} />
                   </button>
                   {menu === a.id && (
-                    <div
-                      className="dropdown ax-more-pop pop-in"
+                    <Menu
+                      label={`Actions for ${a.login}`}
                       onClick={() => setMenu(null)}
                     >
-                      <div
-                        className="dropdown-item"
+                      <MenuItem
+                        icon={<Icon name="globe" />}
                         onClick={() =>
                           setDialog({ account: a, initial: "browser" })
                         }
                       >
-                        🌐 Sign in again with browser
-                      </div>
-                      <div
-                        className="dropdown-item"
+                        Sign in again with browser
+                      </MenuItem>
+                      <MenuItem
+                        icon={<Icon name="token" />}
                         onClick={() =>
                           setDialog({ account: a, initial: "pat" })
                         }
                       >
-                        🎫 Use a new token
-                      </div>
+                        Use a new token
+                      </MenuItem>
                       {a.remembered && (
-                        <div
-                          className="dropdown-item"
+                        <MenuItem
+                          icon={<Icon name="eye-off" />}
                           onClick={() =>
                             act(
                               () =>
@@ -266,17 +267,18 @@ export function AccountsPage() {
                             )
                           }
                         >
-                          🧹 Forget remembered token
-                        </div>
+                          Forget remembered token
+                        </MenuItem>
                       )}
-                      <div className="dropdown-sep" />
-                      <div
-                        className="dropdown-item ax-danger"
+                      <MenuSep />
+                      <MenuItem
+                        icon={<Icon name="close" />}
+                        danger
                         onClick={() => setRemoving(a)}
                       >
                         Remove account…
-                      </div>
-                    </div>
+                      </MenuItem>
+                    </Menu>
                   )}
                 </div>
               </div>
@@ -297,7 +299,7 @@ export function AccountsPage() {
       )}
       {removing && (
         <ConfirmDialog
-          title="Remove GitHub Account"
+          title="Remove GitHub account"
           explanation={
             <>
               Removes <strong>{removing.login}</strong> from Git Baba

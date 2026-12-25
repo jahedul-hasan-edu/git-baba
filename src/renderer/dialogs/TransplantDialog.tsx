@@ -3,10 +3,13 @@ import type { FileDiff, FriendlyError, TransplantPreview, TransplantResult } fro
 import { PickChanges, toSelection, type Picks } from './PickChanges';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { relative } from '../components/FileDiffList';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Snack } from '../components/Snack';import { DoneToast } from '../components/DoneToast';
+import { Notice } from '../components/ui/Notice';import { DoneToast } from '../components/DoneToast';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 
 interface Props {
@@ -130,20 +133,17 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
       return <DoneToast text={result.message} action={action} onDone={() => onDone(result)} />;
     }
     return (
-      <Modal title={ok ? 'Changes Brought Over' : 'Stopped on a Conflict'} icon={ok ? '🎯' : '⚠'} onClose={() => onDone(result)} footer={<button className="btn primary" onClick={() => onDone(result)}>Done</button>}>
-        <Snack kind={ok ? 'ok' : 'warn'}>
-          <span className="icon">{ok ? '✓' : '⚠'}</span>
-          <div className="grow">
-            <strong>{result.message}</strong>
-            {result.newOid && (
-              <div className="small mono">
-                {result.branch} is now at {result.newOid.slice(0, 10)}
-              </div>
-            )}
-            {result.returnedTo && <div className="small">You are back on {result.returnedTo}.</div>}
-            {result.backupRef && <div className="small muted">Previous tip of {target} saved as {result.backupRef.replace('refs/gitbaba/backups/', '')}.</div>}
-          </div>
-        </Snack>
+      <Modal title={ok ? 'Changes brought over' : 'Stopped on a conflict'} icon={ok ? <Icon name="target" /> : <Icon name="warn" />} onClose={() => onDone(result)} footer={<button className="btn primary" onClick={() => onDone(result)}>Done</button>}>
+        <Notice tone={ok ? 'ok' : 'warn'}>
+          <strong>{result.message}</strong>
+          {result.newOid && (
+            <div className="small mono">
+              {result.branch} is now at {result.newOid.slice(0, 10)}
+            </div>
+          )}
+          {result.returnedTo && <div className="small">You are back on {result.returnedTo}.</div>}
+          {result.backupRef && <div className="small muted">Previous tip of {target} saved as {result.backupRef.replace('refs/gitbaba/backups/', '')}.</div>}
+        </Notice>
         {!ok && (
           <button
             className="btn primary mt"
@@ -157,7 +157,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
         )}
         {ok && into === 'new-branch' && (
           <div className="tp-next">
-            <div className="small muted">Next: publish {result.branch} with ⬆ Push, then open a pull request into {target.replace(/^origin\//, '')}.</div>
+            <div className="small muted">Next: publish {result.branch} with <Icon name="up" size={14} /> Push, then open a pull request into {target.replace(/^origin\//, '')}.</div>
             <button
               className="btn"
               onClick={() => {
@@ -166,11 +166,11 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
                 setRepoTab('pulls');
               }}
             >
-              ⇄ Prepare pull request
+              <Icon name="pr" size={14} /> Prepare pull request
             </button>
           </div>
         )}
-        {ok && into === 'target' && <p className="small muted">Nothing was pushed. Review {target} in Git History, then publish it with ⬆ Push.</p>}
+        {ok && into === 'target' && <p className="small muted">Nothing was pushed. Review {target} in Git History, then publish it with <Icon name="up" size={14} /> Push.</p>}
       </Modal>
     );
   }
@@ -178,8 +178,8 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
   return (
     <Modal
       title={title}
-      icon="🎯"
-      size="wide"
+      icon={<Icon name="target" />}
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -196,72 +196,67 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={blocked || busy} onClick={run}>
-            {busy
-              ? 'Bringing over…'
-              : mode === 'pick'
-                ? `Bring selected changes into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`
-                : `Bring ${chosen.length} commit${chosen.length === 1 ? '' : 's'} into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`}
-          </button>
+          <Button variant="main" busy={busy} disabled={blocked} onClick={run}>
+            {mode === 'pick'
+              ? `Bring selected changes into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`
+              : `Bring ${chosen.length} commit${chosen.length === 1 ? '' : 's'} into ${into === 'new-branch' ? name.trim() || 'new branch' : target}`}
+          </Button>
         </>
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!p && !error && <Spinner label={`Finding what ${source} changed on top of ${base}…`} />}
+      {!p && !error && <Loading size="sm" label={`Finding what ${source} changed on top of ${base}`} />}
       {p && (
         <>
           <div className="tp-map">
             <div className="tp-node base">
               <div className="small muted">left out</div>
-              <strong className="mono ellipsis">⎇ {base}</strong>
-              <div className="tp-count bad">{sameBase ? 'the target itself' : `⛔ ${p.leftBehind} commit${p.leftBehind === 1 ? '' : 's'} stay out`}</div>
+              <strong className="mono ellipsis"><Icon name="branch" size={14} /> {base}</strong>
+              <div className="tp-count bad">{sameBase ? 'the target itself' : <><Icon name="block" size={14} /> {p.leftBehind} commit{p.leftBehind === 1 ? '' : 's'} stay out</>}</div>
             </div>
             <div className="tp-edge cut" aria-hidden>
-              ✂
+              <Icon name="cut" size={14} />
             </div>
             <div className="tp-node own">
               <div className="small muted">only these</div>
-              <strong className="mono ellipsis">⎇ {source}</strong>
+              <strong className="mono ellipsis"><Icon name="branch" size={14} /> {source}</strong>
               <div className="tp-count good">
-                {mode === 'pick' ? `✂ ${pickSel.length} file${pickSel.length === 1 ? '' : 's'} picked` : `✓ ${chosen.length} of ${p.commits.length} own commit${p.commits.length === 1 ? '' : 's'}`}
+                {mode === 'pick' ? <><Icon name="cut" size={14} /> {pickSel.length} file{pickSel.length === 1 ? '' : 's'} picked</> : <><Icon name="ok" size={14} /> {chosen.length} of {p.commits.length} own commit{p.commits.length === 1 ? '' : 's'}</>}
               </div>
             </div>
             <div className="tp-edge" aria-hidden>
-              ➜
+              <Icon name="forward" size={14} />
             </div>
             <div className="tp-node target">
               <div className="small muted">into</div>
-              <strong className="mono ellipsis">⎇ {into === 'new-branch' ? name || 'new branch' : target}</strong>
+              <strong className="mono ellipsis"><Icon name="branch" size={14} /> {into === 'new-branch' ? name || 'new branch' : target}</strong>
               <div className="small muted">{into === 'new-branch' ? `new, from ${target}` : 'directly'}</div>
             </div>
           </div>
 
           {locked ? (
-            <Snack kind="info">
-              <span className="icon">✂</span>
-              <div>
-                {initialCommits
-                  ? `Only the commits you chose are brought into ${target}. Adjust the ticks below if needed — anything unticked stays out.`
-                  : `Only the files and lines you chose are brought into ${target}, as one new commit. Adjust the selection below if needed — anything unticked stays out.`}
-              </div>
-            </Snack>
+            <Notice tone="info">
+              {initialCommits
+                ? `Only the commits you chose are brought into ${target}. Adjust the ticks below if needed — anything unticked stays out.`
+                : `Only the files and lines you chose are brought into ${target}, as one new commit. Adjust the selection below if needed — anything unticked stays out.`}
+            </Notice>
           ) : (
           <div className="tp-modes">
             <button className={`tp-mode ${mode === 'commits' ? 'on' : ''}`} onClick={() => setMode('commits')}>
-              <strong>🧩 Whole commits</strong>
+              <strong><Icon name="app" size={14} /> Whole commits</strong>
               <span className="small muted">Replay {source}’s commits as they are</span>
             </button>
             <button className={`tp-mode ${mode === 'pick' ? 'on' : ''}`} onClick={() => setMode('pick')}>
-              <strong>✂ Pick files &amp; lines</strong>
+              <strong><Icon name="cut" size={14} /> Pick files &amp; lines</strong>
               <span className="small muted">Take only the files — or the lines — you choose, as one new commit</span>
             </button>
           </div>
           )}
-          {stale && <Snack kind="warn">⚠ {source} changed since you made your selection, so it was cleared to avoid applying the wrong changes. Choose again.</Snack>}
-          {p.operation && <Snack kind="danger">A {p.operation} is in progress. Finish or abort it first.</Snack>}
-          {p.dirty > 0 && <Snack kind="danger">You have {p.dirty} uncommitted change(s). Commit or stash them first — this needs to switch branches.</Snack>}
-          {p.commits.length === 0 && <Snack kind="info">{source} has no commits of its own on top of {base}.</Snack>}
-          {p.mergesSkipped > 0 && <Snack kind="warn">{p.mergesSkipped} merge commit(s) on {source} are skipped; only regular commits are replayed.</Snack>}
+          {stale && <Notice tone="warn"><Icon name="warn" size={14} /> {source} changed since you made your selection, so it was cleared to avoid applying the wrong changes. Choose again.</Notice>}
+          {p.operation && <Notice tone="danger">A {p.operation} is in progress. Finish or abort it first.</Notice>}
+          {p.dirty > 0 && <Notice tone="danger">You have {p.dirty} uncommitted change(s). Commit or stash them first — this needs to switch branches.</Notice>}
+          {p.commits.length === 0 && <Notice tone="info">{source} has no commits of its own on top of {base}.</Notice>}
+          {p.mergesSkipped > 0 && <Notice tone="warn">{p.mergesSkipped} merge commit(s) on {source} are skipped; only regular commits are replayed.</Notice>}
 
           {mode === 'pick' && <PickChanges
               repoId={repoId}

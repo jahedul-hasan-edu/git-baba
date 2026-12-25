@@ -1,19 +1,23 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ChangeKind, FileDiff } from '../../../shared/types';
 import { fitMenu } from '../../components/menuFit';
 import { call } from '../../services/api';
 import { buildDraft, type DraftFile } from '../../services/commitDraft';
 import { useApp } from '../../state/AppState';
+import { Busy, Button, IconButton } from '../../components/ui/Button';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Menu, MenuItem, MenuSep } from '../../components/ui/Menu';
+import { Icon } from '../../components/ui/Icon';
 
-const TYPES: [string, string, string][] = [
-  ['feat', '✨', 'A new feature'],
-  ['fix', '🐛', 'A bug fix'],
-  ['docs', '📝', 'Documentation only'],
-  ['style', '🎨', 'Formatting, no code change'],
-  ['refactor', '♻', 'Code change that neither fixes a bug nor adds a feature'],
-  ['perf', '⚡', 'Performance improvement'],
-  ['test', '🧪', 'Adding or fixing tests'],
-  ['chore', '🔧', 'Build, tooling, dependencies'],
+const TYPES: [string, ReactNode, string][] = [
+  ['feat', <Icon name="sparkle" />, 'A new feature'],
+  ['fix', <Icon name="bug" />, 'A bug fix'],
+  ['docs', <Icon name="file-text" />, 'Documentation only'],
+  ['style', <Icon name="palette" />, 'Formatting, no code change'],
+  ['refactor', <Icon name="refresh" />, 'Code change that neither fixes a bug nor adds a feature'],
+  ['perf', <Icon name="bolt" />, 'Performance improvement'],
+  ['test', <Icon name="flask" />, 'Adding or fixing tests'],
+  ['chore', <Icon name="wrench" />, 'Build, tooling, dependencies'],
 ];
 const PREFIX = /^(\w+)(\(([^)]*)\))?(!)?:\s?/;
 
@@ -159,26 +163,8 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
       fitMenu(moreRef.current, b.right - moreRef.current.offsetWidth, b.top - moreRef.current.offsetHeight - 6);
     }
   }, [moreMenu]);
-  useEffect(() => {
-    if (!typeMenu && !moreMenu) return;
-    const onDown = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (typeMenu && !typeRef.current?.contains(n) && !typeBtn.current?.contains(n)) setTypeMenu(false);
-      if (moreMenu && !moreRef.current?.contains(n) && !moreBtn.current?.contains(n)) setMoreMenu(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setTypeMenu(false);
-        setMoreMenu(false);
-      }
-    };
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [typeMenu, moreMenu]);
+  useTopLayer(typeMenu, () => setTypeMenu(false), [typeRef, typeBtn]);
+  useTopLayer(moreMenu, () => setMoreMenu(false), [moreRef, moreBtn]);
 
   const run = (a: CommitAction) => {
     setMoreMenu(false);
@@ -228,95 +214,73 @@ export function CommitComposer({ repoId, message, setMessage, staged, canCommit,
           <span className="grow" />
           {drafted !== null && (
             <span className="cc2-drafted" title={`Drafted from ${drafted} ${staged.every((f) => (f.area ?? 'staged') === 'staged') ? 'staged' : 'changed'} file${drafted === 1 ? '' : 's'} — edit it freely`} aria-label="Drafted from the changes">
-              ✦
+              <Icon name="sparkle" size={14} />
             </span>
           )}
           {drafted !== null ? (
-            <button className="cc2-icon" onClick={() => void generate()} disabled={!staged.length || reading} title="Draft again (your own edits are kept)">
-              {reading ? '…' : '↻'}
+            <button className="cc2-icon" onClick={() => void generate()} disabled={!staged.length || reading} aria-busy={reading || undefined} title="Draft again (your own edits are kept)">
+              <Busy on={reading}><Icon name="refresh" size={14} /></Busy>
             </button>
           ) : (
             <button
               className="cc2-gen"
               onClick={() => void generate()}
               disabled={!staged.length || reading}
+              aria-busy={reading || undefined}
               title={staged.length ? 'Read the changes and draft a type, summary and description — no AI, nothing leaves your computer' : 'No changes to describe'}
             >
-              {reading ? '✦ Reading…' : '✦ Generate'}
+              <Busy on={reading}><Icon name="sparkle" size={14} /></Busy> Generate
             </button>
           )}
         </div>
       </div>
 
-      <div className="cc2-go">
-        <button className="cc2-main" disabled={!canCommit || busy} onClick={() => onCommit('commit')} title={blockedReason ?? 'Commit (Ctrl+Enter)'}>
-          {busy ? 'Committing…' : primaryLabel}
-        </button>
-        <button ref={moreBtn} className={`cc2-caret ${moreMenu ? 'on' : ''}`} disabled={busy} onClick={() => setMoreMenu((o) => !o)} aria-label="More commit options" aria-haspopup="menu" aria-expanded={moreMenu}>
+      <div className="cc2-go ui-split">
+        <Button variant="main" busy={busy} disabled={!canCommit} onClick={() => onCommit('commit')} title={blockedReason ?? 'Commit (Ctrl+Enter)'}>
+          {primaryLabel}
+        </Button>
+        <IconButton ref={moreBtn} variant="main" size="md" className="ui-split-caret" label="More commit options" disabled={busy} onClick={() => setMoreMenu((o) => !o)} aria-haspopup="menu" aria-expanded={moreMenu}>
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M2.5 3.8 5 6.3l2.5-2.5" />
           </svg>
-        </button>
+        </IconButton>
       </div>
       {blockedReason && blockedReason !== 'Write a summary to commit.' && <div className="cc2-foot">{blockedReason}</div>}
 
       {typeMenu && (
-        <div ref={typeRef} className="ctx-menu cc2-menu" role="menu">
+        <Menu ref={typeRef} className="ui-menu-at" label="Kind of change" onClick={() => setTypeMenu(false)}>
           {TYPES.map(([t, ico, desc]) => (
-            <div
-              key={t}
-              role="menuitem"
-              className={`dropdown-item ${type === t ? 'on' : ''}`}
-              onClick={() => {
-                setTypeMenu(false);
-                compose(t, scope, text, body);
-              }}
-            >
-              <span className="ctx-ico">{ico}</span>
-              <div>
-                <div>{t}</div>
-                <div className="small muted">{desc}</div>
-              </div>
-            </div>
+            <MenuItem key={t} icon={ico} hint={desc} checked={type === t} onClick={() => compose(t, scope, text, body)}>
+              {t}
+            </MenuItem>
           ))}
           {type && (
             <>
-              <div className="dropdown-sep" />
-              <div
-                role="menuitem"
-                className="dropdown-item"
-                onClick={() => {
-                  setTypeMenu(false);
-                  compose(null, '', text, body);
-                }}
-              >
-                <span className="ctx-ico">✕</span> No type
-              </div>
+              <MenuSep />
+              <MenuItem icon={<Icon name="close" />} onClick={() => compose(null, '', text, body)}>
+                No type
+              </MenuItem>
             </>
           )}
-        </div>
+        </Menu>
       )}
 
       {moreMenu && (
-        <div ref={moreRef} className="ctx-menu cc2-menu wide" role="menu">
-          <MenuItem title="Commit" desc="Save staged changes locally" kbd="Ctrl ↵" disabled={!canCommit} onClick={() => run('commit')} />
-          <MenuItem title="Commit & Push" desc="Commit, then push to the remote" kbd="Ctrl ⇧ ↵" disabled={!canCommit} onClick={() => run('commit-push')} />
-          <MenuItem title="Amend last commit" desc={amendHint} disabled={!amendAllowed || !canCommit} onClick={() => run('amend')} />
-          <MenuItem title="Commit with review" desc="Check files, author and signing first" disabled={!canCommit} onClick={() => run('review')} />
-        </div>
+        <Menu ref={moreRef} className="ui-menu-at" label="More commit options">
+          <MenuItem note="Save staged changes locally" hint={<kbd>Ctrl ↵</kbd>} disabled={!canCommit} onClick={() => run('commit')}>
+            Commit
+          </MenuItem>
+          <MenuItem note="Commit, then push to the remote" hint={<kbd>Ctrl ⇧ ↵</kbd>} disabled={!canCommit} onClick={() => run('commit-push')}>
+            Commit &amp; push
+          </MenuItem>
+          <MenuItem note={amendHint} disabled={!amendAllowed || !canCommit} onClick={() => run('amend')}>
+            Amend last commit
+          </MenuItem>
+          <MenuItem note="Check files, author and signing first" disabled={!canCommit} onClick={() => run('review')}>
+            Commit with review
+          </MenuItem>
+        </Menu>
       )}
-    </div>
-  );
-}
-
-function MenuItem({ title, desc, kbd, disabled, onClick }: { title: string; desc: string; kbd?: string; disabled?: boolean; onClick: () => void }) {
-  return (
-    <div role="menuitem" aria-disabled={disabled} className={`dropdown-item cc2-item ${disabled ? 'disabled' : ''}`} onClick={disabled ? undefined : onClick}>
-      <div className="grow">
-        <div className="cc2-item-t">{title}</div>
-        <div className="small muted">{desc}</div>
-      </div>
-      {kbd && <span className="cc2-kbd">{kbd}</span>}
     </div>
   );
 }

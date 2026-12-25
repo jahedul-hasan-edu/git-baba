@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { relative } from './FileDiffList';
+import { branchColor } from '../pages/history/graphStyle';
+import { useTopLayer } from './ui/useTopLayer';
+import { Segmented } from './ui/Segmented';
+import { EmptyState } from './ui/EmptyState';
+import { Badge } from './ui/Badge';
+import { Icon } from './ui/Icon';
 
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
-/** Stable colour per branch name (same palette as Git History). */
-export const branchColor = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
 
 export interface PickerItem {
   name: string;
@@ -22,7 +21,7 @@ export interface PickerItem {
   /** Shown instead of the name (e.g. "Current branch (HEAD)"). */
   label?: string;
   /** Icon for special entries. */
-  icon?: string;
+  icon?: ReactNode;
   /** Why the entry cannot be picked; the row is shown but disabled. */
   disabled?: string;
 }
@@ -200,6 +199,7 @@ export function BranchPickerPanel({
   hideSubject,
   onRowContextMenu,
   tree,
+  problem,
 }: {
   value: string;
   items: PickerItem[];
@@ -217,6 +217,8 @@ export function BranchPickerPanel({
   onRowContextMenu?: (it: PickerItem, e: React.MouseEvent) => void;
   /** Without a search, show branches as a folder tree (searching always lists flat matches). */
   tree?: boolean;
+  /** Shown in place of the list when it could not be loaded. */
+  problem?: ReactNode;
 }) {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -317,12 +319,6 @@ export function BranchPickerPanel({
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && rows[active]?.kind === 'folder' && !q) {
       e.preventDefault();
       toggleFolder((rows[active] as { key: string }).key, e.key === 'ArrowRight');
-    } else if (e.key === 'Escape') {
-      // A right-click menu over the panel closes first (it listens on the window).
-      if (document.querySelector('.ctx-menu')) return;
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
     } else if (e.key === 'Tab' && tabs.length) {
       e.preventDefault();
       setTab((t) => tabs[(tabs.indexOf(t) + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]);
@@ -333,25 +329,28 @@ export function BranchPickerPanel({
   return (
     <div ref={panelRef} className={`bp-pop ${className}`} style={style} onKeyDown={onKey} role="listbox">
       <div className="bp-search">
-        <span className="bp-search-ico">⌕</span>
+        <span className="bp-search-ico"><Icon name="search" size={14} /></span>
         <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search branches…" spellCheck={false} />
         {q && (
           <button className="bp-clear" onClick={() => setQ('')} title="Clear search">
-            ✕
+            <Icon name="close" size={14} />
           </button>
         )}
       </div>
       {tabs.length > 0 && (
-        <div className="bp-tabs">
-          {tabs.map((t) => (
-            <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
-              {t === 'all' ? 'All' : t === 'local' ? `⎇ Local ${items.filter((i) => !i.remote).length}` : `☁ Remote ${items.filter((i) => i.remote).length}`}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          size="sm"
+          block
+          className="bp-tabs"
+          label="Branches to show"
+          value={tab}
+          onChange={setTab}
+          options={tabs.map((t) => ({ value: t, label: t === 'all' ? 'All' : t === 'local' ? <><Icon name="branch" size={14} /> Local {items.filter((i) => !i.remote).length}</> : <><Icon name="cloud" size={14} /> Remote {items.filter((i) => i.remote).length}</> }))}
+        />
       )}
       <div className="bp-list" ref={listRef}>
-        {rows.length === 0 && <div className="bp-none">{q ? `No branch matches “${q}”` : 'No branches'}</div>}
+        {problem}
+        {!problem && rows.length === 0 && <EmptyState small>{q ? `No branch matches “${q}”` : 'No branches'}</EmptyState>}
         {rows.map((r, i) =>
           r.kind === 'head' ? (
             <div key={`h${i}`} className="bp-head">
@@ -375,7 +374,7 @@ export function BranchPickerPanel({
             >
               <span className="bp-caret">{r.open ? '▾' : '▸'}</span>
               <span className="bp-fico" aria-hidden>
-                {r.open ? '📂' : '📁'}
+                {r.open ? <Icon name="folder" size={14} /> : <Icon name="folder" size={14} />}
               </span>
               <span className="bp-fname ellipsis">{r.label}</span>
               <span className="bp-fcount">{r.count}</span>
@@ -421,11 +420,11 @@ export function BranchPickerPanel({
                     {(it.disabled || (it.subject && !hideSubject)) && <div className="bp-sub ellipsis">{it.disabled ?? it.subject}</div>}
                   </div>
                   <div className="bp-meta">
-                    {it.current && <span className="bp-badge cur">HEAD</span>}
+                    {it.current && <Badge tone="info">HEAD</Badge>}
                     {!!it.ahead && <span className="bp-ab up">↑{it.ahead}</span>}
                     {!!it.behind && <span className="bp-ab down">↓{it.behind}</span>}
                     {it.date && <span className="bp-when">{relative(it.date)}</span>}
-                    {it.name === value && <span className="bp-check">✓</span>}
+                    {it.name === value && <span className="bp-check"><Icon name="ok" size={14} /></span>}
                   </div>
                 </div>
               );
@@ -481,15 +480,7 @@ export function BranchPicker({ value, onChange, items, special = [], placeholder
       document.removeEventListener('scroll', onWin, true);
     };
   }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      const n = e.target as Node;
-      if (!popRef.current?.contains(n) && !triggerRef.current?.contains(n)) setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), [popRef, triggerRef]);
 
   const close = () => {
     setOpen(false);
@@ -524,8 +515,8 @@ export function BranchPicker({ value, onChange, items, special = [], placeholder
           <>
             {shown.icon ? <span className="bp-ico">{shown.icon}</span> : <span className="bp-dot" />}
             <span className={`bp-val ellipsis ${shown.label ? '' : 'mono'}`}>{shown.label ?? shown.name}</span>
-            {shown.current && <span className="bp-badge cur">HEAD</span>}
-            {shown.remote && <span className="bp-badge">remote</span>}
+            {shown.current && <Badge tone="info">HEAD</Badge>}
+            {shown.remote && <Badge>remote</Badge>}
             {!compact && !!shown.ahead && <span className="bp-ab up">↑{shown.ahead}</span>}
             {!compact && !!shown.behind && <span className="bp-ab down">↓{shown.behind}</span>}
           </>

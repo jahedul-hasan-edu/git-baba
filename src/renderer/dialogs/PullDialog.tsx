@@ -3,13 +3,16 @@ import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy, Se
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ResultCard } from '../components/ResultCard';
-import { Modal, Spinner, Working } from '../components/Modal';
+import { Modal, Working } from '../components/ui/Modal';
 import { MethodGlyph } from '../pages/github/MergeDialog';
 import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
 import { logError } from '../services/errorLog';
 import { CONFIGURED } from '../services/configuredAuth';
 import { useApp } from '../state/AppState';import { DoneToast } from '../components/DoneToast';
+import { Tabs } from '../components/ui/Tabs';
+import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 
 interface Props {
@@ -111,7 +114,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
       // Signs in with the configured sign-in only: a failure is a warning, not a choice.
       const friendly = toFriendly(err);
       logError('Pull', friendly);
-      toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+      toast(`Pull didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & access.`, 'warning');
       onClose();
     }
   };
@@ -170,7 +173,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
         tone={conflicts ? 'warn' : 'ok'}
         title={titles[result.outcome] ?? 'Pull finished'}
         subtitle={conflicts || result.outcome === 'up-to-date' ? undefined : result.message}
-        chips={preview ? [<>☁ {preview.upstream} → ⎇ {preview.branch}</>] : []}
+        chips={preview ? [<><Icon name="cloud" size={14} /> {preview.upstream} → <Icon name="branch" size={14} /> {preview.branch}</>] : []}
         details={conflicts || result.outcome === 'up-to-date' ? result.message : undefined}
         sha={conflicts ? null : preview?.targetOid}
         actions={conflicts ? [{ label: 'Resolve conflicts', primary: true, run: () => onDone(result) }] : []}
@@ -228,9 +231,9 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
 
   const working =
     step === 'fetching' ? (
-      <Working icon="🔍" from="☁ remote" to="🛡 scan" label="Fetching & scanning" />
+      <Working from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="shield" size={14} /> scan</>} label="Fetching & scanning" />
     ) : step === 'pulling' && preview ? (
-      <Working icon="⬇" from={`☁ ${preview.upstream}`} to={`⎇ ${preview.branch}`} label="Pulling" />
+      <Working from={<><Icon name="cloud" size={14} /> {preview.upstream}</>} to={<><Icon name="branch" size={14} /> {preview.branch}</>} label="Pulling" />
     ) : null;
   const status = preview?.report.status;
   const dot = status === 'REVIEW_REQUIRED' ? 'danger' : status === 'REVIEW_RECOMMENDED' ? 'warn' : '';
@@ -253,7 +256,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
   const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   return (
-    <Modal title={title} onClose={cancel} size="wide" locked={busy} footer={footer} working={working}>
+    <Modal title={title} onClose={cancel} size="lg" locked={busy} footer={footer} working={working}>
       <div className="prx-steps">
         {bars.map(([label, detail], i) => (
           <div key={label} className={`prx-step ${i < phase ? 'done' : i === phase ? 'on' : ''} ${error && i === 0 ? 'failed' : ''}`}>
@@ -269,9 +272,9 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
 
       {(step === 'auth' || step === 'fetching') && (
         <div className="pl-auth">
-          {step === 'fetching' && <Spinner />}
+          {step === 'fetching' && <Loading size="sm" />}
           <div className="pl-safe">
-            {direct ? '🛡 Fetches and updates your branch in one step; it stops for review only if the security scan flags something.' : '🛡 Your files stay untouched until you confirm the reviewed changes.'}
+            {direct ? <><Icon name="shield" size={14} /> Fetches and updates your branch in one step; it stops for review only if the security scan flags something.</> : <><Icon name="shield" size={14} /> Your files stay untouched until you confirm the reviewed changes.</>}
           </div>
         </div>
       )}
@@ -280,7 +283,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
         <div className="pl prx">
           {preview.upToDate ? (
             <div className="bm-ready small">
-              <span className="text-ok">✓</span> Already up to date — {preview.branch} has everything from {preview.upstream}.
+              <span className="text-ok"><Icon name="ok" size={14} /></span> Already up to date — {preview.branch} has everything from {preview.upstream}.
             </div>
           ) : (
             <>
@@ -288,28 +291,27 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
                 <div className="pu-chips">
                   {preview.localChangeCount > 0 && (
                     <span className="pu-chip warn" title="Git stops rather than overwrite them">
-                      ✎ {preview.localChangeCount} uncommitted file{preview.localChangeCount === 1 ? '' : 's'}
+                      <Icon name="edit" size={14} /> {preview.localChangeCount} uncommitted file{preview.localChangeCount === 1 ? '' : 's'}
                     </span>
                   )}
                   {preview.unrelated && (
                     <span className="pu-chip warn" title="Usually the remote was created with its own first commit (README or license). Merge joins both histories; files on both sides with different content become conflicts.">
-                      ⚠ No shared history — use Merge
+                      <Icon name="warn" size={14} /> No shared history — use Merge
                     </span>
                   )}
                 </div>
               )}
 
-              <div className="prx-tabs" role="tablist">
-                <button role="tab" aria-selected={tab === 'commits'} className={`prx-tab ${tab === 'commits' ? 'on' : ''}`} onClick={() => setTab('commits')}>
-                  Commits {preview.commits.length}
-                </button>
-                <button role="tab" aria-selected={tab === 'files'} className={`prx-tab ${tab === 'files' ? 'on' : ''}`} onClick={() => setTab('files')}>
-                  Files {preview.files.length}
-                </button>
-                <button role="tab" aria-selected={tab === 'security'} className={`prx-tab ${tab === 'security' ? 'on' : ''}`} onClick={() => setTab('security')}>
-                  {flags > 0 && <span className={`pl-dot ${dot}`} />} Security {flags}
-                </button>
-              </div>
+              <Tabs
+                label="What you pull"
+                value={tab}
+                onChange={setTab}
+                items={[
+                  { id: 'commits', label: 'Commits', count: preview.commits.length },
+                  { id: 'files', label: 'Files', count: preview.files.length },
+                  { id: 'security', label: 'Security', count: flags, mark: flags > 0 ? dot || 'ok' : undefined },
+                ]}
+              />
 
               {tab === 'security' && <SecurityReportView report={preview.report} onOpenFile={openFile} />}
               {tab === 'commits' && (

@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { FriendlyError, RemoteChangeCheck } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 type End = NonNullable<RemoteChangeCheck['from']>;
 type Check = RemoteChangeCheck['checks'][number];
 
-const LEVEL_ICON: Record<Check['level'], string> = { ok: '✓', info: 'ℹ', warn: '⚠', error: '✕' };
+const LEVEL_ICON: Record<Check['level'], ReactNode> = { ok: <Icon name="ok" />, info: <Icon name="info" />, warn: <Icon name="warn" />, error: <Icon name="close" /> };
 
 /** Short chip labels for the checks; the full sentence stays in the tooltip. */
 function chipLabel(c: Check): string {
@@ -124,8 +126,8 @@ export function RemoteChangeDialog({ repoId, name, url: initialUrl, onClose, onS
   return (
     <Modal
       title={title}
-      icon="☁"
-      size="narrow"
+      icon={<Icon name="cloud" />}
+      size="sm"
       onClose={onClose}
       locked={busy}
       footer={
@@ -134,9 +136,9 @@ export function RemoteChangeDialog({ repoId, name, url: initialUrl, onClose, onS
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!ready} onClick={() => void save()}>
-            {busy ? 'Saving…' : title}
-          </button>
+          <Button variant="main" busy={busy} disabled={!ready} onClick={() => void save()}>
+            {title}
+          </Button>
         </>
       }
     >

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AccountCredentialInput, AccountSummary, CliAccountsStatus } from '../../shared/types';
 import { detectTokenKind } from '../../shared/tokenKind';
 import { AddAccountDialog } from '../dialogs/AddAccountDialog';
 import { call } from '../services/api';
+import { Segmented } from './ui/Segmented';
+import { Icon } from './ui/Icon';
 
 interface Props {
   account: AccountSummary;
@@ -61,10 +63,10 @@ export function AccountCredentialFields({ account, encryptionAvailable, purpose,
     else onChange(null);
   }, [source, token, account, onChange, cliHas]);
 
-  const sources: { id: Source; label: string; show: boolean }[] = [
-    { id: 'remembered', label: '🔑 Remembered', show: account.remembered },
-    { id: 'cli', label: '🌐 Browser sign-in', show: cliHas },
-    { id: 'token', label: '🎫 Token', show: true },
+  const sources: { id: Source; label: ReactNode; show: boolean }[] = [
+    { id: 'remembered', label: <><Icon name="key" size={14} /> Remembered</>, show: account.remembered },
+    { id: 'cli', label: <><Icon name="globe" size={14} /> Browser sign-in</>, show: cliHas },
+    { id: 'token', label: <><Icon name="token" size={14} /> Token</>, show: true },
   ];
   const visible = sources.filter((s) => s.show);
   const kind = detectTokenKind(token);
@@ -77,15 +79,7 @@ export function AccountCredentialFields({ account, encryptionAvailable, purpose,
         {account.name && <span className="muted small">{account.name}</span>}
         {account.method === 'ssh' && <span className="badge warn" title="Added with an SSH key — GitHub’s API needs a token or browser sign-in">SSH only</span>}
       </div>
-      {visible.length > 1 && (
-        <div className="ax-seg mb" role="radiogroup" aria-label="Credential">
-          {visible.map((s) => (
-            <button key={s.id} type="button" role="radio" aria-checked={source === s.id} className={source === s.id ? 'on' : ''} onClick={() => setSource(s.id)}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {visible.length > 1 && <Segmented className="mb" label="Credential" value={source} onChange={setSource} options={visible.map((s) => ({ value: s.id, label: s.label }))} />}
       {source === 'remembered' && account.remembered && <div className="small muted">Signed in as {account.login} (saved in the OS keychain).</div>}
       {source === 'cli' && cliHas && (
         <div className="small muted">
@@ -98,7 +92,7 @@ export function AccountCredentialFields({ account, encryptionAvailable, purpose,
           <input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="ghp_… or github_pat_…" autoComplete="off" spellCheck={false} autoFocus />
           {kind && kind.kind !== 'classic' && kind.kind !== 'fine-grained' ? (
             <span className={`ax-kind ${kind.usable ? 'ok' : 'bad'}`}>
-              {kind.usable ? '✓' : '✕'} {kind.label} — {kind.hint}
+              {kind.usable ? <Icon name="ok" size={14} /> : <Icon name="close" size={14} />} {kind.label} — {kind.hint}
             </span>
           ) : (
             <span className="hint">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { BranchInfo, RepoStatus, StashEntry } from '../../shared/types';
 import { setSettingsSection } from '../services/settingsNav';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
+import { DropStashDialog } from '../dialogs/DropStashDialog';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { isPublished } from '../../shared/publish';
@@ -13,6 +14,11 @@ import { requestQuickMerge } from '../services/quickMerge';
 import { requestAddWorktree, useNavMode } from '../services/navMode';
 import type { WorktreeInfo } from '../../shared/types';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { useTopLayer } from './ui/useTopLayer';
+import { LoadError } from './ui/LoadError';
+import { Menu, MenuItem } from './ui/Menu';
+import { EmptyState } from './ui/EmptyState';
+import { Icon } from './ui/Icon';
 
 /** Opens the branch picker in the repository bar. */
 export const OPEN_BRANCH_PICKER = 'gb:open-branch-picker';
@@ -64,25 +70,6 @@ interface Props {
   onPush: () => void;
 }
 
-/** A right-click menu is showing (it sits above popovers and handles Escape itself). */
-const menuOpen = () => !!document.querySelector('.ctx-menu');
-
-/** Closes a popover on outside click / Escape. */
-function useDismiss(open: boolean, ref: React.RefObject<HTMLElement | null>, close: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
-    // Escape with a right-click menu open closes only that menu.
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !menuOpen() && close();
-    window.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open, ref, close]);
-}
-
 /**
  * Branch picker, ahead/behind indicator and the sync controls of a repository: one Fetch/Pull button that
  * turns into "Pull ↓N" when there is something to bring in (counted locally and, for GitHub repositories,
@@ -92,6 +79,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const { revision, repoTab, setRepoTab, bump, refreshRepos, selectRepo, showError } = useApp();
   const [incoming, setIncoming] = useState<number | null>(null);
   const [lastCheck, setLastCheck] = useState<Date | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [branchOpen, setBranchOpen] = useState(false);
   const [syncMenu, setSyncMenu] = useState(false);
   const [, setPullMode] = useState<PullMode>(readPullMode);
@@ -104,6 +92,8 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     }
   };
   const [branches, setBranches] = useState<BranchInfo[] | null>(null);
+  const [branchesError, setBranchesError] = useState<unknown>(null);
+  const [branchesTry, setBranchesTry] = useState(0);
   const navMode = useNavMode();
   const [wtList, setWtList] = useState<WorktreeInfo[]>([]);
   const wtMode = navMode === 'worktree' || wtList.some((w) => w.current && !w.main);
@@ -114,11 +104,12 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     call('git:stashList', { repoId })
       .then(setStashes)
       .catch(() => setStashes([]));
+  const [dropping, setDropping] = useState<StashEntry | null>(null);
   const [switching, setSwitching] = useState<{ target: string; kind: 'local' | 'remote' } | null>(null);
   const branchRef = useRef<HTMLDivElement>(null);
   const syncRef = useRef<HTMLDivElement>(null);
-  useDismiss(branchOpen, branchRef, useCallback(() => setBranchOpen(false), []));
-  useDismiss(syncMenu, syncRef, useCallback(() => setSyncMenu(false), []));
+  useTopLayer(branchOpen, useCallback(() => setBranchOpen(false), []), branchRef);
+  useTopLayer(syncMenu, useCallback(() => setSyncMenu(false), []), syncRef);
 
   // Background, read-only check for commits on the remote that have not been fetched yet.
   const checkRemote = useCallback(async () => {
@@ -127,8 +118,10 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
       const r = await call('gh:remoteAhead', { repoId });
       setIncoming(r.incoming);
       setLastCheck(new Date());
+      setCheckFailed(false);
     } catch {
       setIncoming(null);
+      setCheckFailed(true);
     }
   }, [repoId, isGitHub, disabled]);
 
@@ -186,6 +179,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   useEffect(() => {
     if (!branchOpen) return;
     setView('branches');
+    setBranchesError(null);
     // Worktree mode: only branches a worktree holds (the main folder included); Branch mode: every other branch. Local and remote alike.
     Promise.all([call('git:branches', { repoId }), call('git:worktrees', { repoId }).catch(() => [] as WorktreeInfo[])])
       .then(([all, wts]) => {
@@ -195,10 +189,10 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
         const short = (b: BranchInfo) => (b.remote ? b.name.split('/').slice(1).join('/') : b.name);
         setBranches(all.filter((b) => held.has(short(b)) === inWt));
       })
-      .catch(() => setBranches([]));
+      .catch(setBranchesError);
     void loadStashes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchOpen, repoId, navMode]);
+  }, [branchOpen, repoId, navMode, branchesTry]);
 
   const branch = st?.branch ?? (st?.detached ? 'detached HEAD' : '—');
   const ahead = st?.ahead ?? 0;
@@ -228,7 +222,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     ? `${st.branch} tracks ${st.upstream}. Publish creates ${st.branch} on the remote (it never updates ${st.upstream}).`
     : !hasUpstream
     ? 'This branch is not published yet'
-    : `${ahead} commit(s) to push · ${st?.behind ?? 0} fetched commit(s) to pull${incoming ? ` · ${incoming} new on the remote (not fetched yet)` : ''}${lastCheck ? `\nRemote checked ${lastCheck.toLocaleTimeString()}` : ''}`;
+    : `${ahead} commit(s) to push · ${st?.behind ?? 0} fetched commit(s) to pull${incoming ? ` · ${incoming} new on the remote (not fetched yet)` : ''}${lastCheck ? `\nRemote checked ${lastCheck.toLocaleTimeString()}` : ''}${checkFailed ? '\nThe last check of the remote failed' : ''}`;
 
   const slash = branch.lastIndexOf('/');
   const branchPre = st?.branch && slash > 0 ? branch.slice(0, slash) : st?.detached ? 'detached' : 'branch';
@@ -273,6 +267,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
             dirty={dirty}
             onBack={() => setView('branches')}
             onStash={() => rail('stash')}
+            onDrop={setDropping}
             onChanged={() => {
               bump();
               void loadStashes();
@@ -284,6 +279,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
             className="hb-pop pop-in"
             value={st?.branch ?? ''}
             items={branches ? toPickerItems(branches) : []}
+            problem={!!branchesError && <LoadError what="the branches" error={branchesError} onRetry={() => setBranchesTry((n) => n + 1)} />}
             recentKey="header-switch"
             hideSubject
             tree
@@ -292,7 +288,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
               if (repoTab !== 'changes') setRepoTab('changes');
               requestRailAction({ kind: 'branch-menu', name: it.name, x: e.clientX, y: e.clientY });
             }}
-            onClose={() => !menuOpen() && setBranchOpen(false)}
+            onClose={() => setBranchOpen(false)}
             onPick={(it) => {
               if (it.current) return setBranchOpen(false);
               // A branch another worktree holds: open that worktree instead of checking it out here.
@@ -320,11 +316,11 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
                     }}
                     title="Add a worktree"
                   >
-                    ＋ Create worktree
+                    <Icon name="plus" size={14} /> Create worktree
                   </button>
                 ) : (
                   <button onClick={() => rail('new-branch')} title="New branch from here">
-                    ＋ Create branch
+                    <Icon name="plus" size={14} /> Create branch
                   </button>
                 )}
                 <button
@@ -334,14 +330,14 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
                   }}
                   title="Merge this branch into another — or open a pull request"
                 >
-                  ⤵ Merge
+                  <Icon name="merge" size={14} /> Merge
                 </button>
                 <button
                   disabled={dirty === 0 && !stashes?.length}
                   onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
                   title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
                 >
-                  📦 Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
+                  <Icon name="box" size={14} /> Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
                 </button>
               </div>
             }
@@ -383,37 +379,33 @@ ${fetchedText}`}
           <span className="ab-orb-l">Pull</span>
         </button>
         {syncMenu && (
-          <div className="dropdown pop-in ab-pull-menu" role="menu" onClick={() => setSyncMenu(false)}>
+          <Menu className="ab-pull-menu" label="Pull" onClick={() => setSyncMenu(false)}>
             {(
               [
                 ['direct', 'Pull', 'Update your branch now', <DownIcon key="d" />, onPull],
                 ['review', 'Pull with review', 'Review incoming changes first', <ShieldIcon key="r" />, onPullReview],
               ] as const
             ).map(([mode, t, sub, ico, run]) => (
-              <div
+              <MenuItem
                 key={mode}
-                className="dropdown-item ab-pm"
-                role="menuitem"
+                icon={ico}
+                note={sub}
                 onClick={() => {
                   choosePull(mode);
                   run();
                 }}
               >
-                <span className="ab-pm-ico">{ico}</span>
-                <div className="grow">
-                  <div className="ab-pm-t">{t}</div>
-                  <div className="small muted">{sub}</div>
-                </div>
-              </div>
+                {t}
+              </MenuItem>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
 
       {/* Push: violet with the count when there is something to push; quiet otherwise */}
       {!hasRemote ? (
         <button className="ab-orb" onClick={() => (setSettingsSection('general'), setRepoTab('settings'))} disabled={disabled} title="Add a remote in Settings, then publish this branch to it">
-          <span className="ab-orb-c">＋</span>
+          <span className="ab-orb-c"><Icon name="plus" size={14} /></span>
           <span className="ab-orb-l">Remote</span>
         </button>
       ) : (
@@ -444,6 +436,18 @@ ${fetchedText}`}
       )}
       </div>
 
+      {dropping && (
+        <DropStashDialog
+          repoId={repoId}
+          stash={dropping}
+          onClose={() => setDropping(null)}
+          onDropped={() => {
+            setDropping(null);
+            bump();
+            void loadStashes();
+          }}
+        />
+      )}
       {switching && (
         <SwitchBranchDialog
           repoId={repoId}
@@ -471,10 +475,9 @@ function splitStash(message: string): { on: string | null; text: string } {
 }
 
 /** The stash list behind the dropdown's Stash button: apply, pop or drop each one. */
-function StashPanel({ repoId, stashes, dirty, onBack, onStash, onChanged }: { repoId: string; stashes: StashEntry[]; dirty: number; onBack: () => void; onStash: () => void; onChanged: () => void }) {
+function StashPanel({ repoId, stashes, dirty, onBack, onStash, onDrop, onChanged }: { repoId: string; stashes: StashEntry[]; dirty: number; onBack: () => void; onStash: () => void; onDrop: (st: StashEntry) => void; onChanged: () => void }) {
   const { toast, showError } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
-  const [dropping, setDropping] = useState<number | null>(null);
   const act = async (key: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(key);
     try {
@@ -484,7 +487,6 @@ function StashPanel({ repoId, stashes, dirty, onBack, onStash, onChanged }: { re
       showError(err);
     } finally {
       setBusy(null);
-      setDropping(null);
       onChanged();
     }
   };
@@ -499,42 +501,33 @@ function StashPanel({ repoId, stashes, dirty, onBack, onStash, onChanged }: { re
         <span className="grow" />
         {dirty > 0 && (
           <button className="btn sm" onClick={onStash} title="Stash your uncommitted changes">
-            ＋ Stash {dirty}
+            <Icon name="plus" size={14} /> Stash {dirty}
           </button>
         )}
       </div>
       <div className="hs-list">
-        {stashes.length === 0 && <div className="bp-none">No stashes</div>}
+        {stashes.length === 0 && <EmptyState small>No stashes</EmptyState>}
         {stashes.map((st) => {
           const { on, text } = splitStash(st.message);
           const k = st.ref;
           return (
-            <div key={k} className={`hs-row ${dropping === st.index ? 'ask' : ''}`} title={st.message}>
-              <span className="hs-ico">📦</span>
+            <div key={k} className="hs-row" title={st.message}>
+              <span className="hs-ico"><Icon name="box" size={14} /></span>
               <span className="hs-main">
                 <span className="hs-text ellipsis">{text}</span>
                 <span className="hs-on ellipsis">{on ? `on ${on}` : st.ref}</span>
               </span>
-              {dropping === st.index ? (
-                <span className="hs-acts on">
-                  <button className="hs-yes" disabled={!!busy} onClick={() => void act(k, () => call('git:stashDrop', { repoId, index: st.index, confirmed: true }), 'Stash dropped')}>
-                    Drop
-                  </button>
-                  <button onClick={() => setDropping(null)}>Keep</button>
-                </span>
-              ) : (
-                <span className="hs-acts">
-                  <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: false }), 'Stash applied — it is kept')} title="Apply and keep the stash">
-                    Apply
-                  </button>
-                  <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: true }), 'Stash applied and removed')} title="Apply and remove the stash">
-                    Pop
-                  </button>
-                  <button className="hs-x" disabled={!!busy} onClick={() => setDropping(st.index)} title="Drop this stash">
-                    ✕
-                  </button>
-                </span>
-              )}
+              <span className="hs-acts">
+                <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: false }), 'Stash applied — it is kept')} title="Apply and keep the stash">
+                  Apply
+                </button>
+                <button disabled={!!busy} onClick={() => void act(k, () => call('git:stashApply', { repoId, index: st.index, pop: true }), 'Stash applied and removed')} title="Apply and remove the stash">
+                  Pop
+                </button>
+                <button className="hs-x" disabled={!!busy} onClick={() => onDrop(st)} title="Drop this stash">
+                  <Icon name="close" size={14} />
+                </button>
+              </span>
             </div>
           );
         })}

@@ -1,24 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PrCheck, PrDetails, RefChecks, RepoMetadata } from '../../../../shared/github';
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { duration, relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
-import { Modal } from '../../../components/Modal';
-import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
+import { duration, relTime, useGh, useMutation } from '../../../components/github/common';
+import { Modal } from '../../../components/ui/Modal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../../services/api';
-import { CHECK_STATE } from './CommitsTimeline';
+import { CHECK_STATE, CheckStateIcon } from './CommitsTimeline';
 import { LabelGates } from './LabelGates';
 
 import { Select } from '../../../components/Select';
 import { Hourglass } from '../../../components/Hourglass';
-import { Snack } from '../../../components/Snack';
-const CHECK_ICON: Record<PrCheck['status'], [string, string, string]> = {
-  passed: ['✓', 'ok', 'Passed'],
-  failed: ['✕', 'danger', 'Failed'],
-  pending: ['○', 'warn', 'Queued'],
-  running: ['◌', 'warn', 'Running'],
-  cancelled: ['⊘', 'muted', 'Cancelled'],
-  skipped: ['⤼', 'muted', 'Skipped'],
+import { Notice } from '../../../components/ui/Notice';
+import { Segmented } from '../../../components/ui/Segmented';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { BabaMini } from '../../../components/ui/Baba';
+import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
+const CHECK_ICON: Record<PrCheck['status'], [ReactNode, string, string]> = {
+  passed: [<Icon name="ok" />, 'ok', 'Passed'],
+  failed: [<Icon name="close" />, 'danger', 'Failed'],
+  pending: [<Icon name="dot" />, 'warn', 'Queued'],
+  running: [<BabaMini />, 'warn', 'Running'],
+  cancelled: [<Icon name="block" />, 'muted', 'Cancelled'],
+  skipped: [<Icon name="skip" />, 'muted', 'Skipped'],
   neutral: ['–', 'muted', 'Neutral'],
 };
 
@@ -110,25 +115,23 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
   return (
     <div className="fade-in">
       <div className="target-bar">
-        <div className="segmented">
-          <button className={target.kind === 'pr' ? 'on' : ''} onClick={() => setTarget({ kind: 'pr' })}>
-            Latest commit
-          </button>
-          <button className={target.kind === 'commit' ? 'on' : ''} onClick={() => setTarget({ kind: 'commit', oid: commits.data?.commits[0]?.oid ?? pr.headRefOid })}>
-            A commit
-          </button>
-          <button className={target.kind === 'branch' ? 'on' : ''} onClick={() => setTarget({ kind: 'branch', name: pr.headRefName })}>
-            A branch
-          </button>
-        </div>
+        <Segmented
+          label="Checks of"
+          value={target.kind}
+          onChange={(kind) => setTarget(kind === 'pr' ? { kind } : kind === 'commit' ? { kind, oid: commits.data?.commits[0]?.oid ?? pr.headRefOid } : { kind, name: pr.headRefName })}
+          options={[
+            { value: 'pr', label: 'Latest commit' },
+            { value: 'commit', label: 'A commit' },
+            { value: 'branch', label: 'A branch' },
+          ]}
+        />
         {target.kind === 'commit' && (
           <Select kind="commit" value={target.oid} onChange={(e) => setTarget({ kind: 'commit', oid: e.target.value })} className="target-select">
             {(commits.data?.commits ?? [])
               .slice()
               .reverse()
               .map((c) => (
-                <option key={c.oid} value={c.oid}>
-                  {c.checkState ? `${CHECK_STATE[c.checkState]?.icon ?? '–'} ` : '– '}
+                <option key={c.oid} value={c.oid} data-icon={(c.checkState && CHECK_STATE[c.checkState]?.icon) || 'commit'}>
                   {c.shortOid} · {c.headline.slice(0, 70)}
                 </option>
               ))}
@@ -153,46 +156,50 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
       {target.kind === 'pr' && <LabelGates repoId={repoId} pr={pr} metadata={metadata} canWrite={canWrite} checks={checks} onChanged={onChanged} onRefreshChecks={() => setTick((t) => t + 1)} />}
 
       {error && <ErrorPanel error={error} />}
-      {loading && !data && <Skeleton kind="checks" rows={4} />}
+      {loading && !data && <Loading label="Loading checks" />}
 
       {data && (
         <div className={loading ? 'is-loading' : ''}>
           <div className={`checks-hero ${overall?.cls ?? 'muted'}`}>
-            <span className="checks-hero-icon">{overall?.icon ?? '–'}</span>
+            <span className="checks-hero-icon"><CheckStateIcon state={data.state} /></span>
             <div className="grow">
               <div className="merge-title">{overall?.label ?? 'No checks ran on this commit'}</div>
               <div className="small">
                 <span className="mono">{data.oid.slice(0, 7)}</span> {data.headline} {data.date && <span className="muted">· {relTime(data.date)}</span>}
               </div>
               <div className="checks-hero-meta small">
-                <span className="text-ok">✓ {counts.passed}</span>
-                {counts.failed > 0 && <span className="text-danger">✕ {counts.failed}</span>}
-                {counts.running > 0 && <span className="text-warn">◌ {counts.running}</span>}
+                <span className="text-ok"><Icon name="ok" size={14} /> {counts.passed}</span>
+                {counts.failed > 0 && <span className="text-danger"><Icon name="close" size={14} /> {counts.failed}</span>}
+                {counts.running > 0 && <span className="text-warn"><BabaMini /> {counts.running}</span>}
                 {counts.other > 0 && <span className="muted">– {counts.other}</span>}
                 <span className={`checks-sec ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`} title={counts.security === 0 ? 'No code-security workflow ran (CodeQL, dependency review, secret scanning…)' : undefined}>
-                  🛡 {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
+                  <Icon name="shield" size={14} /> {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
                 </span>
               </div>
             </div>
-            <div className="segmented sm">
-              {(['all', 'security', 'failed'] as const).map((o) => (
-                <button key={o} className={only === o ? 'on' : ''} onClick={() => setOnly(o)}>
-                  {o === 'all' ? `All ${checks.length}` : o === 'security' ? `Security ${counts.security}` : `Failed ${counts.failed}`}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              size="sm"
+              label="Checks to show"
+              value={only}
+              onChange={setOnly}
+              options={[
+                { value: 'all', label: `All ${checks.length}` },
+                { value: 'security', label: `Security ${counts.security}` },
+                { value: 'failed', label: `Failed ${counts.failed}` },
+              ]}
+            />
           </div>
 
-          {shown.length === 0 && <div className="empty small">{checks.length ? 'Nothing matches this filter.' : 'No checks reported for this commit.'}</div>}
+          {shown.length === 0 && <EmptyState small>{checks.length ? 'Nothing matches this filter.' : 'No checks reported for this commit.'}</EmptyState>}
           {groups.map(([wf, list]) => {
             const failed = list.some((c) => c.status === 'failed');
             const running = list.some((c) => c.status === 'running' || c.status === 'pending');
             return (
               <div key={wf} className={`wf-group ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>
                 <div className="wf-group-head">
-                  <span className={`mr-icon ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>{failed ? '✕' : running ? '◌' : '✓'}</span>
+                  <span className={`mr-icon ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>{failed ? <Icon name="close" size={14} /> : running ? <BabaMini /> : <Icon name="ok" size={14} />}</span>
                   <strong className="grow">{wf}</strong>
-                  {list.some(isSecurity) && <span className="badge info">🛡 security</span>}
+                  {list.some(isSecurity) && <span className="badge info"><Icon name="shield" size={14} /> security</span>}
                   <span className="small muted">
                     {list.length} job{list.length === 1 ? '' : 's'}
                   </span>
@@ -201,7 +208,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
                   const [icon, cls, label] = CHECK_ICON[c.status];
                   return (
                     <div key={c.id} className="wf-job">
-                      <span className={`mr-icon ${cls} ${c.status === 'running' ? 'spin' : ''}`}>{icon}</span>
+                      <span className={`mr-icon ${cls}`}>{icon}</span>
                       <div className="grow" style={{ minWidth: 0 }}>
                         <div className="ellipsis">
                           {c.name} {c.isRequired && <span className="badge warn">required</span>}
@@ -224,7 +231,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
                       )}
                       {c.detailsUrl && (
                         <button className="btn sm ghost" onClick={() => call('shell:openExternal', { url: c.detailsUrl! }).catch(() => undefined)}>
-                          ↗
+                          <Icon name="external" size={14} />
                         </button>
                       )}
                     </div>
@@ -237,14 +244,14 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
       )}
 
       {logs && (
-        <Modal title={`Logs — ${logs.name}`} size="wide" onClose={() => setLogs(null)} footer={<button className="btn" onClick={() => setLogs(null)}>Close</button>}>
-          {logs.truncated && <Snack kind="info">Only the last 512 KB are shown.</Snack>}
+        <Modal title={`Logs — ${logs.name}`} size="lg" onClose={() => setLogs(null)} footer={<button className="btn" onClick={() => setLogs(null)}>Close</button>}>
+          {logs.truncated && <Notice tone="info">Only the last 512 KB are shown.</Notice>}
           <pre className="log-view">{logs.text}</pre>
         </Modal>
       )}
       {rerun && (
         <ConfirmDialog
-          title="Re-run Check"
+          title="Re-run check"
           explanation={<>Starts “{rerun.name}” again on GitHub Actions.</>}
           impact="It uses Actions minutes and may run deployment steps defined in the workflow."
           confirmLabel="Re-run"

@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { GhRepoContext, MergeMethod, PrDetails } from '../../../../shared/github';
 import { relTime } from '../../../components/github/common';
 import { useGhCli } from './ghCli';
 import { mergeVerdict } from './mergeVerdict';
 import { prefGet, prefSet } from '../../../services/repoPrefs';
+import { useTopLayer } from '../../../components/ui/useTopLayer';
+import { Button, IconButton } from '../../../components/ui/Button';
+import { Menu, MenuItem } from '../../../components/ui/Menu';
+import { BabaMini } from '../../../components/ui/Baba';
+import { Icon } from '../../../components/ui/Icon';
 
 const METHOD_LABEL: Record<MergeMethod, string> = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and merge' };
 const METHOD_KEY = 'gb.prMergeMethod';
@@ -39,18 +44,13 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
   };
   const [menu, setMenu] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setMenu(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [menu]);
+  useTopLayer(menu, () => setMenu(false), box);
 
   const s = pr.checksSummary;
   if (pr.state !== 'OPEN') {
     return (
       <div className={`pdv-bar ${pr.state === 'MERGED' ? 'merged' : 'closed'}`}>
-        <span className="pdv-bar-ico">{pr.state === 'MERGED' ? '⇋' : '⊘'}</span>
+        <span className="pdv-bar-ico">{pr.state === 'MERGED' ? <Icon name="merge" size={14} /> : <Icon name="block" size={14} />}</span>
         <div className="grow">
           <strong>{pr.state === 'MERGED' ? 'Merged' : 'Closed'}</strong>
           <div className="small muted">
@@ -71,49 +71,47 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
 
   return (
     <div className={`pdv-bar ${v.tone}`}>
-      <span className="pdv-bar-ico">{v.tone === 'ok' ? '✓' : v.tone === 'danger' ? '✕' : v.icon}</span>
+      <span className="pdv-bar-ico">{v.icon ? <Icon name={v.icon} size={14} /> : <BabaMini />}</span>
       <button className="pdv-bar-text grow" onClick={s.total ? onShowChecks : undefined} title={v.detail}>
         <strong>{title}</strong>
         <span className="small muted ellipsis">{sub}</span>
       </button>
       {pr.isDraft && (
-        <button className="btn" disabled={!!cli.busy} onClick={() => void cli.run('ready', {}, 'Marked ready for review')}>
-          {cli.busy === 'ready' ? 'Marking…' : 'Ready for review'}
-        </button>
+        <Button busy={cli.busy === 'ready'} disabled={!!cli.busy} onClick={() => void cli.run('ready', {}, 'Marked ready for review')}>
+          Ready for review
+        </Button>
       )}
       {s.failed > 0 && (
-        <button className="btn" disabled={rerunBusy} onClick={onRerun}>
-          {rerunBusy ? 'Re-running…' : 'Re-run'}
-        </button>
+        <Button busy={rerunBusy} onClick={onRerun}>
+          Re-run
+        </Button>
       )}
-      <div className={`pdv-split ${blocked ? 'dim' : ''}`} ref={box}>
-        <button className="pdv-split-main" disabled={pr.isDraft} onClick={() => onMerge(method)} title={blocked ? `${v.title} — GitHub decides whether you may merge anyway` : 'Check the rules, sign in and confirm'}>
+      <div className="ui-split" ref={box}>
+        <Button variant={blocked ? 'neutral' : 'main'} disabled={pr.isDraft} onClick={() => onMerge(method)} title={blocked ? `${v.title} — GitHub decides whether you may merge anyway` : 'Check the rules, sign in and confirm'}>
           {METHOD_LABEL[method]}
-        </button>
+        </Button>
         {methods.length > 1 && (
-          <button className="pdv-split-caret" disabled={pr.isDraft} onClick={() => setMenu((o) => !o)} aria-haspopup="menu" aria-expanded={menu} aria-label="Merge method">
+          <IconButton variant={blocked ? 'neutral' : 'main'} size="md" className="ui-split-caret" label="Merge method" disabled={pr.isDraft} onClick={() => setMenu((o) => !o)} aria-haspopup="menu" aria-expanded={menu}>
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M2.5 3.8 5 6.3l2.5-2.5" />
             </svg>
-          </button>
+          </IconButton>
         )}
         {menu && (
-          <div className="dropdown pop-in pdv-split-menu" role="menu">
+          <Menu up label="Merge method">
             {methods.map((m) => (
-              <div
+              <MenuItem
                 key={m}
-                role="menuitemradio"
-                aria-checked={m === method}
-                className={`dropdown-item ${m === method ? 'on' : ''}`}
+                checked={m === method}
                 onClick={() => {
                   setMethod(m);
                   setMenu(false);
                 }}
               >
-                <span className="pdv-tick">{m === method ? '✓' : ''}</span> {METHOD_LABEL[m]}
-              </div>
+                {METHOD_LABEL[m]}
+              </MenuItem>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
     </div>

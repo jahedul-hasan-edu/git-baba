@@ -1,18 +1,20 @@
 import type { ErrorAction, FriendlyError } from '../../shared/types';
-import { Modal, useEnclosingModalClose } from './Modal';
+import { Modal, useEnclosingModalClose } from './ui/Modal';
 import { setSettingsSection } from '../services/settingsNav';
 import { useState } from 'react';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Button } from './ui/Button';
+import { Icon } from './ui/Icon';
 
 const ACTION_LABELS: Record<ErrorAction, string> = {
-  'review-auth': 'Review Authentication',
-  retry: 'Try Again',
-  pull: 'Pull (Review) First',
-  'resolve-conflicts': 'Resolve Conflicts',
-  'set-identity': 'Configure Identity',
-  'open-settings': 'Open Repository Settings',
-  'switch-account': 'Switch Account',
+  'review-auth': 'Review authentication',
+  retry: 'Try again',
+  pull: 'Pull (review) first',
+  'resolve-conflicts': 'Resolve conflicts',
+  'set-identity': 'Configure identity',
+  'open-settings': 'Open repository settings',
+  'switch-account': 'Switch account',
 };
 
 /** "Switch to <login>" for errors on a repository that belongs to another added account. */
@@ -22,9 +24,11 @@ function SwitchAccountButton({ target, onSwitched }: { target: { accountId: stri
   const closeModal = useEnclosingModalClose();
   const [busy, setBusy] = useState(false);
   return (
-    <button
-      className="btn sm primary"
-      disabled={busy}
+    <Button
+      variant="main"
+      size="sm"
+      icon={<Icon name="swap" />}
+      busy={busy}
       onClick={async () => {
         setBusy(true);
         try {
@@ -37,8 +41,8 @@ function SwitchAccountButton({ target, onSwitched }: { target: { accountId: stri
         }
       }}
     >
-      {busy ? 'Switching…' : `⇄ Switch to ${target.login}`}
-    </button>
+      {`Switch to ${target.login}`}
+    </Button>
   );
 }
 
@@ -56,7 +60,7 @@ export function ErrorPanel({ error, onAction, available, onSwitched }: Props) {
   const actions = error.actions.filter((a) => a !== 'switch-account' && (!available || available.includes(a)));
   return (
     <div className="error-panel">
-      <h3>⚠ {error.title}</h3>
+      <h3><Icon name="warn" size={14} /> {error.title}</h3>
       <p>{error.message}</p>
       {error.reasons.length > 0 && (
         <details className="ep-why">
@@ -115,7 +119,7 @@ export function GlobalErrorDialog() {
   const available: ErrorAction[] = ['resolve-conflicts', 'set-identity', 'open-settings'];
   if (reviewAuthHandler) available.push('review-auth');
   return (
-    <Modal title={error.title} icon="⚠" onClose={clearError} size="narrow" footer={<button className="btn" onClick={clearError}>Close</button>}>
+    <Modal title={error.title} icon={<Icon name="warn" />} onClose={clearError} size="sm" footer={<button className="btn" onClick={clearError}>Close</button>}>
       <ErrorPanel error={error} onAction={handle} available={available} />
     </Modal>
   );

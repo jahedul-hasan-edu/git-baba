@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CommitInfo, CommitPreview, FriendlyError, SigningMethod } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { KindIcon } from '../components/FileList';
-import { Modal, Spinner, Working } from '../components/Modal';
+import { Modal, Working } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
+import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 interface Props {
   repoId: string;
@@ -110,25 +112,26 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
   return (
     <Modal
       title={title}
-      icon="✓"
-      size="narrow"
+      icon={<Icon name="ok" />}
+      size="sm"
       onClose={onClose}
+      dirty={!done && message !== initialMessage}
       locked={busy}
-      working={busy && preview ? <Working icon="✓" from={`${preview.files.length} file${preview.files.length === 1 ? '' : 's'}`} to={`⎇ ${preview.branch ?? 'HEAD'}`} label={mode === 'commit' ? 'Committing' : `Continuing the ${opName}`} /> : null}
+      working={busy && preview ? <Working from={`${preview.files.length} file${preview.files.length === 1 ? '' : 's'}`} to={<><Icon name="branch" size={14} /> {preview.branch ?? 'HEAD'}</>} label={mode === 'commit' ? 'Committing' : `Continuing the ${opName}`} /> : null}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button className="btn primary" onClick={confirm} disabled={!canConfirm} title="Ctrl+Enter">
-            {mode === 'commit' ? '✓ Commit' : `✓ Continue ${opName}`}
+            {mode === 'commit' ? <><Icon name="ok" size={14} /> Commit</> : <><Icon name="ok" size={14} /> Continue {opName}</>}
             <span className="kbd">Ctrl ↵</span>
           </button>
         </>
       }
     >
       {error && <ErrorPanel error={error} onSwitched={() => void load()} />}
-      {!preview && !error && <Spinner label="Preparing…" />}
+      {!preview && !error && <Loading size="sm" />}
       {preview && (
         <div
           className="cmt"
@@ -140,13 +143,13 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
           }}
         >
           <div className="cmt-top">
-            <span className="pu-branch">⎇ {preview.branch ?? 'detached HEAD'}</span>
+            <span className="pu-branch"><Icon name="branch" size={14} /> {preview.branch ?? 'detached HEAD'}</span>
             <button className={`pu-chip cmt-files-btn ${showFiles ? 'on' : ''}`} onClick={() => setShowFiles((v) => !v)} aria-expanded={showFiles}>
               {preview.files.length} file{preview.files.length === 1 ? '' : 's'} {showFiles ? '▴' : '▾'}
             </button>
             {preview.hooksEnabled && (
               <span className="pu-chip warn" title="pre-commit / commit-msg hooks from this repository will run">
-                ⚙ hooks
+                <Icon name="settings" size={14} /> hooks
               </span>
             )}
           </div>

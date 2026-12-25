@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { GraphCommit, HistoryActionResult, RebasePreview, ResetMode, ResetPreview, ResetResult } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
-import { Modal, Spinner } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { CreateBranchFromCommitDialog } from '../../dialogs/CreateBranchFromCommitDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { Snack } from '../../components/Snack';import { DoneToast } from '../../components/DoneToast';
+import { LoadError } from '../../components/ui/LoadError';
+import { Notice } from '../../components/ui/Notice';import { DoneToast } from '../../components/DoneToast';
+import { Button } from '../../components/ui/Button';
+import { Segmented } from '../../components/ui/Segmented';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 
 export type CommitAction =
@@ -59,24 +64,21 @@ function CommitStack({ commits, mark, max = 8 }: { commits: GraphCommit[]; mark?
 
 function ResultBanner({ r, onConflicts }: { r: HistoryActionResult; onConflicts: () => void }) {
   return (
-    <Snack kind={r.outcome === 'conflicts' ? 'warn' : 'ok'}>
-      <span className="icon">{r.outcome === 'conflicts' ? '⚠' : '✓'}</span>
-      <div className="grow">
-        <strong>{r.message}</strong>
-        {r.conflicted.length > 0 && (
-          <div className="mono small" style={{ maxHeight: 120, overflow: 'auto' }}>
-            {r.conflicted.map((f) => (
-              <div key={f}>! {f}</div>
-            ))}
-          </div>
-        )}
-        {r.outcome === 'conflicts' && (
-          <button className="btn sm primary mt" onClick={onConflicts}>
-            Resolve conflicts now
-          </button>
-        )}
-      </div>
-    </Snack>
+    <Notice tone={r.outcome === 'conflicts' ? 'warn' : 'ok'}>
+      <strong>{r.message}</strong>
+      {r.conflicted.length > 0 && (
+        <div className="mono small" style={{ maxHeight: 120, overflow: 'auto' }}>
+          {r.conflicted.map((f) => (
+            <div key={f}>! {f}</div>
+          ))}
+        </div>
+      )}
+      {r.outcome === 'conflicts' && (
+        <button className="btn sm primary mt" onClick={onConflicts}>
+          Resolve conflicts now
+        </button>
+      )}
+    </Notice>
   );
 }
 
@@ -110,8 +112,8 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
 
   return (
     <Modal
-      title={pick ? 'Cherry-pick Commit' : 'Revert Commit'}
-      icon={pick ? '🍒' : '↶'}
+      title={pick ? 'Cherry-pick commit' : 'Revert commit'}
+      icon={pick ? <Icon name="pick" /> : <Icon name="undo" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -124,9 +126,9 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn primary" onClick={run} disabled={busy}>
-              {busy ? 'Working…' : pick ? `Cherry-pick onto ${current ?? 'HEAD'}` : 'Revert'}
-            </button>
+            <Button variant="main" busy={busy} onClick={run}>
+              {pick ? `Cherry-pick onto ${current ?? 'HEAD'}` : 'Revert'}
+            </Button>
           </>
         )
       }
@@ -146,11 +148,11 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
               <div className="small muted">{pick ? 'Copy this commit' : 'Undo this commit'}</div>
               <CommitLine c={commit} />
             </div>
-            <div className="ca-flow-arrow">{pick ? '➜' : '↶'}</div>
+            <div className="ca-flow-arrow">{pick ? <Icon name="forward" size={14} /> : <Icon name="undo" size={14} />}</div>
             <div className="ca-flow-card target">
               <div className="small muted">{pick ? 'onto' : 'with a new commit on'}</div>
               <div className="mono">
-                <strong>⎇ {current ?? 'detached HEAD'}</strong>
+                <strong><Icon name="branch" size={14} /> {current ?? 'detached HEAD'}</strong>
               </div>
             </div>
           </div>
@@ -162,13 +164,7 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
           {isMerge && (
             <div className="field">
               <label>This is a merge commit — which side is the mainline?</label>
-              <div className="seg">
-                {[1, 2].map((m) => (
-                  <button key={m} className={mainline === m ? 'on' : ''} onClick={() => setMainline(m as 1 | 2)}>
-                    Parent {m} · {commit.parents[m - 1].slice(0, 7)}
-                  </button>
-                ))}
-              </div>
+              <Segmented label="Mainline" value={mainline} onChange={setMainline} options={([1, 2] as const).map((m) => ({ value: m, label: `Parent ${m} · ${commit.parents[m - 1].slice(0, 7)}` }))} />
             </div>
           )}
           <label className="check">
@@ -226,40 +222,40 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
 
   return (
     <Modal
-      title="Reset Branch to Commit"
-      icon="⟲"
-      size="wide"
+      title="Reset branch to commit"
+      icon={<Icon name="history" />}
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
         <>
-          {preview && <span className="small muted grow">↶ A backup is saved — you can undo this reset right after.</span>}
+          {preview && <span className="small muted grow"><Icon name="undo" size={14} /> A backup is saved — you can undo this reset right after.</span>}
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className={`btn ${mode === 'hard' ? 'danger' : 'primary'}`} disabled={blocked || busy} onClick={run}>
-            {busy ? 'Resetting…' : `${MODES.find((m) => m.mode === mode)!.title} reset ${preview?.branch ?? 'HEAD'} → ${SHORT(commit.hash)}`}
-          </button>
+          <Button variant={mode === 'hard' ? 'danger' : 'main'} solid={mode === 'hard'} busy={busy} disabled={blocked} onClick={run}>
+            {`${MODES.find((m) => m.mode === mode)!.title} reset ${preview?.branch ?? 'HEAD'} → ${SHORT(commit.hash)}`}
+          </Button>
         </>
       }
     >
-      {!preview && !error && <Spinner label="Working out what this reset would change…" />}
+      {!preview && !error && <Loading size="sm" label="Working out what this reset would change" />}
       {error && <ErrorPanel error={error} />}
       {preview && (
         <>
           <div className="ca-flow">
             <div className="ca-flow-card">
-              <div className="small muted">⎇ {preview.branch ?? 'detached HEAD'} is now at</div>
+              <div className="small muted"><Icon name="branch" size={14} /> {preview.branch ?? 'detached HEAD'} is now at</div>
               <div className="mono">{SHORT(preview.headOid)}</div>
             </div>
-            <div className="ca-flow-arrow">⟲</div>
+            <div className="ca-flow-arrow"><Icon name="history" size={14} /></div>
             <div className="ca-flow-card target">
               <div className="small muted">will point to</div>
               <CommitLine c={commit} />
             </div>
           </div>
-          {sameAsHead && <Snack kind="info">The branch already points to this commit — choose another commit to reset to.</Snack>}
-          {preview.operation && <Snack kind="danger">A {preview.operation} is in progress. Finish or abort it first.</Snack>}
+          {sameAsHead && <Notice tone="info">The branch already points to this commit — choose another commit to reset to.</Notice>}
+          {preview.operation && <Notice tone="danger">A {preview.operation} is in progress. Finish or abort it first.</Notice>}
 
           <div className="ca-modes">
             {MODES.map((m) => (
@@ -269,9 +265,9 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
                   <span className={`ca-mode-tag ${m.mode}`}>{m.tag}</span>
                 </div>
                 <div className="ca-lanes">
-                  <span title="Branch pointer">⎇ {m.branch}</span>
-                  <span title="Staging area">▤ {m.index}</span>
-                  <span title="Working files">🗎 {m.files}</span>
+                  <span title="Branch pointer"><Icon name="branch" size={14} /> {m.branch}</span>
+                  <span title="Staging area"><Icon name="stack" size={14} /> {m.index}</span>
+                  <span title="Working files"><Icon name="file" size={14} /> {m.files}</span>
                 </div>
                 <div className="small muted">{m.desc}</div>
               </button>
@@ -297,11 +293,11 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
                 <span>{preview.working.unstaged} modified</span>
                 <span>{preview.working.untracked} untracked</span>
               </div>
-              {mode === 'hard' && dirty > 0 && <div className="small text-warn mt">⚠ {dirty} uncommitted change(s) will be removed from your files — Git Baba keeps a copy for Undo.</div>}
+              {mode === 'hard' && dirty > 0 && <div className="small text-warn mt"><Icon name="warn" size={14} /> {dirty} uncommitted change(s) will be removed from your files — Git Baba keeps a copy for Undo.</div>}
               {mode === 'hard' && preview.working.untracked > 0 && <div className="small muted">Untracked files are left alone.</div>}
               {mode === 'keep' && dirty > 0 && <div className="small muted mt">Your uncommitted edits stay; Git stops if any of them would be overwritten.</div>}
               {unpushed.size > 0 && (
-                <div className="small text-warn mt">⚠ {unpushed.size} commit(s) leaving the branch were never pushed. After this reset only the backup (and Undo) still has them.</div>
+                <div className="small text-warn mt"><Icon name="warn" size={14} /> {unpushed.size} commit(s) leaving the branch were never pushed. After this reset only the backup (and Undo) still has them.</div>
               )}
               {preview.upstream && preview.leaving.length > unpushed.size && (
                 <div className="small muted mt">Some removed commits are already on {preview.upstream}; publishing this branch afterwards would need a force push.</div>
@@ -359,9 +355,9 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
 
   return (
     <Modal
-      title="Rebase onto Commit"
-      icon="⤴"
-      size="wide"
+      title="Rebase onto commit"
+      icon={<Icon name="rebase" />}
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -374,15 +370,15 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn primary" disabled={blocked || busy} onClick={run}>
-              {busy ? 'Rebasing…' : p?.fastForward ? `Fast-forward ${p.branch ?? 'HEAD'}` : `Replay ${p?.replay.length ?? 0} commit(s) onto ${SHORT(commit.hash)}`}
-            </button>
+            <Button variant="main" busy={busy} disabled={blocked} onClick={run}>
+              {p?.fastForward ? `Fast-forward ${p.branch ?? 'HEAD'}` : `Replay ${p?.replay.length ?? 0} commit(s) onto ${SHORT(commit.hash)}`}
+            </Button>
           </>
         )
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!p && !error && <Spinner label="Working out which commits would be replayed…" />}
+      {!p && !error && <Loading size="sm" label="Working out which commits would be replayed" />}
       {result && (
         <ResultBanner
           r={result}
@@ -396,19 +392,19 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
         <>
           <div className="ca-rebase">
             <div className="ca-rebase-col">
-              <div className="small muted">Your commits on ⎇ {p.branch ?? 'HEAD'}</div>
+              <div className="small muted">Your commits on <Icon name="branch" size={14} /> {p.branch ?? 'HEAD'}</div>
               {p.replay.length ? <CommitStack commits={p.replay} max={6} /> : <div className="small muted">none to replay</div>}
             </div>
-            <div className="ca-flow-arrow">⤴</div>
+            <div className="ca-flow-arrow"><Icon name="rebase" size={14} /></div>
             <div className="ca-rebase-col">
               <div className="small muted">replayed on top of</div>
               <CommitLine c={commit} />
             </div>
           </div>
-          {p.upToDate && <Snack kind="info">{p.branch ?? 'HEAD'} already contains this commit — there is nothing to rebase.</Snack>}
-          {p.fastForward && !p.upToDate && <Snack kind="ok">Your branch has no commits of its own past this point: it simply moves forward. No commits are rewritten.</Snack>}
-          {dirty > 0 && <Snack kind="danger">You have {dirty} uncommitted change(s). Commit or stash them before rebasing.</Snack>}
-          {p.mergesDropped > 0 && <Snack kind="warn">{p.mergesDropped} merge commit(s) are flattened: their changes are kept, but the merge commits themselves are not recreated.</Snack>}
+          {p.upToDate && <Notice tone="info">{p.branch ?? 'HEAD'} already contains this commit — there is nothing to rebase.</Notice>}
+          {p.fastForward && !p.upToDate && <Notice tone="ok">Your branch has no commits of its own past this point: it simply moves forward. No commits are rewritten.</Notice>}
+          {dirty > 0 && <Notice tone="danger">You have {dirty} uncommitted change(s). Commit or stash them before rebasing.</Notice>}
+          {p.mergesDropped > 0 && <Notice tone="warn">{p.mergesDropped} merge commit(s) are flattened: their changes are kept, but the merge commits themselves are not recreated.</Notice>}
           {needsAck && (
             <label className="check">
               <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
@@ -443,8 +439,8 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
   };
   return (
     <Modal
-      title="Check Out Commit"
-      icon="⎋"
+      title="Check out commit"
+      icon={<Icon name="commit" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -453,22 +449,19 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
             Cancel
           </button>
           <button className="btn" onClick={onBranchInstead} disabled={busy}>
-            ⎇ Create a branch here instead
+            <Icon name="branch" size={14} /> Create a branch here instead
           </button>
-          <button className="btn primary" onClick={run} disabled={busy}>
-            {busy ? 'Checking out…' : 'Check out (detached HEAD)'}
-          </button>
+          <Button variant="main" busy={busy} onClick={run}>
+            Check out (detached HEAD)
+          </Button>
         </>
       }
     >
       <CommitLine c={commit} />
-      <Snack kind="info">
-        <span className="icon">ℹ</span>
-        <div>
-          Your files will show the project exactly as it was at this commit. You will not be on any branch (<em>detached HEAD</em>): new commits made here are easy to lose unless you create a branch.
-          Switch back to a branch any time from Branches.
-        </div>
-      </Snack>
+      <Notice tone="info">
+        Your files will show the project exactly as it was at this commit. You will not be on any branch (<em>detached HEAD</em>): new commits made here are easy to lose unless you create a branch.
+        Switch back to a branch any time from Branches.
+      </Notice>
       <p className="small muted">Uncommitted changes are carried along when possible; Git refuses if they would be overwritten.</p>
       {error && <ErrorPanel error={error} />}
     </Modal>
@@ -512,19 +505,19 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
   };
   return (
     <Modal
-      title="Create Tag"
-      icon="🏷"
+      title="Create tag"
+      icon={<Icon name="tag" />}
       onClose={onClose}
       locked={busy}
       footer={
         <>
-          <span className="small muted grow">The tag is created locally; publish it with ⬆ Push.</span>
+          <span className="small muted grow">The tag is created locally; publish it with <Icon name="up" size={14} /> Push.</span>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!name.trim() || exists || invalid || busy} onClick={run}>
-            {busy ? 'Creating…' : `Tag ${SHORT(commit.hash)}`}
-          </button>
+          <Button variant="main" busy={busy} disabled={!name.trim() || exists || invalid} onClick={run}>
+            {`Tag ${SHORT(commit.hash)}`}
+          </Button>
         </>
       }
     >
@@ -543,14 +536,16 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
         {exists && <div className="small text-danger">A tag with this name already exists.</div>}
         {invalid && !exists && <div className="small text-danger">Not a valid tag name (no spaces, “..”, “~ ^ : ? * [ \\”).</div>}
       </div>
-      <div className="seg mb">
-        <button className={annotated ? 'on' : ''} onClick={() => setAnnotated(true)} title="Stores who tagged it, when, and a message — recommended for releases">
-          📝 Annotated
-        </button>
-        <button className={!annotated ? 'on' : ''} onClick={() => setAnnotated(false)} title="Just a name pointing at the commit">
-          🏷 Lightweight
-        </button>
-      </div>
+      <Segmented
+        className="mb"
+        label="Kind of tag"
+        value={annotated}
+        onChange={setAnnotated}
+        options={[
+          { value: true, label: <><Icon name="file-text" size={14} /> Annotated</>, title: 'Stores who tagged it, when, and a message — recommended for releases' },
+          { value: false, label: <><Icon name="tag" size={14} /> Lightweight</>, title: 'Just a name pointing at the commit' },
+        ]}
+      />
       {annotated && (
         <div className="field">
           <label>Message</label>
@@ -571,9 +566,12 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
   const [list, setList] = useState<{ path: string; head: string | null; branch: string | null }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReturnType<typeof toFriendly> | null>(null);
-  useEffect(() => {
-    call('history:worktrees', { repoId }).then(setList).catch(() => setList([]));
+  const [listError, setListError] = useState<unknown>(null);
+  const loadList = useCallback(() => {
+    setListError(null);
+    call('history:worktrees', { repoId }).then(setList).catch(setListError);
   }, [repoId]);
+  useEffect(loadList, [loadList]);
   const branchTaken = withBranch && branches.includes(branch.trim());
   const pick = async () => {
     try {
@@ -596,8 +594,8 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
   };
   return (
     <Modal
-      title="Create Worktree"
-      icon="🌲"
+      title="Create worktree"
+      icon={<Icon name="folders" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -605,9 +603,9 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!dir || busy || branchTaken || (withBranch && !branch.trim())} onClick={run}>
-            {busy ? 'Creating…' : 'Create worktree'}
-          </button>
+          <Button variant="main" busy={busy} disabled={!dir || branchTaken || (withBranch && !branch.trim())} onClick={run}>
+            Create worktree
+          </Button>
         </>
       }
     >
@@ -618,7 +616,7 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
         <div className="row">
           <input className="grow mono" value={dir} readOnly placeholder="Choose an empty folder…" onClick={pick} />
           <button className="btn" onClick={pick}>
-            📂 Browse…
+            <Icon name="folder" size={14} /> Browse…
           </button>
         </div>
       </div>
@@ -632,6 +630,7 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
         </div>
       )}
       {!withBranch && <div className="small muted">The worktree will be on a detached HEAD at {commit.shortHash}.</div>}
+      {!!listError && <LoadError what="the existing worktrees" error={listError} onRetry={loadList} />}
       {list.length > 1 && (
         <>
           <h4 className="mt">Existing worktrees</h4>
@@ -773,16 +772,16 @@ export function useCommitActions({ repoId, current, branches, tags, onChanged }:
 
   const undoBar = lastReset ? (
     <div className="ca-undo">
-      <span className="ca-undo-ico">⟲</span>
+      <span className="ca-undo-ico"><Icon name="history" size={14} /></span>
       <span className="grow small">
         <strong>{lastReset.mode[0].toUpperCase() + lastReset.mode.slice(1)} reset</strong> {SHORT(lastReset.previousOid)} → {SHORT(lastReset.newOid)}
         {lastReset.wipRef ? ' · uncommitted changes saved' : ''} <span className="muted">· backup {lastReset.backupRef.replace('refs/gitbaba/backups/', '')}</span>
       </span>
-      <button className="btn sm primary" onClick={undo} disabled={undoing}>
-        {undoing ? 'Undoing…' : '↶ Undo reset'}
-      </button>
+      <Button variant="main" size="sm" icon={<Icon name="undo" />} busy={undoing} onClick={undo}>
+        Undo reset
+      </Button>
       <button className="btn sm ghost" onClick={() => setLastReset(null)} title="Dismiss (the backup reference stays)">
-        ✕
+        <Icon name="close" size={14} />
       </button>
     </div>
   ) : null;

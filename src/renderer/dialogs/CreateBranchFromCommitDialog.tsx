@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { GraphCommit } from '../../shared/types';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { PublishBranchDialog } from './BranchDialogs';
+import { Icon } from '../components/ui/Icon';
 
 // Mirrors the main-process branch-name rules so mistakes show while typing.
 function nameProblem(name: string, existing: string[]): string | null {
@@ -42,8 +43,8 @@ export function CreateBranchFromCommitDialog({ repoId, commit, existing, onClose
 
   return (
     <Modal
-      size="narrow"
-      icon="⎇"
+      size="sm"
+      icon={<Icon name="branch" />}
       title="Create branch from commit"
       onClose={onClose}
       locked={busy}
@@ -56,7 +57,7 @@ export function CreateBranchFromCommitDialog({ repoId, commit, existing, onClose
             Create locally
           </button>
           <button className="btn primary" disabled={!trimmed || !!problem || busy} onClick={() => setPublish(true)} title="Create the branch and push it with the authentication you choose">
-            Create & Publish…
+            Create & publish…
           </button>
         </>
       }

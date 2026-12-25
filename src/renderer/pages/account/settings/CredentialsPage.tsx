@@ -1,14 +1,19 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { AppInstallationInfo, RegisteredApp } from '../../../../shared/github';
 import type { KeyHandleInfo } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { relTime, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { relTime, useGh, useMutation } from '../../../components/github/common';
 import { openExternal } from '../../../components/github/SecureActionDialog';
-import { Modal } from '../../../components/Modal';
-import { ConfirmDialog } from '../../../dialogs/ConfirmDialog';
+import { Modal, Spinner } from '../../../components/ui/Modal';
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
+import { Button } from '../../../components/ui/Button';
+import { Segmented } from '../../../components/ui/Segmented';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 type Focus = 'accounts' | 'ssh' | 'gpg' | 'apps' | 'tokens' | 'pats' | 'oauth';
 
@@ -25,14 +30,14 @@ export function CredentialsPage() {
   const [focus, setFocus] = useState<Focus>('apps');
 
   const l = local.data;
-  const tiles: { id: Focus; icon: string; label: string; value: string; sub: string; tone?: 'warn' | 'ok' }[] = [
-    { id: 'accounts', icon: '👤', label: 'Accounts', value: String(l?.accounts.length ?? '…'), sub: l ? `${l.accounts.filter((a) => a.signedIn).length} signed in · ${l.accounts.filter((a) => a.remembered).length} remembered` : '' },
-    { id: 'ssh', icon: '🔑', label: 'SSH keys', value: ssh.data ? String(ssh.data.authentication.length + ssh.data.signing.length) : '…', sub: ssh.data ? `${ssh.data.authentication.length} auth · ${ssh.data.signing.length} signing` : ssh.error ? 'not readable' : '' },
-    { id: 'gpg', icon: '✍', label: 'GPG keys', value: gpg.data ? String(gpg.data.length) : '…', sub: gpg.data ? `${gpg.data.filter((k) => k.expiresAt && new Date(k.expiresAt) < new Date()).length} expired` : gpg.error ? 'not readable' : '' },
-    { id: 'apps', icon: '🧩', label: 'GitHub Apps', value: String(l?.apps.length ?? '…'), sub: 'registered in Git Baba' },
-    { id: 'tokens', icon: '⏳', label: 'Installation tokens', value: String(l?.installationTokens.active ?? '…'), sub: l ? `active now · ${l.installationTokens.total} this session` : '', tone: l && l.installationTokens.active > 0 ? 'warn' : 'ok' },
-    { id: 'pats', icon: '🎫', label: 'Stored tokens & keys', value: String(l ? l.repoPats.length + l.repoAppKeys.length : '…'), sub: l ? `${l.repoPats.length} PAT · ${l.repoAppKeys.length} App key (per repo)` : '' },
-    { id: 'oauth', icon: '🔗', label: 'PATs & OAuth apps', value: '↗', sub: 'managed on github.com' },
+  const tiles: { id: Focus; icon: ReactNode; label: string; value: ReactNode; sub: string; tone?: 'warn' | 'ok' }[] = [
+    { id: 'accounts', icon: <Icon name="user" />, label: 'Accounts', value: String(l?.accounts.length ?? '…'), sub: l ? `${l.accounts.filter((a) => a.signedIn).length} signed in · ${l.accounts.filter((a) => a.remembered).length} remembered` : '' },
+    { id: 'ssh', icon: <Icon name="key" />, label: 'SSH keys', value: ssh.data ? String(ssh.data.authentication.length + ssh.data.signing.length) : '…', sub: ssh.data ? `${ssh.data.authentication.length} auth · ${ssh.data.signing.length} signing` : ssh.error ? 'not readable' : '' },
+    { id: 'gpg', icon: <Icon name="sign" />, label: 'GPG keys', value: gpg.data ? String(gpg.data.length) : '…', sub: gpg.data ? `${gpg.data.filter((k) => k.expiresAt && new Date(k.expiresAt) < new Date()).length} expired` : gpg.error ? 'not readable' : '' },
+    { id: 'apps', icon: <Icon name="app" />, label: 'GitHub Apps', value: String(l?.apps.length ?? '…'), sub: 'registered in Git Baba' },
+    { id: 'tokens', icon: <Icon name="clock" />, label: 'Installation tokens', value: String(l?.installationTokens.active ?? '…'), sub: l ? `active now · ${l.installationTokens.total} this session` : '', tone: l && l.installationTokens.active > 0 ? 'warn' : 'ok' },
+    { id: 'pats', icon: <Icon name="token" />, label: 'Stored tokens & keys', value: String(l ? l.repoPats.length + l.repoAppKeys.length : '…'), sub: l ? `${l.repoPats.length} PAT · ${l.repoAppKeys.length} App key (per repo)` : '' },
+    { id: 'oauth', icon: <Icon name="link" />, label: 'PATs & OAuth apps', value: <Icon name="external" />, sub: 'managed on github.com' },
   ];
 
   return (
@@ -48,10 +53,9 @@ export function CredentialsPage() {
         ))}
       </div>
       {l && !l.encryptionAvailable && (
-        <Snack kind="warn">
-          <span className="icon">⚠</span>
-          <div>No OS keychain — nothing is remembered here.</div>
-        </Snack>
+        <Notice tone="warn">
+          No OS keychain — nothing is remembered here.
+        </Notice>
       )}
 
       <div className="cred-detail">
@@ -61,7 +65,7 @@ export function CredentialsPage() {
             empty="No accounts added."
             rows={(l?.accounts ?? []).map((a) => ({
               key: a.login,
-              icon: a.signedIn ? '🟢' : '⚪',
+              icon: a.signedIn ? <Icon name="dot" filled /> : <Icon name="dot" />,
               title: `${a.login} · ${a.host}`,
               sub: `${a.signedIn ? 'signed in (memory only)' : 'signed out'} · ${a.remembered ? 'token remembered in the OS keychain' : 'token not stored'}${a.scopes ? ` · scopes: ${a.scopes.join(', ') || 'none'}` : a.signedIn ? ' · fine-grained token' : ''}`,
             }))}
@@ -72,8 +76,8 @@ export function CredentialsPage() {
           <DetailList
             title="SSH keys on GitHub"
             empty={ssh.error ? ssh.error.message : 'No SSH keys.'}
-            rows={[...(ssh.data?.authentication ?? []), ...(ssh.data?.signing ?? [])].map((k) => ({ key: `${k.kind}${k.id}`, icon: k.kind === 'signing' ? '✍' : '🔑', title: k.title || 'Untitled', sub: `${k.kind} · added ${relTime(k.createdAt)}` }))}
-            extra={(l?.repoSshKeys ?? []).map((r) => ({ key: `local-${r.repo}`, icon: '💻', title: r.keyFile, sub: `remembered for ${r.repo}` }))}
+            rows={[...(ssh.data?.authentication ?? []), ...(ssh.data?.signing ?? [])].map((k) => ({ key: `${k.kind}${k.id}`, icon: k.kind === 'signing' ? <Icon name="sign" /> : <Icon name="key" />, title: k.title || 'Untitled', sub: `${k.kind} · added ${relTime(k.createdAt)}` }))}
+            extra={(l?.repoSshKeys ?? []).map((r) => ({ key: `local-${r.repo}`, icon: <Icon name="laptop" />, title: r.keyFile, sub: `remembered for ${r.repo}` }))}
             extraTitle="Key files remembered per repository"
           />
         )}
@@ -81,7 +85,7 @@ export function CredentialsPage() {
           <DetailList
             title="GPG keys on GitHub"
             empty={gpg.error ? gpg.error.message : 'No GPG keys.'}
-            rows={(gpg.data ?? []).map((k) => ({ key: String(k.id), icon: '✍', title: k.keyId, sub: `${k.emails.map((e) => e.email).join(', ') || 'no email'}${k.expiresAt ? ` · expires ${new Date(k.expiresAt).toLocaleDateString()}` : ''}` }))}
+            rows={(gpg.data ?? []).map((k) => ({ key: String(k.id), icon: <Icon name="sign" />, title: k.keyId, sub: `${k.emails.map((e) => e.email).join(', ') || 'no email'}${k.expiresAt ? ` · expires ${new Date(k.expiresAt).toLocaleDateString()}` : ''}` }))}
           />
         )}
         {focus === 'apps' && <AppsRegistry onChanged={() => void local.reload()} />}
@@ -89,7 +93,7 @@ export function CredentialsPage() {
           <DetailList
             title="Installation tokens this session"
             empty="No installation tokens were created this session."
-            rows={l ? [{ key: 'sum', icon: '⏳', title: `${l.installationTokens.active} active · ${l.installationTokens.revoked} revoked · ${l.installationTokens.total} total`, sub: 'Short-lived (≤ 1 h) tokens from GitHub Apps, kept in memory only and revoked after each operation.' }] : []}
+            rows={l ? [{ key: 'sum', icon: <Icon name="clock" />, title: `${l.installationTokens.active} active · ${l.installationTokens.revoked} revoked · ${l.installationTokens.total} total`, sub: 'Short-lived (≤ 1 h) tokens from GitHub Apps, kept in memory only and revoked after each operation.' }] : []}
             action={{ label: 'Open token manager', onClick: () => setView('token') }}
           />
         )}
@@ -98,8 +102,8 @@ export function CredentialsPage() {
             title="Stored per repository (encrypted)"
             empty="Nothing is stored for any repository."
             rows={[
-              ...(l?.repoPats ?? []).map((p) => ({ key: `pat-${p.repo}`, icon: '🎫', title: `Personal access token · ${p.repo}`, sub: `username ${p.username}` })),
-              ...(l?.repoAppKeys ?? []).map((p) => ({ key: `app-${p.repo}`, icon: '🧩', title: `GitHub App key · ${p.repo}`, sub: p.appId ? `App ${p.appId}` : 'App key' })),
+              ...(l?.repoPats ?? []).map((p) => ({ key: `pat-${p.repo}`, icon: <Icon name="token" />, title: `Personal access token · ${p.repo}`, sub: `username ${p.username}` })),
+              ...(l?.repoAppKeys ?? []).map((p) => ({ key: `app-${p.repo}`, icon: <Icon name="app" />, title: `GitHub App key · ${p.repo}`, sub: p.appId ? `App ${p.appId}` : 'App key' })),
             ]}
           />
         )}
@@ -107,18 +111,18 @@ export function CredentialsPage() {
           <div className="card">
             <h3>Personal access tokens & OAuth apps</h3>
             <div className="handoff-grid">
-              {[
-                ['🎫', 'Fine-grained tokens', 'https://github.com/settings/tokens?type=beta'],
-                ['🎟', 'Classic tokens', 'https://github.com/settings/tokens'],
-                ['🔗', 'Authorized OAuth apps', 'https://github.com/settings/applications'],
-                ['🧩', 'Authorized GitHub Apps', 'https://github.com/settings/apps/authorizations'],
-                ['🛡', 'Security log', 'https://github.com/settings/security-log'],
-                ['📱', 'Sessions & devices', 'https://github.com/settings/sessions'],
-              ].map(([icon, label, url]) => (
+              {([
+                [<Icon name="token" />, 'Fine-grained tokens', 'https://github.com/settings/tokens?type=beta'],
+                [<Icon name="token" />, 'Classic tokens', 'https://github.com/settings/tokens'],
+                [<Icon name="link" />, 'Authorized OAuth apps', 'https://github.com/settings/applications'],
+                [<Icon name="app" />, 'Authorized GitHub Apps', 'https://github.com/settings/apps/authorizations'],
+                [<Icon name="shield" />, 'Security log', 'https://github.com/settings/security-log'],
+                [<Icon name="phone" />, 'Sessions & devices', 'https://github.com/settings/sessions'],
+              ] as [ReactNode, string, string][]).map(([icon, label, url]) => (
                 <button key={url} className="handoff-card link" onClick={() => openExternal(url)}>
                   <div className="handoff-ico">{icon}</div>
                   <strong className="grow">{label}</strong>
-                  <span>↗</span>
+                  <span><Icon name="external" size={14} /></span>
                 </button>
               ))}
             </div>
@@ -131,7 +135,7 @@ export function CredentialsPage() {
 
 interface Row {
   key: string;
-  icon: string;
+  icon: ReactNode;
   title: string;
   sub: string;
 }
@@ -201,14 +205,14 @@ function AppsRegistry({ onChanged }: { onChanged: () => void }) {
           GitHub Apps
         </h3>
         <button className="btn sm primary" onClick={() => setAdding(true)}>
-          ＋ Register an App
+          <Icon name="plus" size={14} /> Register an App
         </button>
       </div>
       {apps.error && <ErrorPanel error={apps.error} />}
       {apps.data?.length === 0 && (
-        <div className="empty small">
-          No GitHub Apps registered yet. <a onClick={() => openExternal('https://github.com/settings/apps/new')}>Create one on GitHub ↗</a>
-        </div>
+        <EmptyState small action={<a onClick={() => openExternal('https://github.com/settings/apps/new')}>Create one on GitHub <Icon name="external" size={14} /></a>}>
+          No GitHub Apps registered yet.
+        </EmptyState>
       )}
       <div className="app-list">
         {(apps.data ?? []).map((a) => (
@@ -275,7 +279,7 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
           <div className="row" style={{ gap: 6 }}>
             <strong>{app.name}</strong>
             <span className="badge">App {app.appId}</span>
-            {app.hasKey ? <span className="badge ok">🔒 key stored</span> : <span className="badge warn">key missing</span>}
+            {app.hasKey ? <span className="badge ok"><Icon name="lock" size={14} /> key stored</span> : <span className="badge warn">key missing</span>}
           </div>
           <div className="small muted">
             by {app.owner} · {perms.length} permission(s) · {app.events.length} event(s) · added {relTime(app.addedAt)}
@@ -289,7 +293,7 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
           }}
           title="Install on more accounts or repositories (opens GitHub)"
         >
-          ＋ Install on repositories ↗
+          <Icon name="plus" size={14} /> Install on repositories <Icon name="external" size={14} />
         </button>
         <span className={`step-caret ${open ? 'open' : ''}`}>▸</span>
       </div>
@@ -305,7 +309,7 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
           </div>
           <h4>Installations</h4>
           {installs.error && <ErrorPanel error={installs.error} />}
-          {!installs.data && !installs.error && <Skeleton kind="list" rows={2} />}
+          {!installs.data && !installs.error && <Loading size="sm" />}
           {installs.data?.length === 0 && <div className="small muted">Not installed anywhere yet.</div>}
           {installs.data?.map((i) => {
             const rs = repos[i.id];
@@ -323,10 +327,10 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
                     </button>
                   )}
                   <button className="btn sm" onClick={() => openExternal(i.htmlUrl)} title="Add or remove repositories for this installation on GitHub">
-                    Configure ↗
+                    Configure <Icon name="external" size={14} />
                   </button>
                 </div>
-                {rs === 'loading' && <Skeleton kind="line" rows={1} />}
+                {rs === 'loading' && <Spinner />}
                 {Array.isArray(rs) && (
                   <div className="repo-chips">
                     {rs.map((r) => (
@@ -342,7 +346,7 @@ function AppCard({ app, open, onToggle, onRemove }: { app: RegisteredApp; open: 
           })}
           <div className="row mt">
             <button className="btn sm ghost" onClick={() => openExternal(app.htmlUrl)}>
-              App page ↗
+              App page <Icon name="external" size={14} />
             </button>
             <span className="spacer" />
             <button className="btn sm danger" onClick={onRemove}>
@@ -372,7 +376,7 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
   return (
     <Modal
       title="Register a GitHub App"
-      icon="🧩"
+      icon={<Icon name="app" />}
       onClose={close}
       locked={busy}
       footer={
@@ -380,9 +384,10 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
           <button className="btn cancel" onClick={close} disabled={busy}>
             Cancel
           </button>
-          <button
-            className="btn primary"
-            disabled={!ok || busy}
+          <Button
+            variant="main"
+            busy={busy}
+            disabled={!ok}
             onClick={() =>
               void run(() => call('gh:appsAdd', mode === 'file' ? { appId, keyHandle: keyInfo!.handle } : { appId, privateKey: pem }), 'GitHub App registered').then((r) => {
                 keyRef.current = null;
@@ -391,8 +396,8 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
               })
             }
           >
-            {busy ? 'Verifying…' : 'Verify & register'}
-          </button>
+            Verify & register
+          </Button>
         </>
       }
     >
@@ -402,14 +407,16 @@ function RegisterAppDialog({ onClose, onDone }: { onClose: () => void; onDone: (
         </label>
         <input value={appId} onChange={(e) => setAppId(e.target.value.trim())} placeholder="123456" spellCheck={false} />
       </div>
-      <div className="segmented mb">
-        <button className={mode === 'file' ? 'on' : ''} onClick={() => setMode('file')}>
-          Load .pem file
-        </button>
-        <button className={mode === 'paste' ? 'on' : ''} onClick={() => setMode('paste')}>
-          Paste key
-        </button>
-      </div>
+      <Segmented
+        className="mb"
+        label="Private key"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'file', label: 'Load .pem file' },
+          { value: 'paste', label: 'Paste key' },
+        ]}
+      />
       {mode === 'file' ? (
         <div className="row">
           <button

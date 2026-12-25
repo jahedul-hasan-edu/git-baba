@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react';
 import { languageColor } from '../../../shared/languages';
 import type { RepoOverview } from '../../../shared/github';
 import type { CodeInfo, FriendlyError } from '../../../shared/types';
-import { Avatar, relTime, Skeleton } from '../../components/github/common';
+import { relTime } from '../../components/github/common';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { LoadError } from '../../components/ui/LoadError';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
+import { Spinner } from '../../components/ui/Modal';
 
 const fmt = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : n.toLocaleString());
 const open = (url: string) => void call('shell:openExternal', { url }).catch(() => undefined);
@@ -32,7 +37,7 @@ export function LanguageBar({ languages }: { languages: Record<string, number> }
         {shown.map(([l, v]) => (
           <span key={l} style={{ width: `${(v / total) * 100}%`, background: languageColor(l) }} title={`${l} ${((v / total) * 100).toFixed(1)}%`} />
         ))}
-        {other > 0 && <span style={{ width: `${(other / total) * 100}%`, background: '#8b949e' }} title="Other" />}
+        {other > 0 && <span style={{ width: `${(other / total) * 100}%`, background: 'var(--text-3)' }} title="Other" />}
       </div>
       <div className="lang-list">
         {shown.map(([l, v]) => (
@@ -43,7 +48,7 @@ export function LanguageBar({ languages }: { languages: Record<string, number> }
         ))}
         {other > 0 && (
           <span className="lang-item">
-            <span className="lang-dot" style={{ background: '#8b949e' }} />
+            <span className="lang-dot" style={{ background: 'var(--text-3)' }} />
             <strong>Other</strong> <span className="muted">{((other / total) * 100).toFixed(1)}%</span>
           </span>
         )}
@@ -78,11 +83,14 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
     };
   }, [repoId, isGitHub, ghKey]);
 
+  const [authorsError, setAuthorsError] = useState<unknown>(null);
+  const [authorsTry, setAuthorsTry] = useState(0);
   useEffect(() => {
+    setAuthorsError(null);
     call('graph:authors', { repoId })
       .then(setAuthors)
-      .catch(() => setAuthors([]));
-  }, [repoId, revision]);
+      .catch(setAuthorsError);
+  }, [repoId, revision, authorsTry]);
 
   const needsSignIn = ghError && (ghError.code === 'session-required' || ghError.code === 'session-expired' || ghError.code === 'no-account');
   const people = gh?.contributors.length
@@ -114,34 +122,34 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
           <span className="ab-k">About</span>
           {gh && (
             <button className="ab-icon" onClick={() => open(gh.htmlUrl)} title="Open on GitHub">
-              ↗
+              <Icon name="external" size={14} />
             </button>
           )}
         </div>
         {ghLoading && !gh ? (
-          <Skeleton kind="about" rows={3} />
+          <Loading size="sm" />
         ) : gh ? (
           <div className="fade-in">
             <div className="ab-stats">
               <div className={`ab-stat ${gh.viewerStarred ? 'on' : ''}`} title={gh.viewerStarred ? 'You starred this repository' : 'Stars'}>
                 <b>{fmt(gh.stars)}</b>
-                <span>{gh.viewerStarred ? '★' : '☆'} stars</span>
+                <span>{gh.viewerStarred ? <Icon name="star" size={14} filled /> : <Icon name="star" size={14} />} stars</span>
               </div>
               <div className="ab-stat" title="People watching this repository">
                 <b>{fmt(gh.watchers)}</b>
-                <span>◉ watching</span>
+                <span><Icon name="eye" size={14} /> watching</span>
               </div>
               <div className="ab-stat" title="Forks">
                 <b>{fmt(gh.forks)}</b>
-                <span>⑂ forks</span>
+                <span><Icon name="fork" size={14} /> forks</span>
               </div>
             </div>
             <div className="ab-meta">
-              <span>📖 Readme</span>
-              {gh.license && <span>⚖ {gh.license}</span>}
-              {gh.isFork && gh.parent && <span>⑂ from {gh.parent}</span>}
+              <span><Icon name="book" size={14} /> Readme</span>
+              {gh.license && <span><Icon name="scale" size={14} /> {gh.license}</span>}
+              {gh.isFork && gh.parent && <span><Icon name="fork" size={14} /> from {gh.parent}</span>}
               {gh.homepage && (
-                <a onClick={() => open(/^https?:\/\//.test(gh.homepage!) ? gh.homepage! : `https://${gh.homepage}`)}>🔗 {gh.homepage.replace(/^https?:\/\//, '')}</a>
+                <a onClick={() => open(/^https?:\/\//.test(gh.homepage!) ? gh.homepage! : `https://${gh.homepage}`)}><Icon name="link" size={14} /> {gh.homepage.replace(/^https?:\/\//, '')}</a>
               )}
             </div>
           </div>
@@ -218,7 +226,9 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
           <span className="ab-k">People</span>
           <span className="ab-count">{peopleTotal}</span>
         </div>
-        {people.length === 0 ? (
+        {people.length === 0 && authorsError ? (
+          <LoadError what="the contributors" error={authorsError} onRetry={() => setAuthorsTry((n) => n + 1)} />
+        ) : people.length === 0 ? (
           <span className="small muted">No commits yet.</span>
         ) : (
           <>
@@ -226,7 +236,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
               {people.slice(0, 4).map((c, i) => (
                 <div key={c.key} className="ab-person" onClick={() => c.url && open(c.url)} style={{ cursor: c.url ? 'pointer' : 'default' }} title={`${c.name} · ${c.n} commit${c.n === 1 ? '' : 's'}`}>
                   <span className="ab-rank">{i + 1}</span>
-                  <Avatar login={c.name} size={22} />
+                  <Avatar name={c.name} />
                   <span className="grow ab-pname">
                     <span className="ellipsis">{c.name}</span>
                     <span className="ab-bar">
@@ -241,7 +251,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
               <div className="ab-stack">
                 {people.slice(4, 14).map((c) => (
                   <span key={c.key} title={`${c.name} · ${c.n}`} onClick={() => c.url && open(c.url)}>
-                    <Avatar login={c.name} size={22} />
+                    <Avatar name={c.name} />
                   </span>
                 ))}
                 {peopleTotal > 14 && <span className="ab-more">+{peopleTotal - 14}</span>}
@@ -257,7 +267,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
         <div className="ab-head">
           <span className="ab-k">Languages</span>
         </div>
-        {langs ? <LanguageRing languages={langs} /> : <Skeleton kind="line" rows={1} />}
+        {langs ? <LanguageRing languages={langs} /> : <Spinner />}
         {!(gh && Object.keys(gh.languages).length) && info && <div className="small muted mt">Measured on {info.ref}</div>}
       </section>
     </aside>
@@ -271,7 +281,7 @@ function LanguageRing({ languages }: { languages: Record<string, number> }) {
   if (!total) return <div className="small muted">No source files detected.</div>;
   const shown = entries.filter(([, v]) => v / total >= 0.001).slice(0, 6);
   const other = total - shown.reduce((n, [, v]) => n + v, 0);
-  const parts: [string, number, string][] = [...shown.map(([l, v]): [string, number, string] => [l, v, languageColor(l)]), ...(other > 0 ? [['Other', other, '#8b949e'] as [string, number, string]] : [])];
+  const parts: [string, number, string][] = [...shown.map(([l, v]): [string, number, string] => [l, v, languageColor(l)]), ...(other > 0 ? [['Other', other, 'var(--text-3)'] as [string, number, string]] : [])];
   let at = 0;
   const stops = parts
     .map(([, v, c]) => {

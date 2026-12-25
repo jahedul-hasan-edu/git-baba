@@ -26,7 +26,7 @@ type Args<C extends Channel> = ApiMap[C]['req'] extends void ? [] : [ApiMap[C]['
 export async function call<C extends Channel>(channel: C, ...args: Args<C>): Promise<ApiMap[C]['res']> {
   const res = (await window.gitGuardian.invoke(channel, args[0])) as Result<ApiMap[C]['res']>;
   if (!res || typeof res !== 'object') {
-    throw new ApiError({ code: 'bridge', title: 'Internal Error', message: 'Unexpected response from the application.', reasons: [], actions: [] });
+    throw new ApiError({ code: 'bridge', title: 'Internal error', message: 'Unexpected response from the application.', reasons: [], actions: [] });
   }
   if (!res.ok) throw new ApiError(res.error);
   return res.data;
@@ -49,7 +49,7 @@ export function onNotify(callback: (event: NotifyEvent) => void): () => void {
 
 export function toFriendly(err: unknown): FriendlyError {
   if (err instanceof ApiError) return err.friendly;
-  return { code: 'unexpected', title: 'Something Went Wrong', message: 'An unexpected error occurred.', reasons: [], actions: ['retry'], technical: err instanceof Error ? err.message : String(err) };
+  return { code: 'unexpected', title: 'Something went wrong', message: 'An unexpected error occurred.', reasons: [], actions: ['retry'], technical: err instanceof Error ? err.message : String(err) };
 }
 
 /** Path of a dropped file ('' when unknown). */

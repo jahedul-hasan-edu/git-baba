@@ -3,11 +3,18 @@ import type { ApiAuthInput, DispatchInput, GhRepoContext, RepoTag, Workflow } fr
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
 import { ApiAuthPicker } from '../../../components/github/ApiAuthPicker';
-import { Modal, Spinner } from '../../../components/Modal';
+import { Modal } from '../../../components/ui/Modal';
 import { call, toFriendly } from '../../../services/api';
 
 import { Select } from '../../../components/Select';
-import { Snack } from '../../../components/Snack';
+import { Notice } from '../../../components/ui/Notice';
+import { Button } from '../../../components/ui/Button';
+import { MenuTitle, OptionRow } from '../../../components/ui/Menu';
+import { SearchField } from '../../../components/ui/SearchField';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { rove } from '../../../components/ui/rove';
+import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 interface Props {
   repoId: string;
   ctx: GhRepoContext;
@@ -83,8 +90,8 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
   return (
     <Modal
       title={`Run “${workflow.name}”`}
-      icon="▶"
-      size="wide"
+      icon={<Icon name="play" />}
+      size="lg"
       onClose={onClose}
       locked={busy}
       footer={
@@ -103,13 +110,13 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             <button className="btn" onClick={() => setStep(1)} disabled={busy}>
               ← Back
             </button>
-            <span className="spacer" />
+            <span className="small muted grow">{phase === 'locating' && 'Waiting for the run…'}</span>
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className={`btn ${isProd ? 'danger' : 'primary'}`} disabled={busy || !auth.input || !understood} onClick={() => void submit()}>
-              {phase === 'starting' ? 'Starting…' : phase === 'locating' ? 'Waiting for the run…' : `▶ Run workflow on ${ref}`}
-            </button>
+            <Button variant={isProd ? 'danger' : 'main'} solid={isProd} icon={<Icon name="play" />} busy={busy} disabled={!auth.input || !understood} onClick={() => void submit()}>
+              {`Run workflow on ${ref}`}
+            </Button>
           </>
         )
       }
@@ -123,34 +130,31 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
 
       {step === 1 && (
         <div className="dispatch-grid">
-          <div className="ref-picker">
+          <div className="ref-picker" onKeyDown={(e) => rove(e, 'option', 'y')}>
             <label className="small muted">Use workflow from</label>
-            <input value={refQuery} onChange={(e) => setRefQuery(e.target.value)} placeholder="Find a branch or tag…" spellCheck={false} />
-            <div className="ref-list">
-              <div className="dropdown-title">Branches</div>
+            <SearchField value={refQuery} onChange={setRefQuery} placeholder="Find a branch or tag…" />
+            <div className="ref-list" role="listbox" aria-label="Branches and tags">
+              {refs.b.length > 0 && <MenuTitle>Branches</MenuTitle>}
               {refs.b.map((b) => (
-                <div key={b} className={`dropdown-item ${ref === b ? 'active' : ''}`} onClick={() => setRef(b)}>
-                  <span className="ctx-ico">⎇</span>
-                  <span className="grow ellipsis mono">{b}</span>
-                  {b === ctx.defaultBranch && <span className="badge">default</span>}
-                </div>
+                <OptionRow key={b} selected={ref === b} icon={<Icon name="branch" />} hint={b === ctx.defaultBranch ? <span className="badge">default</span> : undefined} onClick={() => setRef(b)}>
+                  <span className="mono">{b}</span>
+                </OptionRow>
               ))}
-              {refs.t.length > 0 && <div className="dropdown-title">Tags</div>}
+              {refs.t.length > 0 && <MenuTitle>Tags</MenuTitle>}
               {refs.t.map((t) => (
-                <div key={t} className={`dropdown-item ${ref === t ? 'active' : ''}`} onClick={() => setRef(t)}>
-                  <span className="ctx-ico">🏷</span>
-                  <span className="grow ellipsis mono">{t}</span>
-                </div>
+                <OptionRow key={t} selected={ref === t} icon={<Icon name="tag" />} onClick={() => setRef(t)}>
+                  <span className="mono">{t}</span>
+                </OptionRow>
               ))}
-              {refs.b.length + refs.t.length === 0 && <div className="small muted pad">No branch or tag matches.</div>}
             </div>
+            {refs.b.length + refs.t.length === 0 && <EmptyState small>No branch or tag matches.</EmptyState>}
           </div>
           <div>
             <div className="small muted mb">
               Workflow file <span className="mono">{workflow.path}</span> at <span className="branch-pill">{ref}</span>
             </div>
-            {!info && !error && <Spinner label="Reading workflow inputs…" />}
-            {info && !info.dispatchable && <Snack kind="warn">This workflow has no “workflow_dispatch” trigger on {ref}, so it cannot be started manually. Pick another branch, or add the trigger.</Snack>}
+            {!info && !error && <Loading size="sm" label="Reading the workflow inputs" />}
+            {info && !info.dispatchable && <Notice tone="warn">This workflow has no “workflow_dispatch” trigger on {ref}, so it cannot be started manually. Pick another branch, or add the trigger.</Notice>}
             {info?.dispatchable && info.inputs.length === 0 && <div className="small muted">This workflow takes no inputs.</div>}
             {info?.inputs.map((i) => (
               <div key={i.name} className={`field ${i.required && !values[i.name]?.trim() ? 'invalid' : ''}`}>
@@ -209,10 +213,9 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             </dl>
           </div>
           {isProd && (
-            <Snack kind="warn">
-              <span className="icon">⚠</span>
-              <div>This looks like a deployment or release workflow. It runs with the repository's secrets and may change live environments.</div>
-            </Snack>
+            <Notice tone="warn">
+              This looks like a deployment or release workflow. It runs with the repository's secrets and may change live environments.
+            </Notice>
           )}
           <h4 style={{ margin: '12px 0 8px' }}>Authenticate this run</h4>
           <ApiAuthPicker repoId={repoId} action="deploy" purpose="run this workflow" needs="“Actions: write” (fine-grained) or the “repo” / “workflow” scope (classic)" onChange={onAuth} />

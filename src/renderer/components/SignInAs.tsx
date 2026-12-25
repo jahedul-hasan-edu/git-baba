@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SignInConfig, SshLocalKey } from '../../shared/types';
 import { call, toFriendly } from '../services/api';
 import { AppKeyFiles } from './AppKeyFiles';
 import { Select } from './Select';
 import { SshKeysModal } from './SshKeysModal';
-import { Snack } from './Snack';
+import { Notice } from './ui/Notice';
+import { LoadError } from './ui/LoadError';
+import { Button } from './ui/Button';
+import { Segmented } from './ui/Segmented';
+import { Icon } from './ui/Icon';
 
 type Others = SignInConfig['others'];
-const OTHERS: [Others, string, string][] = [
-  ['account', '👤', 'Account'],
-  ['ssh', '🔑', 'SSH'],
-  ['app', '🤖', 'GitHub App'],
+const OTHERS: [Others, ReactNode, string][] = [
+  ['account', <Icon name="user" />, 'Account'],
+  ['ssh', <Icon name="key" />, 'SSH'],
+  ['app', <Icon name="bot" />, 'GitHub App'],
 ];
 
 export interface SignInDraft extends SignInConfig {
@@ -34,11 +38,15 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
   savedSshName?: string | null;
 }) {
   const [keys, setKeys] = useState<SshLocalKey[] | null>(null);
+  const [keysError, setKeysError] = useState<unknown>(null);
   const [sshSetup, setSshSetup] = useState(false);
-  const loadKeys = useCallback(() => void call('ssh:listKeys').then((r) => setKeys(r.keys.filter((k) => k.match))).catch(() => setKeys([])), []);
+  const loadKeys = useCallback(() => {
+    setKeysError(null);
+    call('ssh:listKeys').then((r) => setKeys(r.keys.filter((k) => k.match))).catch(setKeysError);
+  }, []);
   useEffect(() => {
-    if (value.others === 'ssh' && keys === null) loadKeys();
-  }, [value.others, keys, loadKeys]);
+    if (value.others === 'ssh' && keys === null && !keysError) loadKeys();
+  }, [value.others, keys, keysError, loadKeys]);
   useEffect(() => {
     // Preselect the first key when none is chosen (and none is remembered yet).
     if (value.others === 'ssh' && !value.sshPub && !savedSshName && keys?.length) onChange({ ...value, sshPub: keys[0].pubPath });
@@ -70,29 +78,30 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
   );
   useEffect(() => setAppState(null), [keyPath]);
 
-  const row = (label: string, ico: string, opts: [string, string, string, string?][], cur: string, pick: (v: string) => void) => (
+  const row = (label: string, ico: ReactNode, opts: [string, ReactNode, string, string?][], cur: string, pick: (v: string) => void) => (
     <div className="am-row">
       <span className="am-ico">{ico}</span>
       <span className="am-label">{label}</span>
-      <div className="am-opts" role="radiogroup" aria-label={label}>
-        {opts.map(([v, i, l, off]) => (
-          <button key={v} type="button" role="radio" aria-checked={cur === v} className={`am-opt ${cur === v ? 'on' : ''}`} disabled={!!off} title={off ?? (v === 'account' && account ? `As ${account}` : undefined)} onClick={() => cur !== v && pick(v)}>
-            <span>{i}</span> {l}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        className="am-opts"
+        label={label}
+        value={cur}
+        onChange={(v) => cur !== v && pick(v)}
+        options={opts.map(([v, i, l, off]) => ({ value: v, label: <>{i} {l}</>, disabled: !!off, title: off ?? (v === 'account' && account ? `As ${account}` : undefined) }))}
+      />
     </div>
   );
 
   return (
     <div className="sia-as">
       <div className="am">
-        {row('Commit', '✎', [['account', '👤', 'Account'], ['gpg', '🔏', 'GPG', 'Coming soon']], value.commit, (v) => onChange({ ...value, commit: v as SignInConfig['commit'] }))}
-        {row('Others', '⇅', OTHERS.map(([v, i, l]) => [v, i, l]), value.others, (v) => onChange({ ...value, others: v as Others }))}
+        {row('Commit', <Icon name="edit" />, [['account', <Icon name="user" />, 'Account'], ['gpg', <Icon name="sign" />, 'GPG', 'Coming soon']], value.commit, (v) => onChange({ ...value, commit: v as SignInConfig['commit'] }))}
+        {row('Others', <Icon name="diverged" />, OTHERS.map(([v, i, l]) => [v, i, l]), value.others, (v) => onChange({ ...value, others: v as Others }))}
       </div>
-      {value.others === 'ssh' && (
+      {value.others === 'ssh' && !!keysError && <LoadError what="your SSH keys" error={keysError} onRetry={loadKeys} />}
+      {value.others === 'ssh' && !keysError && (
         <div className="cr-auth-pick">
-          <span className="cr-auth-k">🔑 SSH key</span>
+          <span className="cr-auth-k"><Icon name="key" size={14} /> SSH key</span>
           {keys?.length ? (
             <Select value={value.sshPub ?? ''} onChange={(e) => onChange({ ...value, sshPub: e.target.value })} placeholder={savedSshName ?? 'Choose a key'} aria-label="SSH key">
               {keys.map((k) => (
@@ -104,7 +113,7 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
           ) : (
             <span className="muted small grow">{keys ? 'No SSH key yet' : 'Loading…'}</span>
           )}
-          <button type="button" className="btn ghost small" onClick={() => setSshSetup(true)}>
+          <button type="button" className="btn ghost sm" onClick={() => setSshSetup(true)}>
             {keys?.length ? 'Manage' : 'Set up SSH'}
           </button>
         </div>
@@ -112,19 +121,19 @@ export function SignInAs({ value, onChange, account, coords, savedSshName }: {
       {value.others === 'app' && (
         <>
           <div className="cr-auth-pick top">
-            <span className="cr-auth-k">🤖 App key</span>
+            <span className="cr-auth-k"><Icon name="bot" size={14} /> App key</span>
             <AppKeyFiles value={value.appKeyPath ?? null} onPick={(f) => onChange({ ...value, appKeyPath: f.path, appId: undefined, appChecked: false })} />
           </div>
           {/* Always typed by the person, then checked: the key must belong to this App. */}
           <div className="cr-auth-pick">
             <span className="cr-auth-k">App ID</span>
             <input className="grow" value={value.appId ?? ''} onChange={(e) => (setAppState(null), onChange({ ...value, appId: e.target.value.replace(/\D/g, '') || undefined, appChecked: false }))} placeholder={keyPath ? 'Enter the App ID' : 'Choose a key first'} disabled={!keyPath} inputMode="numeric" aria-label="App ID" />
-            <button type="button" className="btn ghost small" disabled={!keyPath || !value.appId || appState?.busy} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
-              {appState?.busy ? '…' : value.appChecked ? `✓ ${appState?.name ?? 'Verified'}` : 'Check'}
-            </button>
+            <Button variant="quiet" size="sm" busy={appState?.busy} disabled={!keyPath || !value.appId} onClick={() => keyPath && value.appId && void detect(keyPath, value.appId)} title="Check the key belongs to this App">
+              {value.appChecked ? <><Icon name="ok" size={14} /> {appState?.name ?? 'Verified'}</> : 'Check'}
+            </Button>
           </div>
-          {appState?.error && <Snack kind="warn">{appState.error}</Snack>}
-          {appState?.installed === false && <Snack kind="warn">{appState.name} is not installed on this repository.</Snack>}
+          {appState?.error && <Notice tone="warn">{appState.error}</Notice>}
+          {appState?.installed === false && <Notice tone="warn">{appState.name} is not installed on this repository.</Notice>}
         </>
       )}
       {sshSetup && <SshKeysModal onClose={() => (setSshSetup(false), loadKeys())} />}

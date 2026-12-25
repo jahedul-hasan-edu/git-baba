@@ -5,7 +5,8 @@ import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { ProviderMono } from '../../components/ProviderMono';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { Icon } from '../../components/ui/Icon';
 
 /**
  * Pull / merge requests and pipelines for providers other than GitHub. Git Baba does not re-implement their
@@ -40,7 +41,7 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
 
   const open = (url: string | null) => url && void call('shell:openExternal', { url }).catch(showError);
   const published = !!status?.upstream && !status.upstreamGone;
-  const label = kind === 'pulls' ? info.tabs.pulls ?? 'Pull Requests' : info.tabs.pipelines ?? 'Pipelines';
+  const label = kind === 'pulls' ? info.tabs.pulls ?? 'Pull requests' : info.tabs.pipelines ?? 'Pipelines';
   const one = kind === 'pulls' ? (p.id === 'gitlab' ? 'merge request' : 'pull request') : 'pipeline';
   const create = branch && target && branch !== target ? links.newPull(branch, target) : null;
 
@@ -73,19 +74,22 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
                 </div>
               </div>
               {!published && (
-                <Snack kind="warn">
-                  <span className="icon">⬆</span>
-                  <div className="grow">
-                    <strong>{branch}</strong> is not on {info.name} yet. Publish it first so the {one} has something to show.
-                  </div>
-                  <button className="btn sm" onClick={() => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))}>
-                    Publish…
-                  </button>
-                </Snack>
+                <Notice
+
+                  tone="warn"
+
+                  action={
+                    <button className="btn sm" onClick={() => window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))}>
+                      Publish…
+                    </button>
+                  }
+                >
+                  <strong>{branch}</strong> is not on {info.name} yet. Publish it first so the {one} has something to show.
+                </Notice>
               )}
               <div className="row" style={{ gap: 8 }}>
                 <button className="btn primary" disabled={!create} onClick={() => open(create)} title={create ?? undefined}>
-                  Open new {one} on {info.name} ↗
+                  Open new {one} on {info.name} <Icon name="external" size={14} />
                 </button>
                 {branch === target && <span className="small muted">Pick a different target branch.</span>}
               </div>
@@ -98,13 +102,13 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
         {kind === 'pulls' && links.pulls && (
           <button className="pvh-link" onClick={() => open(links.pulls)}>
             <span>All {one}s</span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
         {kind === 'pipelines' && links.pipelines && (
           <button className="pvh-link" onClick={() => open(links.pipelines)}>
             <span>All {one}s</span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
         {branch && links.branch(branch) && (
@@ -112,13 +116,13 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
             <span>
               <span className="mono">{branch}</span> on {info.name}
             </span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
         {links.home && (
           <button className="pvh-link" onClick={() => open(links.home)}>
             <span>Repository home</span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
       </div>

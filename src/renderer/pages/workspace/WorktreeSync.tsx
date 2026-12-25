@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react';
 import type { BranchInfo, WorktreeInfo, WorktreeLine, WorktreeSyncMode, WorktreeSyncResult } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
 import { relative } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
-import { authorColor, initials } from '../history/graphStyle';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
 import { useApp } from '../../state/AppState';
+import { Button } from '../../components/ui/Button';
+import { Avatar } from '../../components/ui/Avatar';
+import { BabaMini } from '../../components/ui/Baba';
+import { Icon } from '../../components/ui/Icon';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 export type SyncSource = 'base' | 'upstream';
@@ -21,9 +24,7 @@ export function Authors({ line, max = 3 }: { line: WorktreeLine; max?: number })
   return (
     <span className="wd-authors" title={line.authors.map((a) => `${a.name} · ${a.count} commit${a.count === 1 ? '' : 's'}`).join('\n')}>
       {shown.map((a) => (
-        <span key={a.name} className="wd-av" style={{ background: authorColor(a.name) }}>
-          {initials(a.name)}
-        </span>
+        <Avatar key={a.name} name={a.name} />
       ))}
     </span>
   );
@@ -43,7 +44,7 @@ export function DriftChips({ w, compact, onSync }: { w: WorktreeInfo; compact?: 
       if (compact || s === 'upstream') return null;
       return (
         <span key={s} className="wd-chip ok" title={`Has everything from ${l.ref}${l.ahead ? ` · ${l.ahead} commit(s) of its own` : ''}`}>
-          ✓ {label}
+          <Icon name="ok" size={14} /> {label}
         </span>
       );
     }
@@ -57,7 +58,7 @@ export function DriftChips({ w, compact, onSync }: { w: WorktreeInfo; compact?: 
         }}
         title={`${l.behind} new commit${l.behind === 1 ? '' : 's'} on ${l.ref}${l.latest ? `\nNewest: ${l.latest.subject} — ${l.latest.author}, ${relative(l.latest.date)}` : ''}\nClick to bring them in`}
       >
-        <span className="wd-arrow">⇣</span>
+        <span className="wd-arrow"><Icon name="down" size={14} /></span>
         {l.behind}
         {!compact && <span className="wd-from">{s === 'base' ? `from ${label}` : 'on remote'}</span>}
         {!compact && <Authors line={l} max={2} />}
@@ -142,14 +143,14 @@ export function SyncDialog(props: {
     }
   };
 
-  const title = single ? `Update ${folderOf(single.path)}` : `Update ${worktrees.length} Worktrees`;
+  const title = single ? `Update ${folderOf(single.path)}` : `Update ${worktrees.length} worktrees`;
   const what = source === 'base' ? (single?.drift?.base?.name ?? 'their base branch') : 'their remote branch';
 
   return (
     <Modal
       title={title}
-      icon="⇣"
-      size="wide"
+      icon={<Icon name="down" />}
+      size="lg"
       onClose={onClose}
       locked={running}
       footer={
@@ -163,9 +164,9 @@ export function SyncDialog(props: {
             <button className="btn cancel" onClick={onClose} disabled={running}>
               Cancel
             </button>
-            <button className="btn primary" disabled={running || targets.length === 0} onClick={() => void go()}>
-              {running ? 'Updating…' : targets.length > 1 ? `Update ${targets.length} worktrees` : 'Bring changes in'}
-            </button>
+            <Button variant="main" busy={running} disabled={targets.length === 0} onClick={() => void go()}>
+              {targets.length > 1 ? `Update ${targets.length} worktrees` : 'Bring changes in'}
+            </Button>
           </>
         )
       }
@@ -215,9 +216,7 @@ export function SyncDialog(props: {
           <span className="small muted">New work by</span>
           {totals.slice(0, 6).map(([n, c]) => (
             <span key={n} className="ws-person">
-              <span className="wd-av" style={{ background: authorColor(n) }}>
-                {initials(n)}
-              </span>
+              <Avatar name={n} />
               {n}
               <span className="muted">· {c}</span>
             </span>
@@ -251,11 +250,11 @@ export function SyncDialog(props: {
                   }
                 />
                 <span className="grow ellipsis">
-                  <strong>{folderOf(w.path)}</strong> <span className="muted small">⎇ {w.branch}</span>
+                  <strong>{folderOf(w.path)}</strong> <span className="muted small"><Icon name="branch" size={14} /> {w.branch}</span>
                 </span>
-                {(w.changes ?? 0) > 0 && <span className="wt-state dirty" title="Uncommitted changes are stashed and put back">✎ {w.changes}</span>}
+                {(w.changes ?? 0) > 0 && <span className="wt-state dirty" title="Uncommitted changes are stashed and put back"><Icon name="edit" size={14} /> {w.changes}</span>}
                 <span className="small muted">
-                  ⇣{l?.behind ?? 0} from {l?.ref}
+                  <Icon name="down" size={14} />{l?.behind ?? 0} from {l?.ref}
                 </span>
                 <RowStatus r={r} w={w} onOpen={onOpen} />
               </label>
@@ -320,10 +319,9 @@ export function SyncDialog(props: {
             </div>
           </div>
           {worktrees.some((w) => (w.changes ?? 0) > 0) && (
-            <Snack kind="info">
-              <span className="icon">ℹ</span>
-              <div>Uncommitted changes are set aside before updating and put back afterwards — nothing is lost.</div>
-            </Snack>
+            <Notice tone="info">
+              Uncommitted changes are set aside before updating and put back afterwards — nothing is lost.
+            </Notice>
           )}
           <div className="small muted">
             Updates {what} into {single ? 'this worktree' : 'each selected worktree'}, in its own folder. Nothing is pushed.
@@ -337,14 +335,14 @@ export function SyncDialog(props: {
 function RowStatus({ r, w, onOpen }: { r: RowState | undefined; w: WorktreeInfo; onOpen: (w: WorktreeInfo) => void }) {
   if (!r) return null;
   if (r.status === 'waiting') return <span className="ws-st muted">waiting</span>;
-  if (r.status === 'running') return <span className="ws-st mm-shimmer">updating…</span>;
-  if (r.status === 'error') return <span className="ws-st text-danger" title={r.message}>✕ failed</span>;
+  if (r.status === 'running') return <span className="ws-st muted"><BabaMini /> updating</span>;
+  if (r.status === 'error') return <span className="ws-st text-danger" title={r.message}><Icon name="close" size={14} /> failed</span>;
   if (r.status !== 'done') return null;
   const res = r.result;
   if (res.status === 'conflict')
     return (
       <span className="ws-st text-warn" title={`${res.message}\n${res.conflicts.join('\n')}`}>
-        ⚠ {res.kept ? 'resolve' : 'rolled back'} · {res.conflicts.length} file{res.conflicts.length === 1 ? '' : 's'}
+        <Icon name="warn" size={14} /> {res.kept ? 'resolve' : 'rolled back'} · {res.conflicts.length} file{res.conflicts.length === 1 ? '' : 's'}
         {res.kept && !w.current && (
           <button
             className="link small"
@@ -359,5 +357,5 @@ function RowStatus({ r, w, onOpen }: { r: RowState | undefined; w: WorktreeInfo;
       </span>
     );
   if (res.status === 'skipped') return <span className="ws-st muted" title={res.message}>skipped</span>;
-  return <span className="ws-st text-ok" title={res.message}>✓ {res.status === 'synced' ? `+${res.commits}` : 'up to date'}</span>;
+  return <span className="ws-st text-ok" title={res.message}><Icon name="ok" size={14} /> {res.status === 'synced' ? `+${res.commits}` : 'up to date'}</span>;
 }

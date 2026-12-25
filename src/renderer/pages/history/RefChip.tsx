@@ -1,6 +1,9 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { requestQuickMerge } from '../../services/quickMerge';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Menu, MenuHead, MenuItem } from '../../components/ui/Menu';
+import { Icon } from '../../components/ui/Icon';
 
 export type RefKind = 'local' | 'remote' | 'tag' | 'made-on';
 
@@ -26,7 +29,7 @@ interface Props {
   title?: string;
 }
 
-const ICON: Record<RefKind, string> = { local: '⎇', remote: '☁', tag: '🏷', 'made-on': '⎇' };
+const ICON: Record<RefKind, ReactNode> = { local: <Icon name="branch" />, remote: <Icon name="cloud" />, tag: <Icon name="tag" />, 'made-on': <Icon name="branch" /> };
 const LABEL: Record<RefKind, string> = { local: 'Local branch', remote: 'Remote branch', tag: 'Tag', 'made-on': 'Made on branch' };
 
 /**
@@ -53,19 +56,12 @@ export function RefChip({ name, kind, color, head, remotes = [], title }: Props)
     const r = btn.current.getBoundingClientRect();
     if (pos.top < r.top) el.style.top = `${r.top - el.offsetHeight - 6}px`;
   }, [pos]);
+  useTopLayer(open, () => setOpen(false), [pop, btn]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !pop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setOpen(false));
     const scroll = () => setOpen(false);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', key, true);
     document.addEventListener('scroll', scroll, true);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', key, true);
-      document.removeEventListener('scroll', scroll, true);
-    };
+    return () => document.removeEventListener('scroll', scroll, true);
   }, [open]);
 
   const run = (fn: () => void) => () => {
@@ -80,7 +76,7 @@ export function RefChip({ name, kind, color, head, remotes = [], title }: Props)
         ref={btn}
         className={`rchip ${kind} ${head ? 'head' : ''} ${open ? 'open' : ''}`}
         style={{ ['--lc' as string]: color }}
-        title={title ?? `${LABEL[kind]} ${name}${remotes.length ? `\n☁ also on ${remotes.map((r) => `${r}/${name}`).join(', ')}` : ''}\nClick for actions · double-click to ${kind === 'tag' ? 'show its history' : 'check out'}`}
+        title={title ?? `${LABEL[kind]} ${name}${remotes.length ? `\nAlso on ${remotes.map((r) => `${r}/${name}`).join(', ')}` : ''}\nClick for actions · double-click to ${kind === 'tag' ? 'show its history' : 'check out'}`}
         onClick={(e) => {
           e.stopPropagation();
           setOpen((o) => !o);
@@ -93,53 +89,47 @@ export function RefChip({ name, kind, color, head, remotes = [], title }: Props)
           else actions?.switchTo(name, kind === 'remote' ? 'remote' : 'local');
         }}
       >
-        <span className="rchip-ico">{head ? '✓' : ICON[kind]}</span>
+        <span className="rchip-ico">{head ? <Icon name="ok" size={14} /> : ICON[kind]}</span>
         <span className="rchip-name">{kind === 'remote' ? <><span className="rchip-remote">{name.slice(0, name.indexOf('/') + 1)}</span>{short}</> : name}</span>
-        {remotes.length > 0 && <span className="rchip-cloud" title={remotes.map((r) => `${r}/${name}`).join(', ')}>☁</span>}
+        {remotes.length > 0 && <span className="rchip-cloud" title={remotes.map((r) => `${r}/${name}`).join(', ')}><Icon name="cloud" size={14} /></span>}
       </span>
       {open &&
         actions &&
         pos &&
         createPortal(
-          <div ref={pop} className="rchip-pop" style={{ left: pos.left, top: pos.top, ['--lc' as string]: color }} onClick={(e) => e.stopPropagation()}>
-            <div className="rchip-pop-head">
-              <span className="rchip-pop-ico">{head ? '✓' : ICON[kind]}</span>
-              <div style={{ minWidth: 0 }}>
-                <div className="mono rchip-pop-name">{name}</div>
-                <div className="small muted">
-                  {head ? 'Checked out · ' : ''}
-                  {LABEL[kind]}
-                  {remotes.length ? ` · on ${remotes.join(', ')}` : kind === 'local' ? ' · not published' : ''}
-                </div>
-              </div>
-            </div>
-            <button onClick={run(() => actions.filter(name))}>
-              <span>◎</span> Show only {kind === 'tag' ? 'history up to this tag' : 'this branch’s history'} {kind === 'tag' && <kbd>dbl-click</kbd>}
-            </button>
+          <Menu ref={pop} className="ui-menu-at" label={`Actions for ${name}`} style={pos} onClick={(e) => e.stopPropagation()}>
+            <MenuHead name={<span className="mono">{name}</span>}>
+              {head ? 'Checked out · ' : ''}
+              {LABEL[kind]}
+              {remotes.length ? ` · on ${remotes.join(', ')}` : kind === 'local' ? ' · not published' : ''}
+            </MenuHead>
+            <MenuItem icon={<Icon name="target" />} hint={kind === 'tag' ? 'dbl-click' : undefined} onClick={run(() => actions.filter(name))}>
+              Show only {kind === 'tag' ? 'history up to this tag' : 'this branch’s history'}
+            </MenuItem>
             {(kind === 'local' || kind === 'made-on') && !isCurrent && !name.includes(' ') && (
-              <button onClick={run(() => actions.switchTo(name, 'local'))}>
-                <span>⇆</span> Switch to this branch… <kbd>dbl-click</kbd>
-              </button>
+              <MenuItem icon={<Icon name="swap" />} hint="dbl-click" onClick={run(() => actions.switchTo(name, 'local'))}>
+                Switch to this branch…
+              </MenuItem>
             )}
             {kind === 'remote' && (
-              <button onClick={run(() => actions.switchTo(name, 'remote'))}>
-                <span>⤓</span> Check out locally… <kbd>dbl-click</kbd>
-              </button>
+              <MenuItem icon={<Icon name="download" />} hint="dbl-click" onClick={run(() => actions.switchTo(name, 'remote'))}>
+                Check out locally…
+              </MenuItem>
             )}
             {remotes.length > 0 && (
-              <button onClick={run(() => actions.filter(`${remotes[0]}/${name}`))}>
-                <span>☁</span> Show {remotes[0]}/{name}
-              </button>
+              <MenuItem icon={<Icon name="cloud" />} onClick={run(() => actions.filter(`${remotes[0]}/${name}`))}>
+                Show {remotes[0]}/{name}
+              </MenuItem>
             )}
             {kind !== 'tag' && (
-              <button onClick={run(() => requestQuickMerge(isCurrent || !actions.current ? { source: name } : { source: name, target: actions.current }))}>
-                <span>⤵</span> {isCurrent || !actions.current ? 'Merge this branch…' : `Merge into ${actions.current}…`}
-              </button>
+              <MenuItem icon={<Icon name="merge" />} onClick={run(() => requestQuickMerge(isCurrent || !actions.current ? { source: name } : { source: name, target: actions.current }))}>
+                {isCurrent || !actions.current ? 'Merge this branch…' : `Merge into ${actions.current}…`}
+              </MenuItem>
             )}
-            <button onClick={run(() => actions.copy(name, kind === 'tag' ? 'Tag' : 'Branch name'))}>
-              <span>⧉</span> Copy {kind === 'tag' ? 'tag' : 'name'}
-            </button>
-          </div>,
+            <MenuItem icon={<Icon name="copy" />} onClick={run(() => actions.copy(name, kind === 'tag' ? 'Tag' : 'Branch name'))}>
+              Copy {kind === 'tag' ? 'tag' : 'name'}
+            </MenuItem>
+          </Menu>,
           document.body,
         )}
     </>

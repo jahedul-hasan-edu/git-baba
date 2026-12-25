@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { GIT_HELP } from '../../shared/gitHelp';
+import { SearchField } from '../components/ui/SearchField';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
 
 const RISK: Record<string, { cls: string; label: string }> = {
   safe: { cls: 'ok', label: 'Low risk' },
@@ -15,9 +18,9 @@ export function HelpPage() {
   return (
     <div className="content">
       <div className="page" style={{ maxWidth: 960 }}>
-        <h1>Git Help Center</h1>
+        <h1>Git help center</h1>
         <p className="muted">Plain-language explanations of every Git command Git Baba uses: what it does, when to use it, when not to, and what can go wrong.</p>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search commands (e.g. pull, undo, branch)…" className="mb" />
+        <SearchField className="mb" value={q} onChange={setQ} placeholder="Search commands (e.g. pull, undo, branch)…" />
         <div className="row wrap mb">
           {GIT_HELP.map((h) => (
             <button
@@ -35,15 +38,15 @@ export function HelpPage() {
         {items.map((h) => (
           <div key={h.command} id={`help-${h.command.replace(' ', '-')}`} className="card help-card">
             <h3>
-              <code style={{ fontSize: 'var(--fs-md)' }}>{h.command}</code>
+              <code style={{ fontSize: 'var(--fs-sm)' }}>{h.command}</code>
               <span className="muted" style={{ fontWeight: 'var(--fw-regular)' }}>
                 — {h.summary}
               </span>
             </h3>
             <div className="flags">
               <span className={`badge ${RISK[h.riskLevel].cls}`}>{RISK[h.riskLevel].label}</span>
-              <span className="badge">{h.contactsRemote ? '🌐 Talks to the remote' : '💻 Local only'}</span>
-              <span className="badge">📝 Modifies local files: {h.modifiesLocalFiles}</span>
+              <span className="badge">{h.contactsRemote ? <><Icon name="globe" size={14} /> Talks to the remote</> : <><Icon name="laptop" size={14} /> Local only</>}</span>
+              <span className="badge"><Icon name="file-text" size={14} /> Modifies local files: {h.modifiesLocalFiles}</span>
             </div>
             <dl>
               <dt>What</dt>
@@ -65,7 +68,7 @@ export function HelpPage() {
             </dl>
           </div>
         ))}
-        {items.length === 0 && <div className="empty">No command matches “{q}”.</div>}
+        {items.length === 0 && <EmptyState>No command matches “{q}”.</EmptyState>}
       </div>
     </div>
   );

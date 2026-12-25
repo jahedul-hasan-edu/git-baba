@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { AccountProfile, PublicProfilePatch } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { Avatar, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
+import { Button } from '../../../components/ui/Button';
+import { Avatar } from '../../../components/ui/Avatar';
+import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 type Form = Required<Omit<PublicProfilePatch, 'hireable'>> & { hireable: boolean };
 
@@ -27,7 +31,7 @@ export function PublicProfile() {
   }, [profile.data]);
 
   if (profile.error) return <ErrorPanel error={profile.error} />;
-  if (!profile.data || !form) return <Skeleton kind="form" rows={6} />;
+  if (!profile.data || !form) return <Loading label="Loading profile" />;
   const orig = fromProfile(profile.data);
   const changed = (Object.keys(form) as (keyof Form)[]).filter((k) => form[k] !== orig[k]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -81,24 +85,24 @@ export function PublicProfile() {
           <button className="btn" disabled={!changed.length || busy} onClick={() => setForm(orig)}>
             Reset
           </button>
-          <button className="btn primary" disabled={!changed.length || busy || bioLeft < 0 || !urlOk} onClick={() => void save()}>
-            {busy ? 'Saving…' : 'Save profile'}
-          </button>
+          <Button variant="main" busy={busy} disabled={!changed.length || bioLeft < 0 || !urlOk} onClick={() => void save()}>
+            Save profile
+          </Button>
         </div>
       </div>
 
       <div className="profile-preview">
         <div className="preview-card">
-          <Avatar login={profile.data.login} size={64} />
+          <Avatar name={profile.data.login} size={40} />
           <div className="preview-name">{form.name || profile.data.login}</div>
           <div className="muted">{profile.data.login}</div>
           {form.bio && <p className="preview-bio">{form.bio}</p>}
           <div className="preview-meta">
-            {form.company && <div>🏢 {form.company}</div>}
-            {form.location && <div>📍 {form.location}</div>}
-            {form.blog && <div>🔗 {form.blog}</div>}
+            {form.company && <div><Icon name="building" size={14} /> {form.company}</div>}
+            {form.location && <div><Icon name="place" size={14} /> {form.location}</div>}
+            {form.blog && <div><Icon name="link" size={14} /> {form.blog}</div>}
             {form.twitter_username && <div>𝕏 @{form.twitter_username}</div>}
-            {form.hireable && <div className="text-ok">✓ Available for hire</div>}
+            {form.hireable && <div className="text-ok"><Icon name="ok" size={14} /> Available for hire</div>}
           </div>
         </div>
       </div>

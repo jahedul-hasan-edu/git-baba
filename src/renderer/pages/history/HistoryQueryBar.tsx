@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { branchColor } from '../../components/BranchPicker';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { branchColor } from './graphStyle';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 
 export interface QueryRefs {
   current: string | null;
@@ -30,11 +33,11 @@ interface Props {
   textMode: 'find' | 'filter';
 }
 
-const SCOPES: [string, string, string][] = [
-  ['all', '◎', 'All branches, remotes & tags'],
-  ['current', '⎇', 'Current branch'],
-  ['remotes', '☁', 'Remote branches'],
-  ['tags', '⚑', 'Tags'],
+const SCOPES: [string, ReactNode, string][] = [
+  ['all', <Icon name="branch" />, 'All branches, remotes & tags'],
+  ['current', <Icon name="branch" />, 'Current branch'],
+  ['remotes', <Icon name="cloud" />, 'Remote branches'],
+  ['tags', <Icon name="tag" />, 'Tags'],
 ];
 const DATES: [number, string][] = [
   [1, '24 hours'],
@@ -44,7 +47,7 @@ const DATES: [number, string][] = [
   [365, 'year'],
 ];
 
-type Sug = { key: string; group: string; label: string; hint?: string; dot?: string; apply: () => void };
+type Sug = { key: string; group: string; label: string; hint?: string; dot?: ReactNode; /** The lane whose colour the dot takes. */ lane?: string; apply: () => void };
 
 /**
  * One box for the whole history query. What you are looking at sits in it as chips (where, who, when, which lanes
@@ -58,12 +61,7 @@ export function HistoryQueryBar(p: Props) {
   const input = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const down = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener('mousedown', down);
-    return () => window.removeEventListener('mousedown', down);
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), box);
   // "/" focuses the bar from anywhere that is not a text field.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -109,7 +107,7 @@ export function HistoryQueryBar(p: Props) {
         for (const r of list) {
           if (!has(r) || p.scope === `ref:${r}`) continue;
           if (++n > (needle ? 8 : 4)) break;
-          out.push({ key: `r:${r}`, group, label: r, hint: r === refs.current ? 'current' : kind, dot: kind === 'tag' ? '⚑' : undefined, apply: done(() => p.onScope(`ref:${r}`)) });
+          out.push({ key: `r:${r}`, group, label: r, hint: r === refs.current ? 'current' : kind, dot: kind === 'tag' ? <Icon name="tag" /> : undefined, apply: done(() => p.onScope(`ref:${r}`)) });
         }
       };
       if (prefix !== '#') add(refs.branches, 'Only this branch', 'branch');
@@ -126,14 +124,14 @@ export function HistoryQueryBar(p: Props) {
     }
     if (!prefix || prefix === 'since:')
       for (const [d, label] of DATES)
-        if ((has(label) || has(String(d))) && p.sinceDays !== d) out.push({ key: `d:${d}`, group: 'When', label: `Last ${label}`, dot: '◷', apply: done(() => p.onSince(d)) });
+        if ((has(label) || has(String(d))) && p.sinceDays !== d) out.push({ key: `d:${d}`, group: 'When', label: `Last ${label}`, dot: <Icon name="clock" />, apply: done(() => p.onSince(d)) });
     if (lanes && (!prefix || prefix === '-' || prefix === '+')) {
       for (const l of lanes.all) {
         if (!has(l)) continue;
         if (prefix !== '+' && !lanes.hidden.has(l) && (prefix === '-' || needle))
-          out.push({ key: `h:${l}`, group: 'Hide lane', label: l, dot: '●', hint: 'hide', apply: done(() => lanes.onChange(new Set(lanes.hidden).add(l), lanes.solo === l ? null : lanes.solo)) });
+          out.push({ key: `h:${l}`, group: 'Hide lane', label: l, lane: l, dot: <Icon name="dot" filled />, hint: 'hide', apply: done(() => lanes.onChange(new Set(lanes.hidden).add(l), lanes.solo === l ? null : lanes.solo)) });
         if (prefix !== '-' && lanes.solo !== l && (prefix === '+' || needle))
-          out.push({ key: `o:${l}`, group: 'Focus lane', label: l, dot: '●', hint: 'only this + main', apply: done(() => lanes.onChange(lanes.hidden, l)) });
+          out.push({ key: `o:${l}`, group: 'Focus lane', label: l, lane: l, dot: <Icon name="dot" filled />, hint: 'only this + main', apply: done(() => lanes.onChange(lanes.hidden, l)) });
       }
     }
     return out;
@@ -203,8 +201,8 @@ export function HistoryQueryBar(p: Props) {
       else p.onStep?.(e.shiftKey);
       if (!prefix) setOpen(false);
     } else if (e.key === 'Escape') {
-      if (open) setOpen(false);
-      else p.onText('');
+      // The open list closes first (the top layer handles that); the next Escape clears the text.
+      if (!open) p.onText('');
     } else if (e.key === 'Backspace' && !raw && removable.length) {
       e.preventDefault();
       removable[removable.length - 1].remove!();
@@ -222,11 +220,11 @@ export function HistoryQueryBar(p: Props) {
   return (
     <div className={`hq ${open ? 'open' : ''}`} ref={box} onMouseDown={(e) => e.target === e.currentTarget && (e.preventDefault(), input.current?.focus())}>
       <span className="hq-ico" aria-hidden>
-        ⌕
+        <Icon name="search" size={14} />
       </span>
       {chips.map((c) => (
         <span key={c.key} className={`hq-chip ${c.kind}`} title={c.title} style={c.color ? ({ ['--c' as string]: c.color } as React.CSSProperties) : undefined}>
-          {c.color ? <i className="hq-dot" /> : <i className="hq-chip-ico">{c.kind === 'author' ? '@' : c.kind === 'since' ? '◷' : '⎇'}</i>}
+          {c.color ? <i className="hq-dot" /> : <i className="hq-chip-ico">{c.kind === 'author' ? '@' : c.kind === 'since' ? <Icon name="clock" size={14} /> : <Icon name="branch" size={14} />}</i>}
           <button
             className="hq-chip-l"
             onClick={() => {
@@ -280,10 +278,10 @@ export function HistoryQueryBar(p: Props) {
       <span className="hq-facets" onMouseDown={(e) => e.preventDefault()}>
         {(
           [
-            ['on:', '⎇', 'Branch or tag', p.scope !== 'all'],
+            ['on:', <Icon name="branch" />, 'Branch or tag', p.scope !== 'all'],
             ['@', '@', 'Author', !!p.author],
-            ['since:', '◷', 'Time', !!p.sinceDays],
-            ...(p.lanes ? ([['-', '◐', 'Lanes', p.lanes.hidden.size > 0 || !!p.lanes.solo]] as const) : []),
+            ['since:', <Icon name="clock" />, 'Time', !!p.sinceDays],
+            ...(p.lanes ? ([['-', <Icon name="eye-off" />, 'Lanes', p.lanes.hidden.size > 0 || !!p.lanes.solo]] as const) : []),
           ] as const
         ).map(([pre, ico, label, on]) => (
           <button
@@ -315,8 +313,8 @@ export function HistoryQueryBar(p: Props) {
               <div className="hq-gh">{g}</div>
               {list.map((s) => (
                 <button key={s.key} className={`hq-opt ${s.i === active ? 'on' : ''}`} onMouseEnter={() => setActive(s.i)} onClick={s.apply}>
-                  <span className="hq-opt-dot" style={s.dot === '●' ? { color: branchColor(s.label) } : undefined}>
-                    {s.dot ?? '⎇'}
+                  <span className="hq-opt-dot" style={s.lane ? { color: branchColor(s.lane) } : undefined}>
+                    {s.dot ?? <Icon name="branch" size={14} />}
                   </span>
                   <span className="hq-opt-l ellipsis">{s.label}</span>
                   {s.hint && <span className="hq-opt-h">{s.hint}</span>}
@@ -324,7 +322,7 @@ export function HistoryQueryBar(p: Props) {
               ))}
             </div>
           ))}
-          {prefix && !sugs.length && <div className="hq-empty small muted">Nothing matches “{needle}”.</div>}
+          {prefix && !sugs.length && <EmptyState small>Nothing matches “{needle}”.</EmptyState>}
         </div>
       )}
     </div>

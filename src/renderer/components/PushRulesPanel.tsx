@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { DropFilePreview, DropFileResult, PushRuleReport, PushRuleViolation } from '../../shared/types';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { ErrorPanel } from './ErrorPanel';
-import { Modal, Spinner } from './Modal';
+import { Modal } from './ui/Modal';
 import { Hourglass } from './Hourglass';
-import { Snack } from './Snack';
+import { Notice } from './ui/Notice';
+import { Button } from './ui/Button';
+import { Icon } from './ui/Icon';
+import { Loading } from './ui/Loading';
 
 const KIND: Record<PushRuleReport['kind'], string> = {
   ruleset: 'Repository ruleset',
@@ -14,9 +17,9 @@ const KIND: Record<PushRuleReport['kind'], string> = {
   'file-size': 'GitHub file size limit',
 };
 
-const STATUS: Record<PushRuleViolation['status'], { label: string; cls: string } | null> = {
+const STATUS: Record<PushRuleViolation['status'], { label: ReactNode; cls: string } | null> = {
   unchecked: null,
-  resolved: { label: '✓ fixed locally', cls: 'ok' },
+  resolved: { label: <><Icon name="ok" size={14} /> fixed locally</>, cls: 'ok' },
   'still-present': { label: 'still present', cls: 'danger' },
   'remote-only': { label: 'GitHub decides', cls: 'info' },
 };
@@ -61,8 +64,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
 
   return (
     <div className="rules-panel">
-      <Snack kind="danger">
-        <span className="icon">⛔</span>
+      <Notice tone="danger">
         <div className="grow">
           <strong>GitHub refused this push — {report.violations.length} rule(s) not met.</strong>
           <div className="small">
@@ -74,15 +76,12 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
             Review rules on GitHub
           </button>
         )}
-      </Snack>
+      </Notice>
 
       {allLocalFixed && (
-        <Snack kind="ok">
-          <span className="icon">✓</span>
-          <div className="grow">
-            Everything that can be fixed locally is fixed{remoteRules.length ? ` (${remoteRules.length} rule(s) can only be checked by GitHub)` : ''}. Push again — GitHub validates the new commits and stays the final authority.
-          </div>
-        </Snack>
+        <Notice tone="ok">
+          Everything that can be fixed locally is fixed{remoteRules.length ? ` (${remoteRules.length} rule(s) can only be checked by GitHub)` : ''}. Push again — GitHub validates the new commits and stays the final authority.
+        </Notice>
       )}
 
       {report.violations.map((v, i) => {
@@ -109,7 +108,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
                   return (
                     <div key={`${f.path}-${f.commit}-${f.line}`} className="row small">
                       <span className="mono grow ellipsis">
-                        📄 {f.path}
+                        <Icon name="file" size={14} /> {f.path}
                         {f.line ? `:${f.line}` : ''}
                         {f.sizeMb ? ` · ${f.sizeMb} MB` : ''}
                         {f.commit && <span className="muted"> · commit {f.commit.slice(0, 8)}{c ? ` “${c.subject}”` : ''}</span>}
@@ -133,7 +132,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
                   const c = commitOf(h);
                   return (
                     <div key={h} className="small mono">
-                      ● {h.slice(0, 8)} {c ? <span className="muted">{c.subject} — {c.email}</span> : null}
+                      <Icon name="dot" size={14} filled /> {h.slice(0, 8)} {c ? <span className="muted">{c.subject} — {c.email}</span> : null}
                     </div>
                   );
                 })}
@@ -171,9 +170,9 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
       })}
 
       <div className="row mt">
-        <button className="btn sm" disabled={checking} onClick={() => recheck()}>
-          {checking ? 'Checking…' : <><Hourglass /> Re-check locally</>}
-        </button>
+        <Button size="sm" icon={<Hourglass />} busy={checking} onClick={() => recheck()}>
+          Re-check locally
+        </Button>
         <button className="btn sm ghost" onClick={() => setShowRaw((s) => !s)}>
           {showRaw ? 'Hide' : 'Show'} GitHub's full message
         </button>
@@ -181,28 +180,31 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
       {showRaw && <pre className="log-view mt">{report.raw.join('\n')}</pre>}
 
       {undo && (
-        <Snack kind="info">
-          <span className="icon">↶</span>
-          <div className="grow">
-            Removed <span className="mono">{undo.path}</span> from your unpushed commits ({undo.rewritten} commit(s) recreated{undo.dropped ? `, ${undo.dropped} empty commit(s) dropped` : ''}). Your working copy of the file is unchanged.
-          </div>
-          <button
-            className="btn sm"
-            onClick={async () => {
-              try {
-                await call('push:undoDropFile', { repoId, path: undo.path, backupRef: undo.backupRef });
-                toast('Original commits restored');
-                setUndo(null);
-                await onHistoryChanged();
-                await recheck();
-              } catch (err) {
-                showError(err);
-              }
-            }}
-          >
-            Undo
-          </button>
-        </Snack>
+        <Notice
+
+          tone="info"
+
+          action={
+            <button
+              className="btn sm"
+              onClick={async () => {
+                try {
+                  await call('push:undoDropFile', { repoId, path: undo.path, backupRef: undo.backupRef });
+                  toast('Original commits restored');
+                  setUndo(null);
+                  await onHistoryChanged();
+                  await recheck();
+                } catch (err) {
+                  showError(err);
+                }
+              }}
+            >
+              Undo
+            </button>
+          }
+        >
+          Removed <span className="mono">{undo.path}</span> from your unpushed commits ({undo.rewritten} commit(s) recreated{undo.dropped ? `, ${undo.dropped} empty commit(s) dropped` : ''}). Your working copy of the file is unchanged.
+        </Notice>
       )}
 
       {drop && (
@@ -249,7 +251,7 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
   return (
     <Modal
       title="This change is preventing the push"
-      icon="⚠"
+      icon={<Icon name="warn" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -257,14 +259,14 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
           <button className="btn" onClick={onClose} disabled={busy}>
             Keep it — cancel
           </button>
-          <button className="btn danger solid" disabled={busy || !sure || !preview || preview.commits.length === 0} onClick={run}>
-            {busy ? 'Working…' : 'Yes, undo it in the commits'}
-          </button>
+          <Button variant="danger" solid busy={busy} disabled={!sure || !preview || preview.commits.length === 0} onClick={run}>
+            Yes, undo it in the commits
+          </Button>
         </>
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!preview && !error && <Spinner label="Finding the commits that change this file…" />}
+      {!preview && !error && <Loading size="sm" label="Finding the commits that change this file" />}
       {preview && (
         <>
           <p>
@@ -274,7 +276,7 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
             is changed by {preview.commits.length} of your {preview.totalUnpushed} unpushed commit(s). <strong>Do you want to undo its change?</strong>
           </p>
           {preview.commits.length === 0 ? (
-            <Snack kind="info">None of the unpushed commits change this file anymore — nothing to undo. Re-check and push again.</Snack>
+            <Notice tone="info">None of the unpushed commits change this file anymore — nothing to undo. Re-check and push again.</Notice>
           ) : (
             <>
               <div className="card small" style={{ maxHeight: 160, overflow: 'auto' }}>

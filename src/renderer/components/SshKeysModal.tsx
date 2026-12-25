@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SshKeyType, SshLocalKey, SshTestResult } from '../../shared/types';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Modal } from './Modal';
+import { Modal } from './ui/Modal';
 import { maskPublicKey } from './SshKeyFields';
 import { SecureActionDialog } from './github/SecureActionDialog';
 import { keyBody, keyFileNameProblem, passphraseStrength, shortFingerprint, suggestKeyFileName, takenKeyNames } from '../pages/account/settings/keyNames';
-import { Snack } from './Snack';
+import { Notice } from './ui/Notice';
+import { Button } from './ui/Button';
+import { Badge } from './ui/Badge';
+import { Switch } from './ui/Switch';
+import { Icon } from './ui/Icon';
 
 const nameOf = (k: SshLocalKey) => k.pubPath.replace(/^.*[\\/]/, '').replace(/\.pub$/, '');
 const typeOf = (k: SshLocalKey) => {
@@ -140,9 +144,9 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
         <button className="btn" onClick={onClose}>
           Cancel
         </button>
-        <button className="btn primary" disabled={!canGenerate} onClick={() => void generate()} title={nameProblem ?? (!passOk ? 'The passphrases do not match' : '')}>
-          {busy ? 'Generating…' : 'Generate key'}
-        </button>
+        <Button variant="main" busy={busy} disabled={!canGenerate} onClick={() => void generate()} title={nameProblem ?? (!passOk ? 'The passphrases do not match' : '')}>
+          Generate key
+        </Button>
       </>
     ) : (
       <button className="btn" onClick={onClose}>
@@ -162,7 +166,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
           <KeyGlyph size={16} />
         </span>
       }
-      size="wide"
+      size="lg"
       onClose={onClose}
       footer={footer}
     >
@@ -182,12 +186,12 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
             </button>
           ))}
           <button className={`skm-item skm-new ${sel === 'new' ? 'on' : ''}`} onClick={() => setSel('new')}>
-            ＋ New key
+            <Icon name="plus" size={14} /> New key
           </button>
         </div>
 
         <div className="skm-main">
-          {error && <Snack kind="danger">{error}</Snack>}
+          {error && <Notice tone="danger">{error}</Notice>}
           {sel === 'new' ? (
             <>
               <h3 className="skm-h">New SSH key</h3>
@@ -211,10 +215,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
                 ))}
               </div>
               <label className="skm-switch">
-                <input type="checkbox" checked={usePass} onChange={(e) => setUsePass(e.target.checked)} />
-                <span className="skm-track" aria-hidden>
-                  <i />
-                </span>
+                <Switch checked={usePass} onChange={(e) => setUsePass(e.target.checked)} />
                 <span>
                   <strong>Passphrase</strong>
                   <span className="small muted">Asked once per session</span>
@@ -231,7 +232,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
                     </div>
                     <div className="skm-in">
                       <input type={show ? 'text' : 'password'} value={pass2} onChange={(e) => setPass2(e.target.value)} placeholder="Repeat" autoComplete="new-password" aria-label="Repeat passphrase" />
-                      {pass2 && <span className={`skm-match ${pass === pass2 ? 'ok' : 'bad'}`}>{pass === pass2 ? '✓' : '✕'}</span>}
+                      {pass2 && <span className={`skm-match ${pass === pass2 ? 'ok' : 'bad'}`}>{pass === pass2 ? <Icon name="ok" size={14} /> : <Icon name="close" size={14} />}</span>}
                     </div>
                   </div>
                   {pass && (
@@ -253,9 +254,9 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
             <>
               <h3 className="skm-h mono">{nameOf(key)}</h3>
               <div className="skm-chips">
-                <span className="skm-chip">{typeOf(key)}</span>
-                <span className={`skm-chip ${key.match?.encrypted ? 'violet' : 'warn'}`}>{key.match ? (key.match.encrypted ? 'Passphrase' : 'No passphrase') : 'Private key missing'}</span>
-                <span className={`skm-chip ${isOn(key) ? 'ok' : ''}`}>{onGitHub === null ? 'Checking GitHub…' : isOn(key) ? 'On GitHub' : 'Not on GitHub'}</span>
+                <Badge>{typeOf(key)}</Badge>
+                <Badge tone={key.match?.encrypted ? 'ok' : 'warn'}>{key.match ? (key.match.encrypted ? 'Passphrase' : 'No passphrase') : 'Private key missing'}</Badge>
+                <Badge tone={isOn(key) ? 'ok' : 'neutral'}>{onGitHub === null ? 'Checking GitHub…' : isOn(key) ? 'On GitHub' : 'Not on GitHub'}</Badge>
               </div>
               <dl className="skm-kv">
                 <dt>Fingerprint</dt>
@@ -277,12 +278,12 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
                   </button>
                 )}
                 {key.match && (
-                  <button className="btn sm" onClick={() => void runTest(key)} disabled={test === 'busy'}>
-                    {test === 'busy' ? 'Testing…' : 'Test connection'}
-                  </button>
+                  <Button size="sm" busy={test === 'busy'} onClick={() => void runTest(key)}>
+                    Test connection
+                  </Button>
                 )}
               </div>
-              {test && test !== 'busy' && <div className={`small skm-test ${test.ok ? 'ok' : 'bad'}`}>{test.ok ? `✓ Works — GitHub knows this key as ${test.login ?? 'you'}` : test.message}</div>}
+              {test && test !== 'busy' && <div className={`small skm-test ${test.ok ? 'ok' : 'bad'}`}>{test.ok ? <><Icon name="ok" size={14} /> Works — GitHub knows this key as {test.login ?? 'you'}</> : test.message}</div>}
             </>
           ) : null}
         </div>
@@ -291,7 +292,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
       {upload && (
         <SecureActionDialog
           title="Add SSH key to GitHub"
-          icon="⬆"
+          icon={<Icon name="up" />}
           confirmLabel="Add to GitHub"
           repoId=""
           methods={['session', 'pat']}

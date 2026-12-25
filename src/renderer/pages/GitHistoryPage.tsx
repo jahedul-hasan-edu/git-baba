@@ -5,7 +5,6 @@ import { ChangesPage } from './ChangesPage';
 import { CleanSlate } from './changes/CleanSlate';
 import { relative } from '../components/FileDiffList';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Skeleton } from '../components/Skeleton';
 import { CompareStudio } from './history/CompareStudio';
 import { announceFilter, CLEAR_EVENT, JUMP_EVENT, takeJump } from '../services/jump';
 import { call, toFriendly } from '../services/api';
@@ -15,30 +14,29 @@ import { useCommitActions, type CommitAction } from './history/CommitActions';
 import { CommitDetailHeader } from './history/CommitDetailHeader';
 import { CommitFilesExplorer } from './history/CommitFilesExplorer';
 import { CommitMenu } from './history/CommitMenu';
-import { Face } from '../components/github/Face';
+import { Avatar } from '../components/ui/Avatar';
 import { CLOSE_DOCK_EVENT } from '../services/dock';
 import { HistoryQueryBar } from './history/HistoryQueryBar';
 import { BranchExplorer } from './history/BranchExplorer';
 import { RefActionsContext, RefChip, type RefActions } from './history/RefChip';
-import { Modal } from '../components/Modal';
+import { branchColor, LANE_COLORS } from './history/graphStyle';
+import { Modal } from '../components/ui/Modal';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { onCompareRequest } from '../services/compareRequest';
 import { useNavMode } from '../services/navMode';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { layerOpen } from '../components/ui/useTopLayer';
+import { Segmented } from '../components/ui/Segmented';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 const ROW_H = 58;
 /** One-line commit rows. */
 const CROW_H = 38;
 const LANE_W = 20;
-const COLORS = ['#5b8cff', '#3ecf8e', '#f5b84a', '#ff6b6b', '#b18cff', '#6cc4ff', '#ff9f6b', '#9fd36b'];
 const laneX = (i: number) => i * LANE_W + LANE_W / 2;
-const color = (i: number) => COLORS[i % COLORS.length];
-/** Stable colour per branch name, so the same branch reads the same everywhere in the list. */
-const branchColor = (name: string) => {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
-};
+const color = (i: number) => LANE_COLORS[i % LANE_COLORS.length];
 
 function BranchChip({ name }: { name: string; title?: string }) {
   const remote = /^[^/]+\/./.test(name) && name.startsWith('origin/');
@@ -48,7 +46,7 @@ function BranchChip({ name }: { name: string; title?: string }) {
 function MergedMark({ main }: { main: string }) {
   return (
     <span className="merged-mark" title={`Already merged into ${main}`}>
-      ✓ in {main.replace(/^origin\//, '')}
+      <Icon name="ok" size={14} /> in {main.replace(/^origin\//, '')}
     </span>
   );
 }
@@ -64,7 +62,7 @@ function TagChips({ refs, max = 2 }: { refs: string[]; max?: number }) {
   return (
     <>
       {shown.map((t) => (
-        <RefChip key={t} name={t} kind="tag" color="#f5b84a" />
+        <RefChip key={t} name={t} kind="tag" color="var(--warn)" />
       ))}
       {tags.length > max && (
         <span
@@ -95,7 +93,7 @@ function ReleaseChip({ info, full }: { info: GraphCommit['releasedIn']; full?: b
         actions?.copy(info.tag, 'Tag');
       }}
     >
-      📦 {info.exact ? info.tag : `in ${info.tag}`}
+      <Icon name="box" size={14} /> {info.exact ? info.tag : `in ${info.tag}`}
     </span>
   );
 }
@@ -597,7 +595,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         e.preventDefault();
         navigate(-1);
       }
-      if (document.querySelector('.modal-backdrop, .cm')) return;
+      if (layerOpen()) return;
       if (ws && e.key === 'w' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         return openWip();
@@ -766,7 +764,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           {/* Not while a picked commit loads: its own header (with Back) follows a moment later, so this would only flash. */}
           {ws && !wip && !details && !selected && (
             <button className="ws-back" onClick={openWip} title="Back to your working changes (W)">
-              <span className="ws-back-ico">✎</span>
+              <span className="ws-back-ico"><Icon name="edit" size={14} /></span>
               <span className="grow">
                 {head.dirty ? (
                   <>
@@ -779,7 +777,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               <span className="small muted">← back</span>
             </button>
           )}
-          {!selected && !wip && <div className="empty">Select a commit to see its details. Use ↑ / ↓ to move between commits.</div>}
+          {!selected && !wip && <EmptyState>Select a commit to see its details. Use ↑ / ↓ to move between commits.</EmptyState>}
           {details && (
             <>
               <CommitDetailHeader
@@ -813,7 +811,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                     <button className="cd-tile wide" onClick={() => copy(details.hash, 'Commit SHA')} title="Copy full SHA">
                       <span className="cd-k">Commit</span>
                       <span className="cd-v mono ellipsis">{details.hash}</span>
-                      <span className="cd-act">⧉</span>
+                      <span className="cd-act"><Icon name="copy" size={14} /></span>
                     </button>
                     <button className="cd-tile" onClick={() => copy(details.email, 'Email')} title={`Copy ${details.email}`}>
                       <span className="cd-k">Author</span>
@@ -842,7 +840,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                     {mainRef && selectedCommit?.merged !== undefined && (
                       <div className={`cd-tile ${selectedCommit.merged ? 'ok' : 'warn'}`} title={selectedCommit.merged ? `${mainRef} contains this commit` : `Not merged into ${mainRef} yet`}>
                         <span className="cd-k">In {mainShort}</span>
-                        <span className="cd-v">{selectedCommit.merged ? '✓ Merged' : 'Not yet'}</span>
+                        <span className="cd-v">{selectedCommit.merged ? <><Icon name="ok" size={14} /> Merged</> : 'Not yet'}</span>
                       </div>
                     )}
                     <div className="cd-tile">
@@ -912,50 +910,43 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           onClick={() => setStudio(true)}
           title="Compare branches, tags or commits with a target"
         >
-          ⇄ Compare
+          <Icon name="swap" size={14} /> Compare
         </button>
         )}
-        <div className="hd-seg graph-view-seg" role="tablist" aria-label="Graph">
-          <button role="tab" aria-selected={!diffOpen && graphView === 'lanes'} className={!diffOpen && graphView === 'lanes' ? 'on' : ''} onClick={() => pickGraph('lanes')} title="Linear: a commit list with the branch graph beside it">
-            Linear
-          </button>
-          <button role="tab" aria-selected={!diffOpen && graphView === 'explorer'} className={!diffOpen && graphView === 'explorer' ? 'on' : ''} onClick={() => pickGraph('explorer')} title="Graph: time left to right, one row per branch">
-            Graph
-          </button>
-        </div>
+        <Segmented
+          label="Graph"
+          value={diffOpen ? null : graphView}
+          onChange={pickGraph}
+          options={[
+            { value: 'lanes', label: 'Linear', title: 'Linear: a commit list with the branch graph beside it' },
+            { value: 'explorer', label: 'Graph', title: 'Graph: time left to right, one row per branch' },
+          ]}
+        />
         {!pinned && (
-        <div className="seg" title="Where commit details open">
-          {(
-            [
-              ['sidebar', '▥', 'Details in a resizable sidebar'],
-              ['modal', '⧉', 'Details in a pop-up window (list uses the full width)'],
-            ] as ['sidebar' | 'modal', string, string][]
-          ).map(([v, ico, t]) => (
-            <button
-              key={v}
-              className={placement === v && panelOpen ? 'on' : ''}
-              title={t}
-              onClick={() => {
-                // Clicking the active one hides the details; otherwise show them there.
-                if (placement === v && panelOpen) {
-                  setSideOpen(false);
-                  setModalOpen(false);
-                  return;
-                }
-                setPlacement(v);
-                setSideOpen(v === 'sidebar');
-                setModalOpen(v === 'modal' && !!(selected || (ws && wip)));
-                try {
-                  prefSet('gb.history.placement', v);
-                } catch {
-                  /* per-viewer convenience */
-                }
-              }}
-            >
-              {ico}
-            </button>
-          ))}
-        </div>
+          <Segmented
+            label="Where commit details open"
+            value={panelOpen ? placement : null}
+            options={[
+              { value: 'sidebar', label: <Icon name="sidebar" />, name: 'Details in a resizable sidebar' },
+              { value: 'modal', label: <Icon name="window" />, name: 'Details in a pop-up window (list uses the full width)' },
+            ]}
+            onChange={(v) => {
+              // Clicking the active one hides the details; otherwise show them there.
+              if (placement === v && panelOpen) {
+                setSideOpen(false);
+                setModalOpen(false);
+                return;
+              }
+              setPlacement(v);
+              setSideOpen(v === 'sidebar');
+              setModalOpen(v === 'modal' && !!(selected || (ws && wip)));
+              try {
+                prefSet('gb.history.placement', v);
+              } catch {
+                /* per-viewer convenience */
+              }
+            }}
+          />
         )}
       </div>
       {actions.undoBar}
@@ -968,7 +959,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               <ErrorPanel error={error} />
             </div>
           )}
-          {loading && commits.length === 0 && !error && <Skeleton kind="graph" rows={16} label="Reading history" />}
+          {loading && commits.length === 0 && !error && <Loading fill label="Reading history" />}
           {!loading && commits.length === 0 && !error && (ws && !ws.status?.headOid ? (
             <div className="ws-genesis">
               <div className="ws-genesis-dot" aria-hidden />
@@ -980,7 +971,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               </span>
             </div>
           ) : (
-            <div className="empty">No commits match these filters.</div>
+            <EmptyState>No commits match these filters.</EmptyState>
           ))}
           {graphView === 'explorer' && commits.length > 0 && (
             <BranchExplorer
@@ -1017,7 +1008,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               </svg>
               <div className="commit-text">
                 <div className="commit-subject ellipsis">
-                  <span className="wip-pill">✎ {head.dirty}</span>
+                  <span className="wip-pill"><Icon name="edit" size={14} /> {head.dirty}</span>
                   <em className="subject-text">Working changes</em>
                 </div>
                 <div className="small muted commit-meta">uncommitted on {head.branch ?? 'detached HEAD'} · click to review &amp; commit</div>
@@ -1091,17 +1082,17 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 <span className="cr-meta">
                   {c.merged && mainRef && !onMain(c) && !run.allMerged && (
                     <span className="cr-merged" title={`Already merged into ${mainRef}`}>
-                      ✓
+                      <Icon name="ok" size={14} />
                     </span>
                   )}
                   <TagChips refs={c.refs} />
                   {c.releasedIn && !listTags.has(c.releasedIn.tag) && commits[i - 1]?.releasedIn?.tag !== c.releasedIn.tag && <ReleaseChip info={c.releasedIn} />}
                   {c.parents.length > 1 && (
                     <span className="cr-merge" title="Merge commit">
-                      ⑂
+                      <Icon name="fork" size={14} />
                     </span>
                   )}
-                  <Face login={c.author} size={22} title={`${c.author} <${c.email}>`} />
+                  <Avatar name={c.author} title={`${c.author} <${c.email}>`} />
                   <span className="cr-time" title={new Date(c.date).toLocaleString()}>
                     {shortAgo(c.date)}
                   </span>
@@ -1122,7 +1113,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             </Fragment>
             );
           })}
-          {loading && commits.length > 0 && <Skeleton kind="graph" rows={4} label="Loading older commits" />}
+          {loading && commits.length > 0 && <Loading size="sm" label="Reading older commits" />}
           {hasMore && !loading && <AutoMore root={listRef} onMore={() => void load(true)} />}
           </>}
         </div>
@@ -1164,7 +1155,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         )}
       </div>
       {placement === 'modal' && modalOpen && ws && wip && (
-        <Modal title={`Working changes${ws.status?.branch ? ` · ${ws.status.branch}` : ''}`} icon="✎" size="wide" onClose={() => setModalOpen(false)}>
+        <Modal title={`Working changes${ws.status?.branch ? ` · ${ws.status.branch}` : ''}`} icon={<Icon name="edit" />} size={wsClean ? 'sm' : 'full'} flush onClose={() => setModalOpen(false)}>
           <div className="wip-modal">
             <ChangesPage status={ws.status} reload={ws.reload} error={ws.error} tree />
           </div>
@@ -1173,8 +1164,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       {placement === 'modal' && modalOpen && !wip && selected && (
         <Modal
           title={selectedCommit ? `${selectedCommit.shortHash} · ${selectedCommit.subject}` : 'Commit'}
-          icon="◉"
-          size="wide"
+          icon={<Icon name="commit" />}
+          size="full" flush
           onClose={() => setModalOpen(false)}
         >
           <div className="hist-modal-body hist-modal-split">{pane}</div>

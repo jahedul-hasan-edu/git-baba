@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { FileChange } from '../../shared/types';
 import { KindIcon } from '../components/FileList';
-import { Modal, Working } from '../components/Modal';
+import { Modal, Working } from '../components/ui/Modal';
+import { Icon } from '../components/ui/Icon';
 
 /**
  * Nothing is staged when the user asks to commit: pick the files that go in (all by default), stage them,
@@ -33,15 +34,15 @@ export function StagePickDialog({ files, onCancel, onStage }: { files: FileChang
   return (
     <Modal
       title="What goes in this commit?"
-      icon="✓"
-      size="narrow"
+      icon={<Icon name="ok" />}
+      size="sm"
       onClose={onCancel}
       locked={busy}
-      working={busy ? <Working icon="＋" from={`${n} file${n === 1 ? '' : 's'}`} to="staged" label="Staging" /> : null}
+      working={busy ? <Working from={`${n} file${n === 1 ? '' : 's'}`} to="staged" label="Staging" /> : null}
       footer={
         <>
           <span className="small muted grow" title="Only the staging area changes — your files stay as they are">
-            🛡 Files stay as they are
+            <Icon name="shield" size={14} /> Files stay as they are
           </span>
           <button className="btn cancel" onClick={onCancel} disabled={busy}>
             Cancel

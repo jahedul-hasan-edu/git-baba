@@ -95,12 +95,9 @@ export function PipelineGraph({ jobs, selected, now, onSelect }: Props) {
               const st = runState(j.status, j.conclusion);
               const t = elapsed(j.startedAt, j.completedAt, now);
               const stepDone = j.steps.filter((s) => s.status === 'completed').length;
-              const pct = j.steps.length ? stepDone / j.steps.length : st === 'success' ? 1 : 0;
               return (
                 <button key={j.id} data-job={j.id} className={`pipe-job ${st} ${selected === j.id ? 'selected' : ''}`} onClick={() => onSelect(j.id)} title={`${j.name} — ${STATE_LABEL[st]}`}>
-                  <span className="pipe-ring" style={{ ['--p' as string]: pct }}>
-                    <RunIcon status={j.status} conclusion={j.conclusion} size={18} />
-                  </span>
+                  <RunIcon status={j.status} conclusion={j.conclusion} size={22} />
                   <span className="pipe-job-text">
                     <span className="ellipsis pipe-job-name">{j.name}</span>
                     <span className="small muted">

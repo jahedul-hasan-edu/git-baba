@@ -1,14 +1,21 @@
 import { CLOSE_DOCK_EVENT } from '../../services/dock';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CommitStatFile, FileAtCommit, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { FileDiffList } from '../../components/FileDiffList';
-import { Modal } from '../../components/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { DiffTheater } from './DiffTheater';
 import { createPortal } from 'react-dom';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { dialogOpen, useTopLayer } from '../../components/ui/useTopLayer';
+import { Segmented } from '../../components/ui/Segmented';
+import { Menu, MenuItem, MenuSep, MenuTitle } from '../../components/ui/Menu';
+import { SearchField } from '../../components/ui/SearchField';
+import { Badge } from '../../components/ui/Badge';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 
 type View = 'tree' | 'list' | 'stack';
 type Status = CommitStatFile['status'];
@@ -22,18 +29,18 @@ const STATUS: Record<Status, { letter: string; label: string }> = {
   typechange: { letter: 'T', label: 'Type changed' },
 };
 
-const EXT_ICON: [RegExp, string][] = [
-  [/\.(tsx?|jsx?|mjs|cjs)$/, '🟦'],
-  [/\.(css|scss|less)$/, '🎨'],
-  [/\.(json|ya?ml|toml|ini|env)$/, '⚙'],
-  [/\.(md|mdx|txt|rst)$/, '📝'],
-  [/\.(png|jpe?g|gif|svg|webp|ico)$/, '🖼'],
-  [/\.(py|rb|go|rs|java|kt|cs|php|c|cpp|h|swift)$/, '📜'],
-  [/(^|\/)(package(-lock)?\.json|Dockerfile|Makefile|\.gitignore)$/, '📦'],
-  [/\.(html?|xml)$/, '🌐'],
-  [/\.(sh|ps1|bat|cmd)$/, '⌨'],
+const EXT_ICON: [RegExp, ReactNode][] = [
+  [/\.(tsx?|jsx?|mjs|cjs)$/, <Icon name="file-code" />],
+  [/\.(css|scss|less)$/, <Icon name="palette" />],
+  [/\.(json|ya?ml|toml|ini|env)$/, <Icon name="settings" />],
+  [/\.(md|mdx|txt|rst)$/, <Icon name="file-text" />],
+  [/\.(png|jpe?g|gif|svg|webp|ico)$/, <Icon name="image" />],
+  [/\.(py|rb|go|rs|java|kt|cs|php|c|cpp|h|swift)$/, <Icon name="file-code" />],
+  [/(^|\/)(package(-lock)?\.json|Dockerfile|Makefile|\.gitignore)$/, <Icon name="box" />],
+  [/\.(html?|xml)$/, <Icon name="globe" />],
+  [/\.(sh|ps1|bat|cmd)$/, <Icon name="keyboard" />],
 ];
-export const fileIcon = (p: string) => EXT_ICON.find(([re]) => re.test(p))?.[1] ?? '📄';
+export const fileIcon = (p: string) => EXT_ICON.find(([re]) => re.test(p))?.[1] ?? <Icon name="file" />;
 const VIEW_KEY = 'gb.history.filesView';
 const VIEW_KEY_COMPACT = 'gb.ws.filesView';
 
@@ -132,17 +139,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
       /* per-viewer convenience */
     }
   };
-  useEffect(() => {
-    if (!more) return;
-    const down = (e: MouseEvent) => !moreRef.current?.contains(e.target as Node) && setMore(false);
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setMore(false));
-    window.addEventListener('mousedown', down);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      window.removeEventListener('mousedown', down);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, [more]);
+  useTopLayer(more, () => setMore(false), moreRef);
   useEffect(() => {
     const close = () => setDocked(false);
     window.addEventListener(CLOSE_DOCK_EVENT, close);
@@ -225,7 +222,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   useEffect(() => {
     if (!docked) return;
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT' || document.querySelector('.modal-backdrop')) return;
+      if ((e.target as HTMLElement).tagName === 'INPUT' || dialogOpen()) return;
       if (e.key === 'Escape') (e.preventDefault(), setDocked(false));
       if (e.key === ']') (e.preventDefault(), step(1));
       if (e.key === '[') (e.preventDefault(), step(-1));
@@ -328,7 +325,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
             ) : (
               <>
                 <span className="fx-caret">{closed ? '▸' : '▾'}</span>
-                <span className="fx-ico">{closed ? '📁' : '📂'}</span>
+                <span className="fx-ico">{closed ? <Icon name="folder" size={14} /> : <Icon name="folder" size={14} />}</span>
                 <span className="ellipsis grow">{c.name}</span>
                 <span className="fx-count">{c.count}</span>
                 <ChangeBar add={c.add} del={c.del} max={maxChange * 2} />
@@ -350,28 +347,33 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     }}>
       {compact ? (
         <div className="cdv-files-h">
-          Files changed <span className="cdv-count">{files.length}</span>
+          Files changed <Badge>{files.length}</Badge>
           <span className="grow" />
-          <div className="cdv-seg">
-            <button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>Path</button>
-            <button className={view !== 'list' ? 'on' : ''} onClick={() => setView('tree')}>Tree</button>
-          </div>
+          <Segmented
+            size="sm"
+            label="View"
+            value={view === 'list' ? 'list' : 'tree'}
+            onChange={setView}
+            options={[
+              { value: 'list', label: 'Path' },
+              { value: 'tree', label: 'Tree' },
+            ]}
+          />
         </div>
       ) : (
       <div className="fx-toolbar">
-        <div className="seg">
-          {(
+        <Segmented
+          label="View"
+          value={(split || dock) && view === 'stack' ? 'tree' : view}
+          onChange={setView}
+          options={(
             [
-              ['tree', '🗂 Tree', 'Folders'],
-              ['list', '☰ Path', 'Flat list with full paths'],
-              ['stack', '▤ All diffs', 'Every file diff stacked (classic view)'],
-            ] as [View, string, string][]
-          ).filter(([v]) => !(split || dock) || v !== 'stack').map(([v, l, t]) => (
-            <button key={v} className={((split || dock) && view === 'stack' ? 'tree' : view) === v ? 'on' : ''} onClick={() => setView(v)} title={t}>
-              {l}
-            </button>
-          ))}
-        </div>
+              { value: 'tree', label: <><Icon name="tree" size={14} /> Tree</>, title: 'Folders' },
+              { value: 'list', label: <><Icon name="list" size={14} /> Path</>, title: 'Flat list with full paths' },
+              { value: 'stack', label: <><Icon name="stack" size={14} /> All diffs</>, title: 'Every file diff stacked (classic view)' },
+            ] as { value: View; label: ReactNode; title: string }[]
+          ).filter((o) => !(split || dock) || o.value !== 'stack')}
+        />
         <div className="fx-chips">
           {(Object.keys(STATUS) as Status[])
             .filter((s) => counts.get(s))
@@ -382,29 +384,22 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
             ))}
           {only.size > 0 && (
             <button className="fx-chip clear" onClick={() => setOnly(new Set())}>
-              ✕
+              <Icon name="close" size={14} />
             </button>
           )}
         </div>
         {view !== 'stack' && !dock && !split && (
-          <div className="seg" title="How a file's diff opens">
-            <button className={openMode === 'focus' ? 'on' : ''} onClick={() => pickOpenMode('focus')} title="Open diffs in the focus view (button below, double-click or ⤢)">
-              ⤢ Focus view
-            </button>
-            <button className={openMode === 'inline' ? 'on' : ''} onClick={() => pickOpenMode('inline')} title="Show the diff below the file list">
-              ▭ Inline
-            </button>
-          </div>
+          <Segmented
+            label="How a file’s diff opens"
+            value={openMode}
+            onChange={pickOpenMode}
+            options={[
+              { value: 'focus', label: <><Icon name="full" size={14} /> Focus view</>, title: 'Open diffs in the focus view (button below, double-click or )' },
+              { value: 'inline', label: <><Icon name="below" size={14} /> Inline</>, title: 'Show the diff below the file list' },
+            ]}
+          />
         )}
-        <label className={`fx-search ${search ? 'on' : ''}`} title="Search file names and changed lines">
-          <span className="fx-search-ico">⌕</span>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && search && (e.stopPropagation(), setSearch(''))} placeholder="Search files & changes" spellCheck={false} />
-          {search && (
-            <button className="fx-search-x" onClick={() => setSearch('')} title="Clear">
-              ✕
-            </button>
-          )}
-        </label>
+        <SearchField className="fx-search" value={search} onChange={setSearch} placeholder="Search files & changes" title="Search file names and changed lines" />
       </div>
       )}
 
@@ -414,12 +409,12 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         <>
           <div className={split ? 'fx-split' : 'fx-flow'}>
           <div className="fx-list" ref={listRef} tabIndex={0}>
-            {shown.length === 0 && <div className="empty small">No files match.</div>}
+            {shown.length === 0 && <EmptyState small>No files match.</EmptyState>}
             {view === 'tree' || ((split || dock) && view === 'stack') ? folderRows(tree, 0) : shown.map((f) => fileRow(f, 0, f.path))}
           </div>
           {!split && !dock && openMode === 'focus' && shown.length > 0 && (
             <button className="fx-focus-cta" onClick={() => setTheater(focused?.path ?? ordered[0]?.path ?? null)}>
-              <span className="fx-focus-ico">⤢</span>
+              <span className="fx-focus-ico"><Icon name="full" size={14} /></span>
               <span>
                 <strong>Open the changes in focus view</strong>
                 <span className="small muted"> — big, readable diff with file rail{focused ? ` · starts at ${focused.path.split('/').pop()}` : ''}</span>
@@ -442,62 +437,50 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
                 )}
                 <div className="hd-more" ref={moreRef}>
                   <button className={`hd-more-btn ${more ? 'on' : ''}`} onClick={() => setMore((m) => !m)} title="View and file actions" aria-haspopup="menu" aria-expanded={more}>
-                    ⋮
+                    <Icon name="more" size={14} />
                   </button>
                   {more && (
-                    <div className="hd-menu" role="menu" onClick={() => setMore(false)}>
-                      <div className="hd-menu-h">View</div>
+                    <Menu label="View and file actions" onClick={() => setMore(false)}>
+                      <MenuTitle>View</MenuTitle>
                       {(
                         [
-                          ['unified', '☰', 'Unified'],
-                          ['split', '◫', 'Side-by-side'],
+                          ['unified', <Icon name="list" />, 'Unified'],
+                          ['split', <Icon name="split" />, 'Side-by-side'],
                         ] as const
                       ).map(([m, ico, label]) => (
-                        <button key={m} role="menuitemradio" aria-checked={diffMode === m} className={`hd-mi ${diffMode === m ? 'on' : ''}`} onClick={() => pickDiffMode(m)}>
-                          <span className="hd-mi-ico">{ico}</span>
-                          <span className="grow">{label}</span>
-                          {diffMode === m && <span className="hd-mi-hint">✓</span>}
-                        </button>
+                        <MenuItem key={m} icon={ico} checked={diffMode === m} onClick={() => pickDiffMode(m)}>
+                          {label}
+                        </MenuItem>
                       ))}
-                      <div className="hd-menu-sep" />
-                      <button role="menuitem" className="hd-mi" onClick={() => step(-1)}>
-                        <span className="hd-mi-ico">↑</span>
-                        <span className="grow">Previous file</span>
-                        <span className="hd-mi-hint">[</span>
-                      </button>
-                      <button role="menuitem" className="hd-mi" onClick={() => step(1)}>
-                        <span className="hd-mi-ico">↓</span>
-                        <span className="grow">Next file</span>
-                        <span className="hd-mi-hint">
-                          ] · {fi + 1}/{ordered.length}
-                        </span>
-                      </button>
-                      <div className="hd-menu-sep" />
+                      <MenuSep />
+                      <MenuItem icon={<Icon name="up" />} hint="[" onClick={() => step(-1)}>
+                        Previous file
+                      </MenuItem>
+                      <MenuItem icon={<Icon name="down" />} hint={`] · ${fi + 1}/${ordered.length}`} onClick={() => step(1)}>
+                        Next file
+                      </MenuItem>
+                      <MenuSep />
                       {!split && (
-                        <button role="menuitem" className="hd-mi" onClick={() => setTheater(focused.path)}>
-                          <span className="hd-mi-ico">⤢</span>
-                          <span className="grow">Focus view</span>
-                        </button>
+                        <MenuItem icon={<Icon name="full" />} onClick={() => setTheater(focused.path)}>
+                          Focus view
+                        </MenuItem>
                       )}
                       {atCommit && focused.status !== 'deleted' && (
-                        <button role="menuitem" className="hd-mi" onClick={() => openAt(focused)}>
-                          <span className="hd-mi-ico">👁</span>
-                          <span className="grow">View whole file</span>
-                        </button>
+                        <MenuItem icon={<Icon name="eye" />} onClick={() => openAt(focused)}>
+                          View whole file
+                        </MenuItem>
                       )}
-                      <button role="menuitem" className="hd-mi" onClick={() => copy(focused.path, 'File path')}>
-                        <span className="hd-mi-ico">⧉</span>
-                        <span className="grow">Copy path</span>
-                      </button>
-                      <button role="menuitem" className="hd-mi" onClick={() => call('graph:reveal', { repoId, path: focused.path }).catch(showError)}>
-                        <span className="hd-mi-ico">📂</span>
-                        <span className="grow">Show in folder</span>
-                      </button>
-                    </div>
+                      <MenuItem icon={<Icon name="copy" />} onClick={() => copy(focused.path, 'File path')}>
+                        Copy path
+                      </MenuItem>
+                      <MenuItem icon={<Icon name="folder" />} onClick={() => call('graph:reveal', { repoId, path: focused.path }).catch(showError)}>
+                        Show in folder
+                      </MenuItem>
+                    </Menu>
                   )}
                 </div>
               </div>
-              {byPath.get(focused.path) ? <DiffViewer diff={byPath.get(focused.path)!} highlight={term} hideHeader forceMode={diffMode} blame={atCommit ? { repoId, oldRev: baseRev ?? null, newRev: atCommit } : undefined} /> : <div className="empty small">No textual changes.</div>}
+              {byPath.get(focused.path) ? <DiffViewer diff={byPath.get(focused.path)!} highlight={term} hideHeader forceMode={diffMode} blame={atCommit ? { repoId, oldRev: baseRev ?? null, newRev: atCommit } : undefined} /> : <EmptyState small>No textual changes.</EmptyState>}
             </div>
           )}
           </div>
@@ -509,7 +492,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         focused &&
         createPortal(
           <div className="ws-diff">
-            <div className="ws-diff-body">{byPath.get(focused.path) ? <DiffViewer diff={byPath.get(focused.path)!} highlight={term} /> : <div className="empty">No textual changes for this file.</div>}</div>
+            <div className="ws-diff-body">{byPath.get(focused.path) ? <DiffViewer diff={byPath.get(focused.path)!} highlight={term} /> : <EmptyState>No textual changes for this file.</EmptyState>}</div>
           </div>,
           dockHost!,
         )}
@@ -524,26 +507,22 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           onViewFile={atCommit ? (f) => void openAt(f) : undefined}
         />
       )}
-      {viewing &&
-        createPortal(
-          <div className="over-theater">
-        <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="wide" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
-          {viewing.binary ? (
-            <div className="empty">Binary file.</div>
-          ) : (
-            <pre className="file-view">
-              {viewing.content.split('\n').map((l, i) => (
-                <div key={i}>
-                  <span className="ln-view">{i + 1}</span>
-                  {l}
-                </div>
-              ))}
-            </pre>
-          )}
-        </Modal>
-          </div>,
-          document.body,
+      {viewing && (
+        <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="lg" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
+        {viewing.binary ? (
+          <EmptyState>Binary file.</EmptyState>
+        ) : (
+          <pre className="file-view">
+            {viewing.content.split('\n').map((l, i) => (
+              <div key={i}>
+                <span className="ln-view">{i + 1}</span>
+                {l}
+              </div>
+            ))}
+          </pre>
         )}
+        </Modal>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type { GhGpgKey, GhSshKey, KeyListAccess, LocalGpgKey } from '../../../..
 import type { FriendlyError, SigningConfig, SshKeyType, SshLocalKey, SshTestResult } from '../../../../shared/types';
 import { relTime, useGh, useMutation } from '../../../components/github/common';
 import { openExternal, SecureActionDialog } from '../../../components/github/SecureActionDialog';
-import { Modal } from '../../../components/Modal';
+import { Modal } from '../../../components/ui/Modal';
 import { Select } from '../../../components/Select';
 import { maskPublicKey } from '../../../components/SshKeyFields';
 import { call, toFriendly } from '../../../services/api';
@@ -19,6 +19,14 @@ import {
   takenKeyNames,
 } from './keyNames';
 import { Hourglass } from '../../../components/Hourglass';
+import { useTopLayer } from '../../../components/ui/useTopLayer';
+import { Button } from '../../../components/ui/Button';
+import { Segmented } from '../../../components/ui/Segmented';
+import { Tabs } from '../../../components/ui/Tabs';
+import { Menu, MenuItem } from '../../../components/ui/Menu';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 const USER_METHODS: ('session' | 'pat')[] = ['session', 'pat'];
 const fileOf = (p: string) => p.replace(/^.*[\\/]/, '').replace(/\.pub$/i, '');
@@ -35,14 +43,15 @@ export function KeysPage() {
   return (
     <div className="kx">
       <div className="kx-top">
-        <div className="segmented">
-          <button className={tab === 'ssh' ? 'on' : ''} onClick={() => setTab('ssh')}>
-            🔑 SSH keys
-          </button>
-          <button className={tab === 'gpg' ? 'on' : ''} onClick={() => setTab('gpg')}>
-            ✍ GPG keys
-          </button>
-        </div>
+        <Tabs
+          label="Keys"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'ssh', label: <><Icon name="key" size={14} /> SSH keys</> },
+            { id: 'gpg', label: <><Icon name="sign" size={14} /> GPG keys</> },
+          ]}
+        />
         <SigningSummary cfg={signing.data} />
       </div>
       {tab === 'ssh' ? <SshKeys signing={signing.data} reloadSigning={() => void signing.reload()} /> : <GpgKeys signing={signing.data} reloadSigning={() => void signing.reload()} />}
@@ -85,7 +94,7 @@ function AccessStrip({ access, onRetry, busy }: { access: KeyListAccess; onRetry
   return (
     <div className="kx-strip warn" role="status">
       <div className="kx-strip-line">
-        <span className="kx-strip-ico">🔒</span>
+        <span className="kx-strip-ico"><Icon name="lock" size={14} /></span>
         <span className="grow">
           <strong>GitHub keys are hidden</strong> — your {fine ? 'fine-grained' : 'classic'} token can't read {access.missing.map((m) => m.label).join(' or ')}.{' '}
           <span className="kx-muted">Local keys still work.</span>
@@ -94,11 +103,11 @@ function AccessStrip({ access, onRetry, busy }: { access: KeyListAccess; onRetry
           {open ? 'Less' : 'How to fix'}
         </button>
         <button className="btn sm" onClick={() => openExternal(page)} title={page}>
-          Edit token ↗
+          Edit token <Icon name="external" size={14} />
         </button>
-        <button className="btn sm" onClick={onRetry} disabled={busy}>
-          {busy ? '…' : <><Hourglass /> Retry</>}
-        </button>
+        <Button size="sm" icon={<Hourglass />} busy={busy} onClick={onRetry}>
+          Retry
+        </Button>
       </div>
       {open && (
         <div className="kx-strip-more">
@@ -112,7 +121,7 @@ function AccessStrip({ access, onRetry, busy }: { access: KeyListAccess; onRetry
             = <em>Read and write</em>
             {fine && (
               <button className="btn sm ghost kx-link" onClick={() => openExternal(`${access.webBase}/settings/personal-access-tokens`)}>
-                open ↗
+                open <Icon name="external" size={14} />
               </button>
             )}
           </div>
@@ -125,7 +134,7 @@ function AccessStrip({ access, onRetry, busy }: { access: KeyListAccess; onRetry
             ))}
             {!fine && (
               <button className="btn sm ghost kx-link" onClick={() => openExternal(`${access.webBase}/settings/tokens`)}>
-                open ↗
+                open <Icon name="external" size={14} />
               </button>
             )}
           </div>
@@ -140,7 +149,7 @@ function ErrorStrip({ error, onRetry }: { error: FriendlyError; onRetry: () => v
   return (
     <div className="kx-strip danger" role="alert">
       <div className="kx-strip-line">
-        <span className="kx-strip-ico">⚠</span>
+        <span className="kx-strip-ico"><Icon name="warn" size={14} /></span>
         <span className="grow">
           <strong>{error.title}</strong> — {error.message}
         </span>
@@ -152,46 +161,27 @@ function ErrorStrip({ error, onRetry }: { error: FriendlyError; onRetry: () => v
   );
 }
 
-/** Small popover menu anchored to a button. */
-function Menu({ label, title, className = 'btn sm', items, disabled }: { label: ReactNode; title?: string; className?: string; disabled?: boolean; items: ({ label: ReactNode; hint?: string; onClick: () => void; danger?: boolean; disabled?: boolean } | null)[] }) {
+/** A button that opens a menu. */
+function MenuButton({ label, title, className = 'btn sm', items, disabled }: { label: ReactNode; title?: string; className?: string; disabled?: boolean; items: ({ label: ReactNode; hint?: string; onClick: () => void; danger?: boolean; disabled?: boolean } | null)[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', esc);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useTopLayer(open, () => setOpen(false), ref);
   return (
     <span className="kx-menu-wrap" ref={ref}>
       <button className={className} title={title} disabled={disabled} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
         {label}
       </button>
       {open && (
-        <div className="kx-menu" role="menu">
-          {items.filter(Boolean).map((it, i) => (
-            <button
-              key={i}
-              role="menuitem"
-              className={it!.danger ? 'danger' : ''}
-              disabled={it!.disabled}
-              onClick={() => {
-                setOpen(false);
-                it!.onClick();
-              }}
-            >
-              <span>{it!.label}</span>
-              {it!.hint && <small>{it!.hint}</small>}
-            </button>
-          ))}
-        </div>
+        <Menu label={title ?? 'More'} onClick={() => setOpen(false)}>
+          {items.map(
+            (it, i) =>
+              it && (
+                <MenuItem key={i} note={it.hint} danger={it.danger} disabled={it.disabled} onClick={it.onClick}>
+                  {it.label}
+                </MenuItem>
+              ),
+          )}
+        </Menu>
       )}
     </span>
   );
@@ -201,15 +191,15 @@ function NewKeyButton({ onGenerate, onPaste, disabled, disabledHint }: { onGener
   return (
     <span className="kx-split">
       <button className="btn sm primary" onClick={onGenerate} disabled={disabled} title={disabled ? disabledHint : 'Generate a new key on this computer'}>
-        ＋ New key
+        <Icon name="plus" size={14} /> New key
       </button>
-      <Menu
+      <MenuButton
         className="btn sm primary kx-split-caret"
         label="▾"
         title="More ways to add a key"
         items={[
-          { label: '✨ Generate on this computer', hint: disabled ? disabledHint : 'Recommended', onClick: onGenerate, disabled },
-          { label: '📋 Paste an existing public key', hint: 'From another computer or a .pub file', onClick: onPaste },
+          { label: <><Icon name="sparkle" size={14} /> Generate on this computer</>, hint: disabled ? disabledHint : 'Recommended', onClick: onGenerate, disabled },
+          { label: <><Icon name="paste" size={14} /> Paste an existing public key</>, hint: 'From another computer or a .pub file', onClick: onPaste },
         ]}
       />
     </span>
@@ -220,10 +210,10 @@ function Where({ local, remote }: { local: boolean; remote: boolean | null }) {
   return (
     <span className="kx-where">
       <span className={`kx-loc ${local ? 'on' : ''}`} title={local ? 'On this computer' : 'Not on this computer'}>
-        💻
+        <Icon name="laptop" size={14} />
       </span>
       <span className={`kx-loc ${remote ? 'on' : remote === null ? 'unknown' : ''}`} title={remote ? 'On GitHub' : remote === null ? 'GitHub list not readable' : 'Not on GitHub'}>
-        ☁
+        <Icon name="cloud" size={14} />
       </span>
     </span>
   );
@@ -287,7 +277,7 @@ function SshKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
     <div>
       <div className="kx-head">
         <span className="kx-counts">
-          <strong>{rows.length}</strong> key{rows.length === 1 ? '' : 's'} <span className="kx-sep">·</span> 💻 {local.data ? onLocal : '…'} <span className="kx-sep">·</span> ☁ {remote.data ? (access && !access.ok && onGitHub === 0 ? '?' : onGitHub) : remote.error ? '?' : '…'}
+          <strong>{rows.length}</strong> key{rows.length === 1 ? '' : 's'} <span className="kx-sep">·</span> <Icon name="laptop" size={14} /> {local.data ? onLocal : '…'} <span className="kx-sep">·</span> <Icon name="cloud" size={14} /> {remote.data ? (access && !access.ok && onGitHub === 0 ? '?' : onGitHub) : remote.error ? '?' : '…'}
         </span>
         <button className="btn sm ghost" onClick={reload} title="Refresh" aria-label="Refresh">
           <Hourglass />
@@ -300,14 +290,18 @@ function SshKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
       {local.error && <ErrorStrip error={local.error} onRetry={() => void local.reload()} />}
 
       {!local.data && !local.error ? (
-        <div className="kx-list">
-          <div className="kx-row kx-skel" />
-          <div className="kx-row kx-skel" />
-        </div>
+        <Loading size="sm" label="Reading your keys" />
       ) : rows.length === 0 ? (
-        <div className="kx-empty">
-          No SSH keys yet. <button className="btn sm primary" onClick={() => setGenerate(true)}>✨ Generate one</button> — takes a few seconds.
-        </div>
+        <EmptyState
+          small
+          action={
+            <Button variant="main" size="sm" onClick={() => setGenerate(true)}>
+              <Icon name="sparkle" size={14} /> Generate one
+            </Button>
+          }
+        >
+          No SSH keys yet.
+        </EmptyState>
       ) : (
         <div className="kx-list">
           {rows.map((r) => (
@@ -422,7 +416,7 @@ function SshRow({
         {r.sign && <span className="kx-chip ok">signing</span>}
         {isSigning && (
           <span className="kx-chip accent" title="git config --global user.signingkey">
-            ✍ commit signing
+            <Icon name="sign" size={14} /> commit signing
           </span>
         )}
         {k && !canPrivate && (
@@ -432,7 +426,7 @@ function SshRow({
         )}
         {k?.match?.encrypted && (
           <span className="kx-chip" title="Protected by a passphrase">
-            🔒
+            <Icon name="lock" size={14} />
           </span>
         )}
         {k && onGh === false && <span className="kx-chip warn">not on GitHub</span>}
@@ -441,7 +435,7 @@ function SshRow({
         </span>
         <span className="kx-actions" onClick={(e) => e.stopPropagation()}>
           <button className="btn sm ghost" onClick={onCopy} title="Copy public key">
-            ⧉ Copy
+            <Icon name="copy" size={14} /> Copy
           </button>
           {canPrivate && (
             <button
@@ -452,29 +446,29 @@ function SshRow({
               }}
               title="ssh -T git@github.com with this key"
             >
-              ⚡ Test
+              <Icon name="bolt" size={14} /> Test
             </button>
           )}
           {k && (!r.auth || !r.sign) && (
-            <Menu
-              label="⬆ GitHub ▾"
+            <MenuButton
+              label={<><Icon name="up" size={14} /> GitHub ▾</>}
               title="Add this key to your GitHub account"
               items={[
                 !r.auth ? { label: 'Add as authentication key', hint: authReadable ? 'Push & pull over SSH' : 'Via API — needs a token with “Git SSH keys”', onClick: () => onUpload('authentication') } : null,
                 !r.sign ? { label: 'Add as signing key', hint: signReadable ? 'Shows “Verified” on commits' : 'Via API — needs “SSH signing keys”', onClick: () => onUpload('signing') } : null,
-                { label: 'Copy & open GitHub ↗', hint: 'Always works — paste it on github.com', onClick: onCopyOpen },
+                { label: <>Copy & open GitHub <Icon name="external" size={14} /></>, hint: 'Always works — paste it on github.com', onClick: onCopyOpen },
               ]}
             />
           )}
           {canPrivate && !isSigning && (
             <button className="btn sm ghost" onClick={onSign} title="Sign your commits with this key (global git config)">
-              ✍ Sign
+              <Icon name="sign" size={14} /> Sign
             </button>
           )}
           {(r.auth || r.sign) && (
-            <Menu
+            <MenuButton
               className="btn sm ghost kx-danger"
-              label="🗑"
+              label={<Icon name="trash" />}
               title="Remove from GitHub"
               items={[
                 r.auth && !r.auth.readOnly ? { label: 'Remove authentication key from GitHub', onClick: () => onRemove(r.auth!), danger: true } : null,
@@ -591,13 +585,13 @@ function TestConnection({ k, autoFocus }: { k: SshLocalKey; autoFocus?: boolean 
           onKeyDown={(e) => e.key === 'Enter' && pass && void run()}
         />
       )}
-      <button className="btn sm" disabled={busy || (needsPass && !pass)} onClick={() => void run()}>
-        {busy ? 'Testing…' : res ? <><Hourglass /> Test again</> : '⚡ Test connection'}
-      </button>
+      <Button size="sm" icon={res ? <Hourglass /> : <Icon name="bolt" />} busy={busy} disabled={needsPass && !pass} onClick={() => void run()}>
+        {res ? 'Test again' : 'Test connection'}
+      </Button>
       {busy && <span className="kx-muted">ssh -T git@github.com…</span>}
       {res && (
         <span className={`kx-result ${res.ok ? 'ok' : 'bad'}`} title={res.detail || undefined}>
-          {res.ok ? `✓ ${res.message}` : `✕ ${res.message}`}
+          {res.ok ? <><Icon name="ok" size={14} /> {res.message}</> : <><Icon name="close" size={14} /> {res.message}</>}
         </span>
       )}
     </div>
@@ -615,7 +609,7 @@ function Stepper({ steps, at }: { steps: string[]; at: number }) {
     <div className="kx-steps">
       {steps.map((s, i) => (
         <span key={s} className={`kx-step ${i < at ? 'done' : i === at ? 'on' : ''}`}>
-          <span className="kx-step-n">{i < at ? '✓' : i + 1}</span>
+          <span className="kx-step-n">{i < at ? <Icon name="ok" size={14} /> : i + 1}</span>
           {s}
         </span>
       ))}
@@ -699,7 +693,7 @@ function GenerateSshDialog({
   return (
     <Modal
       title={step === 2 ? 'SSH key ready' : 'New SSH key'}
-      icon={step === 2 ? '✅' : '🔑'}
+      icon={step === 2 ? <Icon name="ok" /> : <Icon name="key" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -718,9 +712,9 @@ function GenerateSshDialog({
               ← Back
             </button>
             <span className="grow" />
-            <button className="btn primary" disabled={busy || !passOk || !!nameProblem} onClick={() => void generate()}>
-              {busy ? 'Generating…' : pass ? '🔒 Generate key' : 'Generate without passphrase'}
-            </button>
+            <Button variant="main" icon={pass && <Icon name="lock" />} busy={busy} disabled={!passOk || !!nameProblem} onClick={() => void generate()}>
+              {pass ? 'Generate key' : 'Generate without passphrase'}
+            </Button>
           </>
         ) : (
           <button className="btn primary" onClick={onClose}>
@@ -749,7 +743,7 @@ function GenerateSshDialog({
                 <input value={fileName} onChange={(e) => setCustomName(e.target.value)} spellCheck={false} aria-invalid={!!nameProblem} />
                 {customName !== null && (
                   <button className="btn sm ghost" onClick={() => setCustomName(null)} title="Use the suggested free name">
-                    ↺
+                    <Icon name="refresh" size={14} />
                   </button>
                 )}
               </div>
@@ -786,7 +780,7 @@ function GenerateSshDialog({
           {failure && (
             <div className="kx-strip danger" role="alert">
               <div className="kx-strip-line">
-                <span className="kx-strip-ico">⚠</span>
+                <span className="kx-strip-ico"><Icon name="warn" size={14} /></span>
                 <span className="grow">
                   <strong>{failure.title}</strong> — {failure.message}
                   {failure.technical && <span className="kx-muted"> ({failure.technical.split('\n')[0]})</span>}
@@ -803,22 +797,22 @@ function GenerateSshDialog({
             <strong>{fileOf(created.pubPath)}</strong>
             <code className="kx-fp">{created.fingerprint}</code>
             <button className="btn sm ghost" onClick={() => onCopy(created)}>
-              ⧉ Copy public key
+              <Icon name="copy" size={14} /> Copy public key
             </button>
           </div>
           <ol className="kx-next">
             <li className={onGh ? 'done' : ''}>
-              <span className="kx-next-t">{onGh ? '✓ On GitHub' : 'Add it to GitHub'}</span>
+              <span className="kx-next-t">{onGh ? <><Icon name="ok" size={14} /> On GitHub</> : 'Add it to GitHub'}</span>
               {!onGh && (
                 <span className="kx-next-a">
                   <button className="btn sm primary" onClick={() => onUpload(created, 'authentication')} title={canUseApi ? '' : 'Your session token cannot read SSH keys; you can use another token in the next step'}>
-                    ⬆ Add for push/pull
+                    <Icon name="up" size={14} /> Add for push/pull
                   </button>
                   <button className="btn sm" onClick={() => onUpload(created, 'signing')}>
-                    ⬆ Add for signing
+                    <Icon name="up" size={14} /> Add for signing
                   </button>
                   <button className="btn sm ghost" onClick={() => onCopyOpen(created)}>
-                    ⧉ Copy &amp; open GitHub ↗
+                    <Icon name="copy" size={14} /> Copy &amp; open GitHub <Icon name="external" size={14} />
                   </button>
                 </span>
               )}
@@ -828,11 +822,11 @@ function GenerateSshDialog({
               <TestConnection k={created} />
             </li>
             <li className={isSigning ? 'done' : ''}>
-              <span className="kx-next-t">{isSigning ? '✓ Signs your commits' : 'Sign commits with it (optional)'}</span>
+              <span className="kx-next-t">{isSigning ? <><Icon name="ok" size={14} /> Signs your commits</> : 'Sign commits with it (optional)'}</span>
               {!isSigning && (
                 <span className="kx-next-a">
                   <button className="btn sm" onClick={() => onSign(created)}>
-                    ✍ Use for commit signing…
+                    <Icon name="sign" size={14} /> Use for commit signing…
                   </button>
                 </span>
               )}
@@ -856,7 +850,7 @@ function PasteKeyDialog({ kind, onClose, onNext }: { kind: 'ssh' | 'gpg'; onClos
   return (
     <Modal
       title={kind === 'ssh' ? 'Add an SSH public key' : 'Add a GPG public key'}
-      icon="📋"
+      icon={<Icon name="paste" />}
       onClose={onClose}
       footer={
         <>
@@ -877,14 +871,16 @@ function PasteKeyDialog({ kind, onClose, onNext }: { kind: 'ssh' | 'gpg'; onClos
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'ssh' ? 'Work laptop' : 'Signing key'} autoFocus />
         </div>
         {kind === 'ssh' && (
-          <div className="segmented" style={{ alignSelf: 'flex-end' }}>
-            <button className={sshKind === 'authentication' ? 'on' : ''} onClick={() => setSshKind('authentication')}>
-              Push/pull
-            </button>
-            <button className={sshKind === 'signing' ? 'on' : ''} onClick={() => setSshKind('signing')}>
-              Signing
-            </button>
-          </div>
+          <Segmented
+            className="kx-kind"
+            label="Used for"
+            value={sshKind}
+            onChange={setSshKind}
+            options={[
+              { value: 'authentication', label: 'Push/pull' },
+              { value: 'signing', label: 'Signing' },
+            ]}
+          />
         )}
       </div>
       <div className={`field ${key && !ok ? 'invalid' : ''}`}>
@@ -909,7 +905,7 @@ function UploadDialog({ upload, onClose, onDone }: { upload: Upload; onClose: ()
   return (
     <SecureActionDialog
       title={upload.kind === 'ssh' ? `Add SSH ${upload.sshKind} key to GitHub` : 'Add GPG key to GitHub'}
-      icon="⬆"
+      icon={<Icon name="up" />}
       confirmLabel="Add to GitHub"
       repoId=""
       methods={USER_METHODS}
@@ -946,7 +942,7 @@ function RemoveDialog({ remove, onClose, onDone }: { remove: Remove; onClose: ()
   return (
     <SecureActionDialog
       title={remove.kind === 'ssh' ? `Delete SSH ${remove.key.kind} key` : 'Delete GPG key'}
-      icon="🗑"
+      icon={<Icon name="trash" />}
       danger
       confirmLabel="Delete from GitHub"
       repoId=""
@@ -990,7 +986,7 @@ function UseForSigningDialog({ target, current, onClose, onDone }: { target: Sig
   return (
     <Modal
       title="Use for commit signing"
-      icon="✍"
+      icon={<Icon name="sign" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -998,9 +994,9 @@ function UseForSigningDialog({ target, current, onClose, onDone }: { target: Sig
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button
-            className="btn primary"
-            disabled={busy}
+          <Button
+            variant="main"
+            busy={busy}
             onClick={() =>
               void run(
                 () => (target.kind === 'ssh' ? call('ssh:useForSigning', { kind: 'ssh', pubPath: target.pubPath, signAll, confirmed: true }) : call('ssh:useForSigning', { kind: 'gpg', keyId: target.keyId, signAll, confirmed: true })),
@@ -1013,8 +1009,8 @@ function UseForSigningDialog({ target, current, onClose, onDone }: { target: Sig
               })
             }
           >
-            {busy ? 'Saving…' : 'Apply to global git config'}
-          </button>
+            Apply to global git config
+          </Button>
         </>
       }
     >
@@ -1105,7 +1101,7 @@ function GpgKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
     <div>
       <div className="kx-head">
         <span className="kx-counts">
-          <strong>{rows.length}</strong> key{rows.length === 1 ? '' : 's'} <span className="kx-sep">·</span> 💻 {local.data ? local.data.keys.length : '…'} <span className="kx-sep">·</span> ☁ {remote.data ? (readable ? remote.data.keys.length : '?') : remote.error ? '?' : '…'}
+          <strong>{rows.length}</strong> key{rows.length === 1 ? '' : 's'} <span className="kx-sep">·</span> <Icon name="laptop" size={14} /> {local.data ? local.data.keys.length : '…'} <span className="kx-sep">·</span> <Icon name="cloud" size={14} /> {remote.data ? (readable ? remote.data.keys.length : '?') : remote.error ? '?' : '…'}
         </span>
         <button className="btn sm ghost" onClick={reload} title="Refresh" aria-label="Refresh">
           <Hourglass />
@@ -1117,9 +1113,9 @@ function GpgKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
       {noGpg && (
         <div className="kx-strip info">
           <div className="kx-strip-line">
-            <span className="kx-strip-ico">ℹ</span>
+            <span className="kx-strip-ico"><Icon name="info" size={14} /></span>
             <span className="grow">
-              <strong>GnuPG not found.</strong> Install Gpg4win from gpg4win.org to create and use GPG keys here — or sign with an SSH key instead (SSH tab → ✍ Sign).
+              <strong>GnuPG not found.</strong> Install Gpg4win from gpg4win.org to create and use GPG keys here — or sign with an SSH key instead (SSH tab → <Icon name="sign" size={14} /> Sign).
             </span>
             <button className="btn sm" onClick={() => void local.reload()}>
               <Hourglass /> Check again
@@ -1129,18 +1125,19 @@ function GpgKeys({ signing, reloadSigning }: { signing: SigningConfig | null; re
       )}
 
       {!local.data && !local.error ? (
-        <div className="kx-list">
-          <div className="kx-row kx-skel" />
-        </div>
+        <Loading size="sm" label="Reading your keys" />
       ) : rows.length === 0 ? (
         !noGpg && (
-          <div className="kx-empty">
-            No GPG keys yet.{' '}
-            <button className="btn sm primary" onClick={() => setGenerate(true)}>
-              ✨ Generate one
-            </button>{' '}
-            — or sign commits with an SSH key, which needs no extra software.
-          </div>
+          <EmptyState
+            small
+            action={
+              <Button variant="main" size="sm" onClick={() => setGenerate(true)}>
+                <Icon name="sparkle" size={14} /> Generate one
+              </Button>
+            }
+          >
+            No GPG keys yet. Signing with an SSH key needs no extra software.
+          </EmptyState>
         )
       ) : (
         <div className="kx-list">
@@ -1248,7 +1245,7 @@ function GpgRow({
         </span>
         {isNew && <span className="kx-chip accent">new</span>}
         {g?.canSign && <span className="kx-chip ok">signing</span>}
-        {isSigning && <span className="kx-chip accent">✍ commit signing</span>}
+        {isSigning && <span className="kx-chip accent"><Icon name="sign" size={14} /> commit signing</span>}
         {g?.revoked && <span className="kx-chip danger">revoked</span>}
         {expired && <span className="kx-chip danger">expired</span>}
         {soon && <span className="kx-chip warn">expires soon</span>}
@@ -1264,27 +1261,27 @@ function GpgRow({
         <span className="kx-actions" onClick={(e) => e.stopPropagation()}>
           {l && (
             <button className="btn sm ghost" disabled={busy} onClick={() => onCopy(false)} title="Copy the ASCII-armoured public key">
-              ⧉ Copy
+              <Icon name="copy" size={14} /> Copy
             </button>
           )}
           {l && !g && (
-            <Menu
-              label="⬆ GitHub ▾"
+            <MenuButton
+              label={<><Icon name="up" size={14} /> GitHub ▾</>}
               disabled={busy}
               items={[
                 { label: 'Add to GitHub', hint: readable ? 'Via the API' : 'Via API — needs a token with “GPG keys”', onClick: onUpload },
-                { label: 'Copy & open GitHub ↗', hint: 'Always works — paste it on github.com', onClick: () => onCopy(true) },
+                { label: <>Copy & open GitHub <Icon name="external" size={14} /></>, hint: 'Always works — paste it on github.com', onClick: () => onCopy(true) },
               ]}
             />
           )}
           {l && !isSigning && (
             <button className="btn sm ghost" onClick={onSign} title="Sign your commits with this key (global git config)">
-              ✍ Sign
+              <Icon name="sign" size={14} /> Sign
             </button>
           )}
           {g && (
             <button className="btn sm ghost kx-danger" onClick={onRemove} title="Remove from GitHub">
-              🗑
+              <Icon name="trash" size={14} />
             </button>
           )}
         </span>
@@ -1312,7 +1309,7 @@ function GpgRow({
               <>
                 <span>On GitHub</span>
                 <span>
-                  added {relTime(g.createdAt)} · {g.subkeys} subkey(s) · {g.emails.map((e) => `${e.email}${e.verified ? ' ✓' : ' (unverified)'}`).join(', ') || 'no email'}
+                  added {relTime(g.createdAt)} · {g.subkeys} subkey(s) · {g.emails.map((e) => `${e.email}${e.verified ? '' : ' (unverified)'}`).join(', ') || 'no email'}
                 </span>
               </>
             )}
@@ -1380,7 +1377,7 @@ function GenerateGpgDialog({
   return (
     <Modal
       title={step === 2 ? 'GPG key ready' : 'New GPG signing key'}
-      icon={step === 2 ? '✅' : '✍'}
+      icon={step === 2 ? <Icon name="ok" /> : <Icon name="sign" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -1399,9 +1396,9 @@ function GenerateGpgDialog({
               ← Back
             </button>
             <span className="grow" />
-            <button className="btn primary" disabled={busy || !passOk} onClick={() => void generate()}>
-              {busy ? 'Generating…' : '🔒 Generate key'}
-            </button>
+            <Button variant="main" icon={<Icon name="lock" />} busy={busy} disabled={!passOk} onClick={() => void generate()}>
+              Generate key
+            </Button>
           </>
         ) : (
           <button className="btn primary" onClick={onClose}>
@@ -1436,13 +1433,16 @@ function GenerateGpgDialog({
           </div>
           <div className="kx-inline">
             <span className="kx-k">Expires</span>
-            <div className="segmented">
-              {(['1y', '2y', 'never'] as const).map((x) => (
-                <button key={x} className={expiry === x ? 'on' : ''} onClick={() => setExpiry(x)}>
-                  {x === 'never' ? 'Never' : x === '1y' ? '1 year' : '2 years ★'}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label="Expires"
+              value={expiry}
+              onChange={setExpiry}
+              options={[
+                { value: '1y', label: '1 year' },
+                { value: '2y', label: <>2 years <Icon name="star" size={14} filled /></> },
+                { value: 'never', label: 'Never' },
+              ]}
+            />
           </div>
           <div className="kx-note">Use a verified email of your GitHub account — otherwise commits are not shown as Verified. Creates an ed25519 key in your GnuPG keyring.</div>
         </>
@@ -1471,7 +1471,7 @@ function GenerateGpgDialog({
           {failure && (
             <div className="kx-strip danger" role="alert">
               <div className="kx-strip-line">
-                <span className="kx-strip-ico">⚠</span>
+                <span className="kx-strip-ico"><Icon name="warn" size={14} /></span>
                 <span className="grow">
                   <strong>{failure.title}</strong> — {failure.message}
                 </span>
@@ -1492,29 +1492,29 @@ function GenerateGpgDialog({
             <strong>{created.key.uid}</strong>
             <code className="kx-fp">{created.key.keyId}</code>
             <button className="btn sm ghost" onClick={() => void copyText(created.publicKey, toast, 'GPG public key')}>
-              ⧉ Copy public key
+              <Icon name="copy" size={14} /> Copy public key
             </button>
           </div>
           <ol className="kx-next">
             <li className={onGh ? 'done' : ''}>
-              <span className="kx-next-t">{onGh ? '✓ On GitHub' : 'Add it to GitHub'}</span>
+              <span className="kx-next-t">{onGh ? <><Icon name="ok" size={14} /> On GitHub</> : 'Add it to GitHub'}</span>
               {!onGh && (
                 <span className="kx-next-a">
                   <button className="btn sm primary" onClick={() => onUpload(created.key.uid || created.key.keyId, created.publicKey)}>
-                    ⬆ Add to GitHub
+                    <Icon name="up" size={14} /> Add to GitHub
                   </button>
                   <button className="btn sm ghost" onClick={() => onCopyOpen(created.publicKey)}>
-                    ⧉ Copy &amp; open GitHub ↗
+                    <Icon name="copy" size={14} /> Copy &amp; open GitHub <Icon name="external" size={14} />
                   </button>
                 </span>
               )}
             </li>
             <li className={isSigning ? 'done' : ''}>
-              <span className="kx-next-t">{isSigning ? '✓ Signs your commits' : 'Sign commits with it'}</span>
+              <span className="kx-next-t">{isSigning ? <><Icon name="ok" size={14} /> Signs your commits</> : 'Sign commits with it'}</span>
               {!isSigning && (
                 <span className="kx-next-a">
                   <button className="btn sm" onClick={() => onSign(created.key)}>
-                    ✍ Use for commit signing…
+                    <Icon name="sign" size={14} /> Use for commit signing…
                   </button>
                 </span>
               )}

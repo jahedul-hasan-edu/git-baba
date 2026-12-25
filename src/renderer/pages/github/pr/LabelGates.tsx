@@ -3,6 +3,8 @@ import type { LabelGate, PrCheck, PrDetails, RepoMetadata } from '../../../../sh
 import { useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { Hourglass } from '../../../components/Hourglass';
+import { Button } from '../../../components/ui/Button';
+import { Icon } from '../../../components/ui/Icon';
 
 interface Props {
   repoId: string;
@@ -68,7 +70,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
       setNote({
         gate: watching.workflow,
         tone: watchedStatus.passed ? 'ok' : 'warn',
-        text: watchedStatus.passed ? `✓ ${watching.workflow} passed — the pull request can move on.` : `${watching.workflow} finished but still failed. Open its logs below to see why.`,
+        text: watchedStatus.passed ? `${watching.workflow} passed — the pull request can move on.` : `${watching.workflow} finished but still failed. Open its logs below to see why.`,
       });
       onChanged();
     }
@@ -163,7 +165,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
         return (
           <div key={g.workflowId} className={`label-gate ${state}`}>
             <div className="label-gate-head">
-              <span className="label-gate-icon">🏷</span>
+              <span className="label-gate-icon"><Icon name="tag" size={14} /></span>
               <div className="grow" style={{ minWidth: 0 }}>
                 <strong>{g.name}</strong>
                 <div className="small muted">
@@ -183,16 +185,19 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
             {missing.length > 0 && (
               <div className="label-gate-actions">
                 {missing.map((l) => (
-                  <button
+                  <Button
                     key={l}
-                    className="btn sm primary"
+                    variant="main"
+                    size="sm"
+                    icon={<Icon name="plus" />}
+                    busy={working === `${g.workflowId}:${l}`}
                     disabled={!canWrite || busy || working !== null}
                     title={canWrite ? (repoHasLabel(l) ? `Add “${l}” to this pull request` : `“${l}” does not exist in the repository yet — it will be created`) : 'Changing labels needs write access'}
                     onClick={() => void addLabel(g, l)}
                   >
-                    {working === `${g.workflowId}:${l}` ? 'Adding…' : `＋ ${l}`}
+                    {l}
                     {g.reactsToLabeling ? '' : ' & re-run'}
-                  </button>
+                  </Button>
                 ))}
                 {!g.reactsToLabeling && <span className="small muted">This workflow does not listen for label changes, so it is re-run after the label is added.</span>}
               </div>
@@ -202,7 +207,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
               <div className="label-gate-actions">
                 {blocking.map((l) => (
                   <button key={l} className="btn sm" disabled={!canWrite || busy || working !== null} onClick={() => void removeLabel(g, l)}>
-                    − Remove “{l}”
+                    <Icon name="minus" size={14} /> Remove “{l}”
                   </button>
                 ))}
               </div>

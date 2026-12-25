@@ -3,10 +3,10 @@ import type { DraftReviewComment, GhRepoContext, MergeMethod, PrCommit, PrDetail
 import type { CommitDetails, FriendlyError } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Avatar, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
+import { relTime, useGh, useMutation } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
-import { Modal, Spinner } from '../../components/Modal';
-import { ConfirmDialog } from '../../dialogs/ConfirmDialog';
+import { Modal } from '../../components/ui/Modal';
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { BrowserSignIn } from '../../components/github/BrowserSignIn';
@@ -16,7 +16,16 @@ import { ChecksSecurity } from './pr/ChecksSecurity';
 import { CommitsTimeline } from './pr/CommitsTimeline';
 import { MergeBar } from './pr/MergeStatusPanel';
 import { PrHero } from './pr/PrHero';
-import { Snack } from '../../components/Snack';
+import { Notice } from '../../components/ui/Notice';
+import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Button } from '../../components/ui/Button';
+import { Tabs } from '../../components/ui/Tabs';
+import { Menu, MenuItem } from '../../components/ui/Menu';
+import { Badge } from '../../components/ui/Badge';
+import { Avatar } from '../../components/ui/Avatar';
+import { BabaMini } from '../../components/ui/Baba';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 /** Markdown body for descriptions and comments; links open in the browser, never in the app window. */
 function MdBody({ text, empty = 'No description provided.' }: { text: string; empty?: string }) {
@@ -71,7 +80,7 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
     );
   }
   const pr = details.data;
-  if (!pr) return <div className="content"><Skeleton kind="detail" rows={6} label="Loading pull request" /></div>;
+  if (!pr) return <div className="content"><Loading fill label="Loading pull request" /></div>;
 
   const refresh = () => void details.reload();
   const refreshAll = () => {
@@ -99,25 +108,18 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
           onBack={onBack}
         />
 
-        <nav className="pdv-tabs" role="tablist">
-          {(
-            [
-              ['conversation', 'Conversation', pr.comments],
-              ['commits', 'Commits', pr.commits],
-              ['checks', 'Checks', pr.checksSummary.total],
-              ['files', 'Files', pr.changedFiles],
-            ] as [Tab, string, number][]
-          ).map(([id, label, n]) => (
-            <button key={id} role="tab" aria-selected={tab === id} className={`pdv-tab ${tab === id ? 'on' : ''}`} onClick={() => setTab(id)}>
-              {label}
-              <span className="pdv-chip">
-                {n}
-                {id === 'checks' && pr.checksSummary.failed > 0 && <i className="pdv-dot danger" />}
-                {id === 'checks' && !pr.checksSummary.failed && pr.checksSummary.pending > 0 && <i className="pdv-dot warn" />}
-              </span>
-            </button>
-          ))}
-          <span className="spacer" />
+        <Tabs<Tab>
+          className="pdv-tabs"
+          label="Pull request"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'conversation', label: 'Conversation', count: pr.comments },
+            { id: 'commits', label: 'Commits', count: pr.commits },
+            { id: 'checks', label: 'Checks', count: pr.checksSummary.total, mark: pr.checksSummary.failed > 0 ? 'danger' : pr.checksSummary.pending > 0 ? 'warn' : undefined },
+            { id: 'files', label: 'Files', count: pr.changedFiles },
+          ]}
+        >
           {pr.state === 'OPEN' && (
               <button className={`pdv-review ${pending.length ? 'has' : ''}`} onClick={() => setReviewOpen(true)} title={pending.length ? `Finish review (${pending.length} pending)` : 'Review changes'} aria-label="Review changes">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -128,7 +130,7 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
                 {pending.length > 0 && <span className="pdv-review-n">{pending.length}</span>}
               </button>
             )}
-        </nav>
+        </Tabs>
       </div>
 
       <OverlayScroll>
@@ -207,7 +209,7 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
       )}
       {closeConfirm && (
         <ConfirmDialog
-          title={closeConfirm === 'closed' ? 'Close Pull Request' : 'Reopen Pull Request'}
+          title={closeConfirm === 'closed' ? 'Close pull request' : 'Reopen pull request'}
           explanation={closeConfirm === 'closed' ? <>Closes #{number} without merging. It can be reopened later.</> : <>Reopens #{number}.</>}
           impact="No code is merged, pushed or deleted."
           confirmLabel={closeConfirm === 'closed' ? 'Close pull request' : 'Reopen pull request'}
@@ -230,33 +232,22 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
 /** A comment card's ⋯ menu (Edit). */
 function MoreMenu({ items }: { items: [string, () => void][] }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener('mousedown', close);
-    return () => window.removeEventListener('mousedown', close);
-  }, [open]);
+  const ref = useRef<HTMLSpanElement>(null);
+  useTopLayer(open, () => setOpen(false), ref);
   if (!items.length) return null;
   return (
-    <span className="pdv-more-wrap">
+    <span className="pdv-more-wrap" ref={ref}>
       <button className="pdv-icon" aria-label="More" onClick={() => setOpen((o) => !o)}>
-        ⋯
+        <Icon name="more" size={14} />
       </button>
       {open && (
-        <div className="dropdown pop-in pdv-more" onMouseDown={(e) => e.stopPropagation()}>
+        <Menu label="More" onMouseDown={(e) => e.stopPropagation()} onClick={() => setOpen(false)}>
           {items.map(([l, fn]) => (
-            <div
-              key={l}
-              className="dropdown-item"
-              onClick={() => {
-                setOpen(false);
-                fn();
-              }}
-            >
+            <MenuItem key={l} onClick={fn}>
               {l}
-            </div>
+            </MenuItem>
           ))}
-        </div>
+        </Menu>
       )}
     </span>
   );
@@ -282,7 +273,7 @@ function CommitGroup({ list, author }: { list: Extract<TimelineEvent, { type: 'c
   const shown = all ? list : list.slice(-3).reverse();
   return (
     <div className="pdv-item pdv-event">
-      <span className="pdv-node">⟜</span>
+      <span className="pdv-node"><Icon name="up" size={14} /></span>
       <div className="grow">
         <div className="pdv-event-line">
           <strong>{author}</strong> pushed {list.length} commit{list.length === 1 ? '' : 's'} <span className="muted">· {relTime(list[list.length - 1].at)}</span>
@@ -360,7 +351,7 @@ function Conversation({
     <div className="pdv-tl">
       <div className="pdv-item">
         <span className="pdv-node av">
-          <Avatar login={pr.author?.login} size={26} />
+          <Avatar name={pr.author?.login} size={28} />
         </span>
         <div className="pdv-card grow">
           <div className="pdv-card-head">
@@ -385,7 +376,7 @@ function Conversation({
           return (
             <div key={it.i} className="pdv-item">
               <span className="pdv-node av">
-                <Avatar login={c.author?.login} size={26} />
+                <Avatar name={c.author?.login} size={28} />
               </span>
               <div className="pdv-card grow">
                 <div className="pdv-card-head">
@@ -407,7 +398,7 @@ function Conversation({
           );
         }
         if (e.type === 'review') {
-          const look = e.state === 'APPROVED' ? ['ok', '✓', 'approved these changes'] : e.state === 'CHANGES_REQUESTED' ? ['danger', '✕', 'requested changes'] : e.state === 'DISMISSED' ? ['', '⊘', 'review was dismissed'] : ['', '👁', 'reviewed'];
+          const look = e.state === 'APPROVED' ? ['ok', <Icon name="ok" />, 'approved these changes'] : e.state === 'CHANGES_REQUESTED' ? ['danger', <Icon name="close" />, 'requested changes'] : e.state === 'DISMISSED' ? ['', <Icon name="block" />, 'review was dismissed'] : ['', <Icon name="eye" />, 'reviewed'];
           return (
             <div key={it.i} className="pdv-item pdv-event">
               <span className={`pdv-node ${look[0]}`}>{look[1]}</span>
@@ -427,7 +418,7 @@ function Conversation({
         if (e.type === 'commit') return null;
         return (
           <div key={it.i} className="pdv-item pdv-event">
-            <span className="pdv-node">◉</span>
+            <span className="pdv-node"><Icon name="commit" size={14} /></span>
             <div className="pdv-event-line grow">
               <strong>{e.actor ?? 'someone'}</strong> {e.text} <span className="muted">· {relTime(e.at)}</span>
             </div>
@@ -437,11 +428,11 @@ function Conversation({
 
       {pr.reviewThreads.length > 0 && (
         <div className="pdv-item">
-          <span className={`pdv-node ${unresolved.length ? 'warn' : ''}`}>💬</span>
+          <span className={`pdv-node ${unresolved.length ? 'warn' : ''}`}><Icon name="comment" size={14} /></span>
           <div className="pdv-card grow">
             <div className="pdv-card-head">
               <strong>Review conversations</strong>
-              <span className="pdv-chip">{pr.reviewThreads.length}</span>
+              <Badge>{pr.reviewThreads.length}</Badge>
               {unresolved.length > 0 && <span className="badge warn">{unresolved.length} unresolved</span>}
             </div>
             <div className="pdv-card-body">
@@ -455,7 +446,7 @@ function Conversation({
 
       {pr.state === 'OPEN' && s.failed > 0 && (
         <div className="pdv-item">
-          <span className="pdv-node danger">✕</span>
+          <span className="pdv-node danger"><Icon name="close" size={14} /></span>
           <div className="pdv-alert grow">
             <span className="grow">
               <strong>{failing.length ? failing.slice(0, 2).join(', ') + (failing.length > 2 ? ` +${failing.length - 2}` : '') : `${s.failed} check${s.failed === 1 ? '' : 's'}`}</strong> failed
@@ -463,16 +454,16 @@ function Conversation({
             <button className="btn sm" onClick={onShowChecks}>
               Details
             </button>
-            <button className="btn sm" disabled={rerunBusy} onClick={onRerun}>
-              {rerunBusy ? 'Re-running…' : 'Re-run'}
-            </button>
+            <Button size="sm" busy={rerunBusy} onClick={onRerun}>
+              Re-run
+            </Button>
           </div>
         </div>
       )}
 
       <div className="pdv-item">
         <span className="pdv-node av">
-          <Avatar login={activeAccount?.login} size={26} />
+          <Avatar name={activeAccount?.login} size={28} />
         </span>
         <div className="pdv-card pdv-composer grow">
           <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && void post()} placeholder="Write a comment…" />
@@ -511,17 +502,20 @@ function CommitModal({ repoId, oid, message, prUrl, onClose }: { repoId: string;
     };
   }, [repoId, oid]);
   return (
-    <Modal title={`Commit ${oid.slice(0, 7)}`} size="wide" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+    <Modal title={`Commit ${oid.slice(0, 7)}`} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       <pre className="commit-body">{message}</pre>
-      {!details && !error && <Spinner label="Loading commit from your local repository…" />}
+      {!details && !error && <Loading size="sm" label="Reading the commit from your local repository" />}
       {error && (
-        <Snack kind="info">
-          <span className="icon">ℹ</span>
-          <div className="grow">This commit is not in your local repository yet (fetch the branch to see its diff here).</div>
-          <button className="btn sm" onClick={() => call('shell:openExternal', { url: `${prUrl}/commits/${oid}` }).catch(() => undefined)}>
-            View on GitHub
-          </button>
-        </Snack>
+        <Notice
+          tone="info"
+          action={
+            <button className="btn sm" onClick={() => call('shell:openExternal', { url: `${prUrl}/commits/${oid}` }).catch(() => undefined)}>
+              View on GitHub
+            </button>
+          }
+        >
+          This commit is not in your local repository yet (fetch the branch to see its diff here).
+        </Notice>
       )}
       {details && (
         <>
@@ -582,10 +576,10 @@ function ReviewSubmitDialog({
     }
   };
 
-  const KINDS: [ReviewEvent, string, string, string][] = [
-    ['COMMENT', '💬', 'Comment', ''],
-    ['APPROVE', '✓', 'Approve', 'ok'],
-    ['REQUEST_CHANGES', '✕', 'Request changes', 'danger'],
+  const KINDS: [ReviewEvent, ReactNode, string, string][] = [
+    ['COMMENT', <Icon name="comment" />, 'Comment', ''],
+    ['APPROVE', <Icon name="ok" />, 'Approve', 'ok'],
+    ['REQUEST_CHANGES', <Icon name="close" />, 'Request changes', 'danger'],
   ];
 
   return (
@@ -599,23 +593,23 @@ function ReviewSubmitDialog({
           <button className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
-          <button className={`btn ${event === 'REQUEST_CHANGES' ? 'danger solid' : 'primary'}`} disabled={busy || empty} onClick={submit}>
-            {busy ? 'Submitting…' : event === 'APPROVE' ? '✓ Approve' : event === 'REQUEST_CHANGES' ? 'Request changes' : 'Submit'}
-          </button>
+          <Button variant={event === 'REQUEST_CHANGES' ? 'danger' : 'main'} solid={event === 'REQUEST_CHANGES'} icon={event === 'APPROVE' && <Icon name="ok" />} busy={busy} disabled={empty} onClick={submit}>
+            {event === 'APPROVE' ? 'Approve' : event === 'REQUEST_CHANGES' ? 'Request changes' : 'Submit'}
+          </Button>
         </>
       }
     >
       {error && <ErrorPanel error={error} />}
       <div className="rvw">
         <div className="rvw-chips">
-          <span className="rvw-chip mono" title="Reviewed commit">⎇ {(files?.headOid ?? pr.headRefOid).slice(0, 7)}</span>
-          <span className="rvw-chip" title="Changed files">▤ {pr.changedFiles}</span>
+          <Badge className="mono" title="Reviewed commit"><Icon name="commit" size={14} /> {(files?.headOid ?? pr.headRefOid).slice(0, 7)}</Badge>
+          <Badge title="Changed files"><Icon name="file" size={14} /> {pr.changedFiles}</Badge>
           {s.total > 0 && (
-            <span className={`rvw-chip ${s.failed ? 'danger' : s.pending ? 'warn' : 'ok'}`} title={`${s.passed} passed · ${s.failed} failed · ${s.pending} pending`}>
-              {s.failed ? `✕ ${s.failed}` : s.pending ? `◌ ${s.pending}` : `✓ ${s.passed}`}
-            </span>
+            <Badge tone={s.failed ? 'danger' : s.pending ? 'warn' : 'ok'} title={`${s.passed} passed · ${s.failed} failed · ${s.pending} pending`}>
+              {s.failed ? <><Icon name="close" size={14} /> {s.failed}</> : s.pending ? <><BabaMini /> {s.pending}</> : <><Icon name="ok" size={14} /> {s.passed}</>}
+            </Badge>
           )}
-          {pending.length > 0 && <span className="rvw-chip info">✎ {pending.length}</span>}
+          {pending.length > 0 && <Badge tone="info"><Icon name="edit" size={14} /> {pending.length}</Badge>}
         </div>
 
         <div className="rvw-kinds" role="radiogroup" aria-label="Review type">
@@ -642,7 +636,7 @@ function ReviewSubmitDialog({
                 </span>
                 <span className="grow ellipsis">{c.body}</span>
                 <button className="pdv-icon" onClick={() => onRemove(c)} aria-label="Remove">
-                  ✕
+                  <Icon name="close" size={14} />
                 </button>
               </div>
             ))}

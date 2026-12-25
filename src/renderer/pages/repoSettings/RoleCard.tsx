@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { GhRepoContext } from '../../../shared/github';
+import { Icon } from '../../components/ui/Icon';
 
 const LEVELS = ['READ', 'TRIAGE', 'WRITE', 'MAINTAIN', 'ADMIN'] as const;
 type Level = (typeof LEVELS)[number];
 
-const LEVEL_INFO: Record<Level, { icon: string; label: string; blurb: string }> = {
-  READ: { icon: '👁', label: 'Read', blurb: 'View and clone the code, open issues and comment.' },
-  TRIAGE: { icon: '🏷', label: 'Triage', blurb: 'Manage issues and pull requests without write access to the code.' },
-  WRITE: { icon: '✎', label: 'Write', blurb: 'Push branches, merge pull requests and run workflows.' },
-  MAINTAIN: { icon: '🛠', label: 'Maintain', blurb: 'Manage the repository without access to sensitive or destructive actions.' },
-  ADMIN: { icon: '👑', label: 'Admin', blurb: 'Full access, including settings, secrets, deploy keys and deletion.' },
+const LEVEL_INFO: Record<Level, { icon: ReactNode; label: string; blurb: string }> = {
+  READ: { icon: <Icon name="eye" />, label: 'Read', blurb: 'View and clone the code, open issues and comment.' },
+  TRIAGE: { icon: <Icon name="tag" />, label: 'Triage', blurb: 'Manage issues and pull requests without write access to the code.' },
+  WRITE: { icon: <Icon name="edit" />, label: 'Write', blurb: 'Push branches, merge pull requests and run workflows.' },
+  MAINTAIN: { icon: <Icon name="wrench" />, label: 'Maintain', blurb: 'Manage the repository without access to sensitive or destructive actions.' },
+  ADMIN: { icon: <Icon name="crown" />, label: 'Admin', blurb: 'Full access, including settings, secrets, deploy keys and deletion.' },
 };
 
 /** What each level unlocks in this app, from the lowest level that allows it. */
@@ -77,7 +78,7 @@ export function RoleCard({ ctx }: { ctx: GhRepoContext }) {
               const ok = LEVELS.indexOf(a.from) <= shownRank;
               return (
                 <li key={a.label} className={ok ? 'ok' : 'off'}>
-                  <span>{ok ? '✓' : '✕'}</span> {a.label}
+                  <span>{ok ? <Icon name="ok" size={14} /> : <Icon name="close" size={14} />}</span> {a.label}
                 </li>
               );
             })}
@@ -85,7 +86,7 @@ export function RoleCard({ ctx }: { ctx: GhRepoContext }) {
         </div>
       )}
       <div className="role-foot small muted">
-        {ctx.isPrivate ? '🔒 Private' : '🌐 Public'} · {ctx.ownerType === 'Organization' ? 'organisation' : 'personal'} repository
+        {ctx.isPrivate ? <><Icon name="lock" size={14} /> Private</> : <><Icon name="globe" size={14} /> Public</>} · {ctx.ownerType === 'Organization' ? 'organisation' : 'personal'} repository
       </div>
     </div>
   );

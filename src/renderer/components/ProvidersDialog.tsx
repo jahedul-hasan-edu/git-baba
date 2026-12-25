@@ -6,6 +6,7 @@ import { useApp } from '../state/AppState';
 import { ProviderMono } from './ProviderMono';
 import { openAccountsHub } from '../services/accountsHub';
 import { CONNECTIONS_CHANGED } from '../hooks/useAllAccounts';
+import { Icon } from './ui/Icon';
 
 /**
  * The welcome screen: every provider as a large tile with its logo — connected ones lit with a count, what
@@ -42,7 +43,7 @@ export function ProviderGallery() {
             >
               <span className="pvg-logo">
                 <ProviderMono id={p.id} size={46} />
-                {count > 0 && <span className="pvg-on">✓</span>}
+                {count > 0 && <span className="pvg-on"><Icon name="ok" size={14} /></span>}
               </span>
               <strong>{p.name}</strong>
               <span className="pvg-marks" aria-label="What works">
@@ -50,7 +51,7 @@ export function ProviderGallery() {
                   const s = p.features[k];
                   return (
                     <i key={k} className={`m-${s ?? 'none'}`} title={`${label}: ${s === 'app' ? 'in the app' : s === 'web' ? 'on the website' : 'not available'}`}>
-                      {s === 'app' ? '●' : s === 'web' ? '↗' : '·'}
+                      {s === 'app' ? <Icon name="dot" size={14} filled /> : s === 'web' ? <Icon name="external" size={14} /> : '·'}
                     </i>
                   );
                 })}

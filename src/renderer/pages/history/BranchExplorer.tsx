@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { GraphCommit } from '../../../shared/types';
-import { branchColor } from '../../components/BranchPicker';
+import { branchColor } from './graphStyle';
 import { relative } from '../../components/FileDiffList';
 import { requestRailAction } from '../../services/railActions';
 import { prefGet, prefSet } from '../../services/repoPrefs';
+import { Busy } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
 
 /** Width of one commit column at 100% zoom, height of one branch lane. */
 const COL = 34;
@@ -335,7 +337,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
         // A merge arrives at the merge commit; a new branch leaves its base commit.
         const bend = Math.min(60, Math.max(18, (xc - xp) / 2));
         const d = k > 0 ? `M${xp} ${yp}C${xc - bend} ${yp} ${xc - bend} ${yc} ${xc - 9} ${yc}` : `M${xp} ${yp}C${xp + bend} ${yp} ${xp + bend} ${yc} ${xp + bend * 2} ${yc}L${xc} ${yc}`;
-        out.push({ key: `${p}>${c.hash}`, d, kind: k > 0 ? 'merge' : 'branch', color: k > 0 ? 'var(--ok, #3fb950)' : lanes[lc].color, cols: [colOf.get(p)!, colOf.get(c.hash)!] });
+        out.push({ key: `${p}>${c.hash}`, d, kind: k > 0 ? 'merge' : 'branch', color: k > 0 ? 'var(--ok)' : lanes[lc].color, cols: [colOf.get(p)!, colOf.get(c.hash)!] });
       });
     }
     return out;
@@ -410,20 +412,20 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
     <div className="bx" ref={wrapRef} tabIndex={0} onKeyDown={onKey} aria-label="Branch Explorer">
       <div className="bx-tools">
         <button className="bx-btn" onClick={() => headOid && onSelect(headOid)} disabled={!headOid || !byHash.has(headOid)} title="Go to HEAD">
-          ⌖ HEAD
+          <Icon name="target" size={14} /> HEAD
         </button>
         <button className="bx-btn" onClick={fit} title="Fit all commits">
-          ⤢ Fit
+          <Icon name="full" size={14} /> Fit
         </button>
         <div className="bx-zoom" role="group" aria-label="Zoom">
           <button onClick={() => zoomTo(zoom * 0.8)} title="Zoom out (Ctrl −)">
-            −
+            <Icon name="minus" size={14} />
           </button>
           <button className="bx-zoom-n" onClick={() => zoomTo(1)} title="Reset zoom (Ctrl 0)">
             {Math.round(zoom * 100)}%
           </button>
           <button onClick={() => zoomTo(zoom * 1.25)} title="Zoom in (Ctrl +)">
-            +
+            <Icon name="plus" size={14} />
           </button>
         </div>
       </div>
@@ -467,10 +469,10 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                         {isHead && <span className="bx-here">HEAD</span>}
                         <span className="bx-lane-acts">
                           <button onClick={() => setSolo(solo === l.name ? null : l.name)} title={solo === l.name ? 'Show all lanes' : 'Show only this branch (and main)'}>
-                            {solo === l.name ? '◉' : '◎'}
+                            {solo === l.name ? <Icon name="eye" size={14} /> : <Icon name="eye" size={14} />}
                           </button>
                           <button onClick={() => hide(l.name)} title="Hide this lane">
-                            ✕
+                            <Icon name="close" size={14} />
                           </button>
                         </span>
                       </>
@@ -566,7 +568,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
             <svg width={width} height={height} className="bx-svg">
               <defs>
                 <marker id="bx-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                  <path d="M0 0L8 4L0 8z" fill="var(--ok, #3fb950)" />
+                  <path d="M0 0L8 4L0 8z" fill="var(--ok)" />
                 </marker>
               </defs>
               {lanes.map((l, i) => (
@@ -642,8 +644,8 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
             </svg>
           </div>
           {hasMore && scroll.left < 160 && (
-            <button className="bx-more" onClick={onLoadMore} disabled={loading} style={{ top: RULER_H + 8 }} title="Load older commits">
-              {loading ? 'Loading…' : '‹ Older commits'}
+            <button className="bx-more" onClick={onLoadMore} disabled={loading} aria-busy={loading || undefined} style={{ top: RULER_H + 8 }} title="Load older commits">
+              <Busy on={loading}>‹ Older commits</Busy>
             </button>
           )}
         </div>

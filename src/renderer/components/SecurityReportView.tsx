@@ -1,10 +1,10 @@
 import type { SecurityReport } from '../../shared/types';
-import { Snack } from './Snack';
+import { Notice, type NoticeTone } from './ui/Notice';
 
-const STATUS_TEXT: Record<SecurityReport['status'], { label: string; cls: string; icon: string }> = {
-  REVIEW_REQUIRED: { label: 'REVIEW REQUIRED', cls: 'danger', icon: '⛔' },
-  REVIEW_RECOMMENDED: { label: 'REVIEW RECOMMENDED', cls: 'warn', icon: '⚠' },
-  NO_ISSUES_DETECTED: { label: 'NO ISSUES DETECTED', cls: 'ok', icon: '✓' },
+const STATUS_TEXT: Record<SecurityReport['status'], { label: string; tone: NoticeTone }> = {
+  REVIEW_REQUIRED: { label: 'REVIEW REQUIRED', tone: 'danger' },
+  REVIEW_RECOMMENDED: { label: 'REVIEW RECOMMENDED', tone: 'warn' },
+  NO_ISSUES_DETECTED: { label: 'NO ISSUES DETECTED', tone: 'ok' },
 };
 
 export function SecurityReportView({ report, onOpenFile }: { report: SecurityReport; onOpenFile?: (path: string) => void }) {
@@ -16,16 +16,13 @@ export function SecurityReportView({ report, onOpenFile }: { report: SecurityRep
   }
   return (
     <div>
-      <Snack kind={s.cls}>
-        <span className="icon">{s.icon}</span>
-        <div className="grow">
-          <strong>Security Status: {s.label}</strong>
-          <div>{report.headline}</div>
-          <div className="small muted">
-            {report.scannedFiles} changed file(s) inspected{report.partial ? ' · some content could only be partially scanned' : ''}
-          </div>
+      <Notice tone={s.tone}>
+        <strong>Security status: {s.label}</strong>
+        <div>{report.headline}</div>
+        <div className="small muted">
+          {report.scannedFiles} changed file(s) inspected{report.partial ? ' · some content could only be partially scanned' : ''}
         </div>
-      </Snack>
+      </Notice>
 
       {report.flaggedFiles.length > 0 && (
         <div className="card">

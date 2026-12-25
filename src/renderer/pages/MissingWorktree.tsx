@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RepoSummary } from '../../shared/types';
-import { Spinner } from '../components/Modal';
+import { Spinner } from '../components/ui/Modal';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 const norm = (p: string) => p.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -104,30 +106,27 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
 
   return (
     <div className="content mw">
-      <Snack kind="warn">
-        <span className="icon">⚠</span>
+      <Notice tone="warn">
+        <strong>This worktree's folder was deleted</strong>
         <div>
-          <strong>This worktree's folder was deleted</strong>
-          <div>
-            <span className="mono">{repo.path}</span> no longer exists.{' '}
-            {parent
-              ? stale
-                ? `Git still keeps a stale record of it in ${parent.name}, which is cleaned up when you recreate or remove it.`
-                : `It was removed outside Git Baba, and Git no longer lists it as a worktree of ${parent.name}.`
-              : 'It was removed outside Git Baba.'}{' '}
-            Committed work is safe in the repository; only changes that were never committed in that folder are gone.
-          </div>
-          {guessInParent && parent && (
-            <div className="mw-note">
-              Its branch <span className="mono">{guess}</span> is now checked out in <strong>{parent.name}</strong>. You can keep working there, or hand the branch back to this worktree below.
-            </div>
-          )}
+          <span className="mono">{repo.path}</span> no longer exists.{' '}
+          {parent
+            ? stale
+              ? `Git still keeps a stale record of it in ${parent.name}, which is cleaned up when you recreate or remove it.`
+              : `It was removed outside Git Baba, and Git no longer lists it as a worktree of ${parent.name}.`
+            : 'It was removed outside Git Baba.'}{' '}
+          Committed work is safe in the repository; only changes that were never committed in that folder are gone.
         </div>
-      </Snack>
+        {guessInParent && parent && (
+          <div className="mw-note">
+            Its branch <span className="mono">{guess}</span> is now checked out in <strong>{parent.name}</strong>. You can keep working there, or hand the branch back to this worktree below.
+          </div>
+        )}
+      </Notice>
 
       <div className="mw-cards">
         <div className="mw-card is-pick">
-          <div className="mw-ic">⎇</div>
+          <div className="mw-ic"><Icon name="branch" size={14} /></div>
           <div className="grow">
             <strong>Recreate the worktree</strong>
             <div className="small muted">Adds the folder back at the same place with a branch checked out.</div>
@@ -202,9 +201,9 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
                 )}
 
                 <div className="mw-row mt">
-                  <button className="btn primary" disabled={!canRestore} onClick={() => void restore()}>
-                    {busy === 'restore' ? 'Working…' : holder ? `Switch ${holder.name} to ${switchTo || '…'} & recreate` : 'Recreate worktree'}
-                  </button>
+                  <Button variant="main" busy={busy === 'restore'} disabled={!canRestore} onClick={() => void restore()}>
+                    {holder ? `Switch ${holder.name} to ${switchTo || '…'} & recreate` : 'Recreate worktree'}
+                  </Button>
                 </div>
               </>
             )}
@@ -213,7 +212,7 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
 
         {parent && (
           <div className="mw-card">
-            <div className="mw-ic">↩</div>
+            <div className="mw-ic"><Icon name="undo" size={14} /></div>
             <div className="grow">
               <strong>Keep working in {parent.name}</strong>
               <div className="small muted">The main repository{parent.branch ? `, on ${parent.branch}` : ''}. Nothing changes.</div>
@@ -225,19 +224,19 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
         )}
 
         <div className="mw-card is-danger">
-          <div className="mw-ic">✕</div>
+          <div className="mw-ic"><Icon name="close" size={14} /></div>
           <div className="grow">
             <strong>Remove from Git Baba</strong>
             <div className="small muted">Takes it off the sidebar. Nothing on disk is touched.</div>
           </div>
           <div className="mw-actions">
-            <button className="btn danger" disabled={!!busy} onClick={() => void remove([repo], 'remove')}>
-              {busy === 'remove' ? 'Removing…' : 'Remove'}
-            </button>
+            <Button variant="danger" busy={busy === 'remove'} disabled={!!busy} onClick={() => void remove([repo], 'remove')}>
+              Remove
+            </Button>
             {deletedSiblings.length > 1 && (
-              <button className="btn" disabled={!!busy} onClick={() => void remove(deletedSiblings, 'removeAll')} title={deletedSiblings.map((r) => r.name).join('\n')}>
-                {busy === 'removeAll' ? 'Removing…' : `Remove all ${deletedSiblings.length} deleted worktrees of ${parent?.name}`}
-              </button>
+              <Button busy={busy === 'removeAll'} disabled={!!busy} onClick={() => void remove(deletedSiblings, 'removeAll')} title={deletedSiblings.map((r) => r.name).join('\n')}>
+                {`Remove all ${deletedSiblings.length} deleted worktrees of ${parent?.name}`}
+              </Button>
             )}
           </div>
         </div>

@@ -2,11 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AccountRepo } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime, Skeleton } from '../../components/github/common';
+import { relTime } from '../../components/github/common';
 import { openExternal } from '../../components/github/SecureActionDialog';
 import { CloneDialog } from '../../dialogs/CloneDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Busy } from '../../components/ui/Button';
+import { Segmented } from '../../components/ui/Segmented';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 type Sort = 'pushed' | 'size' | 'commits' | 'stars' | 'name';
 type Scope = 'all' | 'local' | 'private' | 'public' | 'archived';
@@ -98,32 +104,18 @@ export function AccountRepos() {
   return (
     <div className="arx">
       <div className="arx-bar">
-        <div className="arx-search">
-          <span aria-hidden>⌕</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Find in ${total} repositories…`} spellCheck={false} />
-          <span className="arx-sum" title={hasMore ? `${list.length} of ${total} loaded` : undefined}>
+        <SearchField className="arx-search" value={q} onChange={setQ} placeholder={`Find in ${total} repositories…`}>
+          <span className="badge" title={hasMore ? `${list.length} of ${total} loaded` : undefined}>
             {formatSize(totalSize)}
           </span>
-        </div>
-        <div className="arx-pills" role="radiogroup" aria-label="Show">
-          {SCOPES.map(([v, label]) => (
-            <button key={v} className={scope === v ? 'on' : ''} onClick={() => setScope(v)} aria-pressed={scope === v}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="arx-pills sort" role="radiogroup" aria-label="Sort">
-          {SORTS.map(([v, label]) => (
-            <button key={v} className={sort === v ? 'on' : ''} onClick={() => setSort(v)} aria-pressed={sort === v}>
-              {label}
-            </button>
-          ))}
-        </div>
+        </SearchField>
+        <Segmented label="Show" value={scope} onChange={setScope} options={SCOPES.map(([value, label]) => ({ value, label }))} />
+        <Segmented label="Sort" value={sort} onChange={setSort} options={SORTS.map(([value, label]) => ({ value, label }))} />
       </div>
 
       {error && <ErrorPanel error={error} />}
-      {loading && list.length === 0 && <Skeleton kind="cards" rows={6} label="Loading repositories" />}
-      {!loading && !error && shown.length === 0 && <div className="empty">No repository matches.</div>}
+      {loading && list.length === 0 && <Loading label="Loading repositories" />}
+      {!loading && !error && shown.length === 0 && <EmptyState>No repository matches.</EmptyState>}
 
       <div className="arx-grid">
         {shown.map((r) => {
@@ -137,7 +129,7 @@ export function AccountRepos() {
                 </span>
                 {r.isPrivate && (
                   <span className="arx-lock" title="Private">
-                    🔒
+                    <Icon name="lock" size={14} />
                   </span>
                 )}
                 {r.isFork && <span className="arx-tag">fork</span>}
@@ -151,7 +143,7 @@ export function AccountRepos() {
                   title="Open on GitHub"
                   aria-label="Open on GitHub"
                 >
-                  ↗
+                  <Icon name="external" size={14} />
                 </button>
               </div>
               {r.description && <div className="arx-desc ellipsis">{r.description}</div>}
@@ -163,19 +155,19 @@ export function AccountRepos() {
                   </span>
                 )}
                 <span title="Size">{formatSize(r.sizeKb)}</span>
-                {r.commits !== null && <span title="Commits on the default branch">◉ {r.commits.toLocaleString()}</span>}
-                {r.stars > 0 && <span title="Stars">★ {r.stars}</span>}
+                {r.commits !== null && <span title="Commits on the default branch"><Icon name="commit" size={14} /> {r.commits.toLocaleString()}</span>}
+                {r.stars > 0 && <span title="Stars"><Icon name="star" size={14} filled /> {r.stars}</span>}
                 <span className="grow" />
                 <span title={r.pushedAt ? new Date(r.pushedAt).toLocaleString() : undefined}>{r.pushedAt ? relTime(r.pushedAt) : '—'}</span>
               </div>
-              <span className={`arx-act ${here ? 'open' : ''}`}>{here ? 'Open ›' : '⤓ Clone'}</span>
+              <span className={`arx-act ${here ? 'open' : ''}`}>{here ? 'Open ›' : <><Icon name="download" size={14} /> Clone</>}</span>
             </div>
           );
         })}
       </div>
       {hasMore && (
-        <button className="arx-more" disabled={loading} onClick={() => void load(cursor)}>
-          {loading ? 'Loading…' : `Show ${Math.min(30, total - list.length)} more`}
+        <button className="arx-more" disabled={loading} aria-busy={loading || undefined} onClick={() => void load(cursor)}>
+          <Busy on={loading}>{`Show ${Math.min(30, total - list.length)} more`}</Busy>
         </button>
       )}
       {cloning && (

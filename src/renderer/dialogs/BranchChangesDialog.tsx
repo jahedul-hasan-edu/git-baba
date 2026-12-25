@@ -3,10 +3,14 @@ import type { BranchChanges, BranchInfo, CommitDetails, FriendlyError } from '..
 import { BranchPicker, toPickerItems } from '../components/BranchPicker';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { FileDiffList, relative } from '../components/FileDiffList';
-import { Avatar, Skeleton } from '../components/github/common';
-import { Modal, Spinner } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { Tabs } from '../components/ui/Tabs';
+import { SearchField } from '../components/ui/SearchField';
+import { Avatar } from '../components/ui/Avatar';
+import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 interface Props {
   repoId: string;
@@ -68,8 +72,8 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
 
   return (
     <Modal
-      size="wide"
-      icon="⎇"
+      size="lg"
+      icon={<Icon name="branch" />}
       title={
         <span className="row" style={{ gap: 8 }}>
           <span className="branch-pill mono">{branch}</span>
@@ -96,7 +100,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
       }
     >
       {error && <ErrorPanel error={error} />}
-      {loading && !data && <Skeleton kind="files" rows={6} />}
+      {loading && !data && <Loading label="Comparing the branches" />}
       {data && (
         <div className={`fade-in ${loading ? 'is-loading' : ''}`}>
           <div className="stat-strip mb">
@@ -121,26 +125,24 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
           </div>
 
           {identical ? (
-            <Snack kind="ok">
-              <span className="icon">✓</span>
-              <div>
-                <strong>Nothing new on {data.branch}.</strong> Every commit of this branch is already in {data.base}
-                {data.behind ? `, which is ${data.behind} commit(s) further ahead` : ''}.
-              </div>
-            </Snack>
+            <Notice tone="ok">
+              <strong>Nothing new on {data.branch}.</strong> Every commit of this branch is already in {data.base}
+              {data.behind ? `, which is ${data.behind} commit(s) further ahead` : ''}.
+            </Notice>
           ) : (
             <>
               <div className="row mb">
-                <div className="segmented">
-                  <button className={view === 'files' ? 'on' : ''} onClick={() => setView('files')}>
-                    Files changed <span className="badge">{data.files.length}</span>
-                  </button>
-                  <button className={view === 'commits' ? 'on' : ''} onClick={() => setView('commits')}>
-                    Commits <span className="badge">{data.commits.length}</span>
-                  </button>
-                </div>
+                <Tabs
+                  label="Changes on this branch"
+                  value={view}
+                  onChange={setView}
+                  items={[
+                    { id: 'files', label: 'Files changed', count: data.files.length },
+                    { id: 'commits', label: 'Commits', count: data.commits.length },
+                  ]}
+                />
                 <span className="spacer" />
-                {view === 'files' && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search within changes…" style={{ maxWidth: 280 }} />}
+                {view === 'files' && <SearchField value={search} onChange={setSearch} placeholder="Search within changes…" />}
               </div>
               {view === 'files' ? (
                 <FileDiffList repoId={repoId} files={data.files} diffs={data.diffs} atCommit={data.commits[0]?.hash ?? null} search={search} />
@@ -150,7 +152,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
                     <div key={c.hash} className={`commit-item ${openCommit === c.hash ? 'open' : ''}`}>
                       <div className="commit-item-head" onClick={() => setOpenCommit(openCommit === c.hash ? null : c.hash)}>
                         <span className="muted">{openCommit === c.hash ? '▾' : '▸'}</span>
-                        <Avatar login={c.author} size={22} />
+                        <Avatar name={c.author} />
                         <div className="grow">
                           <div className="ellipsis">{c.subject}</div>
                           <div className="small muted">
@@ -161,7 +163,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
                       </div>
                       {openCommit === c.hash && (
                         <div className="commit-item-body">
-                          {commit?.hash === c.hash ? <FileDiffList repoId={repoId} files={commit.files} diffs={commit.diffs} atCommit={commit.hash} search="" /> : <Spinner label="Loading commit…" />}
+                          {commit?.hash === c.hash ? <FileDiffList repoId={repoId} files={commit.files} diffs={commit.diffs} atCommit={commit.hash} search="" /> : <Loading size="sm" />}
                         </div>
                       )}
                     </div>

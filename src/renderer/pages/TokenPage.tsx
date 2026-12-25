@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TokenPermissionPreset } from '../../shared/api';
 import type { RegisteredApp } from '../../shared/github';
 import type { DetectedApp, FriendlyError, GeneratedTokenInfo, InstallationTokenRecord, KeyHandleInfo } from '../../shared/types';
-import { ConfirmDialog } from '../dialogs/ConfirmDialog';
-import { Modal } from '../components/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { AppKeyFiles } from '../components/AppKeyFiles';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { LoadError } from '../components/ui/LoadError';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 /** Raised when the saved App keys change, so the "Sign in as" dropdown can reload them. */
 export const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -83,7 +86,11 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
   const [pickTokens, setPickTokens] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<null | { kind: 'keys'; ids: string[] } | { kind: 'tokens'; ids: string[] }>(null);
 
-  const loadApps = useCallback(() => call('gh:appsList').then(setApps).catch(() => setApps([])), []);
+  const [appsError, setAppsError] = useState<unknown>(null);
+  const loadApps = useCallback(() => {
+    setAppsError(null);
+    return call('gh:appsList').then(setApps).catch(setAppsError);
+  }, []);
   const loadTokens = useCallback(() => call('github:tokenList').then(setTokens).catch(() => undefined), []);
   useEffect(() => {
     void loadApps();
@@ -268,20 +275,20 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
       <button className="btn" onClick={onClose}>
         Cancel
       </button>
-      <button className="btn primary" onClick={() => void generate()} disabled={!canGenerate} title={!key ? 'Add the private key first' : !installed ? 'The App is not installed on this repository' : !preset ? 'Choose what the token should do' : ''}>
-        {busy ? 'Generating…' : 'Generate · 1 hour'}
-      </button>
+      <Button variant="main" busy={busy} onClick={() => void generate()} disabled={!canGenerate} title={!key ? 'Add the private key first' : !installed ? 'The App is not installed on this repository' : !preset ? 'Choose what the token should do' : ''}>
+        Generate · 1 hour
+      </Button>
     </>
   );
 
   const body = (
     <div className="tk">
-      {error && <Snack kind="danger">{error.message}</Snack>}
+      {error && <Notice tone="danger">{error.message}</Notice>}
 
       {token ? (
         <div className="tk-result">
           <div className="tk-result-top">
-            <span className="tk-ok">✓ Token ready</span>
+            <span className="tk-ok"><Icon name="ok" size={14} /> Token ready</span>
             <span className="grow" />
             <span className="small muted">clears in {mmss(secondsLeft)}</span>
           </div>
@@ -319,7 +326,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
               </button>
             </span>
           ) : app ? (
-            installed ? <span className="tk-st ok">✓ Installed</span> : <span className="tk-st warn">Not installed</span>
+            installed ? <span className="tk-st ok"><Icon name="ok" size={14} /> Installed</span> : <span className="tk-st warn">Not installed</span>
           ) : null}
         </div>
       )}
@@ -335,6 +342,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
         })}
       </div>
 
+      {!!appsError && <LoadError what="your saved apps" error={appsError} onRetry={() => void loadApps()} />}
       {apps.some((a) => a.hasKey) && (
         <div className="tk-list">
           <div className="tk-list-h">
@@ -350,7 +358,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
           {apps.map((a) => (
             <div key={a.id} className={`tk-li ${pickApps.has(a.id) ? 'on' : ''}`}>
               <button className={`tk-cb ${pickApps.has(a.id) ? 'on' : ''}`} onClick={() => setPickApps((s) => toggle(s, a.id))} aria-label={`Select ${a.name}`}>
-                {pickApps.has(a.id) && '✓'}
+                {pickApps.has(a.id) && <Icon name="ok" size={14} />}
               </button>
               <button className="tk-li-main" onClick={() => void useSaved(a)} title="Use this key once" disabled={!a.hasKey}>
                 <strong className="mono ellipsis">{a.name || a.slug}</strong>
@@ -380,7 +388,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
           {activeTokens.map((t) => (
             <div key={t.id} className={`tk-li ${pickTokens.has(t.id) ? 'on' : ''}`}>
               <button className={`tk-cb ${pickTokens.has(t.id) ? 'on' : ''}`} onClick={() => setPickTokens((s) => toggle(s, t.id))} aria-label={`Select ${t.masked}`}>
-                {pickTokens.has(t.id) && '✓'}
+                {pickTokens.has(t.id) && <Icon name="ok" size={14} />}
               </button>
               <span className="tk-li-main static">
                 <strong className="mono ellipsis">{t.masked}</strong>
@@ -399,7 +407,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
 
       {confirm && (
         <ConfirmDialog
-          title={confirm.kind === 'keys' ? `Remove ${confirm.ids.length} Saved Key${confirm.ids.length > 1 ? 's' : ''}` : `Revoke ${confirm.ids.length} Token${confirm.ids.length > 1 ? 's' : ''}`}
+          title={confirm.kind === 'keys' ? `Remove ${confirm.ids.length} saved key${confirm.ids.length > 1 ? 's' : ''}` : `Revoke ${confirm.ids.length} token${confirm.ids.length > 1 ? 's' : ''}`}
           explanation={
             confirm.kind === 'keys' ? (
               <>Deletes the saved private key from this computer and unlinks it from repositories that use it.</>

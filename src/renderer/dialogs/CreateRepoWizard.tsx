@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountCredentialInput, CreateRepoState, DirectorySelection, FriendlyError, RepoSummary } from '../../shared/types';
 import { AccountCredentialFields } from '../components/AccountCredentialFields';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal } from '../components/Modal';
+import { Modal } from '../components/ui/Modal';
 import { WorkflowSteps } from '../components/WorkflowSteps';
 import { call, onProgress, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -11,7 +11,11 @@ import { AddAccountDialog } from './AddAccountDialog';
 import { Select } from '../components/Select';
 import { githubHost } from '../hooks/useAllAccounts';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
-import { Snack } from '../components/Snack';
+import { Notice } from '../components/ui/Notice';
+import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
+import { BabaMini } from '../components/ui/Baba';
+import { Icon } from '../components/ui/Icon';
 
 type Stage = 'info' | 'summary' | 'workflow';
 const LOCAL = '__local';
@@ -184,9 +188,10 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   if (stage === 'info' || stage === 'summary') {
     return (
       <Modal
-        title="Create Repository"
-        size="wide"
+        title="Create repository"
+        size="md"
         onClose={onClose}
+        dirty={!!(name || description)}
         locked={busy}
         footer={
           <>
@@ -194,9 +199,9 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <button className="btn primary" disabled={!infoComplete || busy} onClick={start}>
-              {busy ? 'Starting…' : 'Create'}
-            </button>
+            <Button variant="main" busy={busy} disabled={!infoComplete} onClick={start}>
+              Create
+            </Button>
           </>
         }
       >
@@ -227,11 +232,11 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                 </optgroup>
               ))}
               <optgroup label="This computer">
-                <option value={LOCAL} data-icon="💻">
+                <option value={LOCAL} data-icon="laptop">
                   Local only
                 </option>
               </optgroup>
-              <option value={ADD} data-icon="＋">
+              <option value={ADD} data-icon="plus">
                 Add account…
               </option>
             </Select>
@@ -265,24 +270,21 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                   </div>
                 ) : (
                   <button className="btn" onClick={() => setAddingAccount(true)}>
-                    + Add GitHub account
+                    <Icon name="plus" size={14} /> Add GitHub account
                   </button>
                 )}
               </div>
               <div className="field">
                 <label>Visibility</label>
-                <div className="cr-vis" role="radiogroup" aria-label="Visibility">
-                  {(
-                    [
-                      ['private', '🔒', 'Private'],
-                      ['public', '🌐', 'Public'],
-                    ] as const
-                  ).map(([v, ico, label]) => (
-                    <button key={v} className={visibility === v ? 'on' : ''} onClick={() => setVisibility(v)} aria-pressed={visibility === v}>
-                      {ico} {label}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  label="Visibility"
+                  value={visibility}
+                  onChange={setVisibility}
+                  options={[
+                    { value: 'private', label: <><Icon name="lock" size={14} /> Private</> },
+                    { value: 'public', label: <><Icon name="globe" size={14} /> Public</> },
+                  ]}
+                />
               </div>
             </div>
           )}
@@ -298,7 +300,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
             <label>Save to</label>
             <div className="clone-dest">
               <span className="clone-dest-ico" aria-hidden>
-                📁
+                <Icon name="folder" size={14} />
               </span>
               <button className="clone-dest-pick mono ellipsis" onClick={pickFolder} title="Choose folder">
                 {folder?.path ?? 'Choose a folder…'}
@@ -326,7 +328,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
           <div className={`cr-preview ${infoComplete ? 'ready' : ''}`}>
             <span className="cr-preview-ico" aria-hidden>
-              {localOnly ? '💻' : visibility === 'private' ? '🔒' : '🌐'}
+              {localOnly ? <Icon name="laptop" size={14} /> : visibility === 'private' ? <Icon name="lock" size={14} /> : <Icon name="globe" size={14} />}
             </span>
             <span className="grow ellipsis">
               <strong>{localOnly ? name || 'name' : `${owner || 'owner'}/${name || 'name'}`}</strong>
@@ -349,8 +351,8 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
   return (
     <Modal
-      title="Create Repository"
-      size="wide"
+      title="Create repository"
+      size="md"
       onClose={done || cancelled ? (done ? finish : onClose) : cancelWorkflow}
       locked={busy || s.phase === 'running'}
       footer={
@@ -363,7 +365,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
           <span className="spacer" />
           {done && (
             <button className="btn primary" onClick={finish}>
-              Open Repository
+              Open repository
             </button>
           )}
           {cancelled && (
@@ -382,7 +384,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                 </button>
               ))}
               <button className="btn primary" onClick={() => wf(() => call('create:retry', { workflowId: s.workflowId }))} disabled={busy}>
-                {s.incomplete ? 'Retry Local Setup' : 'Retry'}
+                {s.incomplete ? 'Retry local setup' : 'Retry'}
               </button>
             </>
           )}
@@ -391,9 +393,9 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
               <button className="btn cancel" onClick={cancelWorkflow} disabled={busy}>
                 Cancel
               </button>
-              <button className="btn primary" onClick={authenticate} disabled={busy || !credential}>
-                {busy ? 'Authenticating…' : 'Authenticate'}
-              </button>
+              <Button variant="main" busy={busy} onClick={authenticate} disabled={!credential}>
+                Authenticate
+              </Button>
             </>
           )}
         </>
@@ -402,7 +404,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       <div className="repo-modal">
       {error && <ErrorPanel error={error} />}
       <div className="clone-run-head">
-        <span className={`clone-run-dot ${s.phase}`} />
+        {s.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${s.phase}`} />}
         <strong className="ellipsis">{s.summary.localOnly ? s.summary.name : `${s.summary.owner}/${s.summary.name}`}</strong>
         <span className="mono small muted ellipsis grow" title={s.summary.localPath}>
           → {s.summary.localPath}
@@ -411,26 +413,20 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
       {awaitingAuth && account && (
         <div className="card">
-          <h3>🔐 Sign in as {account.login}</h3>
+          <h3><Icon name="lock" size={14} /> Sign in as {account.login}</h3>
           <AccountCredentialFields key={credKey} account={account} encryptionAvailable={!!accounts?.encryptionAvailable} purpose="create this repository" onChange={onCred} />
         </div>
       )}
 
       {s.incomplete && (
-        <Snack kind={cancelled ? 'info' : 'warn'}>
-          <span className="icon">{cancelled ? 'ℹ' : '⚠'}</span>
-          <div>
-            {s.incomplete}
-          </div>
-        </Snack>
+        <Notice tone={cancelled ? 'info' : 'warn'}>
+          {s.incomplete}
+        </Notice>
       )}
       {done && (
-        <Snack kind="ok">
-          <span className="icon">✓</span>
-          <div>
-            <strong>Created.</strong> Make the first commit in Changes.
-          </div>
-        </Snack>
+        <Notice tone="ok">
+          <strong>Created.</strong> Make the first commit in Changes.
+        </Notice>
       )}
       <WorkflowSteps steps={s.steps} onReviewAuth={awaitingAuth ? () => setCredKey((k) => k + 1) : undefined} />
       </div>

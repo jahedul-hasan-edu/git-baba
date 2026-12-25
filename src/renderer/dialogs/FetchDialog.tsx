@@ -19,7 +19,7 @@ export function FetchDialog({ repoId, onClose, onDone }: { repoId: string; onClo
       .catch((err) => {
         const friendly = toFriendly(err);
         logError('Fetch', friendly);
-        toast(`Fetch didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+        toast(`Fetch didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & access.`, 'warning');
         onClose();
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps

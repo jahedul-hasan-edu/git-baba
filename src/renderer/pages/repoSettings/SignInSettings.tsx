@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SignInAs, signInReady, type SignInDraft } from '../../components/SignInAs';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { Button } from '../../components/ui/Button';
 
 /** Security & Access → "Sign in as". Once saved, no action asks how to sign in. */
 export function SignInSettings() {
@@ -46,13 +47,13 @@ export function SignInSettings() {
         <h3>Sign in as</h3>
         <span className="grow" />
         {saved && (
-          <button className="btn ghost small" onClick={() => void clear()} title="Ask how to sign in again">
+          <button className="btn ghost sm" onClick={() => void clear()} title="Ask how to sign in again">
             Clear
           </button>
         )}
-        <button className="btn primary small" disabled={!dirty || !ready || busy} onClick={() => void save()}>
-          {busy ? 'Saving…' : saved ? 'Save' : 'Set'}
-        </button>
+        <Button variant="main" busy={busy} disabled={!dirty || !ready} onClick={() => void save()}>
+          {saved ? 'Save' : 'Set'}
+        </Button>
       </header>
       <SignInAs value={draft} onChange={setDraft} account={repo.account?.login ?? null} coords={repo.github} savedSshName={savedSsh} />
     </div>

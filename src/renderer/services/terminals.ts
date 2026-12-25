@@ -68,8 +68,8 @@ function termTheme() {
   return {
     background: cssVar('--code-bg', light ? '#ffffff' : '#0b0e14'),
     foreground: cssVar('--text', light ? '#1f2328' : '#e6e8ee'),
-    cursor: cssVar('--violet', '#8b5cf6'),
-    selectionBackground: 'rgba(139, 92, 246, 0.35)',
+    cursor: cssVar('--selected-line', '#7b6cf6'),
+    selectionBackground: `${cssVar('--selected-line', '#7b6cf6')}59`, // 35%
   };
 }
 
