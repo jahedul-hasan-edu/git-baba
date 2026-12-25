@@ -57,6 +57,9 @@ jobs:
       - run: npm test
       - name: Build
         run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+        env:
+          # No Apple certificate is configured yet: "-" signs ad hoc, which Apple silicon requires.
+          APPLE_SIGNING_IDENTITY: '-'
       - name: Name the files
         shell: bash
         env:

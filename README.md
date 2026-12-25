@@ -34,8 +34,9 @@ To build the app yourself you need:
 
 ```bash
 npm ci
-npm run dev     # run the app
-npm run build   # make the installers, in src-tauri/target/release/bundle
+npm run dev       # run the app
+npm run build     # make the installers, in src-tauri/target/release/bundle
+npm run portable  # make the single-file Windows .exe, in release (needs NSIS)
 ```
 
 Checks:
@@ -56,12 +57,15 @@ Everything is set inside the app. Its data lives in:
 | macOS | `~/Library/Application Support/Git Baba` |
 | Linux | `~/.config/Git Baba` |
 
+To use another folder in development, set `GG_USER_DATA_DIR`.
+
 Saved sign-ins are encrypted, with the key kept in the system keychain. Nothing is saved unless you choose to.
 
 **Accounts:** File → Accounts connects GitHub, GitLab, Bitbucket, Azure DevOps and Gitea.
 
 **Each repository** (its Settings tab):
 
+- **Sign in as:** your account, an SSH key or a GitHub App.
 - **Run repository Git hooks:** off by default.
 - **Allow saving credentials:** off by default. Turning it off deletes the saved ones.
 - **GitHub Enterprise API URL:** for example `https://ghe.example.com/api/v3`.
@@ -75,7 +79,13 @@ Saved sign-ins are encrypted, with the key kept in the system keychain. Nothing 
 
 ## Release
 
-1. Set the new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+1. Set the new version, for example 1.0.1:
+
+   ```bash
+   npm version 1.0.1 --no-git-tag-version
+   node scripts/set-tauri-version.cjs 1.0.1
+   ```
+
 2. Merge it into `release` through a pull request. The pull request builds every installer as a check.
 3. Push a matching tag, for example `v1.0.0`.
 

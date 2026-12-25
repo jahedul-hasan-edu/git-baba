@@ -215,6 +215,7 @@ fn allow_saved(repo: &Repo) -> Result<(), Friendly> {
 }
 
 async fn resolve_ssh(
+    env: &Env,
     repo: &Repo,
     parsed: &ParsedRemote,
     auth: &Value,
@@ -249,7 +250,8 @@ async fn resolve_ssh(
         )));
     }
     // Checked locally first, so a typo gets a clear message instead of "Permission denied".
-    if details.encrypted && !crate::ssh_key::verify_passphrase(&key_path, passphrase, &[]).await {
+    let home = super::ssh::home_env(env);
+    if details.encrypted && !crate::ssh_key::verify_passphrase(&key_path, passphrase, &home).await {
         return Err(err(
             "ssh-passphrase",
             "Incorrect Passphrase",
@@ -322,13 +324,13 @@ async fn resolve_pat(
     if username.is_empty() {
         return Err(auth_error("Enter the username for this Git server."));
     }
+    let t = http_transport(parsed)?;
     if is_true(auth, "saveForRepo")
         && !use_saved
         && !super::repo_secrets::save_pat(env, &repo.id, &username, &token)
     {
         return Err(not_saved());
     }
-    let t = http_transport(parsed)?;
     let over = if t.transport_url.is_some() {
         " (over HTTPS)"
     } else {
@@ -626,7 +628,9 @@ async fn resolve_auth(
             ..Resolved::local("No authentication (local remote)")
         }),
         ("system", _) if allowed => Ok(Resolved::local("Git identity only (existing Git setup)")),
-        ("ssh", Some(p)) if allowed => resolve_ssh(repo, p, auth, ssh_command_configured).await,
+        ("ssh", Some(p)) if allowed => {
+            resolve_ssh(env, repo, p, auth, ssh_command_configured).await
+        }
         ("pat", Some(p)) if allowed => resolve_pat(env, repo, remote_url, p, auth).await,
         ("github-app", Some(p)) if allowed => resolve_app(env, repo, p, auth, purpose).await,
         _ => Err(err(
@@ -646,6 +650,31 @@ async fn resolve_auth(
 }
 
 // ------------------------------------------------------------------ authFor
+
+/// An account's token is only ever sent to the account's own server.
+fn check_own_server(account: &Value, login: &str, remote_url: &str) -> Result<(), Friendly> {
+    // Other remotes take no token: `resolve_auth` refuses them.
+    let Some(p) =
+        parse(remote_url).filter(|p| p.http_prefix.is_some() || https_equivalent(p).is_some())
+    else {
+        return Ok(());
+    };
+    let bare = |h: &str| {
+        let h = h.split(':').next().unwrap_or("").to_lowercase();
+        h.strip_prefix("www.").map(str::to_string).unwrap_or(h)
+    };
+    let own = super::github_ops::host_for_api_base(account["apiBaseUrl"].as_str());
+    let host = p.host.unwrap_or_default();
+    if bare(&own) == bare(&host) {
+        return Ok(());
+    }
+    Err(err(
+        "repo-mismatch",
+        "Different Server",
+        format!("{login} is an account on {own}, but the remote is on {host}. An account's token is only ever sent to its own server. Choose another sign-in in Security & Access."),
+        vec!["open-settings"],
+    ))
+}
 
 /// `accountAuth`: the active account's own sign-in, whatever Git Credential Manager has cached.
 async fn account_auth(
@@ -671,6 +700,7 @@ async fn account_auth(
             vec!["review-auth"],
         ));
     };
+    check_own_server(&account, &login, remote_url)?;
     let auth = json!({ "method": "pat", "token": token, "username": "x-access-token" });
     let mut r = resolve_auth(env, repo, remote_url, &auth, "pat", purpose, false).await?;
     r.description = format!("GitHub account {login} (signed in)");
@@ -691,7 +721,7 @@ async fn configured_auth(env: &Env, repo: &Repo, remote_url: &str) -> Result<Val
     if !truthy(Some(si)) {
         return Err(need(format!(
             "Set \"Sign in as\" for {} in Security & Access.",
-            repo.name.as_deref().unwrap_or("undefined")
+            repo.name.as_deref().unwrap_or("this repository")
         )));
     }
     if si["others"] == json!("account") {
@@ -788,7 +818,7 @@ async fn check_token_account(
         "Token Belongs to Another Account",
         format!(
             "This token belongs to \"{owner}\", but {} is associated with \"{login}\". Use a token of {login}, or change the repository's account in Settings.",
-            repo.name.as_deref().unwrap_or("undefined")
+            repo.name.as_deref().unwrap_or("this repository")
         ),
         vec!["review-auth", "open-settings"],
     ))
@@ -799,11 +829,14 @@ fn remember_choices(env: &Env, repo: &Repo, auth: &Value, method: &str, r: &Reso
     let patch = if method == "ssh" && is_true(auth, "rememberKeyPath") {
         r.ssh_key_path.as_ref().map(|p| ("sshKeyPath", json!(p)))
     } else if method == "github-app" && auth["tokenMode"] != json!("existing") {
-        let mut app = json!({ "appId": text(auth, "appId"), "owner": text(auth, "owner"), "repo": text(auth, "repo") });
+        let chosen = ["appId", "owner", "repo"].map(|k| (k, json!(text(auth, k))));
         let saved = &repo.settings["githubApp"];
-        let same_app = ["appId", "owner", "repo"]
-            .iter()
-            .all(|k| saved[*k] == app[*k]);
+        let same_app = saved.is_object() && chosen.iter().all(|(k, v)| saved[*k] == *v);
+        // The same App keeps what else is known about it (its link to the account's Apps).
+        let mut app = if same_app { saved.clone() } else { json!({}) };
+        for (k, v) in chosen {
+            app[k] = v;
+        }
         let keep =
             is_true(auth, "rememberApp") || (same_app && !truthy(saved.get("installationId")));
         if let Some(i) = &r.installation_id {
@@ -962,6 +995,24 @@ mod tests {
         assert!(run(folder, json!({ "method": "none" })).await.is_ok());
         let token = json!({ "method": "pat", "token": "t" });
         assert_eq!(code(run(folder, token).await), Some("auth-not-applicable"));
+    }
+
+    #[test]
+    fn an_accounts_token_stays_on_its_server() {
+        let github = json!({ "login": "me" });
+        let enterprise = json!({ "login": "me", "apiBaseUrl": "https://ghe.example.com/api/v3" });
+        let on =
+            |account: &Value, url: &str| check_own_server(account, "me", url).err().map(|f| f.code);
+        // A GitHub SSH remote's token goes over HTTPS, so it is checked as well.
+        for url in ["https://github.com/o/r.git", "git@github.com:o/r.git"] {
+            assert_eq!(on(&github, url), None, "{url}");
+            assert_eq!(on(&enterprise, url), Some("repo-mismatch"), "{url}");
+        }
+        assert_eq!(on(&enterprise, "https://ghe.example.com/o/r.git"), None);
+        assert_eq!(
+            on(&github, "https://evil.example/o/r.git"),
+            Some("repo-mismatch")
+        );
     }
 
     #[test]

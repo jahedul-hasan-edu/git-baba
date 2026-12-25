@@ -10,6 +10,7 @@
     "build": "tauri build",
     "dev:renderer": "vite --config vite.config.mts",
     "build:renderer": "vite build --config vite.config.mts",
+    "portable": "node scripts/tauri-portable.cjs",
     "typecheck": "tsc -p tsconfig.renderer.json --noEmit",
     "test": "vitest run",
     "gate": "node scripts/gate.cjs",

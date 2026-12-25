@@ -1,6 +1,5 @@
 //! The local, non-sensitive log of operations (HistoryStore.ts): newest first, at most 1000
-//! entries, every summary redacted. Rust is its only writer; the sidecar forwards its entries
-//! (`history.add` host calls) instead of keeping its own copy.
+//! entries, every summary redacted. Nothing else writes the file.
 
 use once_cell::sync::Lazy;
 use serde_json::{json, Value};
@@ -81,7 +80,12 @@ pub fn add(
         "status": status,
         "summary": clean_summary(summary),
     });
-    insert(user_data, entry.clone());
+    let added = entry.clone();
+    with(user_data, |entries, path| {
+        entries.insert(0, added);
+        entries.truncate(MAX_ENTRIES);
+        save(entries, path);
+    });
     entry
 }
 
