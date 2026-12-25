@@ -289,9 +289,13 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-baba.done .ui-baba-ring { opacity: 0; }
 
 /* As small as an icon, or 18px in a notice of its own. On a button it takes the button's text colour. */
-.ui-baba-mini { --line-a: var(--brand-a); --line-b: var(--brand-b); --node: var(--baba-node); --ring: var(--ok); display: inline-block; flex: none; width: 14px; aspect-ratio: 3 / 4; overflow: visible; }
+.ui-baba-mini { --line-a: var(--brand-a); --line-b: var(--brand-b); --node: var(--baba-node); --ring: var(--ok); display: inline-block; flex: none; width: 14px; aspect-ratio: 3 / 4; vertical-align: middle; overflow: visible; }
 .ui-btn .ui-baba-mini, .btn .ui-baba-mini, .ui-busy > .ui-baba-mini { --line-a: currentColor; --line-b: currentColor; --node: currentColor; --ring: currentColor; }
 .logs-wait .ui-baba-mini, .cf-wait .ui-baba-mini { width: 18px; }
+/* In a status mark it fills the mark; in a badge it keeps the badge's height. */
+.run-ico > .ui-baba-mini { width: 75%; }
+:is(.badge, .ui-badge, .mr-icon, .check-dot, .checks-hero-meta > span) > .ui-baba-mini { width: 10px; }
+.checks-hero-icon > .ui-baba-mini { width: 20px; }
 .ui-baba-mini-trunk, .ui-baba-mini-arm { fill: none; stroke: var(--line-a); stroke-width: 3.5; stroke-linecap: round; }
 .ui-baba-mini-arm { stroke: var(--line-b); }
 .ui-baba-mini-node { fill: var(--node); }

@@ -15,6 +15,7 @@ import { Tabs } from '../../components/ui/Tabs';
 import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Icon } from '../../components/ui/Icon';
+import { Spinner } from '../../components/ui/Modal';
 import { Loading } from '../../components/ui/Loading';
 
 const isSha = (s: string) => /^[0-9a-f]{7,40}$/i.test(s);
@@ -331,7 +332,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                       </div>
                       <div className="cx-src-meta">
                         {!target && <span className="muted">choose a target</span>}
-                        {r?.status === 'loading' && <span className="cx-shimmer">comparing…</span>}
+                        {r?.status === 'loading' && <Spinner label="comparing" />}
                         {r?.status === 'error' && <span className="text-danger">{r.error.title}</span>}
                         {d && (
                           <>

@@ -7,6 +7,7 @@ import { DiffStat } from './PrHero';
 import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
 import { Avatar } from '../../../components/ui/Avatar';
+import { BabaMini } from '../../../components/ui/Baba';
 import { Icon, type IconName } from '../../../components/ui/Icon';
 import { Loading } from '../../../components/ui/Loading';
 
@@ -14,9 +15,16 @@ export const CHECK_STATE: Record<string, { cls: string; icon: IconName; label: s
   SUCCESS: { cls: 'ok', icon: 'ok', label: 'All checks passed' },
   FAILURE: { cls: 'danger', icon: 'close', label: 'Some checks failed' },
   ERROR: { cls: 'danger', icon: 'close', label: 'Checks errored' },
-  PENDING: { cls: 'warn', icon: 'waiting', label: 'Checks running' },
+  PENDING: { cls: 'warn', icon: 'clock', label: 'Checks running' },
   EXPECTED: { cls: 'warn', icon: 'clock', label: 'Waiting for checks' },
 };
+
+/** The result of a commit's checks: Baba while they run, a dash when none ran. */
+export function CheckStateIcon({ state }: { state: string | null | undefined }) {
+  if (state === 'PENDING') return <BabaMini />;
+  const st = state ? CHECK_STATE[state] : null;
+  return st ? <Icon name={st.icon} size={14} /> : '–';
+}
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -79,7 +87,7 @@ export function CommitsTimeline({ repoId, pr, onOpen, onChecks }: { repoId: stri
                         onChecks(c.oid);
                       }}
                     >
-                      {st ? <Icon name={st.icon} size={14} /> : '–'}
+                      <CheckStateIcon state={c.checkState} />
                     </button>
                     <button
                       className="btn sm ghost mono"

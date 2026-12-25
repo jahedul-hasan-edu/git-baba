@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
  * Keeps the design system from drifting (DESIGN_SYSTEM.md). The numbers are what is left to move over; they may
  * only go down. When a change lowers one, lower it here too.
  */
-const LIMITS = { rawColours: 64, important: 100, inlineStyles: 251, rawButtons: 686 };
+const LIMITS = { rawColours: 64, important: 99, inlineStyles: 250, rawButtons: 686 };
 
 const root = join(__dirname, '../src/renderer');
 const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/'));
@@ -24,6 +24,11 @@ describe('design system', () => {
   });
   it('keeps styles out of the markup', () => {
     expect(count(tsx, /style=\{/g)).toBeLessThanOrEqual(LIMITS.inlineStyles);
+  });
+  it('has no loader but Baba', () => {
+    const turning = [...css.matchAll(/@keyframes ([\w-]+)[^@]*?rotate\(360deg\)/g)].map((m) => m[1]);
+    expect(turning).toEqual(['ui-baba-turn']);
+    expect(css + tsx).not.toMatch(/skeleton|shimmer/i);
   });
   it('uses the shared Button', () => {
     expect(count(tsx, /<button\b/g)).toBeLessThanOrEqual(LIMITS.rawButtons);

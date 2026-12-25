@@ -20,6 +20,7 @@ import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
 import { Avatar } from '../components/ui/Avatar';
+import { BabaMini } from '../components/ui/Baba';
 import { Icon } from '../components/ui/Icon';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
@@ -820,7 +821,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
         <>
           {state.phase !== 'awaiting-auth' && (
             <div className="clone-run-head">
-              <span className={`clone-run-dot ${state.phase}`} />
+              {state.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${state.phase}`} />}
               <strong className="ellipsis">{state.summary.repository}</strong>
               <span className="mono small muted ellipsis grow" title={state.summary.destination}>
                 → {state.summary.destination}

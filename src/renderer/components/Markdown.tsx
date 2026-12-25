@@ -1,4 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { BabaMini } from './ui/Baba';
 import { Icon } from './ui/Icon';
 
 /**
@@ -38,8 +39,8 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   }, [src, resolve, url]);
   if (url) return <img className="md-image" src={url} alt={alt} title={alt || undefined} draggable={false} onError={() => (setUrl(null), setFailed(true))} />;
   return (
-    <span className={`md-img ${failed ? 'failed' : 'loading'}`} title={src}>
-      <Icon name="image" size={14} /> {alt || 'image'}
+    <span className="md-img" title={src}>
+      {failed ? <Icon name="image" size={14} /> : <BabaMini />} {alt || 'image'}
     </span>
   );
 }

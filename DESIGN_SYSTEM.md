@@ -403,13 +403,14 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | Under 200ms | Nothing, to avoid a flash |
 | Opening a repository | `RepoOpening`: Baba over the lightly blurred app, then "Ready" |
 | First load of a page, panel or dialog | `Loading`: Baba and one short line |
-| Something small in a line of text | `Spinner`: a small Baba |
-| Refresh | Keep the old content. Only the refresh icon runs |
+| Something small in a line of text, a row or a badge | `Spinner`, or `BabaMini` in place of the icon |
+| A CI job or check | Running: Baba. Queued or waiting: a clock. Done: its result |
+| Refresh | Keep the old content. A small Baba replaces the refresh icon |
 | Button action | A small Baba replaces the icon. Same label, same width |
-| Long Git work in a dialog | The existing `Working` scene, with real progress if known |
+| Long Git work in a dialog | `Working`: Baba between where the work comes from and where it goes |
 
 - The hourglass stays as the refresh and retry icon. It is part of the app's character.
-- Baba is the only loader: no circular spinners and no skeletons. The ring in its hand fills up only when the progress is real.
+- Baba is the only loader: no circular spinners, no skeletons, no shimmer. Nothing else turns; a test checks it. The ring in its hand fills up only when the progress is real.
 - Loading text only if it says something useful: "Fetching origin", not "Loading…".
 
 ## 3.3 Keyboard

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import type { WorkflowStep } from '../../shared/types';
 import { ErrorPanel } from './ErrorPanel';
-import { Icon } from './ui/Icon';
 import { BabaMini } from './ui/Baba';
+import { Icon } from './ui/Icon';
 
 const ICON: Record<WorkflowStep['status'], ReactNode> = {
   pending: <Icon name="dot" />,
-  running: <Icon name="waiting" />,
+  running: <BabaMini />,
   done: <Icon name="ok" />,
   failed: <Icon name="close" />,
   skipped: '–',
@@ -18,7 +18,7 @@ export function WorkflowSteps({ steps, onReviewAuth }: { steps: WorkflowStep[]; 
     <div className="wf-steps">
       {steps.map((s) => (
         <div key={s.id} className={`wf-step ${s.status}`}>
-          <span className="wf-icon">{s.status === 'running' ? <BabaMini /> : ICON[s.status]}</span>
+          <span className="wf-icon">{ICON[s.status]}</span>
           <div className="grow">
             <div className="wf-label">
               {s.label}

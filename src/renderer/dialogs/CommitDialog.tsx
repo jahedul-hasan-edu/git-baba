@@ -117,7 +117,7 @@ export function CommitDialog({ repoId, mode, initialMessage = '', onClose, onDon
       onClose={onClose}
       dirty={!done && message !== initialMessage}
       locked={busy}
-      working={busy && preview ? <Working icon={<Icon name="ok" />} from={`${preview.files.length} file${preview.files.length === 1 ? '' : 's'}`} to={<><Icon name="branch" size={14} /> {preview.branch ?? 'HEAD'}</>} label={mode === 'commit' ? 'Committing' : `Continuing the ${opName}`} /> : null}
+      working={busy && preview ? <Working from={`${preview.files.length} file${preview.files.length === 1 ? '' : 's'}`} to={<><Icon name="branch" size={14} /> {preview.branch ?? 'HEAD'}</>} label={mode === 'commit' ? 'Committing' : `Continuing the ${opName}`} /> : null}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>

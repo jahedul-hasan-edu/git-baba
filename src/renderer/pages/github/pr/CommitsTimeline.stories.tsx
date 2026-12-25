@@ -24,3 +24,10 @@ export const Default = meta.story({
 });
 
 export const Loading = meta.story({ beforeEach: () => backend({ 'gh:prCommits': pending }) });
+
+export const ChecksRunning = meta.story({
+  beforeEach: () => backend({ 'gh:prCommits': { commits: [first, { ...first, oid: '4f2a91c07be1', shortOid: '4f2a91c', headline: 'Validate the email field', checkState: 'PENDING' }], endCursor: null, hasNextPage: false, total: 2 } }),
+  play: async ({ canvas }) => {
+    await expect((await canvas.findByTitle(/^Checks running/)).querySelector('.ui-baba-mini')).toBeInTheDocument();
+  },
+});

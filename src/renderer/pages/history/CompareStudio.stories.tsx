@@ -1,6 +1,6 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
 import type { BranchChanges, FileDiff } from '../../../shared/types';
-import { backend, repo } from '../../../../.storybook/backend';
+import { backend, pending, repo } from '../../../../.storybook/backend';
 import preview from '../../../../.storybook/preview';
 import { CompareStudio } from './CompareStudio';
 
@@ -23,6 +23,8 @@ const changes = (branch: string, base: string): BranchChanges => ({
   branch, base, mergeBase: '81bd0e3', ahead: 2, behind: 1, commits: [], files: [{ path: diff.newPath, status: 'modified', additions: 2, deletions: 1, binary: false }], additions: 2, deletions: 1, diffs: [diff],
 });
 
+const refs = { current: 'main', branches: ['main', 'feature/login-form', 'fix/tray-icon', 'develop'], remotes: ['origin/main'], tags: ['v2.3.0'] };
+
 const meta = preview.meta({
   component: CompareStudio,
   tags: ['ai-generated'],
@@ -30,7 +32,7 @@ const meta = preview.meta({
   args: { repoId: repo.id, initialSources: ['feature/login-form', 'fix/tray-icon'], initialTarget: 'main', onClose: fn() },
   beforeEach: () =>
     backend({
-      'graph:refs': { current: 'main', branches: ['main', 'feature/login-form', 'fix/tray-icon', 'develop'], remotes: ['origin/main'], tags: ['v2.3.0'] },
+      'graph:refs': refs,
       'graph:branchChanges': ({ branch, base }) => changes(branch, base ?? 'main'),
     }),
 });
@@ -55,5 +57,12 @@ export const SourceActionsByKeyboard = meta.story({
     await userEvent.tab();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(body.queryByTitle('Make fix/tray-icon the target')).toBeNull());
+  },
+});
+
+export const Comparing = meta.story({
+  beforeEach: () => backend({ 'graph:refs': refs, 'graph:branchChanges': pending }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getAllByText('comparing')).toHaveLength(2));
   },
 });

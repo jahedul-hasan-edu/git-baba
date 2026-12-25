@@ -131,7 +131,7 @@ export function MergeDialog({ repoId, number, onClose, onMerged, initialMethod }
       title={`Merge pull request #${number}`}
       onClose={onClose}
       locked={busy}
-      working={busy && report ? <Working icon={<Icon name="merge" />} from={report.headRefName} to={report.baseRefName} label="Merging on GitHub" /> : null}
+      working={busy && report ? <Working from={report.headRefName} to={report.baseRefName} label="Merging on GitHub" /> : null}
       footer={
         <>
           <span className="small muted grow ellipsis mg-sum">

@@ -6,7 +6,7 @@ import { duration, relTime, useGh, useMutation } from '../../../components/githu
 import { Modal } from '../../../components/ui/Modal';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../../services/api';
-import { CHECK_STATE } from './CommitsTimeline';
+import { CHECK_STATE, CheckStateIcon } from './CommitsTimeline';
 import { LabelGates } from './LabelGates';
 
 import { Select } from '../../../components/Select';
@@ -14,13 +14,14 @@ import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
 import { Segmented } from '../../../components/ui/Segmented';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { BabaMini } from '../../../components/ui/Baba';
 import { Icon } from '../../../components/ui/Icon';
 import { Loading } from '../../../components/ui/Loading';
 const CHECK_ICON: Record<PrCheck['status'], [ReactNode, string, string]> = {
   passed: [<Icon name="ok" />, 'ok', 'Passed'],
   failed: [<Icon name="close" />, 'danger', 'Failed'],
   pending: [<Icon name="dot" />, 'warn', 'Queued'],
-  running: [<Icon name="waiting" />, 'warn', 'Running'],
+  running: [<BabaMini />, 'warn', 'Running'],
   cancelled: [<Icon name="block" />, 'muted', 'Cancelled'],
   skipped: [<Icon name="skip" />, 'muted', 'Skipped'],
   neutral: ['–', 'muted', 'Neutral'],
@@ -160,7 +161,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
       {data && (
         <div className={loading ? 'is-loading' : ''}>
           <div className={`checks-hero ${overall?.cls ?? 'muted'}`}>
-            <span className="checks-hero-icon">{overall?.icon ?? '–'}</span>
+            <span className="checks-hero-icon"><CheckStateIcon state={data.state} /></span>
             <div className="grow">
               <div className="merge-title">{overall?.label ?? 'No checks ran on this commit'}</div>
               <div className="small">
@@ -169,7 +170,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
               <div className="checks-hero-meta small">
                 <span className="text-ok"><Icon name="ok" size={14} /> {counts.passed}</span>
                 {counts.failed > 0 && <span className="text-danger"><Icon name="close" size={14} /> {counts.failed}</span>}
-                {counts.running > 0 && <span className="text-warn"><Icon name="waiting" size={14} /> {counts.running}</span>}
+                {counts.running > 0 && <span className="text-warn"><BabaMini /> {counts.running}</span>}
                 {counts.other > 0 && <span className="muted">– {counts.other}</span>}
                 <span className={`checks-sec ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`} title={counts.security === 0 ? 'No code-security workflow ran (CodeQL, dependency review, secret scanning…)' : undefined}>
                   <Icon name="shield" size={14} /> {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
@@ -196,7 +197,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
             return (
               <div key={wf} className={`wf-group ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>
                 <div className="wf-group-head">
-                  <span className={`mr-icon ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>{failed ? <Icon name="close" size={14} /> : running ? <Icon name="waiting" size={14} /> : <Icon name="ok" size={14} />}</span>
+                  <span className={`mr-icon ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>{failed ? <Icon name="close" size={14} /> : running ? <BabaMini /> : <Icon name="ok" size={14} />}</span>
                   <strong className="grow">{wf}</strong>
                   {list.some(isSecurity) && <span className="badge info"><Icon name="shield" size={14} /> security</span>}
                   <span className="small muted">
@@ -207,7 +208,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
                   const [icon, cls, label] = CHECK_ICON[c.status];
                   return (
                     <div key={c.id} className="wf-job">
-                      <span className={`mr-icon ${cls} ${c.status === 'running' ? 'spin' : ''}`}>{icon}</span>
+                      <span className={`mr-icon ${cls}`}>{icon}</span>
                       <div className="grow" style={{ minWidth: 0 }}>
                         <div className="ellipsis">
                           {c.name} {c.isRequired && <span className="badge warn">required</span>}

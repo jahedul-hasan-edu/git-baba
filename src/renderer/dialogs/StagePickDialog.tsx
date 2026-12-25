@@ -38,7 +38,7 @@ export function StagePickDialog({ files, onCancel, onStage }: { files: FileChang
       size="sm"
       onClose={onCancel}
       locked={busy}
-      working={busy ? <Working icon={<Icon name="plus" />} from={`${n} file${n === 1 ? '' : 's'}`} to="staged" label="Staging" /> : null}
+      working={busy ? <Working from={`${n} file${n === 1 ? '' : 's'}`} to="staged" label="Staging" /> : null}
       footer={
         <>
           <span className="small muted grow" title="Only the staging area changes — your files stay as they are">

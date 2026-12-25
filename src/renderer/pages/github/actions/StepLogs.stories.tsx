@@ -23,3 +23,13 @@ export const Searching = meta.story({
     await expect(canvas.getByRole('searchbox')).toHaveValue('');
   },
 });
+
+/** GitHub gives the log only once the whole job has finished. */
+export const Running = meta.story({
+  args: { job: { ...job, status: 'in_progress', conclusion: null, completedAt: null, steps: [job.steps[0], { ...job.steps[1], status: 'in_progress', conclusion: null, completedAt: null }] } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Expand all' }));
+    await waitFor(() => expect(canvas.getByText(/log opens here once the job has finished/)).toBeVisible());
+    await expect(canvas.getByLabelText('In progress').querySelector('.ui-baba-mini')).toBeInTheDocument();
+  },
+});

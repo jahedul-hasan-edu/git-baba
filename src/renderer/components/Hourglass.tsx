@@ -1,10 +1,10 @@
 /**
  * The app's refresh / reload / retry glyph: an hourglass whose sand drains to the bottom, then it flips over and
- * starts again. Still by default; it runs while its button is hovered or focused, and non-stop when `spinning`.
+ * starts again. It runs while its button is hovered or focused. While something loads, show Baba instead.
  */
-export function Hourglass({ spinning, className }: { spinning?: boolean; className?: string }) {
+export function Hourglass({ className }: { className?: string }) {
   return (
-    <svg className={`hg ${spinning ? 'run' : ''} ${className ?? ''}`} viewBox="0 0 16 16" width="1em" height="1em" aria-hidden focusable="false">
+    <svg className={`hg ${className ?? ''}`} viewBox="0 0 16 16" width="1em" height="1em" aria-hidden focusable="false">
       <g className="hg-body">
         <path d="M3.5 1.75h9M3.5 14.25h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         <path d="M4.75 2v1.6c0 1.5 1.1 2.7 2.4 3.6L8 7.8l.85-.6c1.3-.9 2.4-2.1 2.4-3.6V2M4.75 14v-1.6c0-1.5 1.1-2.7 2.4-3.6L8 8.2l.85.6c1.3.9 2.4 2.1 2.4 3.6V14" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />

@@ -231,9 +231,9 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
 
   const working =
     step === 'fetching' ? (
-      <Working icon={<Icon name="search" />} from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="shield" size={14} /> scan</>} label="Fetching & scanning" />
+      <Working from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="shield" size={14} /> scan</>} label="Fetching & scanning" />
     ) : step === 'pulling' && preview ? (
-      <Working icon={<Icon name="down" />} from={<><Icon name="cloud" size={14} /> {preview.upstream}</>} to={<><Icon name="branch" size={14} /> {preview.branch}</>} label="Pulling" />
+      <Working from={<><Icon name="cloud" size={14} /> {preview.upstream}</>} to={<><Icon name="branch" size={14} /> {preview.branch}</>} label="Pulling" />
     ) : null;
   const status = preview?.report.status;
   const dot = status === 'REVIEW_REQUIRED' ? 'danger' : status === 'REVIEW_RECOMMENDED' ? 'warn' : '';

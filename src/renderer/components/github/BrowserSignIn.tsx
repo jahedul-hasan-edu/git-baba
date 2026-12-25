@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { ProviderMono } from '../ProviderMono';
+import { BabaMini } from '../ui/Baba';
 import { Icon } from '../ui/Icon';
 import { Loading } from '../ui/Loading';
 
@@ -123,7 +124,7 @@ export function BrowserSignIn({ repoId, onDone, compact }: { repoId: string; onD
             <li>Sign in with your password and one-time code, then click “Authorize”.</li>
           </ol>
           <div className="row">
-            <span className="pulse-dot" />
+            <BabaMini />
             <span className="small muted grow">Waiting for you to finish on GitHub…</span>
             <button className="btn sm cancel" onClick={cancel}>
               Cancel

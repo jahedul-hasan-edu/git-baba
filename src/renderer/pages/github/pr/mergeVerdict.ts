@@ -3,8 +3,8 @@ import type { IconName } from '../../../components/ui/Icon';
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'merged' | 'closed';
 
-/** One-line answer to "can this be merged, and if not, why?" from GitHub's merge state. */
-export function mergeVerdict(pr: PrDetails): { tone: Tone; icon: IconName; title: string; detail: string } {
+/** One-line answer to "can this be merged, and if not, why?" from GitHub's merge state. No icon: GitHub is still working it out. */
+export function mergeVerdict(pr: PrDetails): { tone: Tone; icon: IconName | null; title: string; detail: string } {
   if (pr.state === 'MERGED') return { tone: 'merged', icon: 'merge', title: 'Merged', detail: `${pr.mergedBy ?? 'Someone'} merged this pull request` };
   if (pr.state === 'CLOSED') return { tone: 'closed', icon: 'block', title: 'Closed without merging', detail: 'Reopen it to continue.' };
   if (pr.isDraft) return { tone: 'info', icon: 'edit', title: 'Draft', detail: 'Mark it ready for review before merging.' };
@@ -29,6 +29,6 @@ export function mergeVerdict(pr: PrDetails): { tone: Tone; icon: IconName; title
         detail: pr.reviewDecision === 'REVIEW_REQUIRED' ? 'An approving review is required.' : s.pending ? 'Waiting for required checks.' : 'A branch protection rule is not satisfied yet.',
       };
     default:
-      return { tone: 'info', icon: 'waiting', title: s.pending ? 'Checks running' : 'Checking mergeability…', detail: 'GitHub is still working this out.' };
+      return { tone: 'info', icon: null, title: s.pending ? 'Checks running' : 'Checking mergeability…', detail: 'GitHub is still working this out.' };
   }
 }

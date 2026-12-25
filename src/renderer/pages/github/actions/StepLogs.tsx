@@ -223,7 +223,7 @@ export function StepLogs({ repoId, runId, job, now }: Props) {
           {lines.length ? ` · ${lines.length.toLocaleString()} log lines` : ''}
           {totalErrors > 0 && <span className="text-danger"> · {totalErrors} error line(s)</span>}
         </span>
-        {loading && <span className="live-dot" title="Fetching the log…" />}
+        {loading && <span title="Fetching the log"><BabaMini /></span>}
         <span className="spacer" />
         <button className="btn sm ghost" onClick={() => setOpen(new Set(job.steps.map((s) => s.number)))}>
           Expand all
@@ -380,11 +380,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
       <div className="step-body pending">
         {step.status === 'in_progress' ? (
           <span className="step-wait">
-            <span className="dots">
-              <i />
-              <i />
-              <i />
-            </span>
+            <BabaMini />
             Running — this step’s log opens here once the job has finished.
           </span>
         ) : step.status === 'completed' && !loading && !problem ? (

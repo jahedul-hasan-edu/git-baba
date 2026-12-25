@@ -85,10 +85,15 @@ export const SwitchedWhileOpening = meta.story({
 export const QuickOpening = meta.story({
   beforeEach: withStatus(() => after(20, status)),
   play: async ({ canvas, canvasElement, userEvent }) => {
+    // The first opening also loads the page's code, which can take longer.
+    await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
+    await after(600, null);
+    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/), { timeout: 4000 });
+
     const seen: string[] = [];
     const watch = new MutationObserver(() => loader(canvasElement) && seen.push('loader'));
     watch.observe(canvasElement, { childList: true, subtree: true });
-    const tab = await canvas.findByRole('tab', { name: /harbor/ });
+    const tab = canvas.getByRole('tab', { name: /lighthouse/ });
     await userEvent.click(tab);
     await after(600, null);
     await userEvent.click(tab);

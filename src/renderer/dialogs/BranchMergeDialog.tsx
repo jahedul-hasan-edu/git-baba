@@ -355,7 +355,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
       size="sm"
       onClose={onClose}
       locked={!!busy}
-      working={busy === 'merge' ? <Working icon={<Icon name="merge" />} from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working icon={<Icon name="refresh" />} from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="branch" size={14} /> local</>} label="Fetching" /> : null}
+      working={busy === 'merge' ? <Working from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="branch" size={14} /> local</>} label="Fetching" /> : null}
       footer={
         <Footer
           auth={auth}

@@ -23,6 +23,7 @@ import { Tabs } from '../../components/ui/Tabs';
 import { Menu, MenuItem } from '../../components/ui/Menu';
 import { Badge } from '../../components/ui/Badge';
 import { Avatar } from '../../components/ui/Avatar';
+import { BabaMini } from '../../components/ui/Baba';
 import { Icon } from '../../components/ui/Icon';
 import { Loading } from '../../components/ui/Loading';
 
@@ -605,7 +606,7 @@ function ReviewSubmitDialog({
           <Badge title="Changed files"><Icon name="file" size={14} /> {pr.changedFiles}</Badge>
           {s.total > 0 && (
             <Badge tone={s.failed ? 'danger' : s.pending ? 'warn' : 'ok'} title={`${s.passed} passed · ${s.failed} failed · ${s.pending} pending`}>
-              {s.failed ? <><Icon name="close" size={14} /> {s.failed}</> : s.pending ? <><Icon name="waiting" size={14} /> {s.pending}</> : <><Icon name="ok" size={14} /> {s.passed}</>}
+              {s.failed ? <><Icon name="close" size={14} /> {s.failed}</> : s.pending ? <><BabaMini /> {s.pending}</> : <><Icon name="ok" size={14} /> {s.passed}</>}
             </Badge>
           )}
           {pending.length > 0 && <Badge tone="info"><Icon name="edit" size={14} /> {pending.length}</Badge>}
