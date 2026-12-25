@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Toast } from '../../state/AppState';
+import { BabaMini } from './Baba';
 import { Button, IconButton } from './Button';
 import { Icon } from './Icon';
 
@@ -28,7 +29,7 @@ function ToastItem({ toast: t, onDismiss }: { toast: Toast; onDismiss: (id: numb
       onFocus={() => setHeld(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      <span className="ui-toast-ico">{t.kind === 'progress' ? <span className="spinner" /> : <Icon name={t.kind === 'success' ? 'ok' : t.kind === 'warning' ? 'warn' : 'info'} />}</span>
+      <span className="ui-toast-ico">{t.kind === 'progress' ? <BabaMini /> : <Icon name={t.kind === 'success' ? 'ok' : t.kind === 'warning' ? 'warn' : 'info'} />}</span>
       <span className="ui-toast-text">{t.text}</span>
       {t.action && (
         <Button

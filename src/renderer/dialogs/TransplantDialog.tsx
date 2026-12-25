@@ -3,12 +3,13 @@ import type { FileDiff, FriendlyError, TransplantPreview, TransplantResult } fro
 import { PickChanges, toSelection, type Picks } from './PickChanges';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { relative } from '../components/FileDiffList';
-import { Modal, Spinner } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Notice } from '../components/ui/Notice';import { DoneToast } from '../components/DoneToast';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 
 interface Props {
@@ -132,7 +133,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
       return <DoneToast text={result.message} action={action} onDone={() => onDone(result)} />;
     }
     return (
-      <Modal title={ok ? 'Changes Brought Over' : 'Stopped on a Conflict'} icon={ok ? <Icon name="target" /> : <Icon name="warn" />} onClose={() => onDone(result)} footer={<button className="btn primary" onClick={() => onDone(result)}>Done</button>}>
+      <Modal title={ok ? 'Changes brought over' : 'Stopped on a conflict'} icon={ok ? <Icon name="target" /> : <Icon name="warn" />} onClose={() => onDone(result)} footer={<button className="btn primary" onClick={() => onDone(result)}>Done</button>}>
         <Notice tone={ok ? 'ok' : 'warn'}>
           <strong>{result.message}</strong>
           {result.newOid && (
@@ -204,7 +205,7 @@ export function TransplantDialog({ repoId, source, base, target, localTargets, q
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!p && !error && <Spinner label={`Finding what ${source} changed on top of ${base}…`} />}
+      {!p && !error && <Loading size="sm" label={`Finding what ${source} changed on top of ${base}`} />}
       {p && (
         <>
           <div className="tp-map">

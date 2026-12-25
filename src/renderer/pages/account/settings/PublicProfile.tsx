@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { AccountProfile, PublicProfilePatch } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { Button } from '../../../components/ui/Button';
 import { Avatar } from '../../../components/ui/Avatar';
 import { Icon } from '../../../components/ui/Icon';
+import { Loading } from '../../../components/ui/Loading';
 
 type Form = Required<Omit<PublicProfilePatch, 'hireable'>> & { hireable: boolean };
 
@@ -30,7 +31,7 @@ export function PublicProfile() {
   }, [profile.data]);
 
   if (profile.error) return <ErrorPanel error={profile.error} />;
-  if (!profile.data || !form) return <Skeleton kind="form" rows={6} />;
+  if (!profile.data || !form) return <Loading label="Loading profile" />;
   const orig = fromProfile(profile.data);
   const changed = (Object.keys(form) as (keyof Form)[]).filter((k) => form[k] !== orig[k]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));

@@ -69,6 +69,16 @@ Values marked ● are new or changed. The rest are today's values. Three of thos
 | `--ok-bg`, `--warn-bg`, `--danger-bg`, `--info-bg`, `--accent-bg` | 14% of the colour in dark themes, 10% in Light |
 | `--ok-line`, `--warn-line`, `--danger-line`, `--info-line`, `--accent-line` | 45% of the colour |
 
+**Same part, another colour per theme.** A theme changes tokens only: no rule is written for one theme.
+
+| Token | Used for | Dark themes | Light |
+| --- | --- | --- | --- |
+| `--chrome` | Header, status bar, band above the page | `--bg-2` | `--bg` |
+| `--raised` | Tile or picker on a card | `--bg-3` | `--bg-2` |
+| `--field` | Input | `--bg` | `--bg-2` |
+| `--tab-on`, `--tab-on-text` | Open repository tab | `--bg-2`, `--text` | Violet tint, `--selected-text` |
+| `--shadow-bar` | Under the header | Dark shadow | Softer shadow |
+
 **Meaning**
 
 - **Violet** = the main action, and where you are.
@@ -364,7 +374,7 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | `Badge` | 18px, 12px text, tinted. Tones: neutral, ok, warn, danger, info |
 | `Avatar` | Image or initials. One colour per person across the app |
 | `EmptyState` | Icon, one line, one button. No paragraph |
-| `Icon` | 16px box, 1.5px line, current text colour |
+| `Icon` | 16px box, 1.5px line, current text colour. Never an emoji or a symbol: add a drawing to `Icon.tsx` |
 
 ---
 
@@ -391,13 +401,16 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | Situation | Show |
 | --- | --- |
 | Under 200ms | Nothing, to avoid a flash |
-| First load of a page or list | `Skeleton` in the shape of the content |
-| Refresh | Keep the old content. Only the refresh icon runs |
-| Button action | Spinner replaces the icon. Same label, same width |
-| Long Git work in a dialog | The existing `Working` scene, with real progress if known |
+| Opening a repository | `RepoOpening`: Baba over the lightly blurred app, then "Ready" |
+| First load of a page, panel or dialog | `Loading`: Baba and one short line |
+| Something small in a line of text, a row or a badge | `Spinner`, or `BabaMini` in place of the icon |
+| A CI job or check | Running: Baba. Queued or waiting: a clock. Done: its result |
+| Refresh | Keep the old content. A small Baba replaces the refresh icon |
+| Button action | A small Baba replaces the icon. Same label, same width |
+| Long Git work in a dialog | `Working`: Baba between where the work comes from and where it goes |
 
 - The hourglass stays as the refresh and retry icon. It is part of the app's character.
-- Use one spinner for busy states.
+- Baba is the only loader: no circular spinners, no skeletons, no shimmer. Nothing else turns; a test checks it. The ring in its hand fills up only when the progress is real.
 - Loading text only if it says something useful: "Fetching origin", not "Loading…".
 
 ## 3.3 Keyboard
@@ -542,8 +555,8 @@ src/renderer/
 
 | In `components/ui/` | From |
 | --- | --- |
-| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `Badge`, `Tooltip`, `Icon` | New |
-| `Modal`, `ConfirmDialog`, `Select`, `Skeleton`, `ErrorPanel`, `Toast` | Moved and improved |
+| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `Badge`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
+| `Modal`, `ConfirmDialog`, `Select`, `ErrorPanel`, `Toast` | Moved and improved |
 | `Avatar` | Replaces about 7 versions |
 | `useTopLayer` | One hook for Escape, outside click and focus. Used by `Modal`, `Menu`, `Popover` and `Select` |
 

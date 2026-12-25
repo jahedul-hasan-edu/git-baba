@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import { BabaMini } from './Baba';
 
 type Variant = 'main' | 'neutral' | 'quiet' | 'danger';
 type Size = 'sm' | 'md';
@@ -9,7 +10,7 @@ interface ButtonProps extends ComponentProps<'button'> {
   size?: Size;
   /** With `danger`: the final button of a danger dialog. */
   solid?: boolean;
-  /** The action is running: a spinner takes the icon's place, or some of the side padding when there is no icon. Keep the same label, so the button keeps its width. */
+  /** The action is running: Baba takes the icon's place, or some of the side padding when there is no icon. Keep the same label, so the button keeps its width. */
   busy?: boolean;
   icon?: ReactNode;
 }
@@ -17,13 +18,13 @@ interface ButtonProps extends ComponentProps<'button'> {
 const look = (variant: Variant, size: Size, solid?: boolean, extra = '') =>
   ['ui-btn', variant !== 'neutral' && `ui-btn-${variant}`, solid && 'ui-btn-solid', size === 'sm' && 'ui-btn-sm', extra].filter(Boolean).join(' ');
 
-/** Shows a spinner on top of its content, which keeps its size and its name for screen readers. */
+/** Shows Baba on top of its content, which keeps its size and its name for screen readers. */
 export function Busy({ on, children }: { on?: boolean; children: ReactNode }) {
   if (!on) return children;
   return (
     <span className="ui-busy">
       <span>{children}</span>
-      <span className="spinner" aria-hidden />
+      <BabaMini />
     </span>
   );
 }
@@ -36,7 +37,7 @@ export function Button({ variant = 'neutral', size = 'md', solid, busy, icon, cl
           <Busy on={busy}>{icon}</Busy>
         </span>
       ) : (
-        busy && <span className="spinner" aria-hidden />
+        busy && <BabaMini />
       )}
       {children}
     </button>

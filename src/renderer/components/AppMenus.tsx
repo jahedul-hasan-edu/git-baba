@@ -11,6 +11,7 @@ import { Hourglass } from './Hourglass';
 import { Modal } from './ui/Modal';
 import { dialogOpen } from './ui/useTopLayer';
 import { SearchField } from './ui/SearchField';
+import { Baba, BabaMini } from './ui/Baba';
 import { Icon } from './ui/Icon';
 
 type Dialog = 'shortcuts' | 'cheatsheet' | 'practices' | 'about' | 'edition' | 'update' | 'accounts-hub' | null;
@@ -267,7 +268,7 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <button className="btn" onClick={() => void check()} disabled={busy}>
-            <Hourglass spinning={busy} /> Check again
+            {busy ? <BabaMini /> : <Hourglass />} Check again
           </button>
           <span className="spacer" />
           {res?.status === 'available' && res.url && (
@@ -283,7 +284,7 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
     >
       <div className={`up-hero ${busy ? 'busy' : res?.status ?? ''}`}>
         <span className="up-ico" aria-hidden>
-          {busy ? <Hourglass spinning /> : res?.status === 'available' ? <Icon name="up" size={14} /> : res?.status === 'up-to-date' ? <Icon name="ok" size={14} /> : '?'}
+          {busy ? <Baba size={42} /> : res?.status === 'available' ? <Icon name="up" size={14} /> : res?.status === 'up-to-date' ? <Icon name="ok" size={14} /> : '?'}
         </span>
         <div>
           <strong>{busy ? 'Checking…' : res?.status === 'available' ? `Version ${res.latest} is available` : res?.status === 'up-to-date' ? 'You have the latest version' : 'Could not tell'}</strong>

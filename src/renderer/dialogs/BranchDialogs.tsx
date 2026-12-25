@@ -13,7 +13,7 @@ import type {
 import { Footer, useAuthState } from './branchDialogParts';
 import { DoneToast } from '../components/DoneToast';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Spinner } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { PublishChanges } from './PublishChanges';
@@ -21,6 +21,7 @@ import { ChangesChoice, changesSummary } from './ChangesChoice';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 export { MergeBranchesDialog } from './BranchMergeDialog';
 
@@ -181,7 +182,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
         {
           id: 'stash',
           title: 'Stash my changes and switch',
-          body: <>Your changes are saved in a named stash and {preview.target} opens clean. Apply or pop the stash later from Branches & Stash.</>,
+          body: <>Your changes are saved in a named stash and {preview.target} opens clean. Apply or pop the stash later from Branches & stash.</>,
           disabled: null,
         },
       ]
@@ -353,7 +354,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
     } catch (err) {
       const friendly = toFriendly(err);
       if (silentRun) {
-        toast(`Publish didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & Access.`, 'warning');
+        toast(`Publish didn't go through — ${friendly.title.replace(/\.$/, '')}. Check Security & access.`, 'warning');
         return onClose();
       }
       setError(friendly);
@@ -445,14 +446,14 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
   const commitInvalid = willCommit && !commitMessage.trim();
   return (
     <Modal
-      title={`Create & Publish ${name}`}
+      title={`Create & publish ${name}`}
       onClose={onClose}
       locked={busy}
       size="lg"
-      footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & Publish" onCancel={onClose} onRun={() => void run()} />}
+      footer={<Footer auth={auth} busy={busy} disabled={!preview || commitInvalid} label="Create & publish" onCancel={onClose} onRun={() => void run()} />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
-      {!preview && !error && <Spinner label="Preparing…" />}
+      {!preview && !error && <Loading size="sm" />}
       {preview && (
         <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
           <div className="pb">
@@ -609,16 +610,16 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
 
   return (
     <Modal
-      title="Delete Branch"
+      title="Delete branch"
       icon={<Icon name="warn" />}
       onClose={onClose}
       locked={busy}
       size="sm"
       alert
-      footer={<Footer auth={auth} busy={busy} disabled={!preview || blocked} label="Authenticate & Delete" onCancel={onClose} onRun={run} danger />}
+      footer={<Footer auth={auth} busy={busy} disabled={!preview || blocked} label="Authenticate & delete" onCancel={onClose} onRun={run} danger />}
     >
       {error && <ErrorPanel error={error} onAction={(a: ErrorAction) => (a === 'review-auth' ? resetAuth() : a === 'retry' ? void run() : undefined)} available={['review-auth', 'retry']} onSwitched={() => { resetAuth(); void load(); }} />}
-      {!preview && !error && <Spinner label="Checking the branch…" />}
+      {!preview && !error && <Loading size="sm" label="Checking the branch" />}
       {preview && (
         <>
           <h3>Branch to delete</h3>

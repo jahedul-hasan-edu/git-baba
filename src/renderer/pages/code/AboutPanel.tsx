@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { languageColor } from '../../../shared/languages';
 import type { RepoOverview } from '../../../shared/github';
 import type { CodeInfo, FriendlyError } from '../../../shared/types';
-import { relTime, Skeleton } from '../../components/github/common';
+import { relTime } from '../../components/github/common';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { LoadError } from '../../components/ui/LoadError';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
+import { Spinner } from '../../components/ui/Modal';
 
 const fmt = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : n.toLocaleString());
 const open = (url: string) => void call('shell:openExternal', { url }).catch(() => undefined);
@@ -125,7 +127,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
           )}
         </div>
         {ghLoading && !gh ? (
-          <Skeleton kind="about" rows={3} />
+          <Loading size="sm" />
         ) : gh ? (
           <div className="fade-in">
             <div className="ab-stats">
@@ -265,7 +267,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
         <div className="ab-head">
           <span className="ab-k">Languages</span>
         </div>
-        {langs ? <LanguageRing languages={langs} /> : <Skeleton kind="line" rows={1} />}
+        {langs ? <LanguageRing languages={langs} /> : <Spinner />}
         {!(gh && Object.keys(gh.languages).length) && info && <div className="small muted mt">Measured on {info.ref}</div>}
       </section>
     </aside>

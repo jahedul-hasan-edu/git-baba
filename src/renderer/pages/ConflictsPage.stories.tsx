@@ -39,7 +39,7 @@ export const UndoingSwitch = meta.story({
   beforeEach: () => backend({ ...answers, 'conflict:overview': { ...answers['conflict:overview'], operation: null }, 'git:switchUndo': pending }),
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Undo switch' }));
-    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Undo Bringing Your Changes' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Undo bringing your changes' }));
     const button = dialog.getByRole('button', { name: 'Undo' });
     await waitFor(() => expect(button).toBeEnabled());
     await expectBusyAfter(button, () => userEvent.click(button));

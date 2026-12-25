@@ -6,7 +6,6 @@ import { CodeTree } from './CodeTree';
 import type { CodeEntry, CodeInfo, CodeLastCommit, CodeSearchHit, FileAtCommit, FriendlyError, RepoStatus } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
 import { relative } from '../../components/FileDiffList';
-import { Skeleton } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
 import { Modal, Spinner } from '../../components/ui/Modal';
 import { SwitchBranchDialog } from '../../dialogs/BranchDialogs';
@@ -25,6 +24,7 @@ import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 type View =
   | { kind: 'tree' }
@@ -170,7 +170,12 @@ export function CodePage() {
         const paths = list.map((e) => e.path).slice(0, 200);
         // Local: last commits come from the checked-out branch (untracked and ignored files have none).
         const commitsRef = local ? (info?.current ?? viewRef) : viewRef;
-        if (paths.length && info?.lastCommit) void call('code:lastCommits', { repoId, ref: commitsRef, paths }).then((m) => !cancelled && setLastCommits(m)).catch(() => undefined);
+        // Empty means still reading: a path without a commit, or a failed read, is null.
+        const none = Object.fromEntries(paths.map((p) => [p, null]));
+        if (paths.length && info?.lastCommit)
+          void call('code:lastCommits', { repoId, ref: commitsRef, paths })
+            .then((m) => !cancelled && setLastCommits({ ...none, ...m }))
+            .catch(() => !cancelled && setLastCommits(none));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -193,6 +198,7 @@ export function CodePage() {
     return m;
   }, [status, canWrite]);
 
+  const readingCommits = !!info?.lastCommit && !!entries?.length && Object.keys(lastCommits).length === 0;
   // New files in this folder that are not committed yet are listed too, marked "new".
   const shownEntries = useMemo(() => {
     if (!entries) return null;
@@ -463,8 +469,8 @@ export function CodePage() {
   }
   if (!info) {
     return (
-      <div className="content code-page code-skel">
-        <Skeleton kind="code" rows={8} label="Reading the repository" />
+      <div className="content">
+        <Loading fill label="Reading the repository" />
       </div>
     );
   }
@@ -636,7 +642,7 @@ export function CodePage() {
               {changes.get(view.path) && <span className={`change-tag ${changes.get(view.path)}`}>{changes.get(view.path) === 'added' ? 'new' : changes.get(view.path)}</span>}
             </div>
             {fileError && <ErrorPanel error={fileError} />}
-            {!file && !fileError && <Skeleton kind="source" rows={6} />}
+            {!file && !fileError && <Loading />}
             {file && file.path === view.path && (
               <>
                 <FileView
@@ -685,7 +691,7 @@ export function CodePage() {
                   </span>
                   <span className="mono small muted">{info.lastCommit.hash.slice(0, 7)}</span>
                   <span className="small muted">· {relative(info.lastCommit.date)}</span>
-                  <button className="btn sm ghost" onClick={() => setRepoTab('graph')} title="Open Git History">
+                  <button className="btn sm ghost" onClick={() => setRepoTab('graph')} title="Open Git history">
                     <Icon name="history" size={14} /> <strong>{info.commitCount.toLocaleString()}</strong> commits
                   </button>
                 </div>
@@ -707,7 +713,7 @@ export function CodePage() {
                   This repository is empty.
                 </EmptyState>
               ) : !shownEntries ? (
-                <Skeleton kind="code" rows={6} />
+                <Loading />
               ) : (
                 <div className="file-table">
                   {dir && (
@@ -733,7 +739,7 @@ export function CodePage() {
                           {e.ignored && <span className="change-tag ignored" title="Excluded by .gitignore: never committed">ignored</span>}
                         </span>
                         <span className="fmsg ellipsis muted" title={lc?.subject}>
-                          {lc === undefined && e.size !== null ? <span className="sk sk-inline" /> : lc?.subject}
+                          {idx === 0 && readingCommits ? <Spinner /> : lc?.subject}
                         </span>
                         <span className="fsize small muted">{e.type === 'file' ? formatBytes(e.size) : ''}</span>
                         <span className="fdate small muted">{lc ? relative(lc.date) : ''}</span>

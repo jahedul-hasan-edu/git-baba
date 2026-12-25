@@ -453,10 +453,10 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
                         </MenuItem>
                       ))}
                       <MenuSep />
-                      <MenuItem icon="↑" hint="[" onClick={() => step(-1)}>
+                      <MenuItem icon={<Icon name="up" />} hint="[" onClick={() => step(-1)}>
                         Previous file
                       </MenuItem>
-                      <MenuItem icon="↓" hint={`] · ${fi + 1}/${ordered.length}`} onClick={() => step(1)}>
+                      <MenuItem icon={<Icon name="down" />} hint={`] · ${fi + 1}/${ordered.length}`} onClick={() => step(1)}>
                         Next file
                       </MenuItem>
                       <MenuSep />

@@ -8,6 +8,7 @@ import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
 import { SearchField } from '../../../components/ui/SearchField';
 import { Icon } from '../../../components/ui/Icon';
+import { BabaMini } from '../../../components/ui/Baba';
 
 type Step = WorkflowJob['steps'][number];
 
@@ -222,7 +223,7 @@ export function StepLogs({ repoId, runId, job, now }: Props) {
           {lines.length ? ` · ${lines.length.toLocaleString()} log lines` : ''}
           {totalErrors > 0 && <span className="text-danger"> · {totalErrors} error line(s)</span>}
         </span>
-        {loading && <span className="live-dot" title="Fetching the log…" />}
+        {loading && <span title="Fetching the log"><BabaMini /></span>}
         <span className="spacer" />
         <button className="btn sm ghost" onClick={() => setOpen(new Set(job.steps.map((s) => s.number)))}>
           Expand all
@@ -255,7 +256,7 @@ export function StepLogs({ repoId, runId, job, now }: Props) {
       )}
       {running && (
         <div className="logs-wait">
-          <span className="logs-wait-spin" />
+          <BabaMini />
           <div>
             <strong>Logs appear when this job finishes.</strong>
             <div className="small muted">Follow progress in the step timeline above — each step’s output opens here as soon as the job completes.</div>
@@ -379,11 +380,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
       <div className="step-body pending">
         {step.status === 'in_progress' ? (
           <span className="step-wait">
-            <span className="dots">
-              <i />
-              <i />
-              <i />
-            </span>
+            <BabaMini />
             Running — this step’s log opens here once the job has finished.
           </span>
         ) : step.status === 'completed' && !loading && !problem ? (
@@ -398,12 +395,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
             </span>
           ) : (
             <span className="step-wait">
-              <span className="dots">
-                <i />
-                <i />
-                <i />
-              </span>
-              Loading the log…
+              <BabaMini /> Loading the log
             </span>
           )
         ) : (

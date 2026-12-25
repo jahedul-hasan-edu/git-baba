@@ -207,7 +207,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
               <div className="label-gate-actions">
                 {blocking.map((l) => (
                   <button key={l} className="btn sm" disabled={!canWrite || busy || working !== null} onClick={() => void removeLabel(g, l)}>
-                    − Remove “{l}”
+                    <Icon name="minus" size={14} /> Remove “{l}”
                   </button>
                 ))}
               </div>

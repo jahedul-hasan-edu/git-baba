@@ -282,7 +282,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
 
       {ask && (
         <Modal
-          title="These Commits Were Already Pushed"
+          title="These commits were already pushed"
           icon={<Icon name="warn" />}
           size="sm"
           alert

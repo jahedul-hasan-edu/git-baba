@@ -3,11 +3,12 @@ import type { DropFilePreview, DropFileResult, PushRuleReport, PushRuleViolation
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { ErrorPanel } from './ErrorPanel';
-import { Modal, Spinner } from './ui/Modal';
+import { Modal } from './ui/Modal';
 import { Hourglass } from './Hourglass';
 import { Notice } from './ui/Notice';
 import { Button } from './ui/Button';
 import { Icon } from './ui/Icon';
+import { Loading } from './ui/Loading';
 
 const KIND: Record<PushRuleReport['kind'], string> = {
   ruleset: 'Repository ruleset',
@@ -265,7 +266,7 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
       }
     >
       {error && <ErrorPanel error={error} />}
-      {!preview && !error && <Spinner label="Finding the commits that change this file…" />}
+      {!preview && !error && <Loading size="sm" label="Finding the commits that change this file" />}
       {preview && (
         <>
           <p>

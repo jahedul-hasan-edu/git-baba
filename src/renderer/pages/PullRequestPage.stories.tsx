@@ -20,7 +20,7 @@ const meta = preview.meta({
 
 export const Comparing = meta.story({
   play: async ({ canvas, userEvent }) => {
-    const button = await canvas.findByRole('button', { name: 'Compare & Validate' });
+    const button = await canvas.findByRole('button', { name: 'Compare & validate' });
     await waitFor(() => expect(button).toBeEnabled());
     await expectBusyAfter(button, () => userEvent.click(button));
   },
@@ -34,10 +34,10 @@ export const Creating = meta.story({
       'pr:create': pending,
     }),
   play: async ({ canvas, userEvent }) => {
-    const compare = await canvas.findByRole('button', { name: 'Compare & Validate' });
+    const compare = await canvas.findByRole('button', { name: 'Compare & validate' });
     await waitFor(() => expect(compare).toBeEnabled());
     await userEvent.click(compare);
-    const button = await canvas.findByRole('button', { name: 'Create Pull Request' });
+    const button = await canvas.findByRole('button', { name: 'Create pull request' });
     await expectBusyAfter(button, () => userEvent.click(button));
   },
 });

@@ -76,7 +76,7 @@ export function AddWorktreeDialog(props: {
 
   return (
     <Modal
-      title="New Worktree"
+      title="New worktree"
       icon={<Icon name="folders" />}
       onClose={onClose}
       locked={busy}

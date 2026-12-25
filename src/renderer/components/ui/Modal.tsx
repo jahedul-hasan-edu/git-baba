@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Baba, BabaMini } from './Baba';
 import { Button, IconButton } from './Button';
 import { Icon } from './Icon';
 import { useTopLayer } from './useTopLayer';
@@ -95,29 +96,25 @@ export function Modal({ title, icon, onClose, footer, size = 'md', children, flu
   );
 }
 
+/** Something small is loading, in a line of text. For a page, a panel or a dialog use Loading. */
 export function Spinner({ label }: { label?: string }) {
   return (
     <span className="row muted">
-      <span className="spinner" /> {label}
+      <BabaMini /> {label}
     </span>
   );
 }
 
 /**
- * The animated "in progress" scene shown over a dialog while Git works: two ends joined by a wire with
- * packets travelling along it, and one short line of what is happening.
+ * Shown over a dialog while Git works: Baba between where the work comes from and where it goes, and one short line
+ * of what is happening.
  */
-export function Working({ from, to, label, icon = <Icon name="up" /> }: { from?: ReactNode; to?: ReactNode; label: ReactNode; icon?: ReactNode }) {
+export function Working({ from, to, label }: { from?: ReactNode; to?: ReactNode; label: ReactNode }) {
   return (
     <div className="wk" role="status" aria-live="polite">
       <div className="wk-scene">
         {from != null && <span className="wk-end">{from}</span>}
-        <span className="wk-wire">
-          <i />
-          <i />
-          <i />
-          <span className="wk-orb">{icon}</span>
-        </span>
+        <Baba size={48} />
         {to != null && <span className="wk-end to">{to}</span>}
       </div>
       <div className="wk-label">{label}</div>

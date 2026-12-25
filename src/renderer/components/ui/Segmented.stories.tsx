@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
 import preview from '../../../../.storybook/preview';
 import { Segmented } from './Segmented';
+import { Icon } from './Icon';
 
 const meta = preview.meta({
   component: Segmented,
@@ -60,8 +61,8 @@ export const IconsOnly = meta.story({
     label: 'View',
     value: 'list',
     options: [
-      { value: 'list', label: '☰', name: 'List' },
-      { value: 'grid', label: '▦', name: 'Grid' },
+      { value: 'list', label: <Icon name="list" size={14} />, name: 'List' },
+      { value: 'grid', label: <Icon name="grid" size={14} />, name: 'Grid' },
     ],
   },
 });

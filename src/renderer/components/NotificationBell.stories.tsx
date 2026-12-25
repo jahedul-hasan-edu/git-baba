@@ -1,6 +1,6 @@
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import type { NotificationFeed } from '../../shared/types';
-import { backend, hoursAgo, inApp } from '../../../.storybook/backend';
+import { backend, hoursAgo, inApp, pending } from '../../../.storybook/backend';
 import preview from '../../../.storybook/preview';
 import { NotificationBell } from './NotificationBell';
 
@@ -41,3 +41,15 @@ export const Unread = meta.story({
 export const AllRead = meta.story({ beforeEach: answers(read) });
 
 export const Paused = meta.story({ beforeEach: answers({ ...read, status: 'snoozed', prefs: { desktop: true, snoozeUntil: hoursAgo(-8) } }) });
+
+/** Baba takes the place of the refresh icon; the list stays. */
+export const Checking = meta.story({
+  beforeEach: () => backend({ 'notify:feed': read, 'notify:refresh': pending, 'notify:markAllRead': read }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /notifications/i }));
+    const check = await canvas.findByRole('button', { name: 'Check now' });
+    await userEvent.click(check);
+    await waitFor(() => expect(check.querySelector('.ui-baba-mini')).toBeInTheDocument());
+    await expect(canvas.getByRole('dialog', { name: 'Notifications' })).toHaveTextContent('Validate the email field');
+  },
+});

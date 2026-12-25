@@ -299,7 +299,7 @@ export function AccountsPage() {
       )}
       {removing && (
         <ConfirmDialog
-          title="Remove GitHub Account"
+          title="Remove GitHub account"
           explanation={
             <>
               Removes <strong>{removing.login}</strong> from Git Baba

@@ -66,6 +66,8 @@
   /* The app icon's gradient: the logo and progress bars only. */
   --brand-a: #5b8cff;
   --brand-b: #8a5bff;
+  --baba-node: #ffffff; /* Baba's head and foot */
+  --baba-face: #10141b; /* its eyes and smile */
 
   /* ---------- data colours: diffs, code, contribution map ---------- */
   --add-bg: rgba(62, 207, 142, 0.13);
@@ -218,6 +220,8 @@
   --info: #0550ae;
   --merged: #7a3fd0;
   --heart: #c2255c;
+  --baba-node: #1f2328;
+  --baba-face: #ffffff;
   --on-status: #ffffff;
   --err-text: #a8434f;
   --tint: 10%;

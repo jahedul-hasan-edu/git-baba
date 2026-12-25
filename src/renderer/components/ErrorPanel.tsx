@@ -8,13 +8,13 @@ import { Button } from './ui/Button';
 import { Icon } from './ui/Icon';
 
 const ACTION_LABELS: Record<ErrorAction, string> = {
-  'review-auth': 'Review Authentication',
-  retry: 'Try Again',
-  pull: 'Pull (Review) First',
-  'resolve-conflicts': 'Resolve Conflicts',
-  'set-identity': 'Configure Identity',
-  'open-settings': 'Open Repository Settings',
-  'switch-account': 'Switch Account',
+  'review-auth': 'Review authentication',
+  retry: 'Try again',
+  pull: 'Pull (review) first',
+  'resolve-conflicts': 'Resolve conflicts',
+  'set-identity': 'Configure identity',
+  'open-settings': 'Open repository settings',
+  'switch-account': 'Switch account',
 };
 
 /** "Switch to <login>" for errors on a repository that belongs to another added account. */

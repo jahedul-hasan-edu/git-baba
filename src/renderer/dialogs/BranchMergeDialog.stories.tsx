@@ -42,3 +42,10 @@ export const UpdatingTarget = meta.story({
     await expectBusyAfter(button, () => userEvent.click(button));
   },
 });
+
+export const Checking = meta.story({
+  beforeEach: () => backend({ 'git:mergePreview': pending }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText('Checking both branches')).toBeVisible());
+  },
+});

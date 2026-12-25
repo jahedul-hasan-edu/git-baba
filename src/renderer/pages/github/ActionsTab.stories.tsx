@@ -1,5 +1,5 @@
 import { expect, waitFor } from 'storybook/test';
-import { run } from '../../../../.storybook/actions';
+import { job, run } from '../../../../.storybook/actions';
 import { backend, inApp } from '../../../../.storybook/backend';
 import { ghContext, metadata } from '../../../../.storybook/github';
 import preview from '../../../../.storybook/preview';
@@ -40,3 +40,20 @@ export const NoMatch = meta.story({
 });
 
 export const NoRuns = meta.story({ beforeEach: () => backend({ ...answers, 'gh:runs': { runs: [], total: 0, page: 1, hasMore: false } }) });
+
+/** Baba on the run that works, a clock on the one that waits. */
+export const Running = meta.story({
+  beforeEach: () => {
+    const running = { ...run, status: 'in_progress', conclusion: null, durationMs: null };
+    const queued = { ...running, id: 6, runNumber: 211, status: 'queued', title: 'Add the login form' };
+    backend({
+      ...answers,
+      'gh:runs': { runs: [running, queued], total: 2, page: 1, hasMore: false },
+      'gh:runJobs': { run: running, jobs: [{ ...job, status: 'in_progress', conclusion: null, completedAt: null, steps: [job.steps[0], { ...job.steps[1], status: 'in_progress', conclusion: null, completedAt: null }] }] },
+    });
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getAllByLabelText('In progress')[0].querySelector('.ui-baba-mini')).toBeInTheDocument());
+    await waitFor(() => expect(canvas.getByText(/Step 2 of 2/)).toBeVisible());
+  },
+});

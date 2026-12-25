@@ -20,6 +20,7 @@ import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
 import { Avatar } from '../components/ui/Avatar';
+import { BabaMini } from '../components/ui/Baba';
 import { Icon } from '../components/ui/Icon';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
@@ -444,7 +445,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
 
   return (
     <Modal
-      title="Clone Repository"
+      title="Clone repository"
       size="md"
       onClose={running ? cancel : onClose}
       locked={busy && !running}
@@ -820,7 +821,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
         <>
           {state.phase !== 'awaiting-auth' && (
             <div className="clone-run-head">
-              <span className={`clone-run-dot ${state.phase}`} />
+              {state.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${state.phase}`} />}
               <strong className="ellipsis">{state.summary.repository}</strong>
               <span className="mono small muted ellipsis grow" title={state.summary.destination}>
                 → {state.summary.destination}
@@ -855,7 +856,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
       )}
       {confirmRemove && state?.leftoverFolder && (
         <ConfirmDialog
-          title="Remove Incomplete Clone Folder"
+          title="Remove incomplete clone folder"
           danger
           explanation={<>Deletes the folder created by this interrupted clone.</>}
           impact={`${state.leftoverFolder} and everything in it will be deleted. It did not exist before this clone started.`}

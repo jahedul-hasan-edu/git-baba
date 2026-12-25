@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { providerInfo, providerLinks } from '../../shared/providers';
 import type { BranchMergePreview, BranchMergeResult, ErrorAction, FriendlyError, MergeConflictStrategy, MergeIssue, MergeIssueCategory } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
-import { Modal, Spinner, Working } from '../components/ui/Modal';
+import { Modal, Working } from '../components/ui/Modal';
 import { ResultCard } from '../components/ResultCard';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -14,6 +14,7 @@ import { DoneToast } from '../components/DoneToast';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 /** What each method does to the target, in local terms. */
 const LOCAL_METHOD: Record<MergeMethod, string> = {
@@ -243,7 +244,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
     const ok = result.outcome !== 'conflicts' && !result.pushError;
     const pe = result.pushError ? categorizeError(result.pushError) : null;
     return (
-      <Result title={result.outcome === 'conflicts' ? 'Merge Needs Your Decisions' : ok ? 'Merge Complete' : 'Merged Locally — Publishing Failed'} ok={ok} onDone={onDone}>
+      <Result title={result.outcome === 'conflicts' ? 'Merge needs your decisions' : ok ? 'Merge complete' : 'Merged locally — publishing failed'} ok={ok} onDone={onDone}>
         <Notice tone={result.outcome === 'conflicts' || result.pushError ? 'warn' : 'ok'}>
           <strong>{result.message}</strong>
           {result.newOid && <div className="small mono muted">{result.bridge ?? target} @ {result.newOid.slice(0, 8)}</div>}
@@ -354,7 +355,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
       size="sm"
       onClose={onClose}
       locked={!!busy}
-      working={busy === 'merge' ? <Working icon={<Icon name="merge" />} from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working icon={<Icon name="refresh" />} from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="branch" size={14} /> local</>} label="Fetching" /> : null}
+      working={busy === 'merge' ? <Working from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="branch" size={14} /> local</>} label="Fetching" /> : null}
       footer={
         <Footer
           auth={auth}
@@ -379,7 +380,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
             </>
           );
         })()}
-      {!preview && !error && <Spinner label="Checking both branches…" />}
+      {!preview && !error && <Loading size="sm" label="Checking both branches" />}
       {preview && (
         <div className="bmx">
           <div className="bmx-head">

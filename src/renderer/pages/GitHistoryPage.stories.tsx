@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
+import type { Decorator } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { backend, inWindow, status } from '../../../.storybook/backend';
+import { backend, inWindow, pending, repo, status } from '../../../.storybook/backend';
 import { commit, commits } from '../../../.storybook/git';
 import preview from '../../../.storybook/preview';
+import { useApp } from '../state/AppState';
 import { GitHistoryPage } from './GitHistoryPage';
 
 const answers = {
@@ -34,3 +37,20 @@ export const Linear = meta.story({
 export const Graph = meta.story();
 
 export const NoCommits = meta.story({ beforeEach: () => backend({ ...answers, 'graph:log': { commits: [], hasMore: false, mainRef: null } }) });
+
+const unread = { ...repo, id: 'unread' };
+
+/** Opens a repository no other story opens: the page shows a list it already read at once, without loading. */
+const inUnreadRepo: Decorator = (Story) => {
+  const { activeRepo, selectRepo } = useApp();
+  useEffect(() => selectRepo(unread.id), [selectRepo]);
+  return activeRepo?.id === unread.id ? <Story /> : <></>;
+};
+
+export const Loading = meta.story({
+  decorators: [inUnreadRepo],
+  beforeEach: () => backend({ ...answers, 'repo:list': [repo, unread], 'graph:log': pending }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Reading history'));
+  },
+});

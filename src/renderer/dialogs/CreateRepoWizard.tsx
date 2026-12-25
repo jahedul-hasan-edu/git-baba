@@ -14,6 +14,7 @@ import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs'
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
+import { BabaMini } from '../components/ui/Baba';
 import { Icon } from '../components/ui/Icon';
 
 type Stage = 'info' | 'summary' | 'workflow';
@@ -187,7 +188,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   if (stage === 'info' || stage === 'summary') {
     return (
       <Modal
-        title="Create Repository"
+        title="Create repository"
         size="md"
         onClose={onClose}
         dirty={!!(name || description)}
@@ -269,7 +270,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                   </div>
                 ) : (
                   <button className="btn" onClick={() => setAddingAccount(true)}>
-                    + Add GitHub account
+                    <Icon name="plus" size={14} /> Add GitHub account
                   </button>
                 )}
               </div>
@@ -350,7 +351,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
   return (
     <Modal
-      title="Create Repository"
+      title="Create repository"
       size="md"
       onClose={done || cancelled ? (done ? finish : onClose) : cancelWorkflow}
       locked={busy || s.phase === 'running'}
@@ -364,7 +365,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
           <span className="spacer" />
           {done && (
             <button className="btn primary" onClick={finish}>
-              Open Repository
+              Open repository
             </button>
           )}
           {cancelled && (
@@ -383,7 +384,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                 </button>
               ))}
               <button className="btn primary" onClick={() => wf(() => call('create:retry', { workflowId: s.workflowId }))} disabled={busy}>
-                {s.incomplete ? 'Retry Local Setup' : 'Retry'}
+                {s.incomplete ? 'Retry local setup' : 'Retry'}
               </button>
             </>
           )}
@@ -403,7 +404,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       <div className="repo-modal">
       {error && <ErrorPanel error={error} />}
       <div className="clone-run-head">
-        <span className={`clone-run-dot ${s.phase}`} />
+        {s.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${s.phase}`} />}
         <strong className="ellipsis">{s.summary.localOnly ? s.summary.name : `${s.summary.owner}/${s.summary.name}`}</strong>
         <span className="mono small muted ellipsis grow" title={s.summary.localPath}>
           → {s.summary.localPath}

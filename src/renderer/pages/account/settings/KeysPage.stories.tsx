@@ -1,7 +1,7 @@
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import type { KeyListAccess } from '../../../../shared/github';
 import type { SshLocalKey } from '../../../../shared/types';
-import { backend, hoursAgo, inApp } from '../../../../../.storybook/backend';
+import { backend, hoursAgo, inApp, pending } from '../../../../../.storybook/backend';
 import preview from '../../../../../.storybook/preview';
 import { KeysPage } from './KeysPage';
 
@@ -36,5 +36,12 @@ export const MenuByKeyboard = meta.story({
     await userEvent.click(await canvas.findByTitle('More ways to add a key'));
     await userEvent.tab();
     await expect(canvas.getByRole('menuitem', { name: /Generate on this computer/ })).toHaveFocus();
+  },
+});
+
+export const Loading = meta.story({
+  beforeEach: () => backend({ 'ssh:signingConfig': pending, 'ssh:listKeys': pending, 'gh:acctSshKeys': pending }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Reading your keys'));
   },
 });

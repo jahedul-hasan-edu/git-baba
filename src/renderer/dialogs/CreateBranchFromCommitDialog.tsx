@@ -57,7 +57,7 @@ export function CreateBranchFromCommitDialog({ repoId, commit, existing, onClose
             Create locally
           </button>
           <button className="btn primary" disabled={!trimmed || !!problem || busy} onClick={() => setPublish(true)} title="Create the branch and push it with the authentication you choose">
-            Create & Publish…
+            Create & publish…
           </button>
         </>
       }

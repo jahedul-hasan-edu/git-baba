@@ -6,6 +6,7 @@ import { useApp } from '../state/AppState';
 import { ProviderMono } from './ProviderMono';
 import { Avatar } from './ui/Avatar';
 import { Icon } from './ui/Icon';
+import { BabaMini } from './ui/Baba';
 
 /** Recognises a pasted token by its shape, so the user sees at once whether it is the right kind. */
 function tokenKind(provider: ProviderId, t: string): { ok: boolean; label: string } | null {
@@ -253,7 +254,9 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
                   {reveal ? <Icon name="eye-off" size={14} /> : <Icon name="eye" size={14} />}
                 </button>
                 {phase.k === 'checking' ? (
-                  <span className="cf-spin" aria-label="Checking" />
+                  <span className="cf-wait" role="img" aria-label="Checking">
+                    <BabaMini />
+                  </span>
                 ) : (
                   <button className="cf-go" disabled={!token.trim() || !where} onClick={() => void check()} title="Check and connect">
                     →

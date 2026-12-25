@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GhRepoContext, PrListItem, PrListSource, RepoMetadata } from '../../../shared/github';
 import { getQualifier, QUALIFIERS, setQualifier, setState, stateOf } from '../../../shared/prQuery';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime, Skeleton, useGh } from '../../components/github/common';
+import { relTime, useGh } from '../../components/github/common';
 import { call } from '../../services/api';
 import { Button } from '../../components/ui/Button';
 import { MenuSep, OptionRow } from '../../components/ui/Menu';
@@ -14,6 +14,7 @@ import { Badge } from '../../components/ui/Badge';
 import { PrStateBadge } from '../../components/github/common';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 const DEFAULT_QUERY = 'is:pr is:open';
 
@@ -283,7 +284,7 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
           )}
         </SearchField>
         <Button variant="main" onClick={onCreate} disabled={!ctx.permissions.canTriage && ctx.permissions.level === 'NONE'}>
-          + New
+          <Icon name="plus" size={14} /> New
         </Button>
       </header>
 
@@ -337,7 +338,7 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
       {list.data?.notice && items.length > 0 && <div className="small muted prx-notice">{list.data.notice}</div>}
 
       <div className="prd2-list" style={list.loading && !list.data ? { overflow: 'hidden' } : undefined}>
-        {list.loading && !list.data && <Skeleton kind="pr" rows={6} label="Loading pull requests" />}
+        {list.loading && !list.data && <Loading label="Loading pull requests" />}
         {!list.loading && list.data && shown.length === 0 && (
           <EmptyState icon={<Icon name="pr" />} action={!isDefault && <Button onClick={reset}>Reset filters</Button>}>
             {isDefault ? 'No open pull requests' : 'Nothing matches these filters'}

@@ -27,3 +27,22 @@ export const Default = meta.story({
 });
 
 export const NoChecks = meta.story({ beforeEach: () => backend({ 'gh:refChecks': { ...checks, state: null, checks: [] }, 'gh:labelGates': [], 'gh:prCommits': { commits: [], endCursor: null, hasNextPage: false, total: 0 } }) });
+
+export const Running = meta.story({
+  beforeEach: () =>
+    backend({
+      'gh:refChecks': {
+        ...checks,
+        state: 'PENDING',
+        checks: [
+          { ...check, status: 'running' as const, rawStatus: 'in_progress', conclusion: null, completedAt: null },
+          { ...check, id: 'c2', name: 'lint', status: 'pending' as const, rawStatus: 'queued', conclusion: null, startedAt: null, completedAt: null },
+        ],
+      },
+      'gh:labelGates': [],
+      'gh:prCommits': { commits: [], endCursor: null, hasNextPage: false, total: 0 },
+    }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByText('Checks running')).toBeVisible());
+  },
+});

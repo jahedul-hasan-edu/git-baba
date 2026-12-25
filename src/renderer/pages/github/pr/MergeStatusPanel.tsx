@@ -7,6 +7,7 @@ import { prefGet, prefSet } from '../../../services/repoPrefs';
 import { useTopLayer } from '../../../components/ui/useTopLayer';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Menu, MenuItem } from '../../../components/ui/Menu';
+import { BabaMini } from '../../../components/ui/Baba';
 import { Icon } from '../../../components/ui/Icon';
 
 const METHOD_LABEL: Record<MergeMethod, string> = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and merge' };
@@ -70,7 +71,7 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
 
   return (
     <div className={`pdv-bar ${v.tone}`}>
-      <span className="pdv-bar-ico"><Icon name={v.icon} size={14} /></span>
+      <span className="pdv-bar-ico">{v.icon ? <Icon name={v.icon} size={14} /> : <BabaMini />}</span>
       <button className="pdv-bar-text grow" onClick={s.total ? onShowChecks : undefined} title={v.detail}>
         <strong>{title}</strong>
         <span className="small muted ellipsis">{sub}</span>

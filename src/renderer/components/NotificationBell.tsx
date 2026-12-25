@@ -11,6 +11,7 @@ import { EmptyState } from './ui/EmptyState';
 import { Badge } from './ui/Badge';
 import { Switch } from './ui/Switch';
 import { Avatar } from './ui/Avatar';
+import { BabaMini } from './ui/Baba';
 import { Icon } from './ui/Icon';
 
 /** Items loaded per step (the feed itself carries the first page). */
@@ -213,7 +214,7 @@ export function NotificationBell() {
                   .finally(() => setRefreshing(false));
               }}
             >
-              <Hourglass spinning={refreshing} />
+              {refreshing ? <BabaMini /> : <Hourglass />}
             </button>
             <button className={`nb-icon-btn ${showPrefs ? 'on' : ''}`} title="Notification settings" aria-label="Notification settings" onClick={() => setShowPrefs((v) => !v)}>
               <Icon name="settings" size={14} />
@@ -277,7 +278,7 @@ export function NotificationBell() {
             )}
             {total > 0 && left > 0 && (
               <button className="nb-more" onClick={() => void loadMore()} disabled={more} aria-busy={more || undefined}>
-                {more && <Hourglass spinning />}
+                {more && <BabaMini />}
                 {`Show ${Math.min(PAGE, left)} more`}
                 <span className="nb-more-n">{left} older</span>
               </button>

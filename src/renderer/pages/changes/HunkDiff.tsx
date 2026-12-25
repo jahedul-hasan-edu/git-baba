@@ -129,7 +129,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
                 </MenuItem>
               ))}
               <MenuSep />
-              <MenuItem icon={staged ? '−' : '+'} disabled={busy} onClick={() => onWhole(primary)}>
+              <MenuItem icon={<Icon name={staged ? 'minus' : 'plus'} />} disabled={busy} onClick={() => onWhole(primary)}>
                 {staged ? 'Unstage file' : 'Stage file'}
               </MenuItem>
               {!staged && file.area !== 'conflicted' && (
@@ -163,7 +163,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
                     {splittable && (
                       <>
                         <button className="hd-act" disabled={busy} onClick={() => onApply(primary, [{ hunk: hi }])}>
-                          {staged ? '− Unstage hunk' : '+ Stage hunk'}
+                          <Icon name={staged ? 'minus' : 'plus'} size={14} /> {staged ? 'Unstage hunk' : 'Stage hunk'}
                         </button>
                         {!staged && (
                           <button className="hd-act danger" disabled={busy} onClick={() => onApply('discard', [{ hunk: hi }])}>
@@ -237,7 +237,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
                 <strong>{count}</strong> line{count === 1 ? '' : 's'} selected
               </span>
               <button className="btn sm primary" disabled={busy} onClick={() => onApply(primary, selection())}>
-                {staged ? `− Unstage ${count}` : `+ Stage ${count}`}
+                <Icon name={staged ? 'minus' : 'plus'} size={14} /> {staged ? 'Unstage' : 'Stage'} {count}
               </button>
               {!staged && (
                 <button className="btn sm danger" disabled={busy} onClick={() => onApply('discard', selection())}>

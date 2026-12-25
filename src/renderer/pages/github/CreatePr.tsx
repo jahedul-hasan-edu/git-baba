@@ -318,7 +318,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             Pull requests
           </button>
           <span className="np-crumb here" aria-current="page">
-            + New pull request
+            <Icon name="plus" size={14} /> New pull request
           </span>
         </nav>
       </header>
@@ -365,7 +365,7 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
                     Fix: prepare a merge branch &amp; continue
                   </button>
                 ) : (
-                  <span className="small muted">Check out {base} locally (Branches &amp; Stash → Remote branches) to prepare a merge branch.</span>
+                  <span className="small muted">Check out {base} locally (Branches &amp; stash → Remote branches) to prepare a merge branch.</span>
                 ))}
               {problemCode === 'head-missing' &&
                 (compare?.local.headExists ? (
@@ -502,9 +502,9 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
             <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="What changed and why? Markdown supported." />
           )}
           <div className="np-desc-bar">
-            <button onClick={() => insert('## Summary\n- ')}>+ Summary</button>
-            <button onClick={() => insert('## Testing\n- [ ] ')}>+ Testing</button>
-            {compare && compare.commits.length > 0 && <button onClick={() => insert(compare.commits.map((c) => `- ${c.message.split('\n')[0]}`).join('\n'))}>+ Commit list</button>}
+            <button onClick={() => insert('## Summary\n- ')}><Icon name="plus" size={14} /> Summary</button>
+            <button onClick={() => insert('## Testing\n- [ ] ')}><Icon name="plus" size={14} /> Testing</button>
+            {compare && compare.commits.length > 0 && <button onClick={() => insert(compare.commits.map((c) => `- ${c.message.split('\n')[0]}`).join('\n'))}><Icon name="plus" size={14} /> Commit list</button>}
             <span className="spacer" />
             <button className={`np-ghost ${preview ? 'on' : ''}`} onClick={() => setPreview((p) => !p)} title="Show how the description will look">
               {preview ? 'Edit' : 'Preview'}

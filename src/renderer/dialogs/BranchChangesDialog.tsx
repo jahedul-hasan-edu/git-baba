@@ -3,14 +3,14 @@ import type { BranchChanges, BranchInfo, CommitDetails, FriendlyError } from '..
 import { BranchPicker, toPickerItems } from '../components/BranchPicker';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { FileDiffList, relative } from '../components/FileDiffList';
-import { Skeleton } from '../components/github/common';
-import { Modal, Spinner } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { Notice } from '../components/ui/Notice';
 import { Tabs } from '../components/ui/Tabs';
 import { SearchField } from '../components/ui/SearchField';
 import { Avatar } from '../components/ui/Avatar';
 import { Icon } from '../components/ui/Icon';
+import { Loading } from '../components/ui/Loading';
 
 interface Props {
   repoId: string;
@@ -100,7 +100,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
       }
     >
       {error && <ErrorPanel error={error} />}
-      {loading && !data && <Skeleton kind="files" rows={6} />}
+      {loading && !data && <Loading label="Comparing the branches" />}
       {data && (
         <div className={`fade-in ${loading ? 'is-loading' : ''}`}>
           <div className="stat-strip mb">
@@ -163,7 +163,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
                       </div>
                       {openCommit === c.hash && (
                         <div className="commit-item-body">
-                          {commit?.hash === c.hash ? <FileDiffList repoId={repoId} files={commit.files} diffs={commit.diffs} atCommit={commit.hash} search="" /> : <Spinner label="Loading commit…" />}
+                          {commit?.hash === c.hash ? <FileDiffList repoId={repoId} files={commit.files} diffs={commit.diffs} atCommit={commit.hash} search="" /> : <Loading size="sm" />}
                         </div>
                       )}
                     </div>

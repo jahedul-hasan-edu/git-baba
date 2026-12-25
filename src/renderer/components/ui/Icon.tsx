@@ -1,9 +1,9 @@
-/** Line icons drawn in the text colour. Decorative: the control around it carries the name. */
 const PATHS = {
   // Controls
   close: 'M6 6l12 12M18 6L6 18',
   search: 'M11 4.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.2-4.2',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   more: 'M12.6 5a0.6 0.6 0 1 1-1.2 0 0.6 0.6 0 0 1 1.2 0zM12.6 12a0.6 0.6 0 1 1-1.2 0 0.6 0.6 0 0 1 1.2 0zM12.6 19a0.6 0.6 0 1 1-1.2 0 0.6 0.6 0 0 1 1.2 0z',
   settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   external: 'M7 17L17 7M9 7h8v8',
@@ -27,7 +27,6 @@ const PATHS = {
   warn: 'M12 9v4.5M12 17v.1M10.3 4.2L2.7 17.5A2 2 0 0 0 4.4 20.5h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z',
   block: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM5.7 5.7l12.6 12.6',
   dot: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0z',
-  waiting: 'M12 5a7 7 0 0 1 7 7M12 19a7 7 0 0 1-7-7',
   skip: 'M5 5l9 7-9 7zM18 5v14',
   play: 'M8 5l11 7-11 7z',
   pause: 'M9 5v14M15 5v14',
@@ -113,6 +112,7 @@ const PATHS = {
 };
 
 export type IconName = keyof typeof PATHS;
+export const ICON_NAMES = Object.keys(PATHS) as IconName[];
 
 interface IconProps {
   name: IconName;
@@ -122,6 +122,7 @@ interface IconProps {
   filled?: boolean;
 }
 
+/** Line icons drawn in the text colour. Decorative: the control around it carries the name. */
 export function Icon({ name, size = 16, filled }: IconProps) {
   return (
     <svg className="ui-icon" viewBox="0 0 24 24" width={size} height={size} fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

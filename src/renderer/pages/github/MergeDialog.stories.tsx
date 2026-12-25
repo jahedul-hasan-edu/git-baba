@@ -37,3 +37,10 @@ export const RequirementNotMet = meta.story({
     await expect(await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Merge anyway' })).toBeEnabled();
   },
 });
+
+export const Checking = meta.story({
+  beforeEach: () => backend({ 'repo:list': [signedInRepo], 'gh:preMerge': pending }),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText('Checking the current GitHub state')).toBeVisible());
+  },
+});

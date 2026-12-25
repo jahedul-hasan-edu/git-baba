@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PrDetails, PrFilesResult, ReviewThread } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
+import { relTime, useGh, useMutation } from '../../components/github/common';
 import { call } from '../../services/api';
 import { FilesTree } from './pr/FilesTree';
 import { Avatar } from '../../components/ui/Avatar';
+import { Loading } from '../../components/ui/Loading';
 
 interface Props {
   repoId: string;
@@ -40,7 +41,7 @@ export function PrFiles({ repoId, pr, onFilesLoaded }: Props) {
   }, [pr.reviewThreads]);
 
   if (files.error) return <div className="content"><ErrorPanel error={files.error} /></div>;
-  if (!files.data) return <div className="pdv-files"><Skeleton kind="tree" rows={9} /></div>;
+  if (!files.data) return <div className="pdv-files"><Loading label="Loading files" /></div>;
 
   return (
     <div className="pdv-files">

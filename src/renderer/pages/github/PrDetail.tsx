@@ -3,9 +3,9 @@ import type { DraftReviewComment, GhRepoContext, MergeMethod, PrCommit, PrDetail
 import type { CommitDetails, FriendlyError } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
+import { relTime, useGh, useMutation } from '../../components/github/common';
 import { Markdown } from '../../components/Markdown';
-import { Modal, Spinner } from '../../components/ui/Modal';
+import { Modal } from '../../components/ui/Modal';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
@@ -23,7 +23,9 @@ import { Tabs } from '../../components/ui/Tabs';
 import { Menu, MenuItem } from '../../components/ui/Menu';
 import { Badge } from '../../components/ui/Badge';
 import { Avatar } from '../../components/ui/Avatar';
+import { BabaMini } from '../../components/ui/Baba';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 /** Markdown body for descriptions and comments; links open in the browser, never in the app window. */
 function MdBody({ text, empty = 'No description provided.' }: { text: string; empty?: string }) {
@@ -78,7 +80,7 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
     );
   }
   const pr = details.data;
-  if (!pr) return <div className="content"><Skeleton kind="detail" rows={6} label="Loading pull request" /></div>;
+  if (!pr) return <div className="content"><Loading fill label="Loading pull request" /></div>;
 
   const refresh = () => void details.reload();
   const refreshAll = () => {
@@ -207,7 +209,7 @@ export function PrDetail({ repoId, ctx, metadata, number, onBack }: Props) {
       )}
       {closeConfirm && (
         <ConfirmDialog
-          title={closeConfirm === 'closed' ? 'Close Pull Request' : 'Reopen Pull Request'}
+          title={closeConfirm === 'closed' ? 'Close pull request' : 'Reopen pull request'}
           explanation={closeConfirm === 'closed' ? <>Closes #{number} without merging. It can be reopened later.</> : <>Reopens #{number}.</>}
           impact="No code is merged, pushed or deleted."
           confirmLabel={closeConfirm === 'closed' ? 'Close pull request' : 'Reopen pull request'}
@@ -502,7 +504,7 @@ function CommitModal({ repoId, oid, message, prUrl, onClose }: { repoId: string;
   return (
     <Modal title={`Commit ${oid.slice(0, 7)}`} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       <pre className="commit-body">{message}</pre>
-      {!details && !error && <Spinner label="Loading commit from your local repository…" />}
+      {!details && !error && <Loading size="sm" label="Reading the commit from your local repository" />}
       {error && (
         <Notice
           tone="info"
@@ -600,11 +602,11 @@ function ReviewSubmitDialog({
       {error && <ErrorPanel error={error} />}
       <div className="rvw">
         <div className="rvw-chips">
-          <Badge className="mono" title="Reviewed commit"><Icon name="branch" size={14} /> {(files?.headOid ?? pr.headRefOid).slice(0, 7)}</Badge>
+          <Badge className="mono" title="Reviewed commit"><Icon name="commit" size={14} /> {(files?.headOid ?? pr.headRefOid).slice(0, 7)}</Badge>
           <Badge title="Changed files"><Icon name="file" size={14} /> {pr.changedFiles}</Badge>
           {s.total > 0 && (
             <Badge tone={s.failed ? 'danger' : s.pending ? 'warn' : 'ok'} title={`${s.passed} passed · ${s.failed} failed · ${s.pending} pending`}>
-              {s.failed ? <><Icon name="close" size={14} /> {s.failed}</> : s.pending ? <><Icon name="waiting" size={14} /> {s.pending}</> : <><Icon name="ok" size={14} /> {s.passed}</>}
+              {s.failed ? <><Icon name="close" size={14} /> {s.failed}</> : s.pending ? <><BabaMini /> {s.pending}</> : <><Icon name="ok" size={14} /> {s.passed}</>}
             </Badge>
           )}
           {pending.length > 0 && <Badge tone="info"><Icon name="edit" size={14} /> {pending.length}</Badge>}

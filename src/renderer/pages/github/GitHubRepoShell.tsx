@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import type { GhRepoContext } from '../../../shared/github';
 import { BrowserSignIn } from '../../components/github/BrowserSignIn';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { GhContextBar, SessionGate, Skeleton, useGh } from '../../components/github/common';
+import { GhContextBar, SessionGate, useGh } from '../../components/github/common';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Icon } from '../../components/ui/Icon';
+import { Loading } from '../../components/ui/Loading';
 
 /** Errors that a different credential can fix (no session, token without access). */
 const NEEDS_CONNECT = new Set(['session-required', 'session-expired', 'no-account', 'not-found', 'forbidden', 'pat-permission', 'sso-required']);
@@ -47,7 +48,7 @@ function Inner({ repoId, children, extra, what }: { repoId: string; children: (c
   if (!ctx.data) {
     return (
       <div className="content">
-        <Skeleton kind="detail" rows={5} label="Connecting to GitHub" />
+        <Loading fill label="Connecting to GitHub" />
       </div>
     );
   }

@@ -45,3 +45,10 @@ export const Draft = meta.story({
 });
 
 export const Merged = meta.story({ args: { pr: { ...pullRequest, state: 'MERGED', merged: true, mergedBy: 'octo-dev', mergedAt: pullRequest.updatedAt, mergeCommitOid: '81bd0e3c07be' } } });
+
+export const ChecksRunning = meta.story({
+  args: { pr: { ...pullRequest, mergeStateStatus: 'UNKNOWN', checksSummary: { total: 4, passed: 2, failed: 0, pending: 2 } } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText('Checks running')).toBeVisible();
+  },
+});

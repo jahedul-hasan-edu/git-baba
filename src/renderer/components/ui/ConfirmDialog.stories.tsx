@@ -39,6 +39,6 @@ export const Failed = meta.story({
   play: async ({ canvasElement, userEvent }) => {
     const body = canvasElement.ownerDocument.body;
     await userEvent.click(within(body).getByRole('button', { name: 'Drop stash' }));
-    await waitFor(() => expect(body).toHaveTextContent('Something Went Wrong'));
+    await waitFor(() => expect(body).toHaveTextContent('Something went wrong'));
   },
 });

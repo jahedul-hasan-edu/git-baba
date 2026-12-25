@@ -36,3 +36,10 @@ export const SavingFile = meta.story({
     await expectBusyAfter(button, () => userEvent.click(button));
   },
 });
+
+export const Loading = meta.story({
+  beforeEach: () => backend({ 'code:info': pending, 'git:status': status }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('Reading the repository'));
+  },
+});
