@@ -79,14 +79,8 @@ Saved sign-ins are encrypted, with the key kept in the system keychain. Nothing 
 
 ## Release
 
-1. Set the new version, for example 1.0.1:
+Merging into `main` publishes a release. The [release workflow](.github/workflows/release.yml) builds every installer, tags the version and commits it to `main`.
 
-   ```bash
-   npm version 1.0.1 --no-git-tag-version
-   node scripts/set-tauri-version.cjs 1.0.1
-   ```
-
-2. Merge it into `release` through a pull request. The pull request builds every installer as a check.
-3. Push a matching tag, for example `v1.0.0`.
-
-The [release workflow](.github/workflows/release.yml) builds the files and attaches them to a **draft** release. Check it on GitHub, then publish it.
+- **Version:** the first release is 1.0.0, then each merge adds a patch.
+- **Minor or major version:** run the workflow by hand on `main` and choose the bump.
+- **Pull requests into `main`:** only build, as a check.

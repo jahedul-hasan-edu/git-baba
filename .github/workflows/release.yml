@@ -1,13 +1,24 @@
 name: Release
 
-# A pull request into `release`, or a manual run: builds every installer, as a check.
-# A pushed tag vX.Y.Z: builds them and attaches them to a draft release, to be published by hand.
+# Merging into `main` releases: every installer is built, then the version is committed to `main`,
+# tagged and published. Nothing is tagged when a build fails.
+#
+# The first release is 1.0.0, then every merge adds a patch (scripts/next-version.cjs). For a minor
+# or major version: Actions → Release → Run workflow on `main`, and choose the bump.
+#
+# A pull request into `main`, or a manual run on another branch, only builds, as a check.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   pull_request:
-    branches: [release]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version goes up
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: read
@@ -17,7 +28,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.next.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: next
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          v=$(node scripts/next-version.cjs "$BUMP")
+          echo "Version: $v"
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
@@ -42,19 +71,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Check that every version number agrees
-        id: version
-        shell: bash
-        run: |
-          v=$(node -p "require('./package.json').version")
-          [ "$v" = "$(node -p "require('./src-tauri/tauri.conf.json').version")" ]
-          [ "$v" = "$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)" ]
-          case "$GITHUB_REF" in refs/tags/*) [ "$GITHUB_REF" = "refs/tags/v$v" ] ;; esac
-          echo "v=$v" >> "$GITHUB_OUTPUT"
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+      - name: Set the version
+        shell: bash
+        env:
+          V: ${{ needs.version.outputs.v }}
+        run: |
+          npm version "$V" --no-git-tag-version --allow-same-version
+          node scripts/set-tauri-version.cjs "$V"
       - name: Build
         run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
         env:
@@ -63,7 +90,7 @@ jobs:
       - name: Name the files
         shell: bash
         env:
-          V: ${{ steps.version.outputs.v }}
+          V: ${{ needs.version.outputs.v }}
           OUT: src-tauri/target/${{ matrix.target }}/release
           ARCH: ${{ matrix.arch }}
         run: |
@@ -82,19 +109,37 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, build]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      V: ${{ needs.version.outputs.v }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
-      - name: Draft the release
+      # Refused when `main` has moved on meanwhile: the run of the newer merge releases instead.
+      - name: Commit and tag the version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          node scripts/set-tauri-version.cjs "$V"
+          git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
+          git diff --cached --quiet || git commit -m "chore: release v$V"
+          git tag -a "v$V" -m "v$V"
+          git push --atomic origin HEAD:main "v$V"
+      # Marked as the latest: the app's update check reads that, and the 4.x releases stay online.
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd out && sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --draft --title "Git Baba ${GITHUB_REF_NAME#v}" --generate-notes
+          cd out
+          sha256sum * > SHA256SUMS.txt
+          gh release create "v$V" * --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "Git Baba $V" --generate-notes
