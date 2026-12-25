@@ -129,14 +129,6 @@ const SHORTCUTS: { group: string; icon: string; keys: [string[], string][] }[] =
       [['W'], 'Wrap long lines'],
     ],
   },
-  {
-    group: 'Comparing commits',
-    icon: '⇄',
-    keys: [
-      [['Drag', '→', 'commit'], 'Compare two commits'],
-      [['Esc'], 'Leave compare mode'],
-    ],
-  },
 ];
 
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {

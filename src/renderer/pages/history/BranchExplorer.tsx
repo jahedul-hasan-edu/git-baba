@@ -31,7 +31,6 @@ interface Props {
   headBranch: string | null;
   mainRef: string | null;
   selected: string | null;
-  pair: string[];
   hasMore: boolean;
   loading: boolean;
   onSelect: (hash: string) => void;
@@ -55,7 +54,7 @@ interface Props {
  * Branch starts and merges are drawn between lanes, tags fly as flags, a date ruler runs on top and an
  * overview map sits at the bottom. Zoom, pan, find, solo / hide lanes and keyboard navigation included.
  */
-export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected, pair, hasMore, loading, onSelect, onMenu, onLoadMore, onSwitch, find, findStep, hidden, solo, onLanes, onInfo }: Props) {
+export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected, hasMore, loading, onSelect, onMenu, onLoadMore, onSwitch, find, findStep, hidden, solo, onLanes, onInfo }: Props) {
   const [zoom, setZoom] = useState(() => {
     try {
       return Math.min(2, Math.max(0.25, Number(prefGet('gb.bx.zoom')) || 1));
@@ -595,7 +594,6 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                 const color = lanes[lane].color;
                 const isHead = c.hash === headOid;
                 const tags = tagsOf(c);
-                const letter = pair[0] === c.hash ? 'A' : pair[1] === c.hash ? 'B' : null;
                 return (
                   <g
                     key={c.hash}
@@ -621,11 +619,6 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                       <rect x={-7} y={-7} width={14} height={14} rx={3} transform="rotate(45)" fill={color} className="bx-dot" />
                     ) : (
                       <circle r={zoom < 0.5 ? 5 : 7} fill={color} className="bx-dot" />
-                    )}
-                    {letter && (
-                      <text className="bx-letter" y={-14}>
-                        {letter}
-                      </text>
                     )}
                     {tags.length > 0 &&
                       (fullFlags.has(c.hash) && zoom >= 0.5 ? (

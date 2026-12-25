@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { layoutGraph } from '../../shared/graphLayout';
-import type { CommitDetails, CommitStatFile, CompareResult, FriendlyError, GraphCommit, HistoryQuery, HistoryScope, RepoStatus } from '../../shared/types';
+import type { CommitDetails, FriendlyError, GraphCommit, HistoryQuery, HistoryScope, RepoStatus } from '../../shared/types';
 import { ChangesPage } from './ChangesPage';
 import { CleanSlate } from './changes/CleanSlate';
 import { relative } from '../components/FileDiffList';
@@ -14,8 +14,8 @@ import { useApp } from '../state/AppState';
 import { useCommitActions, type CommitAction } from './history/CommitActions';
 import { CommitDetailHeader } from './history/CommitDetailHeader';
 import { CommitFilesExplorer } from './history/CommitFilesExplorer';
-import { CommitMenu, type CompareKind } from './history/CommitMenu';
-import { Face, faceColors, faceInitial } from '../components/github/Face';
+import { CommitMenu } from './history/CommitMenu';
+import { Face } from '../components/github/Face';
 import { CLOSE_DOCK_EVENT } from '../services/dock';
 import { HistoryQueryBar } from './history/HistoryQueryBar';
 import { BranchExplorer } from './history/BranchExplorer';
@@ -97,47 +97,6 @@ function ReleaseChip({ info, full }: { info: GraphCommit['releasedIn']; full?: b
     >
       📦 {info.exact ? info.tag : `in ${info.tag}`}
     </span>
-  );
-}
-
-type Slot = 'A' | 'B';
-const DRAG_MIME = 'application/x-gitbaba-commit';
-
-/** Drop target for one side of a comparison. */
-function CompareSlot({ slot, commit, active, onDropHash, onClear }: { slot: Slot; commit: GraphCommit | null; active: boolean; onDropHash: (hash: string) => void; onClear: () => void }) {
-  const [over, setOver] = useState(false);
-  return (
-    <div
-      className={`cmp-slot ${commit ? 'filled' : ''} ${over ? 'over' : ''} ${active ? 'armed' : ''}`}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'link';
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        const h = e.dataTransfer.getData(DRAG_MIME);
-        if (h) onDropHash(h);
-      }}
-    >
-      <span className={`cmp-letter ${slot}`}>{slot}</span>
-      {commit ? (
-        <div className="cmp-body">
-          <div className="mono small">{commit.shortHash}</div>
-          <div className="ellipsis small">{commit.subject}</div>
-        </div>
-      ) : (
-        <div className="cmp-body muted small">{slot === 'A' ? 'Drop the base (older) commit here' : 'Drop the commit to compare with'}</div>
-      )}
-      {commit && (
-        <button className="cmp-x" title="Clear" onClick={onClear}>
-          ✕
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -329,9 +288,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [selected, setSelected] = useState<string | null>(() => lastHist(repoId)?.selected ?? null);
   const [details, setDetails] = useState<CommitDetails | null>(null);
   const [showInfo, setShowInfo] = useState(false);
-  const [compareMode, setCompareMode] = useState(false);
-  const [slots, setSlots] = useState<[string | null, string | null]>([null, null]);
-  const [dragging, setDragging] = useState<string | null>(null);
   const [studio, setStudio] = useState(false);
   /** Which graph draws the history: the lane list, or the Branch Explorer (time left → right, a row per branch). */
   const [graphView, setGraphViewRaw] = useState<'lanes' | 'explorer'>(() => {
@@ -352,9 +308,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   };
   // The tab bar's Compare button opens the Compare window here.
   const openStudio = useRef<() => void>(() => undefined);
-  const [dropOn, setDropOn] = useState<string | null>(null);
-  const pair = slots.filter((h): h is string => !!h);
-  const [comparison, setComparison] = useState<CompareResult | null>(null);
   const [mainRef, setMainRef] = useState<string | null>(() => lastHist(repoId)?.mainRef ?? null);
   /** Which query the shown list belongs to: the cache is only written under the key its list was read for. */
   const [shownKey, setShownKey] = useState<string | null>(() => lastKeyOf.get(repoId) ?? null);
@@ -625,7 +578,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       if (!next) return;
       setWip(false);
       setSelected(next.hash);
-      setComparison(null);
       const el = listRef.current?.querySelector(`[data-hash="${next.hash}"]`);
       el?.scrollIntoView({ block: 'nearest' });
     },
@@ -650,7 +602,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         e.preventDefault();
         return openWip();
       }
-      if (ws && e.key === 'Escape' && !wip && selected && !comparison && !compareMode && !document.querySelector('.ws-diff, .fx-dock')) {
+      if (ws && e.key === 'Escape' && !wip && selected && !document.querySelector('.ws-diff, .fx-dock')) {
         e.preventDefault();
         return openWip();
       }
@@ -677,7 +629,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       if (!commits.some((c) => c.hash === f.oid)) return false;
       setWip(false);
       setSelected(f.oid);
-      setComparison(null);
       if (placement === 'modal') setModalOpen(true);
       requestAnimationFrame(() => {
         const el = listRef.current?.querySelector<HTMLElement>(`[data-hash="${f.oid}"]`);
@@ -715,7 +666,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     if (placement === 'modal' && wsClean && !(wip && modalOpen)) {
       setWip(true);
       setSelected(null);
-      setComparison(null);
       toast(`Nothing to commit on ${ws?.status?.branch ?? 'this branch'}`, 'info');
       return;
     }
@@ -728,38 +678,15 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     setWip(true);
     setSideOpen(placement === 'sidebar');
     setSelected(null);
-    setComparison(null);
     // Pop-up placement: the working changes open in their own window (tree + commit on the left, diff on the right).
     setModalOpen(placement === 'modal');
   };
 
   const clickCommit = (hash: string) => {
     setWip(false);
-    if (compareMode) {
-      setSlots(([a, b]) => (a === hash ? [null, b] : b === hash ? [a, null] : !a ? [hash, b] : [a, hash]));
-      return;
-    }
     setSelected(hash);
-    setComparison(null);
     setSideOpen(placement === 'sidebar');
     if (placement === 'modal') setModalOpen(true);
-  };
-
-  const pos = (h: string) => commits.findIndex((c) => c.hash === h);
-  /** Older of the two first, so the diff reads "from A to B". */
-  const oriented = (x: string, y: string): [string, string] => (pos(x) >= pos(y) ? [x, y] : [y, x]);
-
-  const runCompare = async (a = slots[0], b = slots[1]) => {
-    if (!a || !b || a === b) return;
-    try {
-      setComparison(await call('graph:compare', { repoId, from: a, to: b }));
-      setSelected(null);
-      setWip(false);
-      setSideOpen(placement === 'sidebar');
-      if (placement === 'modal') setModalOpen(true);
-    } catch (err) {
-      showError(err);
-    }
   };
 
   const copy = async (text: string, what: string) => {
@@ -771,60 +698,13 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     }
   };
 
-  // Both sides filled (by click, drag or drop): compare straight away.
-  useEffect(() => {
-    if (compareMode && slots[0] && slots[1] && slots[0] !== slots[1]) void runCompare(slots[0], slots[1]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [compareMode, slots[0], slots[1]]);
-
-  const dropToSlot = (slot: Slot, hash: string) => {
-    setCompareMode(true);
-    setSlots(([a, b]) => (slot === 'A' ? [hash, b === hash ? null : b] : [a === hash ? null : a, hash]));
-  };
-  const exitCompare = () => {
-    setCompareMode(false);
-    setSlots([null, null]);
-    setComparison(null);
-  };
-  openStudio.current = () => {
-    if (compareMode) exitCompare();
-    setStudio(true);
-  };
+  openStudio.current = () => setStudio(true);
   useEffect(() => onCompareRequest(() => openStudio.current()), []);
-  const compareFromMenu = (k: CompareKind, c: GraphCommit) => {
-    if (k === 'A' || k === 'B') return dropToSlot(k, c.hash);
-    const other = k === 'selected' ? selected : k === 'head' ? head.oid : c.parents[0];
-    if (!other) return;
-    exitCompare();
-    // Older side first: the parent, or whichever of the two is lower in the list.
-    const [a, b] = k === 'parent' ? [other, c.hash] : pos(other) === -1 ? [c.hash, other] : oriented(other, c.hash);
-    void runCompare(a, b);
-  };
-  const slotCommit = (h: string | null | undefined) => (h ? commits.find((c) => c.hash === h) ?? null : null);
-
-  // Commits between the two compared ones, highlighted as a range in the list.
-  const range = useMemo(() => {
-    if (!comparison) return null;
-    const i = commits.findIndex((c) => c.hash === comparison.from.hash);
-    const j = commits.findIndex((c) => c.hash === comparison.to.hash);
-    if (i === -1 || j === -1) return null;
-    return { lo: Math.min(i, j), hi: Math.max(i, j) };
-  }, [comparison, commits]);
-
-  useEffect(() => {
-    if (!compareMode) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !menu && exitCompare();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [compareMode, menu]);
-
   const mainShort = mainRef?.replace(/^origin\//, '') ?? null;
   const onMain = (c: GraphCommit) => !!c.branch && (c.branch === mainRef || c.branch === mainShort);
   /** Tags on loaded commits: a row then never repeats one as "in <tag>" — the tagged commit already shows it. */
   const listTags = useMemo(() => new Set(commits.flatMap((c) => c.refs.filter((r) => r.startsWith('tag: ')).map((r) => r.slice(5)))), [commits]);
   const selectedCommit = selected ? commits.find((c) => c.hash === selected) ?? null : null;
-
-  const countBy = (files: CommitStatFile[], s: CommitStatFile['status']) => files.filter((f) => f.status === s).length;
 
   const refActions: RefActions = {
     filter: (r) => setScope(`ref:${r}`),
@@ -884,7 +764,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const pane = (
     <>
           {/* Not while a picked commit loads: its own header (with Back) follows a moment later, so this would only flash. */}
-          {ws && !wip && (comparison || (!details && !selected)) && (
+          {ws && !wip && !details && !selected && (
             <button className="ws-back" onClick={openWip} title="Back to your working changes (W)">
               <span className="ws-back-ico">✎</span>
               <span className="grow">
@@ -899,78 +779,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               <span className="small muted">← back</span>
             </button>
           )}
-          {comparison && (
-            <>
-              <div className="row mb">
-                <h2 className="grow" style={{ margin: 0 }}>
-                  Compare
-                </h2>
-                <button className="btn sm" title="Swap direction (B → A)" onClick={() => (compareMode ? setSlots([comparison.to.hash, comparison.from.hash]) : void runCompare(comparison.to.hash, comparison.from.hash))}>
-                  ⇄ Swap
-                </button>
-                <button className="btn sm" onClick={exitCompare}>
-                  Close comparison
-                </button>
-              </div>
-              <div className="card">
-                <div className="mono">
-                  {comparison.from.shortHash} <span className="muted">{comparison.from.subject}</span>
-                </div>
-                <div className="muted small">vs</div>
-                <div className="mono">
-                  {comparison.to.shortHash} <span className="muted">{comparison.to.subject}</span>
-                </div>
-                {range && (
-                  <div className="small muted mt">
-                    {range.hi - range.lo} commit(s) apart — the range is highlighted in the list
-                    {slotCommit(comparison.from.hash)?.releasedIn?.tag !== slotCommit(comparison.to.hash)?.releasedIn?.tag && (
-                      <>
-                        {' '}· {slotCommit(comparison.from.hash)?.releasedIn?.tag ?? 'unreleased'} → {slotCommit(comparison.to.hash)?.releasedIn?.tag ?? 'unreleased'}
-                      </>
-                    )}
-                  </div>
-                )}
-                {range && range.hi > range.lo && (
-                  <div className="range-ribbon" title="Commits in this range — click one to open it">
-                    <span className="cmp-letter A">A</span>
-                    <div className="range-track">
-                      {commits
-                        .slice(range.lo, range.hi + 1)
-                        .reverse()
-                        .slice(0, 40)
-                        .map((c) => (
-                          <button
-                            key={c.hash}
-                            className="range-dot"
-                            style={faceColors(c.author)}
-                            title={`${c.shortHash} · ${c.subject}\n${c.author} · ${relative(c.date)}`}
-                            onClick={() => {
-                              exitCompare();
-                              setSelected(c.hash);
-                            }}
-                          >
-                            {faceInitial(c.author)}
-                          </button>
-                        ))}
-                      {range.hi - range.lo + 1 > 40 && <span className="small muted">+{range.hi - range.lo + 1 - 40}</span>}
-                    </div>
-                    <span className="cmp-letter B">B</span>
-                  </div>
-                )}
-                <div className="row mt">
-                  <span className="badge">{comparison.files.length} files changed</span>
-                  <span className="badge ok">+{comparison.additions}</span>
-                  <span className="badge danger">−{comparison.deletions}</span>
-                  <span className="small muted">
-                    {countBy(comparison.files, 'added')} added · {countBy(comparison.files, 'deleted')} removed · {countBy(comparison.files, 'modified')} modified · {countBy(comparison.files, 'renamed')} renamed
-                  </span>
-                </div>
-              </div>
-              <CommitFilesExplorer repoId={repoId} files={comparison.files} diffs={comparison.diffs} atCommit={comparison.to.hash} baseRev={comparison.from.hash} dockHost={placement === 'modal' ? undefined : diffHost} split={placement === 'modal'} context={`Compare ${comparison.from.shortHash} → ${comparison.to.shortHash}`} />
-            </>
-          )}
-          {!comparison && !selected && !wip && <div className="empty">Select a commit to see its details. Use ↑ / ↓ to move between commits.</div>}
-          {!comparison && details && (
+          {!selected && !wip && <div className="empty">Select a commit to see its details. Use ↑ / ↓ to move between commits.</div>}
+          {details && (
             <>
               <CommitDetailHeader
                 details={details}
@@ -1098,12 +908,9 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         <span className="grow" />
         {!ws && (
         <button
-          className={`btn sm ${compareMode || studio ? 'primary' : ''}`}
-          onClick={() => {
-            if (compareMode) exitCompare();
-            setStudio(true);
-          }}
-          title="Compare branches, tags or commits with a target (tip: drag one commit onto another for a quick compare)"
+          className={`btn sm ${studio ? 'primary' : ''}`}
+          onClick={() => setStudio(true)}
+          title="Compare branches, tags or commits with a target"
         >
           ⇄ Compare
         </button>
@@ -1137,7 +944,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 }
                 setPlacement(v);
                 setSideOpen(v === 'sidebar');
-                setModalOpen(v === 'modal' && !!(selected || comparison || (ws && wip)));
+                setModalOpen(v === 'modal' && !!(selected || (ws && wip)));
                 try {
                   prefSet('gb.history.placement', v);
                 } catch {
@@ -1153,27 +960,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       </div>
       {actions.undoBar}
       {studio && <CompareStudio repoId={repoId} initialSources={selected && !wip ? [selected] : []} initialTarget={refs?.current ?? null} onClose={() => setStudio(false)} />}
-      {(compareMode || dragging) && (
-        <div className={`cmp-tray ${dragging ? 'dragging' : ''}`}>
-          <CompareSlot slot="A" commit={slotCommit(slots[0])} active={compareMode && !slots[0]} onDropHash={(h) => dropToSlot('A', h)} onClear={() => setSlots(([, y]) => [null, y])} />
-          <button className="btn sm ghost cmp-swap" title="Swap A and B" disabled={!slots[0] && !slots[1]} onClick={() => setSlots(([x, y]) => [y, x])}>
-            ⇄
-          </button>
-          <CompareSlot slot="B" commit={slotCommit(slots[1])} active={compareMode && !!slots[0] && !slots[1]} onDropHash={(h) => dropToSlot('B', h)} onClear={() => setSlots(([x]) => [x, null])} />
-          <div className="cmp-hint small muted grow">
-            {dragging
-              ? 'Drop on A or B — or straight onto another commit to compare the two'
-              : pair.length < 2
-                ? 'Click commits or drag them here · drag a commit onto another to compare instantly · Esc to exit'
-                : 'Comparing — drop another commit to change a side'}
-          </div>
-          {compareMode && (
-            <button className="btn sm" onClick={exitCompare}>
-              Done
-            </button>
-          )}
-        </div>
-      )}
       <div className="split hist-split" ref={splitRef} style={{ gridTemplateColumns: showSide ? `minmax(360px, ${100 - paneW}%) ${ws ? 0 : 6}px minmax(${ws ? 340 : 0}px, 1fr)` : '1fr' }}>
         <div className={ws ? 'ws-center' : 'left-wrap'}>
         <div className={`left ${graphView === 'explorer' ? 'bx-host' : ''}`} ref={listRef}>
@@ -1203,7 +989,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
               headBranch={head.detached ? null : head.branch}
               mainRef={mainRef}
               selected={selected}
-              pair={compareMode ? slots.filter((h): h is string => !!h) : []}
               hasMore={hasMore}
               loading={loading}
               onSelect={(h) => clickCommit(h)}
@@ -1281,36 +1066,9 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             {!folded && (
             <div
               data-hash={c.hash}
-              className={`commit-row ${c.hash === head.oid ? 'is-head' : ''} ${hoverBranch && c.branch === hoverBranch ? 'lane-hl' : ''} ${selected === c.hash ? 'selected' : ''} ${pair.includes(c.hash) ? 'paired' : ''} ${range && i >= range.lo && i <= range.hi ? 'in-range' : ''} ${dragging === c.hash ? 'drag-src' : ''} ${dropOn === c.hash ? 'drop-on' : ''}`}
+              className={`commit-row ${c.hash === head.oid ? 'is-head' : ''} ${hoverBranch && c.branch === hoverBranch ? 'lane-hl' : ''} ${selected === c.hash ? 'selected' : ''}`}
               style={{ height: CROW_H, ['--lc' as string]: lc }}
               onClick={() => clickCommit(c.hash)}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(DRAG_MIME, c.hash);
-                e.dataTransfer.setData('text/plain', c.hash);
-                e.dataTransfer.effectAllowed = 'link';
-                setDragging(c.hash);
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setDropOn(null);
-              }}
-              onDragOver={(e) => {
-                if (!dragging || dragging === c.hash) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'link';
-                if (dropOn !== c.hash) setDropOn(c.hash);
-              }}
-              onDragLeave={() => dropOn === c.hash && setDropOn(null)}
-              onDrop={(e) => {
-                e.preventDefault();
-                const h = e.dataTransfer.getData(DRAG_MIME);
-                setDropOn(null);
-                setDragging(null);
-                if (!h || h === c.hash) return;
-                setCompareMode(true);
-                setSlots(oriented(h, c.hash));
-              }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 setMenu({ x: e.clientX, y: e.clientY, commit: c });
@@ -1322,7 +1080,6 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 <i className={c.parents.length > 1 ? 'merge' : ''} />
               </span>
               <div className="cr">
-                {compareMode && (slots[0] === c.hash || slots[1] === c.hash) && <span className={`cmp-letter sm ${slots[0] === c.hash ? 'A' : 'B'}`}>{slots[0] === c.hash ? 'A' : 'B'}</span>}
                 {c.refs.length > 0 && (
                   <span className="ref-group">
                     <RefPills refs={c.refs} laneColor={color(rows[i].lane)} remotes={remoteNames} hide={runKey ? runShort : null} />
@@ -1413,10 +1170,10 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           </div>
         </Modal>
       )}
-      {placement === 'modal' && modalOpen && !wip && (comparison || selected) && (
+      {placement === 'modal' && modalOpen && !wip && selected && (
         <Modal
-          title={comparison ? 'Compare commits' : selectedCommit ? `${selectedCommit.shortHash} · ${selectedCommit.subject}` : 'Commit'}
-          icon={comparison ? '⇄' : '◉'}
+          title={selectedCommit ? `${selectedCommit.shortHash} · ${selectedCommit.subject}` : 'Commit'}
+          icon="◉"
           size="wide"
           onClose={() => setModalOpen(false)}
         >
@@ -1430,9 +1187,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           commit={menu.commit}
           current={head.detached ? null : head.branch}
           headHash={head.oid}
-          selected={selected}
           onAction={(a, opts) => runAction(a, menu.commit, opts)}
-          onCompare={(k) => compareFromMenu(k, menu.commit)}
           onClose={() => setMenu(null)}
         />
       )}

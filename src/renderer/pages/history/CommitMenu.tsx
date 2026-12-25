@@ -7,8 +7,6 @@ import { requestQuickMerge } from '../../services/quickMerge';
 import type { CommitAction } from './CommitActions';
 import { authorColor, initials } from './graphStyle';
 
-export type CompareKind = 'A' | 'B' | 'selected' | 'head' | 'parent';
-
 interface Item {
   id: string;
   label: string;
@@ -27,14 +25,12 @@ interface Props {
   commit: GraphCommit;
   current: string | null;
   headHash: string | null;
-  selected: string | null;
   onAction: (a: CommitAction, opts?: { mode?: string }) => void;
-  onCompare: (k: CompareKind) => void;
   onClose: () => void;
 }
 
 /** Commit context menu: grouped actions, submenus, a quick-action strip and full keyboard control. */
-export function CommitMenu({ x, y, commit, current, headHash, selected, onAction, onCompare, onClose }: Props) {
+export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(-1);
   const [subOpen, setSubOpen] = useState<string | null>(null);
@@ -44,7 +40,6 @@ export function CommitMenu({ x, y, commit, current, headHash, selected, onAction
   const tags = commit.refs.filter((r) => r.startsWith('tag: '));
   const on = current ?? 'HEAD';
   const act = (a: CommitAction, opts?: { mode?: string }) => () => onAction(a, opts);
-  const cmp = (k: CompareKind) => () => onCompare(k);
   // The branch this commit belongs to: a branch ref sitting on it, else the branch it was made on.
   const mergeFrom = commit.refs.map((r) => r.replace(/^HEAD -> /, '')).find((r) => !r.startsWith('tag: ') && r !== 'HEAD' && !r.endsWith('/HEAD')) ?? commit.branch ?? null;
 
@@ -75,19 +70,6 @@ export function CommitMenu({ x, y, commit, current, headHash, selected, onAction
         { id: 'reset-mixed', label: 'Mixed — keep changes unstaged', icon: '◑', run: act('reset', { mode: 'mixed' }) },
         { id: 'reset-keep', label: 'Keep — update files, keep my edits', icon: '◕', run: act('reset', { mode: 'keep' }) },
         { id: 'reset-hard', label: 'Hard — discard everything (undoable)', icon: '●', danger: true, run: act('reset', { mode: 'hard' }) },
-      ],
-    },
-    { sep: 'Compare' },
-    {
-      id: 'compare',
-      label: 'Compare',
-      icon: '⇄',
-      sub: [
-        { id: 'cmp-sel', label: 'With the selected commit', icon: '◎', run: cmp('selected'), disabled: (!selected || selected === commit.hash) && 'Select another commit first' },
-        { id: 'cmp-head', label: `With ${on} (HEAD)`, icon: '●', run: cmp('head'), disabled: isHead && 'This is HEAD' },
-        { id: 'cmp-parent', label: 'With its parent', icon: '↧', run: cmp('parent'), disabled: !commit.parents.length && 'First commit has no parent' },
-        { id: 'cmp-a', label: 'Set as A (base)', icon: 'A', run: cmp('A') },
-        { id: 'cmp-b', label: 'Set as B', icon: 'B', run: cmp('B') },
       ],
     },
     { sep: 'Share' },
@@ -214,7 +196,6 @@ export function CommitMenu({ x, y, commit, current, headHash, selected, onAction
             ['🍒', 'Cherry-pick', act('cherry-pick'), isHead],
             ['⎇', 'Branch here', act('branch'), false],
             ['🏷', 'Tag here', act('tag'), false],
-            ['⇄', 'Compare with HEAD', cmp('head'), isHead],
             ['↗', 'Open on remote', act('open-remote'), false],
           ] as [string, string, () => void, boolean][]
         ).map(([ico, t, fn, dis]) => (
