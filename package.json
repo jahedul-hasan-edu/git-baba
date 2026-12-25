@@ -1,7 +1,7 @@
 {
   "name": "git-baba",
   "productName": "Git Baba",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A simple desktop Git client built with Tauri, Rust and React.",
   "license": "MIT",
   "private": true,
