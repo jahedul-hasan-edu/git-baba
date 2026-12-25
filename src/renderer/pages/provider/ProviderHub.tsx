@@ -6,6 +6,7 @@ import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { ProviderMono } from '../../components/ProviderMono';
 import { Notice } from '../../components/ui/Notice';
+import { Icon } from '../../components/ui/Icon';
 
 /**
  * Pull / merge requests and pipelines for providers other than GitHub. Git Baba does not re-implement their
@@ -88,7 +89,7 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
               )}
               <div className="row" style={{ gap: 8 }}>
                 <button className="btn primary" disabled={!create} onClick={() => open(create)} title={create ?? undefined}>
-                  Open new {one} on {info.name} ↗
+                  Open new {one} on {info.name} <Icon name="external" size={14} />
                 </button>
                 {branch === target && <span className="small muted">Pick a different target branch.</span>}
               </div>
@@ -101,13 +102,13 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
         {kind === 'pulls' && links.pulls && (
           <button className="pvh-link" onClick={() => open(links.pulls)}>
             <span>All {one}s</span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
         {kind === 'pipelines' && links.pipelines && (
           <button className="pvh-link" onClick={() => open(links.pipelines)}>
             <span>All {one}s</span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
         {branch && links.branch(branch) && (
@@ -115,13 +116,13 @@ export function ProviderHub({ repo, status, kind }: { repo: RepoSummary; status:
             <span>
               <span className="mono">{branch}</span> on {info.name}
             </span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
         {links.home && (
           <button className="pvh-link" onClick={() => open(links.home)}>
             <span>Repository home</span>
-            <span className="pvh-go">↗</span>
+            <span className="pvh-go"><Icon name="external" size={14} /></span>
           </button>
         )}
       </div>

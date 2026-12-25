@@ -6,6 +6,7 @@ import { RemoteChangeDialog } from "../dialogs/RemoteChangeDialog";
 import { useAsync } from "../hooks/useAsync";
 import { call } from "../services/api";
 import { useApp } from "../state/AppState";
+import { Icon } from "../components/ui/Icon";
 
 const OTHERS_TEXT = {
   account: "Account",
@@ -192,7 +193,7 @@ export function RepoSettingsPage({
                     onClick={() => setConfirm({ remote: r.name })}
                     title={`Remove ${r.name}`}
                   >
-                    ✕
+                    <Icon name="close" size={14} />
                   </button>
                 )}
               </div>

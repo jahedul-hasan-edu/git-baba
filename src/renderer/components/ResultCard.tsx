@@ -2,7 +2,7 @@ import { isValidElement, useEffect, useRef, type ReactNode } from 'react';
 import { useApp } from '../state/AppState';
 
 export interface ResultAction {
-  label: string;
+  label: ReactNode;
   run: () => void;
   primary?: boolean;
   title?: string;
@@ -44,7 +44,7 @@ export function ResultCard({ tone, title, subtitle, actions = [], onClose }: Pro
     fired.current = true;
     const text = [textOf(title), textOf(subtitle)].filter(Boolean).join(' — ');
     const next = actions.find((x) => x.primary) ?? actions[0];
-    const label = next ? next.label.replace(/^[^A-Za-z]+/, '').replace(/\s*[↗→]+$/, '') : '';
+    const label = next ? textOf(next.label).trim() : '';
     toast(text, tone === 'ok' ? 'success' : 'warning', next ? { label, run: next.run } : undefined);
     onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps

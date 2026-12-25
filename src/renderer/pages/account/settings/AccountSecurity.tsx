@@ -4,6 +4,7 @@ import { openExternal } from "../../../components/github/SecureActionDialog";
 import { useApp } from "../../../state/AppState";
 import { AccountsPage } from "../../AccountsPage";
 import { Notice } from '../../../components/ui/Notice';
+import { Icon } from "../../../components/ui/Icon";
 
 type HandOff = "rename" | "delete" | null;
 
@@ -25,7 +26,7 @@ export function AccountSecurity() {
           <h3 className="ax-sub-h">Actions on github.com for {login}</h3>
           <div className="handoff-grid">
             <div className="handoff-card">
-              <div className="handoff-ico">✎</div>
+              <div className="handoff-ico"><Icon name="edit" size={14} /></div>
               <div className="grow">
                 <strong>Change username</strong>
                 <div className="small muted">
@@ -42,7 +43,7 @@ export function AccountSecurity() {
               </button>
             </div>
             <div className="handoff-card danger">
-              <div className="handoff-ico">🗑</div>
+              <div className="handoff-ico"><Icon name="trash" size={14} /></div>
               <div className="grow">
                 <strong>Delete account</strong>
                 <div className="small muted">
@@ -109,7 +110,7 @@ function HandOffDialog({
   return (
     <Modal
       title={del ? "Delete your GitHub account" : "Change your username"}
-      icon={del ? "🗑" : "✎"}
+      icon={del ? <Icon name="trash" /> : <Icon name="edit" />}
       onClose={onClose}
       footer={
         <>
@@ -124,7 +125,7 @@ function HandOffDialog({
               onClose();
             }}
           >
-            Continue on github.com ↗
+            Continue on github.com <Icon name="external" size={14} />
           </button>
         </>
       }

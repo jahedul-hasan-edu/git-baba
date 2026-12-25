@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import logoUrl from '../assets/logo.png';
 import { detectProvider, providerInfo, type ProviderId } from '../../shared/providers';
 import { ProviderMono } from '../components/ProviderMono';
@@ -11,6 +11,7 @@ import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Notice } from '../components/ui/Notice';
 import { dialogOpen } from '../components/ui/useTopLayer';
+import { Icon } from '../components/ui/Icon';
 
 type Detected = { kind: 'github' | 'url' | 'ssh' | 'folder'; label: string; url: string; provider?: ProviderId } | null;
 
@@ -45,7 +46,7 @@ function detectAny(raw: string): Detected {
   return { ...d, provider: p.id, label: `${providerInfo(p.id).name} · ${p.path}` };
 }
 
-const ICON: Record<NonNullable<Detected>['kind'], string> = { github: '🐙', url: '🌐', ssh: '🔑', folder: '📁' };
+const ICON: Record<NonNullable<Detected>['kind'], ReactNode> = { github: <Icon name="globe" />, url: <Icon name="globe" />, ssh: <Icon name="key" />, folder: <Icon name="folder" /> };
 
 /** Launchpad shown when no repository is open: one smart box, three actions, and recent repositories. */
 export function WelcomePage() {
@@ -113,7 +114,7 @@ export function WelcomePage() {
             if (detected) startClone(detected.url);
           }}
         >
-          <span className="lp-quick-ico">{detected?.provider ? <ProviderMono id={detected.provider} size={22} /> : detected ? ICON[detected.kind] : '⌕'}</span>
+          <span className="lp-quick-ico">{detected?.provider ? <ProviderMono id={detected.provider} size={22} /> : detected ? ICON[detected.kind] : <Icon name="search" size={14} />}</span>
           <input
             ref={box}
             value={quick}
@@ -125,7 +126,7 @@ export function WelcomePage() {
           />
           {detected ? (
             <button className="btn primary sm" type="submit" title={detected.url}>
-              ⬇ Clone <span className="lp-quick-what">{detected.label}</span>
+              <Icon name="down" size={14} /> Clone <span className="lp-quick-what">{detected.label}</span>
             </button>
           ) : quick.trim() ? (
             <span className="small muted nowrap">Not a repository address yet</span>

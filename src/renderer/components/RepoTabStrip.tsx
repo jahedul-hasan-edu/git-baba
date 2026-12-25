@@ -4,13 +4,14 @@ import type { RepoSummary } from '../../shared/types';
 import { useApp } from '../state/AppState';
 import { closeTab, moveTab, openTab, pruneTabs, requestRepoPicker, useRepoTabs } from '../services/repoTabs';
 import { openAccountsHub } from '../services/accountsHub';
-import { hueOf } from '../dialogs/RepoActionDialogs';
 import { NotificationBell } from './NotificationBell';
 import { TERM_ICON } from './terminal/TerminalHost';
 import { repoBusy, toggleTerminal, useTerminals } from '../services/terminals';
 import { ProviderMono } from './ProviderMono';
-import { fitMenu, markScroll } from './menuFit';
 import { useTopLayer } from './ui/useTopLayer';
+import { Menu, MenuItem } from './ui/Menu';
+import { Avatar } from './ui/Avatar';
+import { Icon } from './ui/Icon';
 
 const TAB_W = 184; // keep in sync with .rt-tab width + gap
 const ADD_W = 40; // the + button
@@ -85,9 +86,6 @@ export function RepoTabStrip() {
   const [more, setMore] = useState<{ x: number; y: number } | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const moreBtn = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (more && moreRef.current) fitMenu(moreRef.current, more.x, more.y);
-  }, [more]);
   useTopLayer(!!more, () => setMore(null), [moreRef, moreBtn]);
   useEffect(() => {
     if (!hidden.length) setMore(null);
@@ -145,8 +143,6 @@ export function RepoTabStrip() {
   };
 
   const login = activeAccount?.login ?? null;
-  const initials = login ? (activeAccount?.name ?? login).split(/[\s\-_.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('') : '?';
-  const hue = hueOf(login ?? '?');
 
   return (
     <div className="rt-strip">
@@ -207,9 +203,7 @@ export function RepoTabStrip() {
           </svg>
         </button>
         <button className="rt-account" onClick={() => setAccountsOpen(true)} title={login ? `Signed in as ${login} — manage accounts` : 'Sign in'} aria-label="Accounts">
-          <span className="rt-avatar" style={{ background: `hsl(${hue} 55% 42%)` }}>
-            {initials}
-          </span>
+          <Avatar name={login} size={28} />
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M2.5 3.8 5 6.3l2.5-2.5" />
           </svg>
@@ -218,34 +212,25 @@ export function RepoTabStrip() {
 
       {more &&
         createPortal(
-        <div ref={moreRef} className="ctx-menu rt-more-menu" style={{ left: more.x, top: more.y }} onScroll={(e) => markScroll(e.currentTarget)} role="menu">
+        <Menu ref={moreRef} at={more} className="rt-more-menu" label="More repositories">
           {hidden.map((r) => (
-            <div
-              key={r.id}
-              className="rt-more-item"
-              role="menuitem"
-              onClick={() => {
-                setMore(null);
-                selectRepo(r.id);
-              }}
-              onAuxClick={(e) => e.button === 1 && close(r.id)}
-              title={r.path}
-            >
-              <TabBody r={r} />
-              <button
-                className="rt-x"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  close(r.id);
+            <div key={r.id} className="rt-more-item" role="none">
+              <MenuItem
+                onClick={() => {
+                  setMore(null);
+                  selectRepo(r.id);
                 }}
-                aria-label={`Close ${r.name}`}
-                title="Close tab"
+                onAuxClick={(e) => e.button === 1 && close(r.id)}
+                title={r.path}
               >
+                <TabBody r={r} />
+              </MenuItem>
+              <button className="rt-x" role="menuitem" onClick={() => close(r.id)} aria-label={`Close ${r.name}`} title="Close tab">
                 ×
               </button>
             </div>
           ))}
-        </div>,
+        </Menu>,
           document.body,
         )}
     </div>
@@ -259,7 +244,7 @@ function TabBody({ r }: { r: RepoSummary }) {
   const dotTitle = !r.exists ? 'Folder missing' : r.hasConflicts ? 'Merge conflicts' : `${r.changeCount} uncommitted change(s)`;
   return (
     <>
-      <span className="rt-prov">{prov ? <ProviderMono id={prov} size={15} /> : <span className="rt-local">{r.remoteUrl ? '🖧' : '💻'}</span>}</span>
+      <span className="rt-prov">{prov ? <ProviderMono id={prov} size={15} /> : <span className="rt-local">{r.remoteUrl ? <Icon name="server" size={14} /> : <Icon name="laptop" size={14} />}</span>}</span>
       <span className="rt-text">
         <span className="rt-name">
           {r.name}

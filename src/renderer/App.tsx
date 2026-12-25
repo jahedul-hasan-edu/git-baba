@@ -12,6 +12,7 @@ import { Toasts } from './components/ui/Toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AppStateProvider, useApp } from './state/AppState';
 import { setPrefsRepo } from './services/repoPrefs';
+import { Icon } from './components/ui/Icon';
 
 // Screens load on demand (smaller start-up bundle).
 const AccountCenter = lazy(() => import('./pages/account/AccountCenter').then((m) => ({ default: m.AccountCenter })));
@@ -53,7 +54,7 @@ function Main() {
       )}
       {accountsOpen && !signedIn && <AddAccountDialog account={activeAccount ?? undefined} onClose={() => setAccountsOpen(false)} />}
       {accountsOpen && signedIn && (
-        <Modal title="Manage accounts" icon="👤" size="lg" flush onClose={() => setAccountsOpen(false)}>
+        <Modal title="Manage accounts" icon={<Icon name="user" />} size="lg" flush onClose={() => setAccountsOpen(false)}>
           <div className="acct-modal">
             <Suspense fallback={<Spinner label="Loading…" />}>
               <AccountCenter />

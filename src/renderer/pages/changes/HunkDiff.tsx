@@ -3,6 +3,9 @@ import type { FileChange, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { prefGet, prefSet } from '../../services/repoPrefs';
 import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Menu, MenuItem, MenuSep, MenuTitle } from '../../components/ui/Menu';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 
 type Sel = Map<number, Set<number>>;
 export type PartialAction = 'stage' | 'unstage' | 'discard';
@@ -104,16 +107,16 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
         </span>
         {onClose && (
           <button className="hd-more-btn" onClick={onClose} title="Close (Esc) — back to the history" aria-label="Close diff">
-            ✕
+            <Icon name="close" size={14} />
           </button>
         )}
         <div className="hd-more" ref={menuRef}>
           <button className={`hd-more-btn ${menu ? 'on' : ''}`} onClick={() => setMenu((m) => !m)} title="View and file actions" aria-haspopup="menu" aria-expanded={menu}>
-            ⋮
+            <Icon name="more" size={14} />
           </button>
           {menu && (
-            <div className="hd-menu" role="menu">
-              <div className="hd-menu-h">View</div>
+            <Menu label="View and file actions" onClick={() => setMenu(false)}>
+              <MenuTitle>View</MenuTitle>
               {(
                 [
                   ['unified', 'Unified', 'Read-only'],
@@ -121,24 +124,23 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
                   ['interactive', 'Interactive', 'Pick lines'],
                 ] as const
               ).map(([v, label, hint]) => (
-                <button key={v} role="menuitemradio" aria-checked={view === v} className={`hd-mi ${view === v ? 'on' : ''}`} onClick={() => (setView(v), setMenu(false))}>
-                  <span className="hd-mi-ico">{view === v ? '✓' : ''}</span>
-                  <span className="grow">{label}</span>
-                  <span className="hd-mi-hint">{hint}</span>
-                </button>
+                <MenuItem key={v} hint={hint} checked={view === v} onClick={() => setView(v)}>
+                  {label}
+                </MenuItem>
               ))}
-              <div className="hd-menu-sep" />
-              <button role="menuitem" className="hd-mi" disabled={busy} onClick={() => (onWhole(primary), setMenu(false))}>
-                <span className="hd-mi-ico">{staged ? '−' : '+'}</span>
-                <span className="grow">{staged ? 'Unstage file' : 'Stage file'}</span>
-              </button>
+              <MenuSep />
+              <MenuItem icon={staged ? '−' : '+'} disabled={busy} onClick={() => onWhole(primary)}>
+                {staged ? 'Unstage file' : 'Stage file'}
+              </MenuItem>
               {!staged && file.area !== 'conflicted' && (
-                <button role="menuitem" className="hd-mi danger" disabled={busy} onClick={() => (onWhole('discard'), setMenu(false))}>
-                  <span className="hd-mi-ico">↺</span>
-                  <span className="grow">Discard all changes</span>
-                </button>
+                <>
+                  <MenuSep />
+                  <MenuItem icon={<Icon name="undo" />} danger disabled={busy} onClick={() => onWhole('discard')}>
+                    Discard all changes
+                  </MenuItem>
+                </>
               )}
-            </div>
+            </Menu>
           )}
         </div>
       </div>
@@ -151,7 +153,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
       ) : (
         <div className="hd-wrap">
           <div className="hd-body" ref={bodyRef}>
-            {diff.binary && <div className="empty">Binary file — contents cannot be shown as text.</div>}
+            {diff.binary && <EmptyState>Binary file — contents cannot be shown as text.</EmptyState>}
             {diff.hunks.map((h, hi) => {
               const hs = sel.get(hi);
               return (
@@ -165,7 +167,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
                         </button>
                         {!staged && (
                           <button className="hd-act danger" disabled={busy} onClick={() => onApply('discard', [{ hunk: hi }])}>
-                            ↺ Discard hunk
+                            <Icon name="undo" size={14} /> Discard hunk
                           </button>
                         )}
                       </>
@@ -197,7 +199,7 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
                             }}
                             onMouseEnter={() => drag.current && drag.current.hunk === hi && change && setLine(hi, k, drag.current.add)}
                           >
-                            <td className="hd-pick">{change && splittable ? <span className={`hd-box ${on ? 'on' : ''}`}>{on ? '✓' : ''}</span> : null}</td>
+                            <td className="hd-pick">{change && splittable ? <span className={`hd-box ${on ? 'on' : ''}`}>{on ? <Icon name="ok" size={14} /> : ''}</span> : null}</td>
                             <td className="ln">{l.oldLine ?? ''}</td>
                             <td className="ln">{l.newLine ?? ''}</td>
                             <td className="sign">{l.type === 'add' ? '+' : l.type === 'del' ? '−' : ''}</td>
@@ -239,11 +241,11 @@ export function HunkDiff({ file, diff, busy, onApply, onWhole, onClose }: Props)
               </button>
               {!staged && (
                 <button className="btn sm danger" disabled={busy} onClick={() => onApply('discard', selection())}>
-                  ↺ Discard {count}
+                  <Icon name="undo" size={14} /> Discard {count}
                 </button>
               )}
               <button className="btn sm ghost" onClick={() => setSel(new Map())} title="Clear selection (Esc)">
-                ✕
+                <Icon name="close" size={14} />
               </button>
             </div>
           )}

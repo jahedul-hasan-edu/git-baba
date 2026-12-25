@@ -2,6 +2,8 @@ import { Children, Fragment, isValidElement, useEffect, useLayoutEffect, useMemo
 import { createPortal } from 'react-dom';
 import { branchColor } from '../pages/history/graphStyle';
 import { useTopLayer } from './ui/useTopLayer';
+import { EmptyState } from './ui/EmptyState';
+import { Icon, type IconName } from './ui/Icon';
 
 /**
  * Drop-in replacement for a native <select>: same `value`, `onChange={(e) => e.target.value}` and
@@ -17,7 +19,7 @@ interface Opt {
   value: string;
   label: string;
   desc?: string;
-  icon?: string;
+  icon?: IconName;
   group?: string;
   disabled?: boolean;
 }
@@ -52,7 +54,7 @@ function collect(children: ReactNode, group: string | undefined, out: Opt[]) {
         value: p.value === undefined ? label : String(p.value),
         label,
         desc: (p['data-desc'] as string | undefined) ?? undefined,
-        icon: (p['data-icon'] as string | undefined) ?? undefined,
+        icon: p['data-icon'] as IconName | undefined,
         group,
         disabled: !!p.disabled,
       });
@@ -84,11 +86,11 @@ function Hl({ s, hits }: { s: string; hits: number[] }) {
 const isNeutral = (o: Opt) => o.value === '' || /^(all|any|none)\b/i.test(o.label);
 
 function Lead({ o, kind }: { o: Opt; kind: SelectKind }) {
-  if (o.icon) return <span className="bp-ico">{o.icon}</span>;
-  if (isNeutral(o) && kind !== 'plain') return <span className="bp-ico">◎</span>;
+  if (o.icon) return <span className="bp-ico"><Icon name={o.icon} size={14} /></span>;
+  if (isNeutral(o) && kind !== 'plain') return <span className="bp-ico"><Icon name="dot" size={14} /></span>;
   if (kind === 'branch' || kind === 'ref') return <span className="bp-dot" style={{ ['--bc' as string]: branchColor(o.value) }} />;
-  if (kind === 'tag') return <span className="bp-ico sel-tag">🏷</span>;
-  if (kind === 'commit') return <span className="bp-ico">●</span>;
+  if (kind === 'tag') return <span className="bp-ico sel-tag"><Icon name="tag" size={14} /></span>;
+  if (kind === 'commit') return <span className="bp-ico"><Icon name="commit" size={14} /></span>;
   if (kind === 'account')
     return (
       <span className="sel-avatar" style={{ background: branchColor(o.label) }}>
@@ -254,17 +256,17 @@ export function Select({ value, onChange, children, kind = 'plain', disabled, ti
           >
             {showSearch && (
               <div className="bp-search">
-                <span className="bp-search-ico">⌕</span>
+                <span className="bp-search-ico"><Icon name="search" size={14} /></span>
                 <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${opts.length} options…`} spellCheck={false} />
                 {q && (
                   <button className="bp-clear" onClick={() => setQ('')} title="Clear search">
-                    ✕
+                    <Icon name="close" size={14} />
                   </button>
                 )}
               </div>
             )}
             <div className="bp-list" ref={list}>
-              {rows.length === 0 && <div className="bp-none">Nothing matches “{q}”</div>}
+              {rows.length === 0 && <EmptyState small>Nothing matches “{q}”</EmptyState>}
               {rows.map((r, i) =>
                 r.kind === 'head' ? (
                   <div key={`h${i}`} className="bp-head">
@@ -293,7 +295,7 @@ export function Select({ value, onChange, children, kind = 'plain', disabled, ti
                         </div>
                       )}
                     </div>
-                    {r.o.value === v && <span className="bp-check">✓</span>}
+                    {r.o.value === v && <span className="bp-check"><Icon name="ok" size={14} /></span>}
                   </div>
                 ),
               )}

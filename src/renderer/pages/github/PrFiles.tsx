@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PrDetails, PrFilesResult, ReviewThread } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Avatar, relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
+import { relTime, Skeleton, useGh, useMutation } from '../../components/github/common';
 import { call } from '../../services/api';
 import { FilesTree } from './pr/FilesTree';
+import { Avatar } from '../../components/ui/Avatar';
 
 interface Props {
   repoId: string;
@@ -106,7 +107,7 @@ export function ThreadView({ repoId, pr, thread, onChanged }: { repoId: string; 
           {thread.comments.map((c) => (
             <div key={c.id} className="thread-comment">
               <div className="row small">
-                <Avatar login={c.author?.login} />
+                <Avatar name={c.author?.login} />
                 <strong>{c.author?.login ?? 'ghost'}</strong>
                 <span className="muted">{relTime(c.createdAt)}</span>
                 <span className="spacer" />

@@ -12,6 +12,8 @@ import { Footer, Result, useAuthState } from './branchDialogParts';
 import { Notice } from '../components/ui/Notice';
 import { DoneToast } from '../components/DoneToast';
 import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
+import { Icon } from '../components/ui/Icon';
 
 /** What each method does to the target, in local terms. */
 const LOCAL_METHOD: Record<MergeMethod, string> = {
@@ -213,9 +215,9 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
         details={result.message}
         chips={[
           <>
-            ⎇ {source} → {into}
+            <Icon name="branch" size={14} /> {source} → {into}
           </>,
-          ...(result.verifiedRemoteOid ? [<>☁ published ✓</>] : []),
+          ...(result.verifiedRemoteOid ? [<><Icon name="cloud" size={14} /> published <Icon name="ok" size={14} /></>] : []),
           ...(conflicts ? result.conflicted.slice(0, 3).map((f) => (
             <span key={f} className="mono" title={f}>
               ! {f.split('/').pop()}
@@ -225,10 +227,10 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
         sha={conflicts ? null : result.newOid}
         actions={[
           ...(conflicts ? [{ label: 'Resolve conflicts', primary: true, run: () => (onDone(), setRepoTab('conflicts')) }] : []),
-          ...(result.bridge && result.pushed ? [{ label: '⇄ Open pull request', title: `${result.bridge} → ${target}`, primary: true, run: () => openPullRequest(result.bridge!) }] : []),
+          ...(result.bridge && result.pushed ? [{ label: <><Icon name="pr" size={14} /> Open pull request</>, title: `${result.bridge} → ${target}`, primary: true, run: () => openPullRequest(result.bridge!) }] : []),
           // Merged locally into the branch you are on, not published yet: push it from here.
           ...(!conflicts && !result.pushed && !result.bridge && preview?.remote && preview.currentBranch === target
-            ? [{ label: `⬆ Push ${target}`, primary: true, run: () => (onDone(), window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))) }]
+            ? [{ label: <><Icon name="up" size={14} /> Push {target}</>, primary: true, run: () => (onDone(), window.dispatchEvent(new CustomEvent('gb:repo-dialog', { detail: 'push' }))) }]
             : []),
         ]}
         note={`Signed in with ${result.authDescription}`}
@@ -271,7 +273,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
               <span className="muted">{pe.hint}</span>
             </div>
             <ErrorPanel error={result.pushError} />
-            <p className="small muted">The merge is kept locally — fix this, then ⬆ Push.</p>
+            <p className="small muted">The merge is kept locally — fix this, then <Icon name="up" size={14} /> Push.</p>
             {pe.category === 'github-restriction' && !result.bridge && (
               <button
                 className="btn primary"
@@ -281,14 +283,14 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
                   void load();
                 }}
               >
-                ⇄ Use a new branch + pull request
+                <Icon name="pr" size={14} /> Use a new branch + pull request
               </button>
             )}
           </>
         )}
         {result.bridge && result.pushed && (
           <button className="btn primary" onClick={() => openPullRequest(result.bridge!)}>
-            ⇄ Open pull request
+            <Icon name="pr" size={14} /> Open pull request
           </button>
         )}
       </Result>
@@ -352,7 +354,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
       size="sm"
       onClose={onClose}
       locked={!!busy}
-      working={busy === 'merge' ? <Working icon="⤵" from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working icon="↻" from="☁ remote" to="⎇ local" label="Fetching" /> : null}
+      working={busy === 'merge' ? <Working icon={<Icon name="merge" />} from={source} to={mode === 'bridge' ? bridge : target} label={method === 'rebase' ? 'Rebasing' : method === 'squash' ? 'Squashing' : 'Merging'} /> : busy === 'fetch' ? <Working icon={<Icon name="refresh" />} from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="branch" size={14} /> local</>} label="Fetching" /> : null}
       footer={
         <Footer
           auth={auth}
@@ -390,7 +392,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
               {preview.sourceOnly} commit{preview.sourceOnly === 1 ? '' : 's'} · {preview.files.length} file{preview.files.length === 1 ? '' : 's'}
               {preview.account && <> · as {preview.account.login}</>}
               {' · '}
-              {needsConflictChoice ? <span className="bmx-warn">● {preview.predictedConflicts!.length} conflict{preview.predictedConflicts!.length === 1 ? '' : 's'}</span> : ready || blockers.length === 0 ? <span className="bmx-ok">● Ready</span> : preview.state === 'up-to-date' ? <span className="bmx-ok">● Up to date</span> : <span className="bmx-warn">● {blockers.length ? 'Needs a fix' : 'Check below'}</span>}
+              {needsConflictChoice ? <span className="bmx-warn"><Icon name="warn" size={14} /> {preview.predictedConflicts!.length} conflict{preview.predictedConflicts!.length === 1 ? '' : 's'}</span> : ready || blockers.length === 0 ? <span className="bmx-ok"><Icon name="warn" size={14} /> Ready</span> : preview.state === 'up-to-date' ? <span className="bmx-ok"><Icon name="warn" size={14} /> Up to date</span> : <span className="bmx-warn"><Icon name="warn" size={14} /> {blockers.length ? 'Needs a fix' : 'Check below'}</span>}
               {shape && preview.state !== 'up-to-date' && <span className={preview.state === 'unrelated' ? 'bmx-warn' : 'bmx-ok'}> · {shape}</span>}
             </div>
           </div>
@@ -419,14 +421,16 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
           ))}
 
           {!decided && (
-            <div className="bmx-seg" role="radiogroup" aria-label="Where to merge">
-              <button role="radio" aria-checked={mode === 'direct'} className={mode === 'direct' ? 'on' : ''} onClick={() => setMode('direct')}>
-                Into {target}
-              </button>
-              <button role="radio" aria-checked={mode === 'bridge'} className={mode === 'bridge' ? 'on' : ''} disabled={!preview.remote} onClick={() => setMode('bridge')} title={`${target} stays untouched`}>
-                New branch + PR
-              </button>
-            </div>
+            <Segmented
+              block
+              label="Where to merge"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'direct', label: `Into ${target}` },
+                { value: 'bridge', label: 'New branch + PR', disabled: !preview.remote, title: `${target} stays untouched` },
+              ]}
+            />
           )}
           {mode === 'bridge' && !decided && (
             <div className="field">
@@ -437,16 +441,16 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
 
           {preview.state !== 'up-to-date' && (
             <>
-              <div className="bmx-seg" role="radiogroup" aria-label="Merge method">
-                {(['merge', 'squash', 'rebase'] as MergeMethod[]).map((m) => {
+              <Segmented
+                block
+                label="Merge method"
+                value={method}
+                onChange={setMethod}
+                options={(['merge', 'squash', 'rebase'] as MergeMethod[]).map((m) => {
                   const off = m === 'rebase' && preview.state === 'unrelated';
-                  return (
-                    <button key={m} role="radio" aria-checked={method === m} className={method === m ? 'on' : ''} disabled={off} onClick={() => setMethod(m)} title={off ? 'No common history to rebase onto' : METHOD_TEXT[m][0]}>
-                      {m === 'merge' ? 'Merge' : m === 'squash' ? 'Squash' : 'Rebase'}
-                    </button>
-                  );
+                  return { value: m, label: m === 'merge' ? 'Merge' : m === 'squash' ? 'Squash' : 'Rebase', disabled: off, title: off ? 'No common history to rebase onto' : METHOD_TEXT[m][0] };
                 })}
-              </div>
+              />
               <div className="bmx-desc">{desc}</div>
             </>
           )}
@@ -466,7 +470,7 @@ export function MergeBranchesDialog({ repoId, source, target, initialMode = 'dir
               )}
               {canPull && preview.state !== 'unrelated' && preview.state !== 'up-to-date' && sourceOnRemote && (
                 <button className="link small" onClick={() => openPullRequest(source)}>
-                  {prov?.id === 'gitlab' ? 'Merge request' : 'Pull request'} instead{prov ? ' ↗' : ''}
+                  {prov?.id === 'gitlab' ? 'Merge request' : 'Pull request'} instead{prov ? <Icon name="external" size={14} /> : ''}
                 </button>
               )}
             </div>

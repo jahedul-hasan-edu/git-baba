@@ -1,0 +1,185 @@
+import { useRef, useState } from 'react';
+import { expect, fn } from 'storybook/test';
+import preview from '../../../../.storybook/preview';
+import { Button } from './Button';
+import { Menu, MenuHead, MenuItem, MenuSep, MenuTitle, OptionRow } from './Menu';
+import { SearchField } from './SearchField';
+import { useTopLayer } from './useTopLayer';
+
+const copyPath = fn().mockName('copyPath');
+
+const meta = preview.meta({
+  component: Menu,
+  subcomponents: { MenuItem, MenuTitle, MenuHead, MenuSep, OptionRow },
+  tags: ['ai-generated'],
+  parameters: { docs: { story: { inline: false, height: '260px' } } },
+  args: {
+    label: 'File actions',
+    align: 'left',
+    children: (
+      <>
+        <MenuItem icon="+" hint="Space">
+          Stage file
+        </MenuItem>
+        <MenuItem icon="⧉" onClick={copyPath}>
+          Copy path
+        </MenuItem>
+        <MenuItem icon="↗" disabled title="This repository has no GitHub remote">
+          View on GitHub
+        </MenuItem>
+        <MenuSep />
+        <MenuItem icon="↺" danger>
+          Discard changes…
+        </MenuItem>
+      </>
+    ),
+  },
+  render: function Render(args) {
+    const [open, setOpen] = useState(false);
+    const box = useRef<HTMLDivElement>(null);
+    useTopLayer(open, () => setOpen(false), box);
+    return (
+      <div className="pop-anchor" ref={box}>
+        <Button aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          Actions
+        </Button>
+        {open && <Menu {...args} onClick={() => setOpen(false)} />}
+      </div>
+    );
+  },
+});
+
+export const Default = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
+    await expect(await canvas.findByRole('menu', { name: 'File actions' })).toHaveFocus();
+    await expect(canvas.getByRole('menuitem', { name: 'View on GitHub' })).toBeDisabled();
+  },
+});
+
+/** The arrow keys skip what is not available, and closing gives the focus back. */
+export const ByKeyboard = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    copyPath.mockClear();
+    const button = canvas.getByRole('button', { name: 'Actions' });
+    await userEvent.click(button);
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(canvas.getByRole('menuitem', { name: 'Discard changes…' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{Enter}');
+    await expect(copyPath).toHaveBeenCalledOnce();
+    await expect(canvas.queryByRole('menu')).toBeNull();
+    await expect(button).toHaveFocus();
+  },
+});
+
+export const Escape = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Actions' });
+    await userEvent.click(button);
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByRole('menu')).toBeNull();
+    await expect(button).toHaveFocus();
+  },
+});
+
+/** One of the items is the current one. */
+export const Choices = meta.story({
+  args: {
+    label: 'View',
+    children: (
+      <>
+        <MenuTitle>View</MenuTitle>
+        <MenuItem checked>Unified</MenuItem>
+        <MenuItem checked={false}>Side by side</MenuItem>
+      </>
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
+    await expect(canvas.getByRole('menuitemradio', { name: 'Unified' })).toBeChecked();
+  },
+});
+
+export const TwoLines = meta.story({
+  args: {
+    label: 'How to open it',
+    children: (
+      <>
+        <MenuItem checked note="Reviewers are asked now">
+          Pull request
+        </MenuItem>
+        <MenuItem checked={false} note="Can’t be merged until it is ready">
+          Draft
+        </MenuItem>
+      </>
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
+    await expect(canvas.getByRole('menuitemradio', { name: /^Draft/ })).toHaveTextContent('Can’t be merged until it is ready');
+  },
+});
+
+/** Opened with a right-click: it stays inside the window. */
+export const ContextMenu = meta.story({
+  render: (args) => <Menu {...args} at={{ x: 9999, y: 40 }} />,
+  args: {
+    label: 'Actions for harbor',
+    children: (
+      <>
+        <MenuHead name="harbor">octo-dev/harbor</MenuHead>
+        <MenuItem icon="★">Add to favorites</MenuItem>
+        <MenuItem icon="📂">Open in File Explorer</MenuItem>
+      </>
+    ),
+  },
+  play: async ({ canvas }) => {
+    const box = canvas.getByRole('menu').getBoundingClientRect();
+    await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+  },
+});
+
+/** The same box and rows for a list to search and pick from. */
+export const Picker = meta.story({
+  render: function Render() {
+    const [query, setQuery] = useState('');
+    const [picked, setPicked] = useState('main');
+    return (
+      <div className="pop-anchor">
+        <div className="ui-menu ui-menu-left ui-pick">
+          <SearchField value={query} onChange={setQuery} placeholder="Find a branch…" />
+          <div className="ui-pick-list" role="listbox" aria-label="Branches">
+            {['main', 'develop', 'feature/login-form'].filter((b) => b.includes(query)).map((b) => (
+              <OptionRow key={b} selected={b === picked} onClick={() => setPicked(b)}>
+                {b}
+              </OptionRow>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Find a branch…' }), 'dev');
+    await userEvent.click(canvas.getByRole('option', { name: 'develop' }));
+    await expect(canvas.getByRole('option', { name: 'develop' })).toHaveAttribute('aria-selected', 'true');
+    await expect(canvas.getAllByRole('option')).toHaveLength(1);
+  },
+});
+
+/** When the row is too narrow for both, the hint is cut and the action stays readable. */
+export const LongHint = meta.story({
+  args: {
+    label: 'Kind of change',
+    children: (
+      <MenuItem icon="♻" hint="Code change that neither fixes a bug nor adds a feature">
+        refactor
+      </MenuItem>
+    ),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
+    const label = await canvas.findByText('refactor');
+    await expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  },
+});

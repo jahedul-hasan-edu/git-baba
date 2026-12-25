@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileBytes } from '../../../shared/types';
 import { call, toFriendly } from '../../services/api';
 import { formatBytes } from './FileView';
+import { Segmented } from '../../components/ui/Segmented';
+import { Icon } from '../../components/ui/Icon';
 
 const ext = (p: string) => (p.includes('.') ? p.slice(p.lastIndexOf('.') + 1).toLowerCase() : '');
 const IMAGE: Record<string, string> = {
@@ -78,12 +80,12 @@ export function BinaryView({ repoId, gitRef, path }: { repoId: string; /** null:
   }, [repoId, gitRef, path]);
 
   const bytes = useMemo(() => (data && !data.tooLarge ? toBytes(data.base64) : null), [data]);
-  if (error) return <div className="bv-note">⚠ {error}</div>;
+  if (error) return <div className="bv-note"><Icon name="warn" size={14} /> {error}</div>;
   if (!data) return <div className="bv-note bv-loading">Loading {path.split('/').pop()}…</div>;
   if (data.tooLarge || !bytes)
     return (
       <div className="bv-card">
-        <div className="bv-card-ico">📦</div>
+        <div className="bv-card-ico"><Icon name="box" size={14} /></div>
         <strong>{formatBytes(data.size)} is too large to preview here</strong>
         <span className="muted small">Files up to 30 MB are shown in the app.</span>
       </div>
@@ -121,7 +123,7 @@ export function ImageStage({ src, size, name, bytes }: { src: string; size: numb
   if (failed)
     return (
       <div className="bv-card">
-        <div className="bv-card-ico">🖼</div>
+        <div className="bv-card-ico"><Icon name="image" size={14} /></div>
         <strong>This image format can’t be previewed here</strong>
         <span className="muted small">
           {name.split('/').pop()} · {bytes ? sniff(bytes) : 'image'} · {formatBytes(size)}. HEIC, TIFF and ICNS images from macOS are not shown by the built-in viewer.
@@ -137,13 +139,7 @@ export function ImageStage({ src, size, name, bytes }: { src: string; size: numb
           {dims ? `${dims.w} × ${dims.h}` : '…'} · {formatBytes(size)}
         </span>
         <span className="spacer" />
-        <div className="segmented bv-bg" title="Background">
-          {(['check', 'dark', 'light'] as const).map((b) => (
-            <button key={b} className={bg === b ? 'on' : ''} onClick={() => setBg(b)} aria-label={`${b} background`}>
-              <i className={`bv-sw ${b}`} />
-            </button>
-          ))}
-        </div>
+        <Segmented size="sm" label="Background" value={bg} onChange={setBg} options={(['check', 'dark', 'light'] as const).map((b) => ({ value: b, label: <i className={`bv-sw ${b}`} />, name: `${b} background` }))} />
         <button className="cv-tool" onClick={() => step(-1)} title="Zoom out">
           −
         </button>
@@ -221,7 +217,7 @@ function PdfView({ bytes, size }: { bytes: Uint8Array; size: number }) {
   if (err)
     return (
       <div className="bv-card">
-        <div className="bv-card-ico">📄</div>
+        <div className="bv-card-ico"><Icon name="file" size={14} /></div>
         <strong>This PDF couldn’t be opened</strong>
         <span className="muted small">{err}</span>
       </div>

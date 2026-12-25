@@ -4,6 +4,9 @@ import type { AnyAccount } from '../hooks/useAllAccounts';
 import { call, toFriendly } from '../services/api';
 import { timeAgo } from '../services/format';
 import { useApp } from '../state/AppState';
+import { SearchField } from './ui/SearchField';
+import { Badge } from './ui/Badge';
+import { Icon } from './ui/Icon';
 
 type Repo = RemoteRepoEntry & { cloneUrl: string };
 
@@ -47,7 +50,7 @@ export function AccountRepos({ account, onClone, onOpen }: { account: AnyAccount
   if (error)
     return (
       <div className="acr acr-msg">
-        <span>⚠ {error}</span>
+        <span><Icon name="warn" size={14} /> {error}</span>
         <button className="btn sm" onClick={() => onClone('')}>
           Clone by URL
         </button>
@@ -57,9 +60,9 @@ export function AccountRepos({ account, onClone, onOpen }: { account: AnyAccount
   return (
     <div className="acr">
       <div className="acr-bar">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${list.length} repositories…`} spellCheck={false} autoFocus />
+        <SearchField value={q} onChange={setQ} placeholder={`Filter ${list.length} repositories…`} autoFocus />
         <button className="btn sm ghost" onClick={() => onClone('')} title="Paste any address from this server">
-          🔗 URL
+          <Icon name="link" size={14} /> URL
         </button>
       </div>
       <div className="acr-list">
@@ -71,8 +74,8 @@ export function AccountRepos({ account, onClone, onOpen }: { account: AnyAccount
               <span className="grow ellipsis">
                 <span className="muted">{r.owner}/</span>
                 <strong>{r.name}</strong>
-                {r.private && <span className="acr-tag">private</span>}
-                {r.archived && <span className="acr-tag">archived</span>}
+                {r.private && <Badge>private</Badge>}
+                {r.archived && <Badge>archived</Badge>}
               </span>
               {r.updatedAt && <span className="small muted nowrap">{timeAgo(r.updatedAt)}</span>}
               {have ? (

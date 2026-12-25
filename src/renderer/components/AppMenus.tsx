@@ -10,6 +10,8 @@ import { AboutDialog, EditionDialog, ShortcutsDialog } from './AppFooter';
 import { Hourglass } from './Hourglass';
 import { Modal } from './ui/Modal';
 import { dialogOpen } from './ui/useTopLayer';
+import { SearchField } from './ui/SearchField';
+import { Icon } from './ui/Icon';
 
 type Dialog = 'shortcuts' | 'cheatsheet' | 'practices' | 'about' | 'edition' | 'update' | 'accounts-hub' | null;
 
@@ -91,10 +93,10 @@ export function AppMenus() {
 
 // ---------------------------------------------------------------- cheat sheet
 
-const CHEATS: { group: string; icon: string; rows: [string, string][] }[] = [
+const CHEATS: { group: string; icon: ReactNode; rows: [string, string][] }[] = [
   {
     group: 'Start',
-    icon: '🚀',
+    icon: <Icon name="rocket" />,
     rows: [
       ['git init', 'Make the current folder a repository'],
       ['git clone <url>', 'Copy a remote repository to your computer'],
@@ -104,7 +106,7 @@ const CHEATS: { group: string; icon: string; rows: [string, string][] }[] = [
   },
   {
     group: 'Everyday changes',
-    icon: '✏',
+    icon: <Icon name="edit" />,
     rows: [
       ['git status', 'What changed and what is staged'],
       ['git add <file>', 'Stage a file for the next commit'],
@@ -116,7 +118,7 @@ const CHEATS: { group: string; icon: string; rows: [string, string][] }[] = [
   },
   {
     group: 'Branches',
-    icon: '⎇',
+    icon: <Icon name="branch" />,
     rows: [
       ['git branch', 'List local branches'],
       ['git switch <name>', 'Move to a branch'],
@@ -128,7 +130,7 @@ const CHEATS: { group: string; icon: string; rows: [string, string][] }[] = [
   },
   {
     group: 'Remote',
-    icon: '🌐',
+    icon: <Icon name="globe" />,
     rows: [
       ['git fetch', 'Download new commits without changing your files'],
       ['git pull', 'Fetch and merge into the current branch'],
@@ -139,7 +141,7 @@ const CHEATS: { group: string; icon: string; rows: [string, string][] }[] = [
   },
   {
     group: 'History',
-    icon: '🕘',
+    icon: <Icon name="history" />,
     rows: [
       ['git log --oneline --graph', 'Compact history with branches'],
       ['git show <commit>', 'What one commit changed'],
@@ -149,7 +151,7 @@ const CHEATS: { group: string; icon: string; rows: [string, string][] }[] = [
   },
   {
     group: 'Undo',
-    icon: '↶',
+    icon: <Icon name="undo" />,
     rows: [
       ['git restore <file>', 'Throw away unstaged edits to a file'],
       ['git restore --staged <file>', 'Unstage a file, keep the edits'],
@@ -167,8 +169,8 @@ function CheatSheetDialog({ onClose }: { onClose: () => void }) {
   const groups = CHEATS.map((g) => ({ ...g, rows: g.rows.filter(([c, d]) => !q || `${c} ${d}`.toLowerCase().includes(q.toLowerCase())) })).filter((g) => g.rows.length);
   const copy = (cmd: string) => void call('app:copyText', { text: cmd }).then(() => toast(`Copied “${cmd}”`));
   return (
-    <Modal title="Git cheat sheet" icon="📄" size="lg" onClose={onClose}>
-      <input className="mb" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a command (e.g. undo, branch, push)…" />
+    <Modal title="Git cheat sheet" icon={<Icon name="file" />} size="lg" onClose={onClose}>
+      <SearchField className="mb" autoFocus value={q} onChange={setQ} placeholder="Find a command (e.g. undo, branch, push)…" />
       <div className="cs-grid">
         {groups.map((g) => (
           <section key={g.group} className="cs-card">
@@ -191,23 +193,23 @@ function CheatSheetDialog({ onClose }: { onClose: () => void }) {
 
 // ---------------------------------------------------------------- best practices
 
-const PRACTICES: { icon: string; title: string; why: string; how: ReactNode }[] = [
-  { icon: '🎯', title: 'Small, focused commits', why: 'Easy to review, easy to revert, and the history explains itself.', how: 'One idea per commit. Stage parts of files when one file holds two changes.' },
-  { icon: '📝', title: 'Write clear commit messages', why: 'Future you (and your team) read the history to understand why.', how: <>A short summary line in the imperative — <code>fix: handle empty token</code> — then a blank line and the reason if it is not obvious.</> },
-  { icon: '⎇', title: 'Work on a branch, not on main', why: 'Main stays releasable; your work can be reviewed before it lands.', how: <>Name branches by purpose: <code>feature/login</code>, <code>fix/crash-on-save</code>.</> },
-  { icon: '🔄', title: 'Sync often', why: 'Small, early merges are far easier than one big conflict at the end.', how: 'Fetch and bring the base branch into yours every day or before opening a pull request.' },
-  { icon: '👀', title: 'Review before you push', why: 'Mistakes are cheap to fix locally and expensive once shared.', how: 'Read your diff once more. Use pull requests so someone else looks too.' },
-  { icon: '🚫', title: 'Never rewrite shared history', why: 'Force-pushing a branch others use breaks their copies.', how: <>Use <code>git revert</code> on shared branches; keep rebase and amend for your own, unpushed work.</> },
-  { icon: '🔐', title: 'Keep secrets out of Git', why: 'Anything committed lives forever in the history, even after deletion.', how: <>Use environment variables or a secret store, and add files like <code>.env</code> to <code>.gitignore</code>.</> },
-  { icon: '🧹', title: 'Ignore generated files', why: 'Build output and dependencies bloat the repository and cause conflicts.', how: <>List <code>node_modules/</code>, <code>dist/</code> and logs in <code>.gitignore</code>.</> },
-  { icon: '🏷', title: 'Tag releases', why: 'You can always find, rebuild and compare exactly what was shipped.', how: <>Annotated tags with versions: <code>git tag -a v1.2.0 -m "v1.2.0"</code>.</> },
-  { icon: '✍', title: 'Sign your commits', why: 'Proves the commits really came from you.', how: 'Set up a GPG or SSH signing key in Account → Keys, and turn on signing.' },
+const PRACTICES: { icon: ReactNode; title: string; why: string; how: ReactNode }[] = [
+  { icon: <Icon name="commit" />, title: 'Small, focused commits', why: 'Easy to review, easy to revert, and the history explains itself.', how: 'One idea per commit. Stage parts of files when one file holds two changes.' },
+  { icon: <Icon name="file-text" />, title: 'Write clear commit messages', why: 'Future you (and your team) read the history to understand why.', how: <>A short summary line in the imperative — <code>fix: handle empty token</code> — then a blank line and the reason if it is not obvious.</> },
+  { icon: <Icon name="branch" />, title: 'Work on a branch, not on main', why: 'Main stays releasable; your work can be reviewed before it lands.', how: <>Name branches by purpose: <code>feature/login</code>, <code>fix/crash-on-save</code>.</> },
+  { icon: <Icon name="refresh" />, title: 'Sync often', why: 'Small, early merges are far easier than one big conflict at the end.', how: 'Fetch and bring the base branch into yours every day or before opening a pull request.' },
+  { icon: <Icon name="eye" />, title: 'Review before you push', why: 'Mistakes are cheap to fix locally and expensive once shared.', how: 'Read your diff once more. Use pull requests so someone else looks too.' },
+  { icon: <Icon name="block" />, title: 'Never rewrite shared history', why: 'Force-pushing a branch others use breaks their copies.', how: <>Use <code>git revert</code> on shared branches; keep rebase and amend for your own, unpushed work.</> },
+  { icon: <Icon name="lock" />, title: 'Keep secrets out of Git', why: 'Anything committed lives forever in the history, even after deletion.', how: <>Use environment variables or a secret store, and add files like <code>.env</code> to <code>.gitignore</code>.</> },
+  { icon: <Icon name="eye-off" />, title: 'Ignore generated files', why: 'Build output and dependencies bloat the repository and cause conflicts.', how: <>List <code>node_modules/</code>, <code>dist/</code> and logs in <code>.gitignore</code>.</> },
+  { icon: <Icon name="tag" />, title: 'Tag releases', why: 'You can always find, rebuild and compare exactly what was shipped.', how: <>Annotated tags with versions: <code>git tag -a v1.2.0 -m "v1.2.0"</code>.</> },
+  { icon: <Icon name="sign" />, title: 'Sign your commits', why: 'Proves the commits really came from you.', how: 'Set up a GPG or SSH signing key in Account → Keys, and turn on signing.' },
 ];
 
 function PracticesDialog({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState<number | null>(0);
   return (
-    <Modal title="Git best practices" icon="🌱" onClose={onClose}>
+    <Modal title="Git best practices" icon={<Icon name="book" />} onClose={onClose}>
       <div className="bp-list">
         {PRACTICES.map((p, i) => (
           <div key={p.title} className={`bp-item ${open === i ? 'open' : ''}`}>
@@ -259,7 +261,7 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="Check for updates"
-      icon="⟲"
+      icon={<Icon name="history" />}
       size="sm"
       onClose={onClose}
       footer={
@@ -281,7 +283,7 @@ function UpdateDialog({ onClose }: { onClose: () => void }) {
     >
       <div className={`up-hero ${busy ? 'busy' : res?.status ?? ''}`}>
         <span className="up-ico" aria-hidden>
-          {busy ? <Hourglass spinning /> : res?.status === 'available' ? '⬆' : res?.status === 'up-to-date' ? '✓' : '?'}
+          {busy ? <Hourglass spinning /> : res?.status === 'available' ? <Icon name="up" size={14} /> : res?.status === 'up-to-date' ? <Icon name="ok" size={14} /> : '?'}
         </span>
         <div>
           <strong>{busy ? 'Checking…' : res?.status === 'available' ? `Version ${res.latest} is available` : res?.status === 'up-to-date' ? 'You have the latest version' : 'Could not tell'}</strong>

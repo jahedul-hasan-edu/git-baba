@@ -1,5 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { PrFile } from '../../../../shared/github';
+import { SearchField } from '../../../components/ui/SearchField';
+import { Icon } from '../../../components/ui/Icon';
 
 interface Node {
   name: string;
@@ -114,7 +116,7 @@ const FileRow = memo(function FileRow({ row, active, comments, onPick }: { row: 
       <span className="ft-name ellipsis">{row.name}</span>
       {comments > 0 && (
         <span className="ft-comments" title={`${comments} review thread(s)`}>
-          💬{comments}
+          <Icon name="comment" size={14} />{comments}
         </span>
       )}
       <Stats adds={f.additions} dels={f.deletions} />
@@ -195,12 +197,7 @@ export function FilesTree({ files, filter, onFilter, collapsed, setCollapsed, ac
   return (
     <div className="ft">
       <div className="ft-search">
-        <input value={filter} onChange={(e) => onFilter(e.target.value)} placeholder="Filter changed files…" spellCheck={false} />
-        {filter && (
-          <button className="ft-clear" onClick={() => onFilter('')} aria-label="Clear filter">
-            ×
-          </button>
-        )}
+        <SearchField value={filter} onChange={onFilter} placeholder="Filter changed files…" />
       </div>
       <div className="ft-summary">
         <span>
@@ -212,10 +209,10 @@ export function FilesTree({ files, filter, onFilter, collapsed, setCollapsed, ac
         {!q && (
           <>
             <button className="ft-ico" title="Expand all folders" onClick={() => setCollapsed(new Set())}>
-              ⊞
+              <Icon name="expand" size={14} />
             </button>
             <button className="ft-ico" title="Collapse all folders" onClick={() => setCollapsed(new Set(allDirPaths(build(files))))}>
-              ⊟
+              <Icon name="collapse" size={14} />
             </button>
           </>
         )}

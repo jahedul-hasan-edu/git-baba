@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useTopLayer } from '../ui/useTopLayer';
+import { Menu, MenuItem } from '../ui/Menu';
 
 /** Dropdown pills ("Status • Open ⌄") with a checklist menu, used by the Pull requests and Actions lists. */
 
@@ -26,9 +27,9 @@ export function Pill({ label, value, tone, plain, alignRight, children }: { labe
         )}
       </button>
       {open && (
-        <div className={`prd2-pop pop-in ${alignRight ? 'right' : ''}`} role="menu">
+        <Menu label={label} align={alignRight ? 'right' : 'left'}>
           {children(() => setOpen(false))}
-        </div>
+        </Menu>
       )}
     </div>
   );
@@ -36,12 +37,9 @@ export function Pill({ label, value, tone, plain, alignRight, children }: { labe
 
 export function PillItem({ on, tone, count, onClick, children }: { on?: boolean; tone?: string; count?: number; onClick: () => void; children: ReactNode }) {
   return (
-    <button className={`prd2-item ${on ? 'on' : ''}`} role="menuitemradio" aria-checked={!!on} onClick={onClick}>
-      <span className="prd2-check">{on ? '✓' : ''}</span>
-      {tone && <i className={`prd2-tone t-${tone}`} />}
-      <span className="prd2-item-l">{children}</span>
-      {count !== undefined && <span className="prd2-item-n">{count}</span>}
-    </button>
+    <MenuItem checked={!!on} icon={tone && <i className={`prd2-tone t-${tone}`} />} hint={count} onClick={onClick}>
+      {children}
+    </MenuItem>
   );
 }
 

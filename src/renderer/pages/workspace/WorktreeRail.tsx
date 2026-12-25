@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BranchInfo, WorktreeInfo } from '../../../shared/types';
 import { relative } from '../../components/FileDiffList';
-import { fitMenu } from '../../components/menuFit';
 import { Modal } from '../../components/ui/Modal';
 import { PaneIcon } from '../../components/PaneIcon';
 import { DeleteBranchDialog } from '../../dialogs/BranchDialogs';
@@ -11,6 +10,11 @@ import { AddWorktreeDialog, type AddRequest } from './WorktreePanel';
 import { branchColor } from '../history/graphStyle';
 import { useTopLayer } from '../../components/ui/useTopLayer';
 import { Button } from '../../components/ui/Button';
+import { Menu, MenuItem } from '../../components/ui/Menu';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Spinner } from '../../components/ui/Modal';
+import { Icon } from '../../components/ui/Icon';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const SEARCH_FROM = 7;
@@ -98,21 +102,18 @@ export function WorktreeRail({ repoId, repoPath, repoName, worktrees, loading, b
         <span className="wtr-n">{all.length}</span>
         <span className="grow" />
         <button className="wtr-icon" onClick={() => setAdding({})} title="New worktree">
-          ＋
+          <Icon name="plus" size={14} />
         </button>
         <button className="wtr-icon" onClick={onHide} title="Hide sidebar (Ctrl+Shift+B)">
           <PaneIcon />
         </button>
       </div>
       {all.length >= SEARCH_FROM && (
-        <div className="wtr-search">
-          <span aria-hidden>⌕</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Filter" spellCheck={false} />
-        </div>
+        <SearchField className="wtr-search" value={q} onChange={setQ} label="Filter worktrees" placeholder="Filter" />
       )}
 
       <div className="wtr-list" role="listbox" aria-label="Worktrees">
-        {loading && !worktrees && <div className="wtr-empty mm-shimmer">Reading…</div>}
+        {loading && !worktrees && <Spinner label="Reading…" />}
         {list.map((w, i) => (
           <WorktreeItem
             key={w.path}
@@ -126,10 +127,10 @@ export function WorktreeRail({ repoId, repoPath, repoName, worktrees, loading, b
             onMenu={(x, y) => setMenu({ w, x, y })}
           />
         ))}
-        {worktrees && list.length === 0 && query && <div className="wtr-empty">No match</div>}
+        {worktrees && list.length === 0 && query && <EmptyState small>No match</EmptyState>}
         {worktrees && all.length <= 1 && !query && (
           <button className="wtr-new" onClick={() => setAdding({})}>
-            <span className="wtr-new-ico">＋</span>
+            <span className="wtr-new-ico"><Icon name="plus" size={14} /></span>
             <span>
               <strong>New worktree</strong>
               <span className="small muted">Another branch, side by side</span>
@@ -140,7 +141,7 @@ export function WorktreeRail({ repoId, repoPath, repoName, worktrees, loading, b
 
       {missing > 0 && (
         <button className="wtr-clean" disabled={busy === 'prune'} onClick={() => void run('prune', () => call('git:worktreePrune', { repoId }), 'Missing worktrees cleaned up')} title="Forget worktrees whose folders were deleted">
-          ⚠ {missing} missing · <u>Clean up</u>
+          <Icon name="warn" size={14} /> {missing} missing · <u>Clean up</u>
         </button>
       )}
 
@@ -149,15 +150,15 @@ export function WorktreeRail({ repoId, repoPath, repoName, worktrees, loading, b
           menu={menu}
           onClose={() => setMenu(null)}
           items={[
-            !menu.w.current && !menu.w.prunable && { icon: '⇄', label: 'Switch here', run: () => open(menu.w) },
-            !menu.w.prunable && { icon: '📂', label: 'Open folder', run: () => void run(`rev:${menu.w.path}`, () => call('git:worktreeReveal', { repoId, path: menu.w.path })) },
-            { icon: '⧉', label: 'Copy path', run: () => void call('app:copyText', { text: menu.w.path }).then(() => toast('Path copied')) },
+            !menu.w.current && !menu.w.prunable && { icon: <Icon name="swap" />, label: 'Switch here', run: () => open(menu.w) },
+            !menu.w.prunable && { icon: <Icon name="folder" />, label: 'Open folder', run: () => void run(`rev:${menu.w.path}`, () => call('git:worktreeReveal', { repoId, path: menu.w.path })) },
+            { icon: <Icon name="copy" />, label: 'Copy path', run: () => void call('app:copyText', { text: menu.w.path }).then(() => toast('Path copied')) },
             !menu.w.main && !menu.w.prunable && {
-              icon: menu.w.locked ? '🔓' : '🔒',
+              icon: menu.w.locked ? <Icon name="unlock" /> : <Icon name="lock" />,
               label: menu.w.locked ? 'Unlock' : 'Lock',
               run: () => void run(`lock:${menu.w.path}`, () => call('git:worktreeLock', { repoId, path: menu.w.path, lock: !menu.w.locked }), menu.w.locked ? 'Unlocked' : 'Locked'),
             },
-            !menu.w.main && !menu.w.current && { icon: '✕', label: menu.w.prunable ? 'Forget…' : 'Delete…', danger: true, run: () => setRemoving(menu.w) },
+            !menu.w.main && !menu.w.current && { icon: <Icon name="close" />, label: menu.w.prunable ? 'Forget…' : 'Delete…', danger: true, run: () => setRemoving(menu.w) },
           ]}
         />
       )}
@@ -235,17 +236,17 @@ function WorktreeItem({ w, i, q, busy, menuOn, onOpen, onRemove, onMenu }: { w: 
       title={`${name}\n${w.path}${w.date ? `\n${relative(w.date)}` : ''}${w.current ? '\nYou are here' : w.prunable ? '\nFolder is missing' : '\nClick to switch'}`}
     >
       <span className="wtr-dot" aria-hidden>
-        {w.main ? '⌂' : ''}
+        {w.main ? <Icon name="home" size={14} /> : ''}
       </span>
       <span className="wtr-name">
         {cut > 0 && <span className="wtr-pre">{mark(name.slice(0, cut))}</span>}
         <span className="wtr-leaf">{mark(name.slice(cut))}</span>
       </span>
-      {w.locked && <span className="wtr-tag" title={w.lockReason ? `Locked: ${w.lockReason}` : 'Locked'}>🔒</span>}
+      {w.locked && <span className="wtr-tag" title={w.lockReason ? `Locked: ${w.lockReason}` : 'Locked'}><Icon name="lock" size={14} /></span>}
       {w.prunable ? (
-        <span className="wtr-tag warn" title="Folder is missing">⚠</span>
+        <span className="wtr-tag warn" title="Folder is missing"><Icon name="warn" size={14} /></span>
       ) : (w.changes ?? 0) > 0 ? (
-        <span className="wtr-tag dirty" title={`${w.changes} uncommitted`}>✎{w.changes}</span>
+        <span className="wtr-tag dirty" title={`${w.changes} uncommitted`}><Icon name="edit" size={14} />{w.changes}</span>
       ) : null}
       {w.current && <span className="wtr-here" title="You are here" />}
       {canDelete && (
@@ -257,43 +258,41 @@ function WorktreeItem({ w, i, q, busy, menuOn, onOpen, onRemove, onMenu }: { w: 
             onRemove();
           }}
         >
-          ✕
+          <Icon name="close" size={14} />
         </button>
       )}
     </div>
   );
 }
 
-type MenuItem = { icon: string; label: string; run: () => void; danger?: boolean } | false;
+type WorktreeAction = { icon: ReactNode; label: string; run: () => void; danger?: boolean } | false;
 
-function WorktreeMenu({ menu, items, onClose }: { menu: { x: number; y: number }; items: MenuItem[]; onClose: () => void }) {
+function WorktreeMenu({ menu, items, onClose }: { menu: { x: number; y: number }; items: WorktreeAction[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useTopLayer(true, onClose, ref);
   useEffect(() => {
     window.addEventListener('blur', onClose);
     return () => window.removeEventListener('blur', onClose);
   }, [onClose]);
-  useLayoutEffect(() => {
-    if (ref.current) fitMenu(ref.current, menu.x, menu.y);
-  }, [menu]);
   return (
-    <div ref={ref} className="ctx-menu" style={{ left: menu.x, top: menu.y }} onContextMenu={(e) => e.preventDefault()}>
+    <Menu ref={ref} at={menu} label="Worktree actions">
       {items.map(
         (it) =>
           it && (
-            <div
+            <MenuItem
               key={it.label}
-              className={`dropdown-item ${it.danger ? 'danger' : ''}`}
+              icon={it.icon}
+              danger={it.danger}
               onClick={() => {
                 onClose();
                 it.run();
               }}
             >
-              <span className="ctx-ico">{it.icon}</span> {it.label}
-            </div>
+              {it.label}
+            </MenuItem>
           ),
       )}
-    </div>
+    </Menu>
   );
 }
 
@@ -375,7 +374,7 @@ function RemoveWorktreeDialog({ repoId, w, branches, otherHolders, onClose, onDo
           <span className={`wtd-chip ${reach}`}>{reachLabel[reach]}</span>
           {w.prunable && <span className="wtd-chip warn">folder missing</span>}
           {w.locked && <span className="wtd-chip">locked</span>}
-          {changes > 0 && <span className="wtd-chip danger">✎ {changes} uncommitted</span>}
+          {changes > 0 && <span className="wtd-chip danger"><Icon name="edit" size={14} /> {changes} uncommitted</span>}
         </span>
       </div>
 

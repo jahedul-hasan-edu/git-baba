@@ -22,6 +22,13 @@
   --backdrop: rgba(5, 7, 12, 0.7);
   --overlay: rgba(255, 255, 255, 0.03);
 
+  /* ---------- surfaces by role: the only ones that swap places between themes ---------- */
+  --chrome: var(--bg-2); /* header, status bar and the band above the Changes panel */
+  --raised: var(--bg-3); /* a tile or picker on a card */
+  --field: var(--bg); /* text fields */
+  --tab-on: var(--bg-2); /* the selected repository tab and breadcrumb */
+  --tab-on-text: var(--text);
+
   /* ---------- colour: violet = the main action and where you are ---------- */
   --primary: #6a5be6;
   --primary-hover: #6f60ec;
@@ -120,6 +127,7 @@
   /* ---------- elevation: only things that float ---------- */
   --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.5);
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --shadow-bar: 0 2px 4px rgba(0, 0, 0, 0.45), 0 10px 28px rgba(0, 0, 0, 0.6); /* under the header */
 
   /* ---------- sizes ---------- */
   --size-sm: 26px; /* row and toolbar buttons, menu items, file rows */
@@ -189,6 +197,12 @@
   --backdrop: rgba(31, 35, 40, 0.35);
   --overlay: rgba(0, 0, 0, 0.03);
 
+  --chrome: var(--bg);
+  --raised: var(--bg-2);
+  --field: var(--bg-2);
+  --tab-on: linear-gradient(180deg, color-mix(in srgb, var(--selected-line) 22%, var(--bg)) 0%, color-mix(in srgb, var(--selected-line) 8%, var(--bg)) 55%, var(--bg) 100%);
+  --tab-on-text: var(--selected-text);
+
   --primary: #6252e8;
   --primary-hover: #5444d6;
   --primary-press: #4a3bc4;
@@ -235,5 +249,6 @@
 
   --shadow-pop: 0 16px 40px rgba(31, 35, 40, 0.18);
   --shadow-dialog: 0 24px 60px rgba(31, 35, 40, 0.22);
+  --shadow-bar: 0 1px 3px rgba(15, 23, 42, 0.12), 0 8px 24px rgba(15, 23, 42, 0.16);
 }
 

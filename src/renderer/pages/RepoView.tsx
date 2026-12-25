@@ -26,6 +26,9 @@ import { RepoSettingsPage } from './RepoSettingsPage';
 import { prefGet } from '../services/repoPrefs';
 import { Notice } from '../components/ui/Notice';
 import { useTopLayer } from '../components/ui/useTopLayer';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 // Screens load on demand (smaller start-up bundle).
 const WorkspacePage = lazy(() => import('./workspace/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
@@ -272,45 +275,43 @@ export function RepoView() {
 <Suspense fallback={<div className="content"><Spinner label="Loading…" /></div>}>
           {missingAccount ? (
             <div className="content">
-              <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 'var(--fs-display)' }}>🔐</div>
-                <h2>Sign in to {missingAccount.login} to open this repository</h2>
-                <p className="muted">
-                  {activeRepo.name}
-                  {missingAccount.viaOrg ? ` (${missingAccount.viaOrg})` : ''} belongs to {missingAccount.login}, which is signed out of Git Baba. Your files are safe on this computer — sign in to{' '}
-                  {missingAccount.login} again for changes, code, pull requests, Actions and syncing.
-                </p>
-                <button className="btn primary" onClick={() => setSignInMissing(true)}>
-                  Sign in to {missingAccount.login}
-                </button>
-              </div>
+              <EmptyState
+                icon={<Icon name="lock" />}
+                action={
+                  <Button variant="main" onClick={() => setSignInMissing(true)}>
+                    Sign in to {missingAccount.login}
+                  </Button>
+                }
+              >
+                {activeRepo.name} belongs to {missingAccount.login}, which is signed out. Your files are safe on this computer.
+              </EmptyState>
             </div>
           ) : noAccount ? (
             <div className="content">
-              <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 'var(--fs-display)' }}>🔐</div>
-                <h2>Sign in to GitHub to open this repository</h2>
-                <p className="muted">
-                  {activeRepo.name} is on GitHub. Add your GitHub account once — Git Baba also picks up a sign-in already on this PC — and it stays signed in.
-                </p>
-                <button className="btn primary" onClick={() => setView('accounts')}>
-                  Sign in to GitHub
-                </button>
-              </div>
+              <EmptyState
+                icon={<Icon name="lock" />}
+                action={
+                  <Button variant="main" onClick={() => setView('accounts')}>
+                    Sign in to GitHub
+                  </Button>
+                }
+              >
+                Sign in to GitHub once to open {activeRepo.name}.
+              </EmptyState>
             </div>
           ) : locked && otherAccount ? (
             <div className="content">
-              <div className="empty-state" style={{ textAlign: 'center', padding: '60px 20px' }}>
-                <div style={{ fontSize: 'var(--fs-display)' }}>🔒</div>
-                <h2>Switch to {otherAccount.login} to open this repository</h2>
-                <p className="muted">
-                  {activeRepo.name} belongs to {otherAccount.login}
-                  {activeAccount ? `, but you are using ${activeAccount.login}` : ''}. Changes, code, pull requests, Actions, settings and syncing are available once {otherAccount.login} is the active account.
-                </p>
-                <button className="btn primary" onClick={() => void switchToOwner()}>
-                  ⇄ Switch to {otherAccount.login}
-                </button>
-              </div>
+              <EmptyState
+                icon={<Icon name="lock" />}
+                action={
+                  <Button variant="main" onClick={() => void switchToOwner()}>
+                    Switch to {otherAccount.login}
+                  </Button>
+                }
+              >
+                {activeRepo.name} belongs to {otherAccount.login}
+                {activeAccount ? `, but you are using ${activeAccount.login}` : ''}.
+              </EmptyState>
             </div>
           ) : (
           <>
@@ -455,15 +456,15 @@ function AccessNote({ access, onRecheck }: { access: RepoAccess; onRecheck: () =
   useTopLayer(open, () => setOpen(false), ref);
   // Hidden features, and ones that work with less (e.g. pull requests over REST only).
   const rows = ([
-    ['⇄', 'Pull requests', access.pulls],
-    ['▶', 'Actions', access.actions],
+    [<Icon name="pr" />, 'Pull requests', access.pulls],
+    [<Icon name="play" />, 'Actions', access.actions],
   ] as const).filter(([, , f]) => !f.ok || !!f.why);
   const hidden = rows.filter(([, , f]) => !f.ok).length;
   const tokenPage = access.fineGrained ? 'https://github.com/settings/personal-access-tokens' : 'https://github.com/settings/tokens';
   return (
     <div className="acn" ref={ref}>
       <button className={`acn-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title={hidden ? `${hidden} hidden: this account cannot use them here` : 'Limited access'} aria-label="Limited access">
-        <span aria-hidden>{hidden ? '🔒' : '◐'}</span>
+        <span aria-hidden>{hidden ? <Icon name="lock" size={14} /> : <Icon name="warn" size={14} />}</span>
         {hidden > 0 && <span className="acn-n">{hidden}</span>}
       </button>
       {open && (
@@ -486,7 +487,7 @@ function AccessNote({ access, onRecheck }: { access: RepoAccess; onRecheck: () =
           ))}
           <div className="acn-foot">
             <a className="small" onClick={() => void call('shell:openExternal', { url: tokenPage }).catch(() => undefined)}>
-              {access.fineGrained ? 'Edit token permissions ↗' : 'Token settings ↗'}
+              {access.fineGrained ? <>Edit token permissions <Icon name="external" size={14} /></> : <>Token settings <Icon name="external" size={14} /></>}
             </a>
             <span className="grow" />
             <button
@@ -496,7 +497,7 @@ function AccessNote({ access, onRecheck }: { access: RepoAccess; onRecheck: () =
                 onRecheck();
               }}
             >
-              ↻ Check again
+              <Icon name="refresh" size={14} /> Check again
             </button>
           </div>
         </div>

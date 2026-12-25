@@ -10,7 +10,7 @@ import { Notice } from '../ui/Notice';
 
 interface Props {
   title: string;
-  icon?: string;
+  icon?: ReactNode;
   /** What will happen, shown above the authentication. */
   children?: ReactNode;
   /** Shown as a warning banner. */

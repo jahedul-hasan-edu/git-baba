@@ -4,9 +4,11 @@ import { relative } from '../../components/FileDiffList';
 import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
-import { authorColor, initials } from '../history/graphStyle';
 import { Notice } from '../../components/ui/Notice';
 import { Button } from '../../components/ui/Button';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 interface Undone {
   /** Branch tip before the undo — redo moves the branch back here. */
@@ -160,24 +162,18 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
     <div className="uc">
       {last && (
         <div className="uc-snack" role="status">
-          <span className="uc-snack-ico">↶</span>
+          <span className="uc-snack-ico"><Icon name="undo" size={14} /></span>
           <span className="grow ellipsis" title={last.subjects.join('\n')}>
             Undid {last.count === 1 ? <strong>{last.subjects[0]}</strong> : <strong>{last.count} commits</strong>} — changes are back in Staged
           </span>
           <button className="uc-snack-btn" disabled={off} onClick={redo} title="Put the commit(s) back exactly as they were">
-            ↷ Redo
+            <Icon name="redo" size={14} /> Redo
           </button>
         </div>
       )}
       <div className="uc-list" onMouseLeave={() => setHover(null)}>
         {commits.length === 0 && (
-          <div className="uc-empty">
-            <span>✓</span>
-            <div>
-              <strong>No commits to push</strong>
-              <div className="small muted">{last ? 'Redo above, or commit your staged changes again.' : 'Everything on this branch is already on the remote.'}</div>
-            </div>
-          </div>
+          <EmptyState icon={<Icon name="ok" />}>{last ? 'No commits to push. Redo above, or commit your staged changes again.' : 'Everything on this branch is already on the remote.'}</EmptyState>
         )}
         {shown.map((c, i) => {
           const covered = hover !== null && i <= hover;
@@ -202,9 +198,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
                 }}
                 title="Show the files in this commit"
               >
-                <span className="uc-avatar" style={{ background: authorColor(c.email || c.author) }} title={c.author}>
-                  {initials(c.author)}
-                </span>
+                <Avatar name={c.author} className="uc-avatar" />
                 <div className="uc-text">
                   <div className="uc-line">
                     <span className="ellipsis uc-subject" title={c.subject}>
@@ -221,7 +215,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
                       }}
                       title="Copy the full commit hash"
                     >
-                      {copied === c.hash ? '✓ copied' : c.shortHash}
+                      {copied === c.hash ? <><Icon name="ok" size={14} /> copied</> : c.shortHash}
                     </button>
                     <span>{relative(c.date)}</span>
                     {d && (
@@ -241,7 +235,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
                 title={i === 0 ? 'Undo this commit — its changes go back to Staged, the message back to the composer' : `Undo the newest ${i + 1} commits — their changes go back to Staged so you can recommit them as one`}
                 onClick={() => void start(i)}
               >
-                ↶ {i === 0 ? 'Undo' : `Undo ${i + 1}`}
+                <Icon name="undo" size={14} /> {i === 0 ? 'Undo' : `Undo ${i + 1}`}
               </button>
               {isOpen && (
                 <div className="uc-drawer">
@@ -289,7 +283,7 @@ export function UndoCommits({ repoId, commits, disabled, onChanged }: Props) {
       {ask && (
         <Modal
           title="These Commits Were Already Pushed"
-          icon="⚠"
+          icon={<Icon name="warn" />}
           size="sm"
           alert
           onClose={() => setAsk(null)}

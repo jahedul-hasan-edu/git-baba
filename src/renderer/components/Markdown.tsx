@@ -1,4 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Icon } from './ui/Icon';
 
 /**
  * A small, safe Markdown renderer for README files. It builds React elements only — raw HTML in
@@ -38,7 +39,7 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   if (url) return <img className="md-image" src={url} alt={alt} title={alt || undefined} draggable={false} onError={() => (setUrl(null), setFailed(true))} />;
   return (
     <span className={`md-img ${failed ? 'failed' : 'loading'}`} title={src}>
-      🖼 {alt || 'image'}
+      <Icon name="image" size={14} /> {alt || 'image'}
     </span>
   );
 }

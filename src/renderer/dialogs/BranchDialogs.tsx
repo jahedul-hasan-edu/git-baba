@@ -20,6 +20,7 @@ import { PublishChanges } from './PublishChanges';
 import { ChangesChoice, changesSummary } from './ChangesChoice';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 export { MergeBranchesDialog } from './BranchMergeDialog';
 
@@ -476,7 +477,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
               </span>
               <div className="pb-end right">
                 <span className="pb-k">Publish to</span>
-                <span className="pb-remote">☁ {preview.remote?.name}/{name}</span>
+                <span className="pb-remote"><Icon name="cloud" size={14} /> {preview.remote?.name}/{name}</span>
                 <span className="small muted ellipsis">{preview.account?.login ? `as ${preview.account.login}` : 'no account associated'}</span>
               </div>
             </div>
@@ -490,7 +491,7 @@ export function PublishBranchDialog({ repoId, name, base, changes, onClose, onDo
             {asks && (
               <div className="chc-sum">
                 <span className="chc-ic" aria-hidden>
-                  {mode === 'carry' ? '➜' : mode === 'stash' ? '⧈' : '⏸'}
+                  {mode === 'carry' ? <Icon name="forward" size={14} /> : mode === 'stash' ? <Icon name="box" size={14} /> : <Icon name="pause" size={14} />}
                 </span>
                 <span className="grow small">{changesSummary(mode, preview.pendingFiles.length, from, name)}</span>
                 <button className="link small" disabled={busy} onClick={() => setStage('changes')}>
@@ -609,7 +610,7 @@ export function DeleteBranchDialog({ repoId, branch, kind, onClose, onDone }: { 
   return (
     <Modal
       title="Delete Branch"
-      icon="⚠"
+      icon={<Icon name="warn" />}
       onClose={onClose}
       locked={busy}
       size="sm"

@@ -1,17 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { fitSubmenu, markScroll, useMenuFit } from '../../components/menuFit';
 import type { GraphCommit } from '../../../shared/types';
 import { relative } from '../../components/FileDiffList';
 import { requestQuickMerge } from '../../services/quickMerge';
 import type { CommitAction } from './CommitActions';
-import { authorColor, initials } from './graphStyle';
 import { useTopLayer } from '../../components/ui/useTopLayer';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 interface Item {
   id: string;
   label: string;
-  icon: string;
+  icon: ReactNode;
   hint?: string;
   disabled?: string | false;
   danger?: boolean;
@@ -46,25 +47,25 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
 
   const entries: Entry[] = [
     { sep: 'Branch & HEAD' },
-    { id: 'checkout', label: 'Check out this commit…', icon: '⎋', run: act('checkout'), disabled: isHead && 'Already checked out' },
-    { id: 'branch', label: 'Create branch here…', icon: '⎇', hint: 'B', run: act('branch') },
-    { id: 'worktree', label: 'Create worktree…', icon: '🌲', run: act('worktree') },
+    { id: 'checkout', label: 'Check out this commit…', icon: <Icon name="commit" />, run: act('checkout'), disabled: isHead && 'Already checked out' },
+    { id: 'branch', label: 'Create branch here…', icon: <Icon name="branch" />, hint: 'B', run: act('branch') },
+    { id: 'worktree', label: 'Create worktree…', icon: <Icon name="folders" />, run: act('worktree') },
     { sep: `Apply to ${on}` },
-    { id: 'cherry', label: `Cherry-pick onto ${on}…`, icon: '🍒', hint: 'P', run: act('cherry-pick'), disabled: isHead && 'This is the current commit' },
-    { id: 'revert', label: 'Revert this commit…', icon: '↶', run: act('revert') },
+    { id: 'cherry', label: `Cherry-pick onto ${on}…`, icon: <Icon name="pick" />, hint: 'P', run: act('cherry-pick'), disabled: isHead && 'This is the current commit' },
+    { id: 'revert', label: 'Revert this commit…', icon: <Icon name="undo" />, run: act('revert') },
     { sep: 'Merge' },
     {
       id: 'merge',
       label: mergeFrom && mergeFrom !== current ? `Merge ${mergeFrom} into ${on}…` : 'Merge…',
-      icon: '⤵',
+      icon: <Icon name="merge" />,
       run: () => requestQuickMerge(mergeFrom && mergeFrom !== current ? { source: mergeFrom, target: current ?? undefined } : { source: mergeFrom ?? current ?? undefined }),
     },
     { sep: 'Rewrite' },
-    { id: 'rebase', label: `Rebase ${on} onto this…`, icon: '⤴', run: act('rebase'), disabled: isHead && 'This is the current commit' },
+    { id: 'rebase', label: `Rebase ${on} onto this…`, icon: <Icon name="rebase" />, run: act('rebase'), disabled: isHead && 'This is the current commit' },
     {
       id: 'reset',
       label: `Reset ${on} to this`,
-      icon: '⟲',
+      icon: <Icon name="history" />,
       disabled: isHead && 'The branch is already here',
       sub: [
         { id: 'reset-soft', label: 'Soft — keep changes staged', icon: '◔', run: act('reset', { mode: 'soft' }) },
@@ -74,27 +75,27 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
       ],
     },
     { sep: 'Share' },
-    { id: 'tag', label: 'Create tag here…', icon: '🏷', hint: 'T', run: act('tag') },
+    { id: 'tag', label: 'Create tag here…', icon: <Icon name="tag" />, hint: 'T', run: act('tag') },
     {
       id: 'patch',
       label: 'Create patch',
-      icon: '🩹',
+      icon: <Icon name="patch" />,
       sub: [
-        { id: 'patch-save', label: 'Save as .patch file…', icon: '💾', run: act('save-patch') },
-        { id: 'patch-copy', label: 'Copy patch to clipboard', icon: '⧉', run: act('copy-patch') },
+        { id: 'patch-save', label: 'Save as .patch file…', icon: <Icon name="download" />, run: act('save-patch') },
+        { id: 'patch-copy', label: 'Copy patch to clipboard', icon: <Icon name="copy" />, run: act('copy-patch') },
       ],
     },
-    { id: 'remote', label: 'Open commit on remote', icon: '↗', run: act('open-remote') },
+    { id: 'remote', label: 'Open commit on remote', icon: <Icon name="external" />, run: act('open-remote') },
     {
       id: 'copy',
       label: 'Copy',
-      icon: '⧉',
+      icon: <Icon name="copy" />,
       sub: [
         { id: 'copy-sha', label: 'SHA', icon: '#', hint: 'C', run: act('copy-sha') },
         { id: 'copy-short', label: `Short SHA · ${commit.shortHash}`, icon: '#', run: act('copy-short') },
-        { id: 'copy-msg', label: 'Message', icon: '✉', run: act('copy-message') },
-        { id: 'copy-patch2', label: 'Changes (patch)', icon: '🩹', run: act('copy-patch') },
-        { id: 'copy-tags', label: tags.length > 1 ? `Tags (${tags.length})` : tags.length ? `Tag · ${tags[0].slice(5)}` : 'Tag', icon: '🏷', run: act('copy-tags'), disabled: !tags.length && 'No tag on this commit' },
+        { id: 'copy-msg', label: 'Message', icon: <Icon name="mail" />, run: act('copy-message') },
+        { id: 'copy-patch2', label: 'Changes (patch)', icon: <Icon name="patch" />, run: act('copy-patch') },
+        { id: 'copy-tags', label: tags.length > 1 ? `Tags (${tags.length})` : tags.length ? `Tag · ${tags[0].slice(5)}` : 'Tag', icon: <Icon name="tag" />, run: act('copy-tags'), disabled: !tags.length && 'No tag on this commit' },
       ],
     },
   ];
@@ -106,7 +107,7 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
   useLayoutEffect(() => {
     const menu = ref.current;
     const sub = subRef.current;
-    const row = menu?.querySelector<HTMLElement>('.cm-item.open');
+    const row = menu?.querySelector<HTMLElement>('.cm-item[aria-expanded="true"]');
     if (menu && sub && row) fitSubmenu(sub, row, menu);
   }, [subOpen]);
 
@@ -166,7 +167,7 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
   return (
     <div
       ref={ref}
-      className="cm"
+      className="ui-menu ui-menu-at cm"
       tabIndex={-1}
       onKeyDown={onKey}
       onContextMenu={(e) => e.preventDefault()}
@@ -178,9 +179,7 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
       role="menu"
     >
       <div className="cm-head">
-        <span className="cm-avatar" style={{ background: authorColor(commit.email || commit.author) }}>
-          {initials(commit.author)}
-        </span>
+        <Avatar name={commit.author} size={28} />
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="ellipsis cm-subject">{commit.subject}</div>
           <div className="small muted">
@@ -191,12 +190,12 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
       <div className="cm-quick">
         {(
           [
-            ['⧉', 'Copy SHA', act('copy-sha'), false],
-            ['🍒', 'Cherry-pick', act('cherry-pick'), isHead],
-            ['⎇', 'Branch here', act('branch'), false],
-            ['🏷', 'Tag here', act('tag'), false],
-            ['↗', 'Open on remote', act('open-remote'), false],
-          ] as [string, string, () => void, boolean][]
+            [<Icon name="copy" />, 'Copy SHA', act('copy-sha'), false],
+            [<Icon name="pick" />, 'Cherry-pick', act('cherry-pick'), isHead],
+            [<Icon name="branch" />, 'Branch here', act('branch'), false],
+            [<Icon name="tag" />, 'Tag here', act('tag'), false],
+            [<Icon name="external" />, 'Open on remote', act('open-remote'), false],
+          ] as [ReactNode, string, () => void, boolean][]
         ).map(([ico, t, fn, dis]) => (
           <button
             key={t}
@@ -214,7 +213,7 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
       {entries.map((e, n) => {
         if ('sep' in e)
           return (
-            <div key={`s${n}`} className="cm-sep">
+            <div key={`s${n}`} className="ui-menu-title cm-sep">
               {e.sep}
             </div>
           );
@@ -226,7 +225,9 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
             key={e.id}
             role="menuitem"
             aria-disabled={!!e.disabled}
-            className={`cm-item ${i === active ? 'active' : ''} ${e.disabled ? 'disabled' : ''} ${e.danger ? 'danger' : ''} ${sub ? 'open' : ''}`}
+            aria-haspopup={e.sub ? 'menu' : undefined}
+            aria-expanded={e.sub ? !!sub : undefined}
+            className={`ui-menu-item cm-item ${i === active || sub ? 'ui-menu-on' : ''} ${e.danger ? 'ui-menu-danger' : ''}`}
             title={e.disabled || undefined}
             onMouseEnter={() => {
               setActive(i);
@@ -235,7 +236,7 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
             }}
             onClick={() => fire(e)}
           >
-            <span className="cm-ico">{e.icon}</span>
+            <span className="ui-menu-ico">{e.icon}</span>
             <span className="grow ellipsis">{e.label}</span>
             {e.hint && <kbd>{e.hint}</kbd>}
             {e.sub && <span className="cm-chev">▸</span>}
@@ -243,7 +244,7 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
               createPortal(
               <div
                 ref={subRef}
-                className="cm-sub"
+                className="ui-menu ui-menu-at cm-sub"
                 role="menu"
                 onClick={(ev) => ev.stopPropagation()}
                 onMouseDown={(ev) => ev.stopPropagation()}
@@ -256,12 +257,12 @@ export function CommitMenu({ x, y, commit, current, headHash, onAction, onClose 
                     key={s.id}
                     role="menuitem"
                     aria-disabled={!!s.disabled}
-                    className={`cm-item ${k === subActive ? 'active' : ''} ${s.disabled ? 'disabled' : ''} ${s.danger ? 'danger' : ''}`}
+                    className={`ui-menu-item cm-item ${k === subActive ? 'ui-menu-on' : ''} ${s.danger ? 'ui-menu-danger' : ''}`}
                     title={s.disabled || undefined}
                     onMouseEnter={() => setSubActive(k)}
                     onClick={() => fire(s)}
                   >
-                    <span className="cm-ico">{s.icon}</span>
+                    <span className="ui-menu-ico">{s.icon}</span>
                     <span className="grow ellipsis">{s.label}</span>
                     {s.hint && <kbd>{s.hint}</kbd>}
                   </div>

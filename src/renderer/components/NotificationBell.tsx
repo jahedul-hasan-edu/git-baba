@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppNotification, NotificationFeed, NotificationKind } from '../../shared/types';
 import { call, onNotify } from '../services/api';
-import { Avatar, relTime } from './github/common';
+import { relTime } from './github/common';
 import { Hourglass } from './Hourglass';
 import { ProviderMono } from './ProviderMono';
 import { providerInfo, type ProviderId } from '../../shared/providers';
 import { useAllAccounts } from '../hooks/useAllAccounts';
 import { useTopLayer } from './ui/useTopLayer';
+import { EmptyState } from './ui/EmptyState';
+import { Badge } from './ui/Badge';
+import { Switch } from './ui/Switch';
+import { Avatar } from './ui/Avatar';
+import { Icon } from './ui/Icon';
 
 /** Items loaded per step (the feed itself carries the first page). */
 const PAGE = 5;
@@ -22,19 +27,19 @@ const FILTERS: { id: Filter; label: string; kinds: NotificationKind[] }[] = [
   { id: 'branches', label: 'Branches & tags', kinds: ['branch-create', 'branch-delete', 'tag', 'release', 'repo'] },
 ];
 
-const KIND_ICON: Record<NotificationKind, string> = {
-  push: '⬆',
-  'branch-create': '⎇',
-  'branch-delete': '⎇',
-  tag: '🏷',
-  pr: '⇄',
-  review: '✓',
-  comment: '💬',
-  issue: '◎',
-  workflow: '▶',
-  release: '🚀',
-  worktree: '🗂',
-  repo: '📦',
+const KIND_ICON: Record<NotificationKind, ReactNode> = {
+  push: <Icon name="up" />,
+  'branch-create': <Icon name="branch" />,
+  'branch-delete': <Icon name="branch" />,
+  tag: <Icon name="tag" />,
+  pr: <Icon name="pr" />,
+  review: <Icon name="ok" />,
+  comment: <Icon name="comment" />,
+  issue: <Icon name="issue" />,
+  workflow: <Icon name="play" />,
+  release: <Icon name="rocket" />,
+  worktree: <Icon name="folders" />,
+  repo: <Icon name="folder" />,
 };
 
 /**
@@ -177,7 +182,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="dropdown nb-pop pop-in" role="dialog" aria-label="Notifications">
+        <div className="ui-pop nb-pop pop-in" role="dialog" aria-label="Notifications">
           <div className="nb-head">
             <div className="grow" style={{ minWidth: 0 }}>
               <div className="nb-title">Notifications</div>
@@ -211,7 +216,7 @@ export function NotificationBell() {
               <Hourglass spinning={refreshing} />
             </button>
             <button className={`nb-icon-btn ${showPrefs ? 'on' : ''}`} title="Notification settings" aria-label="Notification settings" onClick={() => setShowPrefs((v) => !v)}>
-              ⚙
+              <Icon name="settings" size={14} />
             </button>
           </div>
 
@@ -222,8 +227,7 @@ export function NotificationBell() {
                   <strong>Desktop notifications</strong>
                   <span className="small muted">{feed.desktopSupported ? 'A system banner when the app is in the background' : 'Not supported on this system'}</span>
                 </span>
-                <input type="checkbox" role="switch" checked={feed.prefs.desktop} disabled={!feed.desktopSupported} onChange={(e) => setPrefs({ desktop: e.target.checked })} />
-                <span className="nb-switch" />
+                <Switch checked={feed.prefs.desktop} disabled={!feed.desktopSupported} onChange={(e) => setPrefs({ desktop: e.target.checked })} />
               </label>
               <div className="nb-pref">
                 <span className="grow">
@@ -260,7 +264,7 @@ export function NotificationBell() {
 
           <div className="nb-list">
             {total === 0 ? (
-              <EmptyState feed={feed} />
+              <NothingNew feed={feed} />
             ) : (
               groups.map(([day, list]) => (
                 <section key={day} className="nb-day">
@@ -302,7 +306,7 @@ function Item({ n, isNew, delay }: { n: AppNotification; isNew: boolean; delay: 
         <span className="nb-kind">{KIND_ICON[n.kind]}</span>
         {n.actor && (
           <span className="nb-actor">
-            <Avatar login={n.actor} size={18} />
+            <Avatar name={n.actor} />
           </span>
         )}
       </div>
@@ -314,17 +318,17 @@ function Item({ n, isNew, delay }: { n: AppNotification; isNew: boolean; delay: 
         </div>
         {n.detail && <div className={`nb-detail ${quote ? 'quote' : ''} ${n.kind === 'push' ? 'commit' : ''}`}>{n.detail}</div>}
         <div className="nb-meta">
-          <span className="nb-tag repo" title="Repository">
-            ▣ {n.repo}
-          </span>
+          <Badge className="nb-tag" title="Repository">
+            {n.repo}
+          </Badge>
           {n.ref && n.kind !== 'branch-create' && n.kind !== 'branch-delete' && n.kind !== 'tag' && (
-            <span className="nb-tag ref" title="Branch">
-              ⎇ {n.ref}
-            </span>
+            <Badge className="nb-tag" tone="info" title="Branch">
+              {n.ref}
+            </Badge>
           )}
-          <span className="nb-tag acct" title={`${providerInfo(n.provider ?? 'github').name} · ${n.accountLogin}`}>
+          <Badge className="nb-tag" title={`${providerInfo(n.provider ?? 'github').name} · ${n.accountLogin}`}>
             <ProviderMono id={n.provider ?? 'github'} size={12} /> {n.accountLogin}
-          </span>
+          </Badge>
           <span className="nb-time" title={new Date(n.at).toLocaleString()}>
             {relTime(n.at)}
           </span>
@@ -335,24 +339,22 @@ function Item({ n, isNew, delay }: { n: AppNotification; isNew: boolean; delay: 
   );
 }
 
-function EmptyState({ feed }: { feed: NotificationFeed | null }) {
+function NothingNew({ feed }: { feed: NotificationFeed | null }) {
   const s = feed?.status;
   const [icon, title, text] =
     s === 'signed-out'
-      ? ['🔐', 'Sign in to get notifications', feed?.message ?? '']
+      ? [<Icon name="lock" />, 'Sign in to get notifications', feed?.message ?? '']
       : s === 'no-repos'
-        ? ['📭', 'Nothing to watch yet', feed?.message ?? '']
+        ? [<Icon name="bell" />, 'Nothing to watch yet', feed?.message ?? '']
         : s === 'snoozed'
-          ? ['🌙', 'Notifications are paused', 'Resume them from the settings above.']
+          ? [<Icon name="moon" />, 'Notifications are paused', 'Resume them from the settings above.']
           : s === 'error'
-            ? ['⚠', 'Could not reach the servers', feed?.message ?? '']
-            : ['✨', 'All quiet', `Other people’s pushes, pull requests, comments, workflow runs and branch changes on ${feed?.watching.length ?? 0} ${feed?.watching.length === 1 ? 'repository' : 'repositories'} appear here.`];
+            ? [<Icon name="warn" />, 'Could not reach the servers', feed?.message ?? '']
+            : [<Icon name="sparkle" />, 'All quiet', `Other people’s pushes, pull requests, comments, workflow runs and branch changes on ${feed?.watching.length ?? 0} ${feed?.watching.length === 1 ? 'repository' : 'repositories'} appear here.`];
   return (
-    <div className="nb-empty">
-      <div className="nb-empty-ico">{icon}</div>
-      <strong>{title}</strong>
-      <div className="small muted">{text}</div>
-    </div>
+    <EmptyState icon={icon}>
+      <span title={text}>{s === 'error' && text ? `${title}: ${text}` : title}</span>
+    </EmptyState>
   );
 }
 

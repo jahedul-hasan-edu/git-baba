@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { AccountProfile } from "../../../shared/github";
-import { Avatar, SessionGate } from "../../components/github/common";
+import { SessionGate } from "../../components/github/common";
 import { openExternal } from "../../components/github/SecureActionDialog";
 import { accountStatus } from "../../components/AccountSwitcher";
 import {
@@ -13,14 +13,19 @@ import { ProfileOverview } from "./ProfileOverview";
 import { CredentialsPage } from "./settings/CredentialsPage";
 import { KeysPage } from "./settings/KeysPage";
 import { PublicProfile } from "./settings/PublicProfile";
+import { Tabs } from "../../components/ui/Tabs";
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Button } from '../../components/ui/Button';
+import { Avatar } from "../../components/ui/Avatar";
+import { Icon } from "../../components/ui/Icon";
 
 type Tab = "overview" | "repos" | "settings";
 type Section = "profile" | "keys" | "credentials";
 
-const SECTIONS: { id: Section; icon: string; label: string }[] = [
-  { id: "profile", icon: "🪪", label: "Profile" },
-  { id: "keys", icon: "🔑", label: "SSH & GPG keys" },
-  { id: "credentials", icon: "🧩", label: "Credentials & Apps" },
+const SECTIONS: { id: Section; icon: ReactNode; label: string }[] = [
+  { id: "profile", icon: <Icon name="user" />, label: "Profile" },
+  { id: "keys", icon: <Icon name="key" />, label: "SSH & GPG keys" },
+  { id: "credentials", icon: <Icon name="app" />, label: "Credentials & Apps" },
 ];
 
 /** Account level: who you are on GitHub, your repositories, and account-wide settings. */
@@ -39,28 +44,25 @@ export function AccountCenter() {
 
   /** Without an account the GitHub-data tabs show a friendly invitation instead of a form. */
   const noAccount = (what: string) => (
-    <div className="ax-acc-empty">
-      <div className="ax-acc-empty-ico">👋</div>
-      <div className="grow">
-        <strong>Sign in to see {what}</strong>
-
-      </div>
-      <button
-        className="btn primary sm"
-        onClick={() => setSignIn({ initial: "browser", upgrade: false })}
-      >
-        🌐 Sign in with browser
-      </button>
-      <button className="btn sm" onClick={() => setSignIn({ upgrade: false })}>
-        Other ways…
-      </button>
-    </div>
+    <EmptyState
+      icon={<Icon name="user" />}
+      action={
+        <div className="row">
+          <Button variant="main" onClick={() => setSignIn({ initial: "browser", upgrade: false })}>
+            Sign in with browser
+          </Button>
+          <Button onClick={() => setSignIn({ upgrade: false })}>Other ways…</Button>
+        </div>
+      }
+    >
+      Sign in to see {what}
+    </EmptyState>
   );
 
   return (
     <div className="content account-center">
       <div className="acct-hero ach">
-        <Avatar login={activeAccount?.login ?? "?"} size={40} />
+        <Avatar name={activeAccount?.login ?? "?"} size={40} />
         <div className="ach-id">
           <strong className="ellipsis">{profile?.name || activeAccount?.name || activeAccount?.login || "No account"}</strong>
           {activeAccount && (
@@ -80,38 +82,32 @@ export function AccountCenter() {
         <span className="grow" />
         {activeAccount && !session?.active && (
           <button className="btn sm primary" onClick={() => setSignIn({ upgrade: true })}>
-            {activeAccount.method === "ssh" ? "⬆ Upgrade" : "Sign in"}
+            {activeAccount.method === "ssh" ? <><Icon name="up" size={14} /> Upgrade</> : "Sign in"}
           </button>
         )}
         {!activeAccount && (
           <button className="btn sm primary" onClick={() => setSignIn({ initial: "browser", upgrade: false })}>
-            🌐 Sign in
+            <Icon name="globe" size={14} /> Sign in
           </button>
         )}
         {activeAccount && (
           <button className="ach-ext" onClick={() => openExternal(`https://github.com/${activeAccount.login}`)} title="Open on GitHub" aria-label="Open on GitHub">
-            ↗
+            <Icon name="external" size={14} />
           </button>
         )}
       </div>
 
-      <div className="tabs" style={{ margin: "12px 0 16px" }}>
-        {(
-          [
-            ["overview", "Overview"],
-            ["repos", "Repositories"],
-            ["settings", "Settings"],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
-          <div
-            key={id}
-            className={`tab ${tab === id ? "active" : ""}`}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </div>
-        ))}
-      </div>
+      <Tabs<Tab>
+        className="ach-tabs"
+        label="Account"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "overview", label: "Overview" },
+          { id: "repos", label: "Repositories" },
+          { id: "settings", label: "Settings" },
+        ]}
+      />
 
       {tab === "overview" &&
         (activeAccount ? (

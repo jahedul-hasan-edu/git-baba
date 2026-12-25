@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import type { GhRepoContext, PrDetails } from '../../../../shared/github';
-import { Avatar, relTime } from '../../../components/github/common';
+import { relTime } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
+import { PrStateBadge } from '../../../components/github/common';
+import { Avatar } from '../../../components/ui/Avatar';
+import { Icon } from '../../../components/ui/Icon';
 
 /** Five-block "+/−" bar, as GitHub shows next to a diff. */
 export function DiffStat({ add, del }: { add: number; del: number }) {
@@ -16,13 +19,6 @@ export function DiffStat({ add, del }: { add: number; del: number }) {
       ))}
     </span>
   );
-}
-
-function stateOf(pr: PrDetails): { cls: string; label: string } {
-  if (pr.state === 'MERGED') return { cls: 'merged', label: 'Merged' };
-  if (pr.state === 'CLOSED') return { cls: 'closed', label: 'Closed' };
-  if (pr.isDraft) return { cls: 'draft', label: 'Draft' };
-  return { cls: 'open', label: 'Open' };
 }
 
 const REVIEW_DOT: Record<string, [string, string]> = {
@@ -57,7 +53,6 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
   const { toast, showError } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const st = stateOf(pr);
   const headLabel = `${pr.headRepository && pr.headRepository !== `${ctx.owner}/${ctx.name}` ? `${pr.headRepository}:` : ''}${pr.headRefName}`;
   const people = reviewersOf(pr);
 
@@ -104,7 +99,7 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
             <span className="pdv-num">#{pr.number}</span>
           </h1>
         )}
-        <span className={`pdv-state ${st.cls}`}>{st.label}</span>
+        <PrStateBadge state={pr.state} isDraft={pr.isDraft} />
         <span className="spacer" />
         {people.length > 0 && (
           <span className="pdv-faces">
@@ -112,7 +107,7 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
               const [cls, what] = REVIEW_DOT[p.state] ?? REVIEW_DOT.PENDING;
               return (
                 <span key={p.login} className={`pdv-face ${cls}`} title={`${p.login} · ${what}`}>
-                  <Avatar login={p.login} size={26} />
+                  <Avatar name={p.login} size={28} />
                   <i />
                 </span>
               );
@@ -122,7 +117,7 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
         {action}
       </div>
       <div className="pdv-row pdv-meta">
-        <Avatar login={pr.author?.login} size={18} />
+        <Avatar name={pr.author?.login} />
         <strong>{pr.author?.login ?? 'ghost'}</strong>
         <span className="muted">· {relTime(pr.createdAt)}</span>
         <span className="pdv-branch head" title="Compare branch">
@@ -140,7 +135,7 @@ export function PrHero({ repoId, pr, ctx, onRefresh, onBack, action }: Props) {
         </button>
         {pr.viewerCanUpdate && editing === null && (
           <button className="pdv-icon" title="Edit title" onClick={() => setEditing(pr.title)}>
-            ✎
+            <Icon name="edit" size={14} />
           </button>
         )}
       </div>

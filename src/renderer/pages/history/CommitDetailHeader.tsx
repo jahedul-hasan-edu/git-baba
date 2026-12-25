@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import type { CommitDetails } from '../../../shared/types';
 import type { CommitAction } from './CommitActions';
 import { relative } from '../../components/FileDiffList';
-import { faceColors, faceInitial } from '../../components/github/Face';
+import { Badge } from '../../components/ui/Badge';
+import { Avatar } from '../../components/ui/Avatar';
 
 const I = ({ d, size = 14 }: { d: string; size?: number }) => (
   <svg className="cdv-svg" width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -47,7 +48,7 @@ export function CommitDetailHeader({ details, branch, index, total, onStep, onBa
         {onBack && (
           <button className="cdv-back" onClick={onBack} title="Back to changes (Esc / W)" aria-label="Back to changes">
             <I d={ICON.back} />
-            <span className={`cdv-count ${dirty ? 'dirty' : ''}`}>{dirty}</span>
+            <Badge tone={dirty ? 'warn' : 'neutral'}>{dirty}</Badge>
           </button>
         )}
         <span className="cdv-grow" />
@@ -83,7 +84,7 @@ export function CommitDetailHeader({ details, branch, index, total, onStep, onBa
           <>
             {details.body && <div className="cdv-desc inline">{details.body}</div>}
             <div className="cdv-author">
-              <span className="cdv-avatar" style={faceColors(details.author)}>{faceInitial(details.author)}</span>
+              <Avatar name={details.author} />
               <span className="cdv-who">
                 <span className="cdv-name" title={details.email}>
                   {details.author}

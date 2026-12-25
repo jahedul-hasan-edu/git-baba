@@ -1,7 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { BranchInfo, NewBranchChanges, RepoStatus, StashEntry, TagInfo } from '../../../shared/types';
 import { BranchPicker, toPickerItems } from '../../components/BranchPicker';
-import { fitMenu, markScroll } from '../../components/menuFit';
 import { Modal } from '../../components/ui/Modal';
 import { BranchChangesDialog } from '../../dialogs/BranchChangesDialog';
 import { DeleteBranchDialog, MergeBranchesDialog, PublishBranchDialog, SwitchBranchDialog } from '../../dialogs/BranchDialogs';
@@ -17,6 +16,8 @@ import { type AddRequest } from './WorktreePanel';
 import { WorktreeRail } from './WorktreeRail';
 import { clearPendingNewBranch, takePendingNewBranch } from '../changes/CleanSlate';
 import { dialogOpen, useTopLayer } from '../../components/ui/useTopLayer';
+import { Menu as MenuBox, MenuHead, MenuItem, MenuSep, MenuTitle } from '../../components/ui/Menu';
+import { Icon } from '../../components/ui/Icon';
 
 
 function readPref<T>(key: string, fallback: T): T {
@@ -205,7 +206,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
         {stashing && (
           <Modal
             title="Stash Changes"
-            icon="📦"
+            icon={<Icon name="box" />}
             size="sm"
             onClose={() => setStashing(null)}
             footer={
@@ -324,35 +325,30 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
   }
 
   function menuItems(m: Menu): ReactNode {
-    const item = (ico: string, label: ReactNode, run: () => void, opts?: { danger?: boolean; disabled?: boolean; title?: string }) => (
-      <div
-        className={`dropdown-item ${opts?.danger ? 'danger' : ''} ${opts?.disabled ? 'disabled' : ''}`}
+    const item = (ico: ReactNode, label: ReactNode, run: () => void, opts?: { danger?: boolean; disabled?: boolean; title?: string }) => (
+      <MenuItem
+        icon={ico}
+        danger={opts?.danger}
+        disabled={opts?.disabled}
         title={opts?.title}
-        onClick={
-          opts?.disabled
-            ? undefined
-            : () => {
-                setMenu(null);
-                run();
-              }
-        }
+        onClick={() => {
+          setMenu(null);
+          run();
+        }}
       >
-        <span className="ctx-ico">{ico}</span> {label}
-      </div>
+        {label}
+      </MenuItem>
     );
     if (m.kind === 'stash') {
       const s = m.stash;
       return (
         <>
-          <div className="ctx-head">
-            <strong className="ellipsis">{s.message}</strong>
-            <span className="small muted mono">{s.ref}</span>
-          </div>
-          {item('⤓', 'Apply (keep the stash)', () => act(() => call('git:stashApply', { repoId, index: s.index, pop: false }), 'Stash applied'))}
-          {item('⇣', 'Pop (apply and remove)', () => act(() => call('git:stashApply', { repoId, index: s.index, pop: true }), 'Stash popped'))}
-          {item('⧉', 'Copy message', () => copy(s.message, 'Stash message'))}
-          <div className="dropdown-sep" />
-          {item('✕', 'Drop…', () => setToDrop(s), { danger: true })}
+          <MenuHead name={s.message}>{s.ref}</MenuHead>
+          {item(<Icon name="download" />, 'Apply (keep the stash)', () => act(() => call('git:stashApply', { repoId, index: s.index, pop: false }), 'Stash applied'))}
+          {item(<Icon name="download" />, 'Pop (apply and remove)', () => act(() => call('git:stashApply', { repoId, index: s.index, pop: true }), 'Stash popped'))}
+          {item(<Icon name="copy" />, 'Copy message', () => copy(s.message, 'Stash message'))}
+          <MenuSep />
+          {item(<Icon name="close" />, 'Drop…', () => setToDrop(s), { danger: true })}
         </>
       );
     }
@@ -360,13 +356,10 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
       const t = m.tag;
       return (
         <>
-          <div className="ctx-head">
-            <strong className="ellipsis mono">{t.name}</strong>
-            <span className="small muted">{t.annotated ? 'annotated tag' : 'tag'}</span>
-          </div>
-          {item('◉', 'Show in graph', () => onFocus({ oid: t.commit, ref: t.name }))}
-          {item('＋', 'New branch from this tag…', () => setNewBranch({ name: '', from: t.name, switchTo: true }))}
-          {item('⧉', 'Copy tag name', () => copy(t.name, 'Tag name'))}
+          <MenuHead name={<span className="mono">{t.name}</span>}>{t.annotated ? 'annotated tag' : 'tag'}</MenuHead>
+          {item(<Icon name="commit" />, 'Show in graph', () => onFocus({ oid: t.commit, ref: t.name }))}
+          {item(<Icon name="plus" />, 'New branch from this tag…', () => setNewBranch({ name: '', from: t.name, switchTo: true }))}
+          {item(<Icon name="copy" />, 'Copy tag name', () => copy(t.name, 'Tag name'))}
           {item('#', 'Copy commit SHA', () => copy(t.commit, 'Commit SHA'))}
         </>
       );
@@ -379,44 +372,41 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
     const pub = isLocal ? publishedOn(b) : null;
     return (
       <>
-        <div className="ctx-head">
-          <strong className="ellipsis mono">{b.name}</strong>
-          <span className="small muted ellipsis">{isCurrent ? 'current branch' : isLocal ? (pub ? `local · tracks ${pub}` : 'local · not published') : 'remote branch'}</span>
-        </div>
-        {item('◉', 'Show in graph', () => onFocus({ oid: b.oid, ref: b.name }))}
-        {isLocal && !isCurrent && item('⇄', `Switch to ${b.name}`, () => setSwitching({ target: b.name, kind: 'local' }))}
-        {!isLocal && !hasLocal && item('⤓', `Check out locally as ${short}`, () => setSwitching({ target: b.name, kind: 'remote' }))}
-        {hasLocal && short !== currentName && item('⇄', `Switch to local ${short}`, () => setSwitching({ target: short, kind: 'local' }))}
-        {item('≋', 'View changes vs. main…', () => setViewing({ branch: b.name, kind: isLocal ? 'local' : 'remote' }))}
-        <div className="dropdown-sep" />
-        <div className="dropdown-title">Merge</div>
-        {currentName && !isCurrent && item('⤵', <>Merge into <strong className="mono">{currentName}</strong>…</>, () => requestQuickMerge({ source: b.name, target: currentName }))}
-        {isLocal && currentName && !isCurrent && item('⤴', <>Merge <span className="mono">{currentName}</span> into this…</>, () => requestQuickMerge({ source: currentName, target: b.name }))}
-        {isCurrent && item('⤵', 'Merge this branch…', () => requestQuickMerge({ source: b.name }))}
-        <div className="dropdown-sep" />
-        {item('＋', 'New branch from here…', () => setNewBranch({ name: '', from: b.name, switchTo: true }))}
+        <MenuHead name={<span className="mono">{b.name}</span>}>{isCurrent ? 'current branch' : isLocal ? (pub ? `local · tracks ${pub}` : 'local · not published') : 'remote branch'}</MenuHead>
+        {item(<Icon name="commit" />, 'Show in graph', () => onFocus({ oid: b.oid, ref: b.name }))}
+        {isLocal && !isCurrent && item(<Icon name="swap" />, `Switch to ${b.name}`, () => setSwitching({ target: b.name, kind: 'local' }))}
+        {!isLocal && !hasLocal && item(<Icon name="download" />, `Check out locally as ${short}`, () => setSwitching({ target: b.name, kind: 'remote' }))}
+        {hasLocal && short !== currentName && item(<Icon name="swap" />, `Switch to local ${short}`, () => setSwitching({ target: short, kind: 'local' }))}
+        {item(<Icon name="patch" />, 'View changes vs. main…', () => setViewing({ branch: b.name, kind: isLocal ? 'local' : 'remote' }))}
+        <MenuSep />
+        <MenuTitle>Merge</MenuTitle>
+        {currentName && !isCurrent && item(<Icon name="merge" />, <>Merge into <strong className="mono">{currentName}</strong>…</>, () => requestQuickMerge({ source: b.name, target: currentName }))}
+        {isLocal && currentName && !isCurrent && item(<Icon name="merge" />, <>Merge <span className="mono">{currentName}</span> into this…</>, () => requestQuickMerge({ source: currentName, target: b.name }))}
+        {isCurrent && item(<Icon name="merge" />, 'Merge this branch…', () => requestQuickMerge({ source: b.name }))}
+        <MenuSep />
+        {item(<Icon name="plus" />, 'New branch from here…', () => setNewBranch({ name: '', from: b.name, switchTo: true }))}
         {isLocal && !isCurrent && !inWorktree.has(b.name) &&
-          item('🗂', 'Open in a new worktree…', () => {
+          item(<Icon name="folders" />, 'Open in a new worktree…', () => {
             setMode('worktrees');
             setAddWorktree({ branch: b.name });
           })}
         {!isLocal && !hasLocal &&
-          item('🗂', `Check out ${short} in a new worktree…`, () => {
+          item(<Icon name="folders" />, `Check out ${short} in a new worktree…`, () => {
             setMode('worktrees');
             setAddWorktree({ branch: b.name });
           })}
-        {isLocal && inWorktree.has(b.name) && item('🗂', `In worktree ${inWorktree.get(b.name)} — show`, () => setMode('worktrees'))}
+        {isLocal && inWorktree.has(b.name) && item(<Icon name="folders" />, `In worktree ${inWorktree.get(b.name)} — show`, () => setMode('worktrees'))}
         {isLocal &&
-          item('✎', `Rename…${pub ? ' (published)' : ''}`, () => setRenaming({ branch: b, name: b.name }), {
+          item(<Icon name="edit" />, `Rename…${pub ? ' (published)' : ''}`, () => setRenaming({ branch: b, name: b.name }), {
             disabled: !!pub,
             title: pub ? `Published as ${pub} — only unpublished branches can be renamed` : 'Rename this branch',
           })}
-        {isLocal && !pub && item('⬆', 'Publish…', () => setPublish({ name: b.name, base: b.name }))}
-        {item('⧉', 'Copy branch name', () => copy(b.name, 'Branch name'))}
+        {isLocal && !pub && item(<Icon name="up" />, 'Publish…', () => setPublish({ name: b.name, base: b.name }))}
+        {item(<Icon name="copy" />, 'Copy branch name', () => copy(b.name, 'Branch name'))}
         {!isCurrent && (
           <>
-            <div className="dropdown-sep" />
-            {item('✕', `Delete${isLocal ? '' : ' from remote'}…`, () => setToDelete({ branch: b.name, kind: isLocal ? 'local' : 'remote' }), { danger: true })}
+            <MenuSep />
+            {item(<Icon name="close" />, `Delete${isLocal ? '' : ' from remote'}…`, () => setToDelete({ branch: b.name, kind: isLocal ? 'local' : 'remote' }), { danger: true })}
           </>
         )}
       </>
@@ -445,7 +435,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
     return (
       <Modal
         title="New Branch"
-        icon="⎇"
+        icon={<Icon name="branch" />}
         size="sm"
         onClose={() => setNewBranch(null)}
         footer={
@@ -515,7 +505,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
             value={nb.from}
             onChange={(from) => setNewBranch({ ...nb, from })}
             items={toPickerItems([...local, ...remote])}
-            special={[{ name: '', label: `Current branch (HEAD)${currentName ? ` · ${currentName}` : ''}`, icon: '◉', subject: 'Start from where you are now' }]}
+            special={[{ name: '', label: `Current branch (HEAD)${currentName ? ` · ${currentName}` : ''}`, icon: <Icon name="commit" />, subject: 'Start from where you are now' }]}
             recentKey="branch-start"
           />
         </div>
@@ -550,7 +540,7 @@ export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) 
     return (
       <Modal
         title="Rename Branch"
-        icon="✎"
+        icon={<Icon name="edit" />}
         size="sm"
         onClose={() => setRenaming(null)}
         footer={
@@ -595,14 +585,9 @@ function RailMenu({ menu, onClose, children }: { menu: Menu; onClose: () => void
       document.removeEventListener('scroll', onScroll, true);
     };
   }, [onClose]);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    fitMenu(el, menu.x, menu.y);
-  }, [menu]);
   return (
-    <div ref={ref} className="ctx-menu" style={{ left: menu.x, top: menu.y }} onScroll={(e) => markScroll(e.currentTarget)} onContextMenu={(e) => e.preventDefault()}>
+    <MenuBox ref={ref} at={menu} label="Actions">
       {children}
-    </div>
+    </MenuBox>
   );
 }

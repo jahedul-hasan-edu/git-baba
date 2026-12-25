@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ApiAuthInput } from '../../../shared/github';
 import { useApp } from '../../state/AppState';
 import { SignInRequired } from '../SignInRequired';
+import { Icon } from '../ui/Icon';
 
 type Method = ApiAuthInput['method'];
 
@@ -34,6 +35,6 @@ export function ApiAuthPicker(props: Props) {
   useEffect(() => {
     if (others) cb.current({ method: 'configured' }, others === 'app' ? 'Saved sign-in · GitHub App' : 'Saved sign-in · Account');
   }, [others]);
-  if (others) return <div className="sia-saved">{others === 'app' ? '🤖 GitHub App' : '👤 Account'}</div>;
+  if (others) return <div className="sia-saved">{others === 'app' ? <><Icon name="bot" size={14} /> GitHub App</> : <><Icon name="user" size={14} /> Account</>}</div>;
   return <SignInRequired />;
 }

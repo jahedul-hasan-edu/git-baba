@@ -1,0 +1,100 @@
+import { useEffect, useImperativeHandle, useRef, type ComponentProps, type ReactNode } from 'react';
+import { useMenuFit } from '../menuFit';
+import { rove } from './rove';
+import { Icon } from './Icon';
+
+interface MenuProps extends ComponentProps<'div'> {
+  /** What the menu acts on, for screen readers. */
+  label: string;
+  /** Opens at this point of the window (right-click) and stays inside it. Without it the menu hangs under its button. */
+  at?: { x: number; y: number };
+  align?: 'left' | 'right';
+  /** Opens above its button. */
+  up?: boolean;
+}
+
+/** The one menu box. It takes the focus when it opens, so the arrow keys work at once. The caller closes it with useTopLayer. */
+export function Menu({ label, at, align = 'right', up, className = '', ref, children, ...rest }: MenuProps) {
+  const box = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => box.current!);
+  useMenuFit(box, at?.x, at?.y);
+  useEffect(() => {
+    if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      {...rest}
+      ref={box}
+      role="menu"
+      aria-label={label}
+      tabIndex={-1}
+      className={['ui-menu', at ? 'ui-menu-at' : align === 'left' && 'ui-menu-left', up && 'ui-menu-up', className].filter(Boolean).join(' ')}
+      onKeyDown={(e) => {
+        rest.onKeyDown?.(e);
+        if (!e.defaultPrevented) rove(e, 'menuitem', 'y');
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+interface RowProps extends Omit<ComponentProps<'button'>, 'type' | 'role'> {
+  icon?: ReactNode;
+  /** A shortcut or a short value at the right end. */
+  hint?: ReactNode;
+  /** A second line, only where the label alone doesn't explain the choice. */
+  note?: ReactNode;
+}
+
+function Row({ icon, hint, note, ticked, className = '', children, ...rest }: RowProps & { role: string; ticked?: boolean }) {
+  return (
+    <button {...rest} type="button" className={`ui-menu-item ${className}`}>
+      {ticked !== undefined && (
+        <span className="ui-menu-ico" aria-hidden>
+          {ticked && <Icon name="ok" size={14} />}
+        </span>
+      )}
+      {icon !== undefined && (
+        <span className="ui-menu-ico" aria-hidden>
+          {icon}
+        </span>
+      )}
+      <span className="ui-menu-text">
+        {children}
+        {note && <small>{note}</small>}
+      </span>
+      {hint !== undefined && <span className="ui-menu-hint">{hint}</span>}
+    </button>
+  );
+}
+
+interface MenuItemProps extends RowProps {
+  /** Destructive: last in the menu, after a divider. */
+  danger?: boolean;
+  /** Makes it a choice, with a tick when it is the current one. */
+  checked?: boolean;
+}
+
+export function MenuItem({ danger, checked, className = '', ...rest }: MenuItemProps) {
+  return <Row {...rest} role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} ticked={checked} className={danger ? `ui-menu-danger ${className}` : className} />;
+}
+
+/** The same row in a list to pick from (inside role="listbox"), often under a SearchField. */
+export function OptionRow({ selected, ...rest }: RowProps & { selected: boolean }) {
+  return <Row {...rest} role="option" aria-selected={selected} ticked={selected} />;
+}
+
+export const MenuSep = () => <div className="ui-menu-sep" role="separator" />;
+
+/** Names the items under it. */
+export const MenuTitle = ({ children }: { children: ReactNode }) => <div className="ui-menu-title">{children}</div>;
+
+/** What a right-click menu belongs to: the name, then one short fact. */
+export const MenuHead = ({ name, children }: { name: ReactNode; children?: ReactNode }) => (
+  <div className="ui-menu-head">
+    <strong className="ellipsis">{name}</strong>
+    {children && <span className="small muted ellipsis">{children}</span>}
+  </div>
+);

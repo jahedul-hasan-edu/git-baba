@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { Spinner } from '../ui/Modal';
+import { ProviderMono } from '../ProviderMono';
+import { Icon } from '../ui/Icon';
 
 type Phase =
   | { kind: 'idle' }
@@ -66,7 +68,7 @@ export function BrowserSignIn({ repoId, onDone, compact }: { repoId: string; onD
   return (
     <div className={`bsi ${compact ? 'compact' : ''}`}>
       <div className="bsi-head">
-        <span className="bsi-logo">🐙</span>
+        <ProviderMono id="github" size={32} />
         <div className="grow">
           <strong>Sign in with GitHub</strong>
           <div className="small muted">Use your username, password and two-factor code on github.com. Git Baba never sees them.</div>
@@ -80,7 +82,7 @@ export function BrowserSignIn({ repoId, onDone, compact }: { repoId: string; onD
             <p className="small">Browser sign-in uses the free GitHub CLI. Install it once, then come back.</p>
             <div className="row">
               <button className="btn primary" onClick={() => void call('shell:openExternal', { url: 'https://cli.github.com/' })}>
-                Install GitHub CLI ↗
+                Install GitHub CLI <Icon name="external" size={14} />
               </button>
               <button className="btn" onClick={() => void check()}>
                 I installed it — check again
@@ -132,7 +134,7 @@ export function BrowserSignIn({ repoId, onDone, compact }: { repoId: string; onD
 
       {phase.kind === 'done' && (
         <div className="bsi-body fade-in">
-          <div className="bsi-done">✓ Signed in{phase.login ? ` as ${phase.login}` : ''}. Loading…</div>
+          <div className="bsi-done"><Icon name="ok" size={14} /> Signed in{phase.login ? ` as ${phase.login}` : ''}. Loading…</div>
         </div>
       )}
 

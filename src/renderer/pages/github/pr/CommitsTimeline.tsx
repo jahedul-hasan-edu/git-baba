@@ -1,18 +1,21 @@
+import type { ReactNode } from 'react';
 import type { PrCommit, PrDetails } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { Avatar, relTime, Skeleton, useGh } from '../../../components/github/common';
+import { relTime, Skeleton, useGh } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
 import { DiffStat } from './PrHero';
 import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
+import { Avatar } from '../../../components/ui/Avatar';
+import { Icon } from '../../../components/ui/Icon';
 
-export const CHECK_STATE: Record<string, { cls: string; icon: string; label: string }> = {
-  SUCCESS: { cls: 'ok', icon: '✓', label: 'All checks passed' },
-  FAILURE: { cls: 'danger', icon: '✕', label: 'Some checks failed' },
-  ERROR: { cls: 'danger', icon: '✕', label: 'Checks errored' },
-  PENDING: { cls: 'warn', icon: '●', label: 'Checks running' },
-  EXPECTED: { cls: 'warn', icon: '○', label: 'Waiting for checks' },
+export const CHECK_STATE: Record<string, { cls: string; icon: ReactNode; label: string }> = {
+  SUCCESS: { cls: 'ok', icon: <Icon name="ok" />, label: 'All checks passed' },
+  FAILURE: { cls: 'danger', icon: <Icon name="close" />, label: 'Some checks failed' },
+  ERROR: { cls: 'danger', icon: <Icon name="close" />, label: 'Checks errored' },
+  PENDING: { cls: 'warn', icon: <Icon name="dot" filled />, label: 'Checks running' },
+  EXPECTED: { cls: 'warn', icon: <Icon name="dot" />, label: 'Waiting for checks' },
 };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
@@ -57,7 +60,7 @@ export function CommitsTimeline({ repoId, pr, onOpen, onChecks }: { repoId: stri
                 const head = c.oid === pr.headRefOid;
                 return (
                   <div key={c.oid} className={`ctl-item ${head ? 'head' : ''}`} onClick={() => onOpen(c)}>
-                    <Avatar login={c.authorLogin ?? c.author} size={26} />
+                    <Avatar name={c.authorLogin ?? c.author} size={28} />
                     <div className="grow" style={{ minWidth: 0 }}>
                       <div className="ellipsis">
                         <strong>{c.headline}</strong> {head && <span className="badge info">latest</span>}

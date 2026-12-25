@@ -10,6 +10,11 @@ import { Notice } from '../../components/ui/Notice';
 import { branchColor } from './graphStyle';
 import { useTopLayer } from '../../components/ui/useTopLayer';
 import { LoadError } from '../../components/ui/LoadError';
+import { Segmented } from '../../components/ui/Segmented';
+import { Tabs } from '../../components/ui/Tabs';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 
 const isSha = (s: string) => /^[0-9a-f]{7,40}$/i.test(s);
 const label = (s: string) => (isSha(s) ? s.slice(0, 8) : s);
@@ -236,7 +241,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
     <div className="cx-backdrop">
       <div ref={box} className={`cx ${dragging ? 'resizing' : ''}`} role="dialog" aria-modal="true" aria-label="Compare" tabIndex={-1}>
         <header className="cx-head">
-          <span className="cx-logo">⇄</span>
+          <span className="cx-logo"><Icon name="swap" size={14} /></span>
           <div className="cx-headline">
             <h2>Compare</h2>
             <div className="cx-hint">Pick sources on the left and one target; see exactly what differs</div>
@@ -255,7 +260,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
               </span>
               {hotspots.length > 0 && (
                 <span className="warn" title="Files changed by more than one source">
-                  ⚡ <strong>{hotspots.length}</strong> overlap{hotspots.length === 1 ? '' : 's'}
+                  <Icon name="warn" size={14} /> <strong>{hotspots.length}</strong> overlap{hotspots.length === 1 ? '' : 's'}
                 </span>
               )}
             </div>
@@ -283,7 +288,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
               </button>
             </div>
             <div className="cx-add">
-              <BranchPicker value="" onChange={add} items={items.filter((x) => x.name !== target && !sources.includes(x.name))} placeholder="＋ Add a branch or tag…" recentKey="compare-source" />
+              <BranchPicker value="" onChange={add} items={items.filter((x) => x.name !== target && !sources.includes(x.name))} placeholder="Add a branch or tag…" recentKey="compare-source" />
               <form
                 className="cx-sha"
                 onSubmit={(e) => {
@@ -302,10 +307,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
             </div>
             <div className="cx-src-list">
               {sources.length === 0 && (
-                <div className="cx-empty">
-                  <div className="cx-empty-ico">＋</div>
-                  <span>Add branches, tags or commits above to compare with {target ? <strong>{target}</strong> : 'the target'}.</span>
-                </div>
+                <EmptyState icon={<Icon name="plus" />}>Add branches, tags or commits above to compare with {target ?? 'the target'}.</EmptyState>
               )}
               {sources.map((s, i) => {
                 const r = adds[keyOf(s)];
@@ -332,7 +334,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                         {r?.status === 'error' && <span className="text-danger">{r.error.title}</span>}
                         {d && (
                           <>
-                            {d.ahead === 0 ? <span className="text-ok">✓ already in target</span> : <span>↑ {d.ahead} new</span>}
+                            {d.ahead === 0 ? <span className="text-ok"><Icon name="ok" size={14} /> already in target</span> : <span>↑ {d.ahead} new</span>}
                             {d.behind > 0 && <span className="muted">↓ {d.behind} behind</span>}
                             {d.files.length > 0 && (
                               <span>
@@ -359,7 +361,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                           swapWith(s);
                         }}
                       >
-                        ⇆
+                        <Icon name="swap" size={14} />
                       </button>
                       <button
                         className="cx-icon"
@@ -369,7 +371,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                           remove(s);
                         }}
                       >
-                        ✕
+                        <Icon name="close" size={14} />
                       </button>
                     </div>
                   </div>
@@ -377,7 +379,7 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
               })}
               {hotspots.length > 0 && (
                 <div className="cx-hot">
-                  <div className="cx-hot-title">⚡ Changed by several sources</div>
+                  <div className="cx-hot-title"><Icon name="warn" size={14} /> Changed by several sources</div>
                   {hotspots.slice(0, 8).map(([f, by]) => (
                     <div key={f} className={`cx-hot-row ${hotFile === f ? 'on' : ''}`} onMouseEnter={() => setHotFile(f)} onMouseLeave={() => setHotFile(null)} title={`${f}\n${by.join(', ')}`}>
                       <span className="mono ellipsis grow">{f.split('/').pop()}</span>
@@ -423,32 +425,35 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
             </div>
 
             {!focused || !target ? (
-              <div className="cx-empty big">
-                <div className="cx-empty-ico">⇄</div>
+              <EmptyState icon={<Icon name="swap" />} className="cx-empty">
                 {!target ? 'Choose the branch to compare against.' : 'Add a source on the left to see how it differs.'}
-              </div>
+              </EmptyState>
             ) : (
               <>
-                <div className="cx-toolbar">
-                  <div className="cx-tabs">
-                    <button className={tab === 'changes' ? 'on' : ''} onClick={() => setTab('changes')}>
-                      Changes
-                    </button>
-                    <button className={tab === 'commits' ? 'on' : ''} onClick={() => setTab('commits')}>
-                      Commits {fa?.status === 'ok' && <span>{fa.data.commits.length}</span>}
-                    </button>
-                  </div>
+                <Tabs
+                  className="cx-toolbar"
+                  label="Comparison"
+                  value={tab}
+                  onChange={setTab}
+                  items={[
+                    { id: 'changes', label: 'Changes' },
+                    { id: 'commits', label: 'Commits', count: fa?.status === 'ok' ? fa.data.commits.length : undefined },
+                  ]}
+                >
                   {tab === 'changes' && (
-                    <div className="cx-lens" role="radiogroup" aria-label="What to compare">
-                      <button className={lens === 'adds' ? 'on' : ''} onClick={() => setLens('adds')} title={`Only the changes made on ${label(focused)} since it split from ${label(target)}: what a merge would bring`}>
-                        What it adds
-                      </button>
-                      <button className={lens === 'direct' ? 'on' : ''} onClick={() => setLens('direct')} title={`${label(target)} and ${label(focused)} as they are right now, side by side`}>
-                        Direct difference
-                      </button>
-                    </div>
+                    <Segmented
+                      size="sm"
+                      className="cx-lens"
+                      label="What to compare"
+                      value={lens}
+                      onChange={setLens}
+                      options={[
+                        { value: 'adds', label: 'What it adds', title: `Only the changes made on ${label(focused)} since it split from ${label(target)}: what a merge would bring` },
+                        { value: 'direct', label: 'Direct difference', title: `${label(target)} and ${label(focused)} as they are right now, side by side` },
+                      ]}
+                    />
                   )}
-                </div>
+                </Tabs>
 
                 {tab === 'commits' ? (
                   <div className="cx-detail">
@@ -456,10 +461,9 @@ export function CompareStudio({ repoId, initialSources = [], initialTarget = nul
                     {fa?.status === 'error' && <Notice tone="danger">{fa.error.message}</Notice>}
                     {fa?.status === 'ok' &&
                       (fa.data.commits.length === 0 ? (
-                        <div className="cx-empty">
-                          <div className="cx-empty-ico ok">✓</div>
+                        <EmptyState icon={<Icon name="ok" />}>
                           {label(target)} already has every commit of {label(focused)}.
-                        </div>
+                        </EmptyState>
                       ) : (
                         <div className="cx-commits">
                           {fa.data.commits.map((c, i) => (
@@ -618,16 +622,15 @@ function ChangesView({ files, diffs, left, right, leftIsTarget, hot, emptyText, 
 
   if (files.length === 0)
     return (
-      <div className="cx-empty big">
-        <div className="cx-empty-ico ok">✓</div>
+      <EmptyState icon={<Icon name="ok" />} className="cx-empty">
         {emptyText}
-      </div>
+      </EmptyState>
     );
 
   return (
     <div className={`cx-changes ${railDrag ? 'resizing' : ''}`} ref={box} tabIndex={0} onKeyDown={onKey} style={{ gridTemplateColumns: `${rail}px 8px minmax(0, 1fr)` }}>
       <div className="cx-rail">
-        <input className="cx-filter" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${files.length} files…`} spellCheck={false} />
+        <SearchField className="cx-filter" value={q} onChange={setQ} placeholder={`Filter ${files.length} files…`} />
         <div className="cx-files">
           {(() => {
             const rows: ReactElement[] = [];
@@ -644,7 +647,7 @@ function ChangesView({ files, diffs, left, right, leftIsTarget, hot, emptyText, 
                   rows.push(
                     <div key={`d:${d}`} className={`cx-dir ${depth ? 'tn' : ''}`} style={{ paddingLeft: 8 + depth * 14 }} onClick={() => toggleDir(d)} title={d}>
                       <span className={`cx-chev ${open ? 'open' : ''}`}>▸</span>
-                      <span className="cx-folder">{open ? '📂' : '📁'}</span>
+                      <span className="cx-folder">{open ? <Icon name="folder" size={14} /> : <Icon name="folder" size={14} />}</span>
                       <span className="ellipsis grow">{d.split('/').pop()}</span>
                       <span className="cx-count">{dirCount.get(d)}</span>
                     </div>,
@@ -662,7 +665,7 @@ ${leftIsTarget ? st.t : f.status}`}>
                   <span className="ellipsis mono grow">{name}</span>
                   {hot.has(f.path) && (
                     <span className="cx-hotmark" title="Also changed by another source">
-                      ⚡
+                      <Icon name="warn" size={14} />
                     </span>
                   )}
                   <span className="cx-num">
@@ -690,14 +693,17 @@ ${leftIsTarget ? st.t : f.status}`}>
               <span className="text-ok">+{current.additions}</span>
               <span className="text-danger">−{current.deletions}</span>
             </span>
-            <div className="cx-seg">
-              <button className={mode === 'split' ? 'on' : ''} onClick={() => setMode('split')} title="Side by side">
-                ◫ Side by side
-              </button>
-              <button className={mode === 'unified' ? 'on' : ''} onClick={() => setMode('unified')} title="One column">
-                ☰ Unified
-              </button>
-            </div>
+            <Segmented
+              size="sm"
+              className="cx-seg"
+              label="Diff view"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'split', label: <><Icon name="split" size={14} /> Side by side</> },
+                { value: 'unified', label: <><Icon name="list" size={14} /> Unified</>, title: 'One column' },
+              ]}
+            />
             <div className="cx-nav">
               <button disabled={idx <= 0} onClick={() => go(-1)} title="Previous file (↑ or k)">
                 ‹
@@ -714,11 +720,11 @@ ${leftIsTarget ? st.t : f.status}`}>
         {mode === 'split' && (
           <div className="cx-sides">
             <span className={`cx-side ${leftIsTarget ? 'tgt' : 'base'}`}>◀ {left}</span>
-            <span className="cx-side src">{right} ▶</span>
+            <span className="cx-side src">{right} <Icon name="play" size={14} /></span>
           </div>
         )}
         <div className="cx-diff-body">
-          {current && current.binary ? <div className="cx-empty">Binary file: no text to compare.</div> : <DiffViewer diff={diff} hideHeader forceMode={mode} emptyText="No line changes for this file." blame={blame} />}
+          {current && current.binary ? <EmptyState>Binary file: no text to compare.</EmptyState> : <DiffViewer diff={diff} hideHeader forceMode={mode} emptyText="No line changes for this file." blame={blame} />}
         </div>
       </div>
     </div>

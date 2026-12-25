@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Spinner } from '../components/ui/Modal';
 import { Select } from '../components/Select';
 import { call } from '../services/api';
@@ -6,6 +6,7 @@ import { QUICK_MERGE_EVENT, type QuickMergeRequest } from '../services/quickMerg
 import { useApp } from '../state/AppState';
 import { MergeBranchesDialog } from './BranchMergeDialog';
 import { LoadError } from '../components/ui/LoadError';
+import { Icon } from '../components/ui/Icon';
 
 type How = 'direct' | 'bridge' | 'pr';
 type Refs = { current: string | null; branches: string[]; remotes: string[] };
@@ -101,16 +102,16 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
     </>
   );
 
-  const cards: [How, string, string, string, string | false][] = [
-    ['direct', '⤵', `Merge into ${target || 'target'}`, 'Merge now', !targetIsLocal && 'Needs a local target branch'],
-    ['bridge', '⎇', 'New branch + pull request', `${target || 'Target'} stays untouched`, false],
-    ['pr', '⇄', 'Pull request only', 'No local merge', false],
+  const cards: [How, ReactNode, string, string, string | false][] = [
+    ['direct', <Icon name="merge" />, `Merge into ${target || 'target'}`, 'Merge now', !targetIsLocal && 'Needs a local target branch'],
+    ['bridge', <Icon name="branch" />, 'New branch + pull request', `${target || 'Target'} stays untouched`, false],
+    ['pr', <Icon name="pr" />, 'Pull request only', 'No local merge', false],
   ];
 
   return (
     <Modal
       title="Merge"
-      icon="⤵"
+      icon={<Icon name="merge" />}
       size="sm"
       onClose={onClose}
       footer={
@@ -139,7 +140,7 @@ export function QuickMergeDialog({ repoId, initial, onClose }: { repoId: string;
               </Select>
             </label>
             <button className="qm-swap" title="Swap source and target" disabled={!source || !target} onClick={() => (setSource(target), setTarget(source))}>
-              ⇄
+              <Icon name="pr" size={14} />
             </button>
             <label className="qm-side">
               <span className="qm-k">Into</span>

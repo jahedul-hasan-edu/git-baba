@@ -5,6 +5,8 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
+import { SearchField } from '../components/ui/SearchField';
+import { EmptyState } from '../components/ui/EmptyState';
 
 const CLS: Record<string, string> = { SUCCESS: 'ok', WARNING: 'warn', FAILED: 'danger', CANCELLED: '' };
 
@@ -22,7 +24,7 @@ export function OperationHistoryPage() {
           <h1 className="grow" style={{ margin: 0 }}>
             Operation History
           </h1>
-          <input style={{ width: 260 }} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter…" />
+          <SearchField value={filter} onChange={setFilter} label="Filter operations" placeholder="Filter…" />
           <button className="btn danger" onClick={() => setConfirmClear(true)} disabled={!history.data?.length}>
             Clear
           </button>
@@ -56,7 +58,7 @@ export function OperationHistoryPage() {
             ))}
           </tbody>
         </table>
-        {history.data?.length === 0 && <div className="empty">No operations yet.</div>}
+        {history.data?.length === 0 && <EmptyState>No operations yet.</EmptyState>}
       </div>
       {confirmClear && (
         <ConfirmDialog

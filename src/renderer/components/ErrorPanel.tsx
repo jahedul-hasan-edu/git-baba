@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Button } from './ui/Button';
+import { Icon } from './ui/Icon';
 
 const ACTION_LABELS: Record<ErrorAction, string> = {
   'review-auth': 'Review Authentication',
@@ -26,7 +27,7 @@ function SwitchAccountButton({ target, onSwitched }: { target: { accountId: stri
     <Button
       variant="main"
       size="sm"
-      icon="⇄"
+      icon={<Icon name="swap" />}
       busy={busy}
       onClick={async () => {
         setBusy(true);
@@ -59,7 +60,7 @@ export function ErrorPanel({ error, onAction, available, onSwitched }: Props) {
   const actions = error.actions.filter((a) => a !== 'switch-account' && (!available || available.includes(a)));
   return (
     <div className="error-panel">
-      <h3>⚠ {error.title}</h3>
+      <h3><Icon name="warn" size={14} /> {error.title}</h3>
       <p>{error.message}</p>
       {error.reasons.length > 0 && (
         <details className="ep-why">
@@ -118,7 +119,7 @@ export function GlobalErrorDialog() {
   const available: ErrorAction[] = ['resolve-conflicts', 'set-identity', 'open-settings'];
   if (reviewAuthHandler) available.push('review-auth');
   return (
-    <Modal title={error.title} icon="⚠" onClose={clearError} size="sm" footer={<button className="btn" onClick={clearError}>Close</button>}>
+    <Modal title={error.title} icon={<Icon name="warn" />} onClose={clearError} size="sm" footer={<button className="btn" onClick={clearError}>Close</button>}>
       <ErrorPanel error={error} onAction={handle} available={available} />
     </Modal>
   );

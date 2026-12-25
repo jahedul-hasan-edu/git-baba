@@ -5,6 +5,8 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { GhContextBar, SessionGate, Skeleton, useGh } from '../../components/github/common';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 
 /** Errors that a different credential can fix (no session, token without access). */
 const NEEDS_CONNECT = new Set(['session-required', 'session-expired', 'no-account', 'not-found', 'forbidden', 'pat-permission', 'sso-required']);
@@ -20,10 +22,7 @@ export function GitHubRepoShell({ what, children, extra }: { what: string; child
   if (!activeRepo.github) {
     return (
       <div className="content">
-        <div className="empty">
-          <h3>Not a GitHub repository</h3>
-          <p className="muted">{what} need an “origin” remote on github.com (or your GitHub Enterprise host). Add one in the Settings tab.</p>
-        </div>
+        <EmptyState>{what} need a GitHub “origin” remote. Add one in the Settings tab.</EmptyState>
       </div>
     );
   }
@@ -68,7 +67,7 @@ export function ConnectGitHub({ repoId, what, reason, onConnected, hasAccount }:
     <div className="content">
       <div className="connect-page fade-in">
         <div className="connect-hero">
-          <div className="connect-icon">🔗</div>
+          <div className="connect-icon"><Icon name="link" size={14} /></div>
           <h2>Connect to GitHub</h2>
           <p className="muted">{what} need access to this repository on GitHub.</p>
           {reason && <p className="small muted connect-reason">{reason}</p>}
@@ -80,7 +79,7 @@ export function ConnectGitHub({ repoId, what, reason, onConnected, hasAccount }:
           </div>
           <div className="connect-card">
             <div className="bsi-head">
-              <span className="bsi-logo">🔑</span>
+              <span className="bsi-logo"><Icon name="key" size={14} /></span>
               <div className="grow">
                 <strong>Use a personal access token</strong>
                 <div className="small muted">For a fine-grained token, allow Pull requests and Contents for this repository.</div>

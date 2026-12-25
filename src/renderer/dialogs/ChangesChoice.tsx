@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import type { NewBranchChanges } from '../../shared/types';
+import { Icon } from '../components/ui/Icon';
 
 /** One short line per choice, for summaries once the choice is made. */
 export function changesSummary(mode: NewBranchChanges, count: number, from: string, to: string): string {
@@ -13,10 +15,10 @@ export function changesSummary(mode: NewBranchChanges, count: number, from: stri
  * creating a branch never quietly drags work along or leaves it behind. Kept short: a title and one hint each.
  */
 export function ChangesChoice({ value, onChange, from, to, compact, disabled }: { value: NewBranchChanges; onChange: (v: NewBranchChanges) => void; count?: number; from: string; to: string; compact?: boolean; disabled?: boolean }) {
-  const options: { id: NewBranchChanges; icon: string; title: string; hint: string; tip: string }[] = [
-    { id: 'carry', icon: '➜', title: 'Bring along', hint: 'Switch with your files', tip: `Switch to ${to}. Your files come along uncommitted.` },
-    { id: 'stash', icon: '⧈', title: 'Stash', hint: 'Switch with a clean folder', tip: `Save them in a stash on ${from}; ${to} opens clean.` },
-    { id: 'leave', icon: '⏸', title: 'Leave here', hint: `Stay on ${from}`, tip: `Create ${to} without switching.` },
+  const options: { id: NewBranchChanges; icon: ReactNode; title: string; hint: string; tip: string }[] = [
+    { id: 'carry', icon: <Icon name="forward" />, title: 'Bring along', hint: 'Switch with your files', tip: `Switch to ${to}. Your files come along uncommitted.` },
+    { id: 'stash', icon: <Icon name="box" />, title: 'Stash', hint: 'Switch with a clean folder', tip: `Save them in a stash on ${from}; ${to} opens clean.` },
+    { id: 'leave', icon: <Icon name="pause" />, title: 'Leave here', hint: `Stay on ${from}`, tip: `Create ${to} without switching.` },
   ];
   return (
     <div className={`chc ${compact ? 'compact' : ''}`} role="radiogroup" aria-label="Uncommitted changes">

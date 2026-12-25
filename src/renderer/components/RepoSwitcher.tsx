@@ -12,6 +12,9 @@ import { useApp } from '../state/AppState';
 import { fitMenu, markScroll } from './menuFit';
 import { openTab, replaceTab, REPO_PICKER_EVENT, type RepoPickerRequest } from '../services/repoTabs';
 import { useTopLayer } from './ui/useTopLayer';
+import { Menu, MenuHead, MenuItem, MenuSep } from './ui/Menu';
+import { EmptyState } from './ui/EmptyState';
+import { Icon } from './ui/Icon';
 
 /** "jahedul-hasan-kaz, inride" / "jahedul-hasan-kaz, personal" / "local repository". */
 export function repoSubtitle(r: RepoSummary): string {
@@ -206,12 +209,6 @@ export function RepoSwitcher() {
     return () => window.removeEventListener('blur', onBlur);
   }, [open, ctxMenu]);
 
-  // Keep the context menu inside the window.
-  useLayoutEffect(() => {
-    const el = ctxRef.current;
-    if (el && ctxMenu) fitMenu(el, ctxMenu.x, ctxMenu.y);
-  }, [ctxMenu]);
-
   // Ctrl/Cmd + P opens the repository list (Ctrl+B is the branch picker).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -251,7 +248,7 @@ export function RepoSwitcher() {
   const toggleFavorite = async (r: RepoSummary) => {
     try {
       await call('repo:setFavorite', { repoId: r.id, favorite: !r.favorite });
-      toast(r.favorite ? `${r.name} removed from favorites` : `★ ${r.name} pinned to favorites`, 'info');
+      toast(r.favorite ? `${r.name} removed from favorites` : `${r.name} pinned to favorites`, 'info');
       bump();
     } catch (err) {
       showError(err);
@@ -281,7 +278,7 @@ export function RepoSwitcher() {
   };
 
   const groupIcon = (g: Group) => {
-    if (g.kind === 'local') return <span className="group-icon">⌂</span>;
+    if (g.kind === 'local') return <span className="group-icon"><Icon name="home" size={14} /></span>;
     if (g.provider) return <ProviderMono id={g.provider} size={18} />;
     const hue = hueOf(g.label);
     return (
@@ -294,7 +291,7 @@ export function RepoSwitcher() {
   const repoIcon = (r: RepoSummary, size = 16) => {
     const id = r.github ? 'github' : r.provider?.id;
     if (id) return <ProviderMono id={id} size={size} />;
-    return <span className="rs-local" title={r.remoteUrl ? 'Remote on this computer or network' : 'Local only — no remote'}>{r.remoteUrl ? '🖧' : '💻'}</span>;
+    return <span className="rs-local" title={r.remoteUrl ? 'Remote on this computer or network' : 'Local only — no remote'}>{r.remoteUrl ? <Icon name="server" size={14} /> : <Icon name="laptop" size={14} />}</span>;
   };
 
   let idx = -1;
@@ -314,8 +311,8 @@ export function RepoSwitcher() {
         />
       </div>
       <div ref={listRef} className="rs-list" role="listbox" onScroll={(e) => markScroll(e.currentTarget)}>
-        {mainRepos.length === 0 && <div className="rs-empty">No repositories yet. Use File → Add repository.</div>}
-        {mainRepos.length > 0 && flat.length === 0 && <div className="rs-empty">No repository matches “{query}”.</div>}
+        {mainRepos.length === 0 && <EmptyState small>No repositories yet. Use File → Add repository.</EmptyState>}
+        {mainRepos.length > 0 && flat.length === 0 && <EmptyState small>No repository matches “{query}”.</EmptyState>}
         {groups.map((g) => (
           <div key={g.key} className="rs-group">
             <div className="rs-group-head">
@@ -364,7 +361,7 @@ export function RepoSwitcher() {
             title={`${current ? `${current.name} — switch repository` : 'Choose a repository'} (Ctrl+P)`}
           >
             <span className="rs-logo">
-              {current ? repoIcon(current, 22) : <span className="rs-local">🗂</span>}
+              {current ? repoIcon(current, 22) : <span className="rs-local"><Icon name="folders" size={14} /></span>}
               {current && vis && (
                 <span className={`rs-vis ${vis}`} title={vis === 'private' ? 'Private repository: only people with access can see it' : 'Public repository: anyone can see it'} aria-label={vis === 'private' ? 'Private' : 'Public'}>
                   <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -389,44 +386,40 @@ export function RepoSwitcher() {
 
       {ctxMenu &&
         createPortal(
-          <div ref={ctxRef} className="ctx-menu" style={{ left: ctxMenu.x, top: ctxMenu.y }} onScroll={(e) => markScroll(e.currentTarget)} onContextMenu={(e) => e.preventDefault()}>
-            <div className="ctx-head">
-              <strong className="ellipsis">{ctxMenu.repo.name}</strong>
-              <span className="small muted ellipsis">{repoSubtitle(ctxMenu.repo)}</span>
-            </div>
-            <div className="dropdown-item" onClick={act(() => toggleFavorite(ctxMenu.repo))}>
-              <span className="ctx-ico" style={{ color: 'var(--warn)' }}>{ctxMenu.repo.favorite ? '☆' : '★'}</span>
+          <Menu ref={ctxRef} at={ctxMenu} label={`Actions for ${ctxMenu.repo.name}`}>
+            <MenuHead name={ctxMenu.repo.name}>{repoSubtitle(ctxMenu.repo)}</MenuHead>
+            <MenuItem icon={ctxMenu.repo.favorite ? <Icon name="star" /> : <Icon name="star" filled />} onClick={act(() => toggleFavorite(ctxMenu.repo))}>
               {ctxMenu.repo.favorite ? 'Remove from favorites' : 'Add to favorites'}
-            </div>
-            <div className={`dropdown-item ${ctxMenu.repo.github ? '' : 'disabled'}`} onClick={ctxMenu.repo.github ? act(() => openOnGitHub(ctxMenu.repo)) : undefined} title={ctxMenu.repo.github ? undefined : 'This repository has no GitHub remote'}>
-              <span className="ctx-ico">↗</span> View on GitHub
-            </div>
-            <div className={`dropdown-item ${ctxMenu.repo.exists ? '' : 'disabled'}`} onClick={ctxMenu.repo.exists ? act(() => void call('graph:reveal', { repoId: ctxMenu.repo.id, path: '.' }).catch(showError)) : undefined} title={ctxMenu.repo.path}>
-              <span className="ctx-ico">📂</span> Open in File Explorer
-            </div>
-            <div className="dropdown-item" onClick={act(() => void call('app:copyText', { text: ctxMenu.repo.path }).then(() => toast('Folder path copied'), showError))}>
-              <span className="ctx-ico">⧉</span> Copy folder path
-            </div>
+            </MenuItem>
+            <MenuItem icon={<Icon name="external" />} disabled={!ctxMenu.repo.github} onClick={act(() => openOnGitHub(ctxMenu.repo))} title={ctxMenu.repo.github ? undefined : 'This repository has no GitHub remote'}>
+              View on GitHub
+            </MenuItem>
+            <MenuItem icon={<Icon name="folder" />} disabled={!ctxMenu.repo.exists} onClick={act(() => void call('graph:reveal', { repoId: ctxMenu.repo.id, path: '.' }).catch(showError))} title={ctxMenu.repo.path}>
+              Open in File Explorer
+            </MenuItem>
+            <MenuItem icon={<Icon name="copy" />} onClick={act(() => void call('app:copyText', { text: ctxMenu.repo.path }).then(() => toast('Folder path copied'), showError))}>
+              Copy folder path
+            </MenuItem>
             {(ctxMenu.repo.remoteUrl ?? ctxMenu.repo.identity) && (
-              <div className="dropdown-item" onClick={act(() => void call('app:copyText', { text: (ctxMenu.repo.remoteUrl ?? ctxMenu.repo.identity)! }).then(() => toast('Remote URL copied'), showError))}>
-                <span className="ctx-ico">🔗</span> Copy remote URL
-              </div>
+              <MenuItem icon={<Icon name="link" />} onClick={act(() => void call('app:copyText', { text: (ctxMenu.repo.remoteUrl ?? ctxMenu.repo.identity)! }).then(() => toast('Remote URL copied'), showError))}>
+                Copy remote URL
+              </MenuItem>
             )}
-            <div className="dropdown-sep" />
-            <div className={`dropdown-item ${ctxMenu.repo.exists ? '' : 'disabled'}`} onClick={ctxMenu.repo.exists ? act(() => setRepoDialog({ kind: 'lastCommit', repo: ctxMenu.repo })) : undefined}>
-              <span className="ctx-ico">◉</span> Last commit &amp; tag
-            </div>
-            <div className={`dropdown-item ${ctxMenu.repo.exists ? '' : 'disabled'}`} onClick={ctxMenu.repo.exists ? act(() => setRepoDialog({ kind: 'contributors', repo: ctxMenu.repo })) : undefined}>
-              <span className="ctx-ico">👥</span> Contributors
-            </div>
-            <div className={`dropdown-item ${ctxMenu.repo.exists ? '' : 'disabled'}`} onClick={ctxMenu.repo.exists ? act(() => setRepoDialog({ kind: 'duplicate', repo: ctxMenu.repo })) : undefined}>
-              <span className="ctx-ico">⧉</span> Duplicate…
-            </div>
-            <div className="dropdown-sep" />
-            <div className="dropdown-item danger" onClick={act(() => setRepoDialog({ kind: 'remove', repo: ctxMenu.repo }))}>
-              <span className="ctx-ico">✕</span> Remove…
-            </div>
-          </div>,
+            <MenuSep />
+            <MenuItem icon={<Icon name="commit" />} disabled={!ctxMenu.repo.exists} onClick={act(() => setRepoDialog({ kind: 'lastCommit', repo: ctxMenu.repo }))}>
+              Last commit &amp; tag
+            </MenuItem>
+            <MenuItem icon={<Icon name="users" />} disabled={!ctxMenu.repo.exists} onClick={act(() => setRepoDialog({ kind: 'contributors', repo: ctxMenu.repo }))}>
+              Contributors
+            </MenuItem>
+            <MenuItem icon={<Icon name="copy" />} disabled={!ctxMenu.repo.exists} onClick={act(() => setRepoDialog({ kind: 'duplicate', repo: ctxMenu.repo }))}>
+              Duplicate…
+            </MenuItem>
+            <MenuSep />
+            <MenuItem icon={<Icon name="close" />} danger onClick={act(() => setRepoDialog({ kind: 'remove', repo: ctxMenu.repo }))}>
+              Remove…
+            </MenuItem>
+          </Menu>,
           document.body,
         )}
 

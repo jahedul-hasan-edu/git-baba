@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { expect, fn } from 'storybook/test';
+import { expectBusyAfter } from '../../../../.storybook/busy';
 import preview from '../../../../.storybook/preview';
 import { Button, IconButton } from './Button';
 import { Icon } from './Icon';
@@ -29,12 +31,23 @@ export const DangerFinal = meta.story({ args: { variant: 'danger', solid: true, 
 
 export const Small = meta.story({ args: { size: 'sm' } });
 
+/** The spinner joins the label, and the button keeps its width. */
 export const Busy = meta.story({
-  args: { variant: 'main', busy: true, children: 'Pushing' },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Pushing' })).toBeDisabled();
+  args: { variant: 'main', children: 'Push' },
+  render: function Render(args) {
+    const [busy, setBusy] = useState(false);
+    return <Button {...args} busy={busy} onClick={() => setBusy(true)} />;
+  },
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Push' });
+    await expectBusyAfter(button, () => userEvent.click(button));
   },
 });
+
+/** The spinner takes the icon's place. */
+export const BusyWithIcon = Busy.extend({ args: { icon: '↑' } });
+
+export const BusySmall = Busy.extend({ args: { size: 'sm' } });
 
 export const Disabled = meta.story({ args: { disabled: true } });
 

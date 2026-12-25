@@ -6,6 +6,7 @@ import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 const norm = (p: string) => p.replace(/[\\/]+/g, '/').replace(/\/$/, '').toLowerCase();
 const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -125,7 +126,7 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
 
       <div className="mw-cards">
         <div className="mw-card is-pick">
-          <div className="mw-ic">⎇</div>
+          <div className="mw-ic"><Icon name="branch" size={14} /></div>
           <div className="grow">
             <strong>Recreate the worktree</strong>
             <div className="small muted">Adds the folder back at the same place with a branch checked out.</div>
@@ -211,7 +212,7 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
 
         {parent && (
           <div className="mw-card">
-            <div className="mw-ic">↩</div>
+            <div className="mw-ic"><Icon name="undo" size={14} /></div>
             <div className="grow">
               <strong>Keep working in {parent.name}</strong>
               <div className="small muted">The main repository{parent.branch ? `, on ${parent.branch}` : ''}. Nothing changes.</div>
@@ -223,7 +224,7 @@ export function MissingWorktree({ repo }: { repo: RepoSummary }) {
         )}
 
         <div className="mw-card is-danger">
-          <div className="mw-ic">✕</div>
+          <div className="mw-ic"><Icon name="close" size={14} /></div>
           <div className="grow">
             <strong>Remove from Git Baba</strong>
             <div className="small muted">Takes it off the sidebar. Nothing on disk is touched.</div>

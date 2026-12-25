@@ -5,6 +5,7 @@ import { relative } from '../../components/FileDiffList';
 import { requestRailAction } from '../../services/railActions';
 import { prefGet, prefSet } from '../../services/repoPrefs';
 import { Busy } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
 
 /** Width of one commit column at 100% zoom, height of one branch lane. */
 const COL = 34;
@@ -411,10 +412,10 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
     <div className="bx" ref={wrapRef} tabIndex={0} onKeyDown={onKey} aria-label="Branch Explorer">
       <div className="bx-tools">
         <button className="bx-btn" onClick={() => headOid && onSelect(headOid)} disabled={!headOid || !byHash.has(headOid)} title="Go to HEAD">
-          ⌖ HEAD
+          <Icon name="target" size={14} /> HEAD
         </button>
         <button className="bx-btn" onClick={fit} title="Fit all commits">
-          ⤢ Fit
+          <Icon name="full" size={14} /> Fit
         </button>
         <div className="bx-zoom" role="group" aria-label="Zoom">
           <button onClick={() => zoomTo(zoom * 0.8)} title="Zoom out (Ctrl −)">
@@ -468,10 +469,10 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                         {isHead && <span className="bx-here">HEAD</span>}
                         <span className="bx-lane-acts">
                           <button onClick={() => setSolo(solo === l.name ? null : l.name)} title={solo === l.name ? 'Show all lanes' : 'Show only this branch (and main)'}>
-                            {solo === l.name ? '◉' : '◎'}
+                            {solo === l.name ? <Icon name="eye" size={14} /> : <Icon name="eye" size={14} />}
                           </button>
                           <button onClick={() => hide(l.name)} title="Hide this lane">
-                            ✕
+                            <Icon name="close" size={14} />
                           </button>
                         </span>
                       </>

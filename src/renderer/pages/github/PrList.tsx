@@ -1,4 +1,3 @@
-import { Face } from '../../components/github/Face';
 import { Pill, PillItem } from '../../components/github/Pill';
 import { PR_STATE_QUERY, getPrState, setPrState, usePrState } from '../../services/prNav';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +7,13 @@ import { ErrorPanel } from '../../components/ErrorPanel';
 import { relTime, Skeleton, useGh } from '../../components/github/common';
 import { call } from '../../services/api';
 import { Button } from '../../components/ui/Button';
+import { MenuSep, OptionRow } from '../../components/ui/Menu';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Badge } from '../../components/ui/Badge';
+import { PrStateBadge } from '../../components/github/common';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 const DEFAULT_QUERY = 'is:pr is:open';
 
@@ -18,7 +24,7 @@ const SORTS: [string, string][] = [
   ['updated-asc', 'Least recently updated'],
   ['comments-desc', 'Most commented'],
   ['comments-asc', 'Least commented'],
-  ['reactions-+1-desc', 'Most 👍 reactions'],
+  ['reactions-+1-desc', 'Most thumbs-up'],
 ];
 
 interface Props {
@@ -241,47 +247,41 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
           </div>
         </div>
         <span className="spacer" />
-        <div className="prd2-search">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5 14 14" />
-          </svg>
-          <input
-            ref={box}
-            value={input}
-            spellCheck={false}
-            onChange={(e) => {
-              setInput(e.target.value);
-              setCaret(e.target.selectionStart ?? e.target.value.length);
-            }}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setTimeout(() => setFocused(false), 150)}
-            onKeyDown={(e) => {
-              if (suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                e.preventDefault();
-                setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length);
-              } else if (suggestions.length && (e.key === 'Tab' || (e.key === 'Enter' && segment))) {
-                e.preventDefault();
-                accept(suggestions[active].insert);
-              } else if (e.key === 'Enter') apply(input);
-              else if (e.key === 'Escape') box.current?.blur();
-            }}
-            placeholder="Search pull requests"
-            title="Same syntax as github.com, e.g. author:@me review:required fix"
-          />
-          <kbd title="Press / to search">/</kbd>
+        <SearchField
+          ref={box}
+          className="prd2-search"
+          value={input}
+          onChange={(v) => {
+            setInput(v);
+            setCaret(box.current?.selectionStart ?? v.length);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart ?? 0)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setTimeout(() => setFocused(false), 150)}
+          onKeyDown={(e) => {
+            if (suggestions.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+              e.preventDefault();
+              setActive((a) => (a + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length);
+            } else if (suggestions.length && (e.key === 'Tab' || (e.key === 'Enter' && segment))) {
+              e.preventDefault();
+              accept(suggestions[active].insert);
+            } else if (e.key === 'Enter') apply(input);
+            else if (e.key === 'Escape' && !input) box.current?.blur();
+          }}
+          placeholder="Search pull requests"
+          title="Same syntax as github.com, e.g. author:@me review:required fix"
+        >
+          {!input && <kbd title="Press / to search">/</kbd>}
           {suggestions.length > 0 && (
-            <div className="qs-menu pop-in">
+            <div className="ui-menu ui-menu-left qs-menu" role="listbox" aria-label="Suggestions">
               {suggestions.map((s, i) => (
-                <div key={s.label} className={`qs-item ${i === active ? 'on' : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={() => accept(s.insert)} onMouseEnter={() => setActive(i)}>
+                <OptionRow key={s.label} selected={i === active} tabIndex={-1} hint={s.hint} onMouseDown={(e) => e.preventDefault()} onClick={() => accept(s.insert)} onMouseEnter={() => setActive(i)}>
                   <span className="mono">{s.label}</span>
-                  {s.hint && <span className="small muted">{s.hint}</span>}
-                </div>
+                </OptionRow>
               ))}
             </div>
           )}
-        </div>
+        </SearchField>
         <Button variant="main" onClick={onCreate} disabled={!ctx.permissions.canTriage && ctx.permissions.level === 'NONE'}>
           + New
         </Button>
@@ -305,7 +305,7 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
                   {PROGRESS[k]}
                 </PillItem>
               ))}
-              <div className="prd2-sep" />
+              <MenuSep />
               <PillItem on={!progress} onClick={() => (setProgress(null), close())}>
                 Any progress
               </PillItem>
@@ -339,15 +339,9 @@ export function PrList({ repoId, ctx, metadata, onOpen, onCreate }: Props) {
       <div className="prd2-list" style={list.loading && !list.data ? { overflow: 'hidden' } : undefined}>
         {list.loading && !list.data && <Skeleton kind="pr" rows={6} label="Loading pull requests" />}
         {!list.loading && list.data && shown.length === 0 && (
-          <div className="empty prx-empty">
-            <div className="empty-art">⇄</div>
-            <h3>{isDefault ? 'No open pull requests' : 'Nothing matches these filters'}</h3>
-            {!isDefault && (
-              <button className="btn sm" onClick={reset}>
-                Reset filters
-              </button>
-            )}
-          </div>
+          <EmptyState icon={<Icon name="pr" />} action={!isDefault && <Button onClick={reset}>Reset filters</Button>}>
+            {isDefault ? 'No open pull requests' : 'Nothing matches these filters'}
+          </EmptyState>
         )}
         {shown.map((pr, i) => (
           <PrRow
@@ -382,6 +376,8 @@ const PROGRESS: Record<Progress, string> = {
   changes: 'Changes requested',
 };
 
+const PROGRESS_TONE = { review: 'warn', blocked: 'danger', approved: 'ok', changes: 'danger' } as const;
+
 const failing = (c: string | null | undefined) => c === 'FAILURE' || c === 'ERROR';
 
 /** Where an open pull request stands; merged and closed ones have no progress. */
@@ -398,7 +394,6 @@ function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem;
   const kind = pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : pr.isDraft ? 'draft' : 'open';
   const prog = progressOf(pr);
   const tone = prog ?? kind;
-  const badge = prog ? PROGRESS[prog] : kind === 'merged' ? 'Merged' : 'Closed';
   const reviewers = pr.reviewers.filter((r) => r.login !== who);
   const approved = reviewers.filter((r) => r.state === 'APPROVED').length;
   return (
@@ -415,7 +410,7 @@ function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem;
         <div className="prd2-t">
           <span className="prd2-title-text">{pr.title}</span>
           <span className="prd2-num">#{pr.number}</span>
-          {kind === 'draft' && <span className="prd2-tag">draft</span>}
+          {kind === 'draft' && <Badge>Draft</Badge>}
         </div>
         <div className="prd2-meta">
           <span className="prd2-ref" title={pr.headRefName}>
@@ -431,7 +426,7 @@ function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem;
             }}
             title={`Show pull requests by ${who}`}
           >
-            <Face login={who} size={18} />
+            <Avatar name={who} />
             {who}
           </a>
           <span className="prd2-dot">·</span>
@@ -439,16 +434,13 @@ function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem;
           {pr.comments > 0 && (
             <>
               <span className="prd2-dot">·</span>
-              <span>💬 {pr.comments}</span>
+              <span><Icon name="comment" size={14} /> {pr.comments}</span>
             </>
           )}
         </div>
       </div>
       <div className="prd2-side">
-        <span className={`prd2-badge t-${tone}`}>
-          <i />
-          {badge}
-        </span>
+        {prog ? <Badge tone={PROGRESS_TONE[prog]}>{PROGRESS[prog]}</Badge> : <PrStateBadge state={pr.state} />}
         {reviewers.length > 0 && (
           <span className="prd2-approvals">
             <span>
@@ -457,7 +449,7 @@ function PrRow({ pr, idx, selected, delay, onOpen, onAuthor }: { pr: PrListItem;
             <span className="prd2-faces" title={reviewers.map((r) => `${r.login}: ${r.state.toLowerCase().replace('_', ' ')}`).join('\n')}>
               {reviewers.slice(0, 3).map((r) => (
                 <span key={r.login} className={`prd2-face ${r.state.toLowerCase()}`}>
-                  <Face login={r.login} size={20} />
+                  <Avatar name={r.login} />
                 </span>
               ))}
               {reviewers.length > 3 && <span className="prd2-face more">+{reviewers.length - 3}</span>}

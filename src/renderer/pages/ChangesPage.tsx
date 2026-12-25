@@ -1,13 +1,12 @@
 import { CLOSE_DOCK_EVENT, FILE_DIFF_EVENT } from '../services/dock';
 import { clearOpenFile, OPEN_FILE_EVENT, peekOpenFile, requestOpenConflict } from '../services/openFile';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChangeKind, FileChange, FileDiff, FriendlyError, RepoStatus } from '../../shared/types';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { fileKey } from '../components/FileList';
 import { Spinner } from '../components/ui/Modal';
 import { Skeleton } from '../components/Skeleton';
-import { fitMenu } from '../components/menuFit';
 import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { StagePickDialog } from '../dialogs/StagePickDialog';
@@ -20,6 +19,12 @@ import { EmptyChanges } from './changes/EmptyChanges';
 import { HunkDiff, type PartialAction } from './changes/HunkDiff';
 import { prefGet, prefSet } from '../services/repoPrefs';
 import { layerOpen, useTopLayer } from '../components/ui/useTopLayer';
+import { Segmented } from '../components/ui/Segmented';
+import { ChangesTabs } from './changes/ChangesTabs';
+import { Menu, MenuItem, MenuSep } from '../components/ui/Menu';
+import { SearchField } from '../components/ui/SearchField';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
 
 interface Props {
   status: RepoStatus | null;
@@ -55,6 +60,28 @@ const KIND: Record<ChangeKind, [string, string, string]> = {
   untracked: ['U', 'add', 'New file (untracked)'],
   conflicted: ['!', 'del', 'Conflict'],
 };
+
+/** Flat paths or a folder tree. Narrow panes show only the icons. */
+function PathOrTree({ tree, onChange, disabled }: { tree: boolean; onChange?: (tree: boolean) => void; disabled?: boolean }) {
+  const label = (icon: ReactNode, text: string) => (
+    <>
+      <span aria-hidden>{icon}</span> <span className="chg-seg-l">{text}</span>
+    </>
+  );
+  return (
+    <Segmented
+      size="sm"
+      label="View"
+      value={tree}
+      disabled={disabled}
+      onChange={(t) => onChange?.(t)}
+      options={[
+        { value: false, label: label(<Icon name="list" />, 'Path'), name: 'Paths' },
+        { value: true, label: label(<Icon name="tree" />, 'Tree'), name: 'Folder tree' },
+      ]}
+    />
+  );
+}
 
 export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, activeConflict }: Props) {
   const { activeRepo, showError, bump, toast, setRepoTab } = useApp();
@@ -238,9 +265,6 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
   }, [isDocked, selected]);
 
   // Right-click menu on a file.
-  useLayoutEffect(() => {
-    if (menu && menuRef.current) fitMenu(menuRef.current, menu.x, menu.y);
-  }, [menu]);
   useTopLayer(!!menu, () => setMenu(null), menuRef);
 
   if (error) return <div className="content"><ErrorPanel error={error} /></div>;
@@ -250,39 +274,19 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
       <div className={`content flush ${docked ? 'ws-dock-wrap' : ''}`}>
         <div className={`split cb-split ${docked ? 'ws-dock' : ''}`}>
           <div className="left cb-left chg" aria-busy="true">
-            <div className="chg-tabs" role="tablist">
-              <button role="tab" aria-selected className="on" disabled>
-                Changes <span className="chg-tab-n">–</span>
-              </button>
-              <button role="tab" aria-selected={false} disabled>
-                Staged <span className="chg-tab-n">–</span>
-              </button>
-            </div>
-            <div className="chg-filter">
-              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <circle cx="11" cy="11" r="6.5" />
-                <path d="m20 20-4.2-4.2" />
-              </svg>
-              <input value="" placeholder="Filter changed files" disabled aria-label="Filter changed files" readOnly />
-            </div>
+            <ChangesTabs disabled />
+            <SearchField className="chg-filter" value="" onChange={() => {}} placeholder="Filter changed files" disabled />
             <div className="chg-bar">
               <label className="chg-all">
                 <input type="checkbox" disabled /> Select all
               </label>
               <span className="grow" />
-              <div className="chg-seg" role="group" aria-label="View">
-                <button disabled className="on" title="Paths">
-                  <span className="chg-seg-ico" aria-hidden>☰</span><span className="chg-seg-l">Path</span>
-                </button>
-                <button disabled title="Folder tree">
-                  <span className="chg-seg-ico" aria-hidden>⊞</span><span className="chg-seg-l">Tree</span>
-                </button>
-              </div>
+              <PathOrTree tree={false} disabled />
               <button className="chg-btn" disabled>
                 Stage all
               </button>
               <button className="chg-icon danger" disabled title="Discard all unstaged changes">
-                ↺
+                <Icon name="undo" size={14} />
               </button>
             </div>
             <div className="chg-list chg-list-skel">
@@ -477,7 +481,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
         <span className="chg-acts" onClick={(e) => e.stopPropagation()}>
           {f.area === 'conflicted' ? (
             <button onClick={() => setRepoTab('conflicts')} title="Resolve in Conflicts">
-              ⚠
+              <Icon name="warn" size={14} />
             </button>
           ) : f.area === 'staged' ? (
             <button onClick={() => void unstage([f.path])} disabled={busy} title="Unstage (Space)">
@@ -486,7 +490,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
           ) : (
             <>
               <button className="danger" onClick={() => setDiscard([f.path])} title={f.area === 'untracked' ? 'Delete this new file' : 'Discard changes'}>
-                ↺
+                <Icon name="undo" size={14} />
               </button>
               <button onClick={() => void stage([f.path])} disabled={busy} title="Stage (Space)">
                 +
@@ -560,22 +564,9 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
     <div className={`content flush ${docked ? 'ws-dock-wrap' : ''}`}>
       <div className={`split cb-split ${docked ? 'ws-dock' : ''}`}>
         <div className="left cb-left chg" ref={boardRef} tabIndex={0} onKeyDown={onBoardKey}>
-          <div className="chg-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'changes'} className={tab === 'changes' ? 'on' : ''} onClick={() => setTab('changes')}>
-              Changes <span className="chg-tab-n">{changesCount}</span>
-            </button>
-            <button role="tab" aria-selected={tab === 'staged'} className={tab === 'staged' ? 'on' : ''} onClick={() => setTab('staged')}>
-              Staged <span className="chg-tab-n">{stagedCount}</span>
-            </button>
-          </div>
+          <ChangesTabs tab={tab} changes={changesCount} staged={stagedCount} onChange={setTab} />
 
-          <div className="chg-filter">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="m20 20-4.2-4.2" />
-            </svg>
-            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter changed files" spellCheck={false} aria-label="Filter changed files" />
-          </div>
+          <SearchField className="chg-filter" value={filter} onChange={setFilter} placeholder="Filter changed files" />
 
           <div className="chg-bar">
             <label className="chg-all">
@@ -591,14 +582,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
               {pickedFiles.length ? `${pickedFiles.length} selected` : 'Select all'}
             </label>
             <span className="grow" />
-            <div className="chg-seg" role="group" aria-label="View">
-              <button className={!treeView ? 'on' : ''} onClick={() => setTreeView(false)} title="Paths">
-                <span className="chg-seg-ico" aria-hidden>☰</span><span className="chg-seg-l">Path</span>
-              </button>
-              <button className={treeView ? 'on' : ''} onClick={() => setTreeView(true)} title="Folder tree">
-                <span className="chg-seg-ico" aria-hidden>⊞</span><span className="chg-seg-l">Tree</span>
-              </button>
-            </div>
+            <PathOrTree tree={treeView} onChange={setTreeView} />
             {tab === 'changes' ? (
               <>
                 <button
@@ -614,25 +598,24 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
                   onClick={() => setDiscard(pickedFiles.length ? stageable(pickedFiles) : unstagedAll)}
                   title={pickedFiles.length ? 'Discard the selected changes' : 'Discard all unstaged changes'}
                 >
-                  ↺
+                  <Icon name="undo" size={14} />
                 </button>
                 {status.conflicted.length > 0 && (
                   <div className="hd-more" ref={moreRef}>
                     <button className={`hd-more-btn ${more ? 'on' : ''}`} onClick={() => setMore((m) => !m)} title="Conflicts" aria-haspopup="menu" aria-expanded={more}>
-                      ⋮
+                      <Icon name="more" size={14} />
                     </button>
                     {more && (
-                      <div className="hd-menu" role="menu" onClick={() => setMore(false)}>
+                      <Menu label="Conflicts" onClick={() => setMore(false)}>
                         {(
                           [
                             ['theirs', '↓', 'Accept incoming'],
-                            ['ours', '●', 'Accept current'],
+                            ['ours', <Icon name="dot" filled />, 'Accept current'],
                           ] as const
                         ).map(([side, ico, label]) => (
-                          <button
+                          <MenuItem
                             key={side}
-                            role="menuitem"
-                            className="hd-mi"
+                            icon={ico}
                             disabled={busy}
                             onClick={() =>
                               void act(async () => {
@@ -642,11 +625,10 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
                               }, status.conflicted.map((f) => f.path))
                             }
                           >
-                            <span className="hd-mi-ico">{ico}</span>
-                            <span className="grow">{label}</span>
-                          </button>
+                            {label}
+                          </MenuItem>
                         ))}
-                      </div>
+                      </Menu>
                     )}
                   </div>
                 )}
@@ -670,9 +652,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
 
           <div className="chg-list">
             {list.length === 0 && (
-              <div className="chg-empty">
-                {q ? `No file matches “${filter}”.` : tab === 'staged' ? 'Tip: press Space on a file in Changes to stage it.' : 'No unstaged changes.'}
-              </div>
+              <EmptyState small>{q ? `No file matches “${filter}”.` : tab === 'staged' ? 'Tip: press Space on a file in Changes to stage it.' : 'No unstaged changes.'}</EmptyState>
             )}
             {treeView ? treeBody(list) : list.map((f) => row(f))}
           </div>
@@ -700,7 +680,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
               <div className="ws-diff-body">
                 {diffLoading && !diff && <Spinner />}
                 {diff && <HunkDiff file={selected} diff={diff} busy={busy} onApply={applyPartial} onWhole={applyWhole} onClose={() => (setSelected(null), setDiff(null))} />}
-                {!diffLoading && !diff && <div className="empty">No textual changes for this file.</div>}
+                {!diffLoading && !diff && <EmptyState>No textual changes for this file.</EmptyState>}
               </div>
             </div>,
             docked.diffHost,
@@ -709,7 +689,7 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
         <div className="right cb-right">
           {!selected && (
             <div className="cb-placeholder">
-              <div className="cb-placeholder-ico">✋</div>
+              <div className="cb-placeholder-ico"><Icon name="file" size={14} /></div>
               <h3>Pick a file to review</h3>
               <p className="small muted">
                 Stage whole files, single hunks or just the lines you choose. Drag files between <strong>Changes</strong> and <strong>Staged</strong>.
@@ -740,39 +720,41 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
             </div>
           )}
           {selected && diff && <HunkDiff file={selected} diff={diff} busy={busy} onApply={applyPartial} onWhole={applyWhole} onClose={() => (setSelected(null), setDiff(null))} />}
-          {selected && !diffLoading && !diff && <div className="empty">No textual changes for this file.</div>}
+          {selected && !diffLoading && !diff && <EmptyState>No textual changes for this file.</EmptyState>}
         </div>
         )}
       </div>
 
       {menu && (
-        <div ref={menuRef} className="ctx-menu" style={{ left: menu.x, top: menu.y }} onContextMenu={(e) => e.preventDefault()}>
+        <Menu ref={menuRef} at={menu} label={`Actions for ${menu.f.path}`} onClick={() => setMenu(null)}>
           {menu.f.area === 'conflicted' ? (
-            <div className="dropdown-item" onClick={() => (setMenu(null), setRepoTab('conflicts'))}>
-              <span className="ctx-ico">⚠</span> Resolve in Conflicts
-            </div>
+            <MenuItem icon={<Icon name="warn" />} onClick={() => setRepoTab('conflicts')}>
+              Resolve in Conflicts
+            </MenuItem>
           ) : menu.f.area === 'staged' ? (
-            <div className="dropdown-item" onClick={() => (setMenu(null), void unstage([menu.f.path]))}>
-              <span className="ctx-ico">−</span> Unstage
-            </div>
+            <MenuItem icon="−" onClick={() => void unstage([menu.f.path])}>
+              Unstage
+            </MenuItem>
           ) : (
+            <MenuItem icon="+" onClick={() => void stage([menu.f.path])}>
+              Stage
+            </MenuItem>
+          )}
+          <MenuItem icon={<Icon name="copy" />} onClick={() => void call('app:copyText', { text: menu.f.path }).then(() => toast('Path copied')).catch(showError)}>
+            Copy path
+          </MenuItem>
+          <MenuItem icon={<Icon name="folder" />} onClick={() => void call('graph:reveal', { repoId, path: menu.f.path }).catch(showError)}>
+            Show in folder
+          </MenuItem>
+          {(menu.f.area === 'unstaged' || menu.f.area === 'untracked') && (
             <>
-              <div className="dropdown-item" onClick={() => (setMenu(null), void stage([menu.f.path]))}>
-                <span className="ctx-ico">+</span> Stage
-              </div>
-              <div className="dropdown-item danger" onClick={() => (setMenu(null), setDiscard([menu.f.path]))}>
-                <span className="ctx-ico">↺</span> {menu.f.area === 'untracked' ? 'Delete new file…' : 'Discard changes…'}
-              </div>
+              <MenuSep />
+              <MenuItem icon={<Icon name="undo" />} danger onClick={() => setDiscard([menu.f.path])}>
+                {menu.f.area === 'untracked' ? 'Delete new file…' : 'Discard changes…'}
+              </MenuItem>
             </>
           )}
-          <div className="dropdown-sep" />
-          <div className="dropdown-item" onClick={() => (setMenu(null), void call('app:copyText', { text: menu.f.path }).then(() => toast('Path copied')).catch(showError))}>
-            <span className="ctx-ico">⧉</span> Copy path
-          </div>
-          <div className="dropdown-item" onClick={() => (setMenu(null), void call('graph:reveal', { repoId, path: menu.f.path }).catch(showError))}>
-            <span className="ctx-ico">📂</span> Show in folder
-          </div>
-        </div>
+        </Menu>
       )}
       {commitOpen && (
         <CommitDialog

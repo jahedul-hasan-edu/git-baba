@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { RepoTag, WorkflowRun } from '../../../../shared/github';
 import { call } from '../../../services/api';
 import { useApp } from '../../../state/AppState';
+import { Icon } from '../../../components/ui/Icon';
 
 export type RunState = 'running' | 'queued' | 'success' | 'failure' | 'cancelled' | 'skipped' | 'neutral' | 'waiting';
 
@@ -109,9 +110,9 @@ export function TagChip({ name }: { name: string }) {
         });
       }}
     >
-      <span className="run-tag-ico">{copied ? '✓' : '🏷'}</span>
+      <span className="run-tag-ico">{copied ? <Icon name="ok" size={14} /> : <Icon name="tag" size={14} />}</span>
       <span className="run-tag-name">{name}</span>
-      <span className="run-tag-copy">{copied ? 'copied' : '⧉'}</span>
+      <span className="run-tag-copy">{copied ? 'copied' : <Icon name="copy" size={14} />}</span>
     </button>
   );
 }

@@ -9,6 +9,8 @@ import { useApp } from '../../state/AppState';
 import { LoadError } from '../../components/ui/LoadError';
 import { Notice } from '../../components/ui/Notice';import { DoneToast } from '../../components/DoneToast';
 import { Button } from '../../components/ui/Button';
+import { Segmented } from '../../components/ui/Segmented';
+import { Icon } from '../../components/ui/Icon';
 
 
 export type CommitAction =
@@ -110,7 +112,7 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
   return (
     <Modal
       title={pick ? 'Cherry-pick Commit' : 'Revert Commit'}
-      icon={pick ? '🍒' : '↶'}
+      icon={pick ? <Icon name="pick" /> : <Icon name="undo" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -145,11 +147,11 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
               <div className="small muted">{pick ? 'Copy this commit' : 'Undo this commit'}</div>
               <CommitLine c={commit} />
             </div>
-            <div className="ca-flow-arrow">{pick ? '➜' : '↶'}</div>
+            <div className="ca-flow-arrow">{pick ? <Icon name="forward" size={14} /> : <Icon name="undo" size={14} />}</div>
             <div className="ca-flow-card target">
               <div className="small muted">{pick ? 'onto' : 'with a new commit on'}</div>
               <div className="mono">
-                <strong>⎇ {current ?? 'detached HEAD'}</strong>
+                <strong><Icon name="branch" size={14} /> {current ?? 'detached HEAD'}</strong>
               </div>
             </div>
           </div>
@@ -161,13 +163,7 @@ function ApplyCommitDialog({ repoId, commit, kind, current, onClose, onDone }: {
           {isMerge && (
             <div className="field">
               <label>This is a merge commit — which side is the mainline?</label>
-              <div className="seg">
-                {[1, 2].map((m) => (
-                  <button key={m} className={mainline === m ? 'on' : ''} onClick={() => setMainline(m as 1 | 2)}>
-                    Parent {m} · {commit.parents[m - 1].slice(0, 7)}
-                  </button>
-                ))}
-              </div>
+              <Segmented label="Mainline" value={mainline} onChange={setMainline} options={([1, 2] as const).map((m) => ({ value: m, label: `Parent ${m} · ${commit.parents[m - 1].slice(0, 7)}` }))} />
             </div>
           )}
           <label className="check">
@@ -226,13 +222,13 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
   return (
     <Modal
       title="Reset Branch to Commit"
-      icon="⟲"
+      icon={<Icon name="history" />}
       size="lg"
       onClose={onClose}
       locked={busy}
       footer={
         <>
-          {preview && <span className="small muted grow">↶ A backup is saved — you can undo this reset right after.</span>}
+          {preview && <span className="small muted grow"><Icon name="undo" size={14} /> A backup is saved — you can undo this reset right after.</span>}
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
@@ -248,10 +244,10 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
         <>
           <div className="ca-flow">
             <div className="ca-flow-card">
-              <div className="small muted">⎇ {preview.branch ?? 'detached HEAD'} is now at</div>
+              <div className="small muted"><Icon name="branch" size={14} /> {preview.branch ?? 'detached HEAD'} is now at</div>
               <div className="mono">{SHORT(preview.headOid)}</div>
             </div>
-            <div className="ca-flow-arrow">⟲</div>
+            <div className="ca-flow-arrow"><Icon name="history" size={14} /></div>
             <div className="ca-flow-card target">
               <div className="small muted">will point to</div>
               <CommitLine c={commit} />
@@ -268,9 +264,9 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
                   <span className={`ca-mode-tag ${m.mode}`}>{m.tag}</span>
                 </div>
                 <div className="ca-lanes">
-                  <span title="Branch pointer">⎇ {m.branch}</span>
-                  <span title="Staging area">▤ {m.index}</span>
-                  <span title="Working files">🗎 {m.files}</span>
+                  <span title="Branch pointer"><Icon name="branch" size={14} /> {m.branch}</span>
+                  <span title="Staging area"><Icon name="stack" size={14} /> {m.index}</span>
+                  <span title="Working files"><Icon name="file" size={14} /> {m.files}</span>
                 </div>
                 <div className="small muted">{m.desc}</div>
               </button>
@@ -296,11 +292,11 @@ function ResetDialog({ repoId, commit, initialMode = 'mixed', onClose, onDone }:
                 <span>{preview.working.unstaged} modified</span>
                 <span>{preview.working.untracked} untracked</span>
               </div>
-              {mode === 'hard' && dirty > 0 && <div className="small text-warn mt">⚠ {dirty} uncommitted change(s) will be removed from your files — Git Baba keeps a copy for Undo.</div>}
+              {mode === 'hard' && dirty > 0 && <div className="small text-warn mt"><Icon name="warn" size={14} /> {dirty} uncommitted change(s) will be removed from your files — Git Baba keeps a copy for Undo.</div>}
               {mode === 'hard' && preview.working.untracked > 0 && <div className="small muted">Untracked files are left alone.</div>}
               {mode === 'keep' && dirty > 0 && <div className="small muted mt">Your uncommitted edits stay; Git stops if any of them would be overwritten.</div>}
               {unpushed.size > 0 && (
-                <div className="small text-warn mt">⚠ {unpushed.size} commit(s) leaving the branch were never pushed. After this reset only the backup (and Undo) still has them.</div>
+                <div className="small text-warn mt"><Icon name="warn" size={14} /> {unpushed.size} commit(s) leaving the branch were never pushed. After this reset only the backup (and Undo) still has them.</div>
               )}
               {preview.upstream && preview.leaving.length > unpushed.size && (
                 <div className="small muted mt">Some removed commits are already on {preview.upstream}; publishing this branch afterwards would need a force push.</div>
@@ -359,7 +355,7 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
   return (
     <Modal
       title="Rebase onto Commit"
-      icon="⤴"
+      icon={<Icon name="rebase" />}
       size="lg"
       onClose={onClose}
       locked={busy}
@@ -395,10 +391,10 @@ function RebaseDialog({ repoId, commit, onClose, onDone }: { repoId: string; com
         <>
           <div className="ca-rebase">
             <div className="ca-rebase-col">
-              <div className="small muted">Your commits on ⎇ {p.branch ?? 'HEAD'}</div>
+              <div className="small muted">Your commits on <Icon name="branch" size={14} /> {p.branch ?? 'HEAD'}</div>
               {p.replay.length ? <CommitStack commits={p.replay} max={6} /> : <div className="small muted">none to replay</div>}
             </div>
-            <div className="ca-flow-arrow">⤴</div>
+            <div className="ca-flow-arrow"><Icon name="rebase" size={14} /></div>
             <div className="ca-rebase-col">
               <div className="small muted">replayed on top of</div>
               <CommitLine c={commit} />
@@ -443,7 +439,7 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
   return (
     <Modal
       title="Check Out Commit"
-      icon="⎋"
+      icon={<Icon name="commit" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -452,7 +448,7 @@ function CheckoutDialog({ repoId, commit, onClose, onDone, onBranchInstead }: { 
             Cancel
           </button>
           <button className="btn" onClick={onBranchInstead} disabled={busy}>
-            ⎇ Create a branch here instead
+            <Icon name="branch" size={14} /> Create a branch here instead
           </button>
           <Button variant="main" busy={busy} onClick={run}>
             Check out (detached HEAD)
@@ -509,12 +505,12 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
   return (
     <Modal
       title="Create Tag"
-      icon="🏷"
+      icon={<Icon name="tag" />}
       onClose={onClose}
       locked={busy}
       footer={
         <>
-          <span className="small muted grow">The tag is created locally; publish it with ⬆ Push.</span>
+          <span className="small muted grow">The tag is created locally; publish it with <Icon name="up" size={14} /> Push.</span>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
             Cancel
           </button>
@@ -539,14 +535,16 @@ function TagDialog({ repoId, commit, tags, onClose, onDone }: { repoId: string; 
         {exists && <div className="small text-danger">A tag with this name already exists.</div>}
         {invalid && !exists && <div className="small text-danger">Not a valid tag name (no spaces, “..”, “~ ^ : ? * [ \\”).</div>}
       </div>
-      <div className="seg mb">
-        <button className={annotated ? 'on' : ''} onClick={() => setAnnotated(true)} title="Stores who tagged it, when, and a message — recommended for releases">
-          📝 Annotated
-        </button>
-        <button className={!annotated ? 'on' : ''} onClick={() => setAnnotated(false)} title="Just a name pointing at the commit">
-          🏷 Lightweight
-        </button>
-      </div>
+      <Segmented
+        className="mb"
+        label="Kind of tag"
+        value={annotated}
+        onChange={setAnnotated}
+        options={[
+          { value: true, label: <><Icon name="file-text" size={14} /> Annotated</>, title: 'Stores who tagged it, when, and a message — recommended for releases' },
+          { value: false, label: <><Icon name="tag" size={14} /> Lightweight</>, title: 'Just a name pointing at the commit' },
+        ]}
+      />
       {annotated && (
         <div className="field">
           <label>Message</label>
@@ -596,7 +594,7 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
   return (
     <Modal
       title="Create Worktree"
-      icon="🌲"
+      icon={<Icon name="folders" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -617,7 +615,7 @@ function WorktreeDialog({ repoId, commit, branches, onClose, onDone }: { repoId:
         <div className="row">
           <input className="grow mono" value={dir} readOnly placeholder="Choose an empty folder…" onClick={pick} />
           <button className="btn" onClick={pick}>
-            📂 Browse…
+            <Icon name="folder" size={14} /> Browse…
           </button>
         </div>
       </div>
@@ -773,16 +771,16 @@ export function useCommitActions({ repoId, current, branches, tags, onChanged }:
 
   const undoBar = lastReset ? (
     <div className="ca-undo">
-      <span className="ca-undo-ico">⟲</span>
+      <span className="ca-undo-ico"><Icon name="history" size={14} /></span>
       <span className="grow small">
         <strong>{lastReset.mode[0].toUpperCase() + lastReset.mode.slice(1)} reset</strong> {SHORT(lastReset.previousOid)} → {SHORT(lastReset.newOid)}
         {lastReset.wipRef ? ' · uncommitted changes saved' : ''} <span className="muted">· backup {lastReset.backupRef.replace('refs/gitbaba/backups/', '')}</span>
       </span>
-      <Button variant="main" size="sm" icon="↶" busy={undoing} onClick={undo}>
+      <Button variant="main" size="sm" icon={<Icon name="undo" />} busy={undoing} onClick={undo}>
         Undo reset
       </Button>
       <button className="btn sm ghost" onClick={() => setLastReset(null)} title="Dismiss (the backup reference stays)">
-        ✕
+        <Icon name="close" size={14} />
       </button>
     </div>
   ) : null;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { DropFilePreview, DropFileResult, PushRuleReport, PushRuleViolation } from '../../shared/types';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -7,6 +7,7 @@ import { Modal, Spinner } from './ui/Modal';
 import { Hourglass } from './Hourglass';
 import { Notice } from './ui/Notice';
 import { Button } from './ui/Button';
+import { Icon } from './ui/Icon';
 
 const KIND: Record<PushRuleReport['kind'], string> = {
   ruleset: 'Repository ruleset',
@@ -15,9 +16,9 @@ const KIND: Record<PushRuleReport['kind'], string> = {
   'file-size': 'GitHub file size limit',
 };
 
-const STATUS: Record<PushRuleViolation['status'], { label: string; cls: string } | null> = {
+const STATUS: Record<PushRuleViolation['status'], { label: ReactNode; cls: string } | null> = {
   unchecked: null,
-  resolved: { label: '✓ fixed locally', cls: 'ok' },
+  resolved: { label: <><Icon name="ok" size={14} /> fixed locally</>, cls: 'ok' },
   'still-present': { label: 'still present', cls: 'danger' },
   'remote-only': { label: 'GitHub decides', cls: 'info' },
 };
@@ -106,7 +107,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
                   return (
                     <div key={`${f.path}-${f.commit}-${f.line}`} className="row small">
                       <span className="mono grow ellipsis">
-                        📄 {f.path}
+                        <Icon name="file" size={14} /> {f.path}
                         {f.line ? `:${f.line}` : ''}
                         {f.sizeMb ? ` · ${f.sizeMb} MB` : ''}
                         {f.commit && <span className="muted"> · commit {f.commit.slice(0, 8)}{c ? ` “${c.subject}”` : ''}</span>}
@@ -130,7 +131,7 @@ export function PushRulesPanel({ repoId, report: initial, onHistoryChanged, onPu
                   const c = commitOf(h);
                   return (
                     <div key={h} className="small mono">
-                      ● {h.slice(0, 8)} {c ? <span className="muted">{c.subject} — {c.email}</span> : null}
+                      <Icon name="dot" size={14} filled /> {h.slice(0, 8)} {c ? <span className="muted">{c.subject} — {c.email}</span> : null}
                     </div>
                   );
                 })}
@@ -249,7 +250,7 @@ function DropFileDialog({ repoId, path, onClose, onDone }: { repoId: string; pat
   return (
     <Modal
       title="This change is preventing the push"
-      icon="⚠"
+      icon={<Icon name="warn" />}
       onClose={onClose}
       locked={busy}
       footer={

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
  * Keeps the design system from drifting (DESIGN_SYSTEM.md). The numbers are what is left to move over; they may
  * only go down. When a change lowers one, lower it here too.
  */
-const LIMITS = { rawColours: 159, important: 153, inlineStyles: 301, rawButtons: 884 };
+const LIMITS = { rawColours: 139, important: 147, inlineStyles: 269, rawButtons: 688 };
 
 const root = join(__dirname, '../src/renderer');
 const files = (readdirSync(root, { recursive: true }) as string[]).map((f) => f.replace(/\\/g, '/'));

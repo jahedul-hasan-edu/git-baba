@@ -6,6 +6,8 @@ import { mergeVerdict } from './mergeVerdict';
 import { prefGet, prefSet } from '../../../services/repoPrefs';
 import { useTopLayer } from '../../../components/ui/useTopLayer';
 import { Button, IconButton } from '../../../components/ui/Button';
+import { Menu, MenuItem } from '../../../components/ui/Menu';
+import { Icon } from '../../../components/ui/Icon';
 
 const METHOD_LABEL: Record<MergeMethod, string> = { merge: 'Merge', squash: 'Squash and merge', rebase: 'Rebase and merge' };
 const METHOD_KEY = 'gb.prMergeMethod';
@@ -47,7 +49,7 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
   if (pr.state !== 'OPEN') {
     return (
       <div className={`pdv-bar ${pr.state === 'MERGED' ? 'merged' : 'closed'}`}>
-        <span className="pdv-bar-ico">{pr.state === 'MERGED' ? '⇋' : '⊘'}</span>
+        <span className="pdv-bar-ico">{pr.state === 'MERGED' ? <Icon name="merge" size={14} /> : <Icon name="block" size={14} />}</span>
         <div className="grow">
           <strong>{pr.state === 'MERGED' ? 'Merged' : 'Closed'}</strong>
           <div className="small muted">
@@ -68,7 +70,7 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
 
   return (
     <div className={`pdv-bar ${v.tone}`}>
-      <span className="pdv-bar-ico">{v.tone === 'ok' ? '✓' : v.tone === 'danger' ? '✕' : v.icon}</span>
+      <span className="pdv-bar-ico"><Icon name={v.icon} size={14} /></span>
       <button className="pdv-bar-text grow" onClick={s.total ? onShowChecks : undefined} title={v.detail}>
         <strong>{title}</strong>
         <span className="small muted ellipsis">{sub}</span>
@@ -95,22 +97,20 @@ export function MergeBar({ repoId, pr, ctx, failing, rerunBusy, onRerun, onMerge
           </IconButton>
         )}
         {menu && (
-          <div className="dropdown pop-in pdv-split-menu" role="menu">
+          <Menu up label="Merge method">
             {methods.map((m) => (
-              <div
+              <MenuItem
                 key={m}
-                role="menuitemradio"
-                aria-checked={m === method}
-                className={`dropdown-item ${m === method ? 'on' : ''}`}
+                checked={m === method}
                 onClick={() => {
                   setMethod(m);
                   setMenu(false);
                 }}
               >
-                <span className="pdv-tick">{m === method ? '✓' : ''}</span> {METHOD_LABEL[m]}
-              </div>
+                {METHOD_LABEL[m]}
+              </MenuItem>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
     </div>

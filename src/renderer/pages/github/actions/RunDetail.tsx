@@ -11,6 +11,9 @@ import { PipelineGraph, StepTimeline } from './PipelineGraph';
 import { elapsed, indexTags, RunIcon, runState, STATE_LABEL, TagChip, tagsForRun, useTicker } from './shared';
 import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
+import { SearchField } from '../../../components/ui/SearchField';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { Icon } from '../../../components/ui/Icon';
 
 const POLL_MS = 3000;
 
@@ -61,7 +64,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
     if (prevState.current && prevState.current !== s && (prevState.current === 'running' || prevState.current === 'queued')) {
       if (s === 'success') {
         setCelebrate(true);
-        toast(`✓ ${r.name} #${r.runNumber} succeeded`);
+        toast(`${r.name} #${r.runNumber} succeeded`);
         setTimeout(() => setCelebrate(false), 2600);
       } else if (s === 'failure') toast(`${r.name} #${r.runNumber} failed`, 'info');
       onChanged();
@@ -103,7 +106,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
       <header className="run-top">
         <nav className="prc-crumbs" aria-label="Breadcrumb">
           <button className="prc-crumb back" onClick={onBack} title="Back to all runs">
-            <span className="prc-crumb-ico">▶</span> All runs
+            <span className="prc-crumb-ico"><Icon name="play" size={14} /></span> All runs
           </button>
           <span className="prc-crumb here ellipsis" aria-current="page" title={`${r.name} #${r.runNumber}`}>
             {r.name} #{r.runNumber}
@@ -113,7 +116,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
         {live && <span className="live-dot" title="Updating live" />}
         {!done && (
           <button className="btn sm danger" disabled={!canWrite || busy} onClick={() => setAction('cancel')} title={canWrite ? 'Stop every job of this run' : 'Requires write access'}>
-            ⏹ Cancel run
+            <Icon name="stop" size={14} /> Cancel run
           </button>
         )}
         {failed && (
@@ -178,7 +181,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
       <div className="run-body wide">
         <div className="run-steps">
           {!job ? (
-            <div className="empty small">Select a job to see its steps.</div>
+            <EmptyState small>Select a job to see its steps.</EmptyState>
           ) : (
             <>
               <div className="run-steps-head">
@@ -196,7 +199,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
                   title={job.status === 'completed' ? 'Show the job log' : 'Logs are available when the job finishes'}
                   onClick={() => void run(() => call('gh:jobLogs', { repoId, jobId: job.id, runId, jobName: job.name })).then((l) => l && setLogs({ name: job.name, ...l }))}
                 >
-                  ≡ Logs
+                  <Icon name="list" size={14} /> Logs
                 </button>
               </div>
               {job.status === 'completed' ? (
@@ -205,7 +208,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
                   <StepLogs repoId={repoId} runId={runId} job={job} now={now} />
                 </>
               ) : (
-                <div className="empty small">The log appears here when this job finishes.</div>
+                <EmptyState small>The log appears here when this job finishes.</EmptyState>
               )}
             </>
           )}
@@ -279,7 +282,7 @@ function LogViewer({ logs, onClose }: { logs: { name: string; text: string; trun
     <Modal title={`Logs — ${logs.name}`} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       {logs.truncated && <Notice tone="info">Only the last 512 KB are shown.</Notice>}
       <div className="row mb">
-        <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the log…" spellCheck={false} />
+        <SearchField className="grow" value={query} onChange={setQuery} placeholder="Search the log…" />
         {q && <span className="small muted nowrap">{matches} match(es)</span>}
         <label className="check small nowrap">
           <input type="checkbox" checked={stamps} onChange={(e) => setStamps(e.target.checked)} /> timestamps

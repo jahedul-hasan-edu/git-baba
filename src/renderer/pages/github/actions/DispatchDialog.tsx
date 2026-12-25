@@ -9,6 +9,11 @@ import { call, toFriendly } from '../../../services/api';
 import { Select } from '../../../components/Select';
 import { Notice } from '../../../components/ui/Notice';
 import { Button } from '../../../components/ui/Button';
+import { MenuTitle, OptionRow } from '../../../components/ui/Menu';
+import { SearchField } from '../../../components/ui/SearchField';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { rove } from '../../../components/ui/rove';
+import { Icon } from '../../../components/ui/Icon';
 interface Props {
   repoId: string;
   ctx: GhRepoContext;
@@ -84,7 +89,7 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
   return (
     <Modal
       title={`Run “${workflow.name}”`}
-      icon="▶"
+      icon={<Icon name="play" />}
       size="lg"
       onClose={onClose}
       locked={busy}
@@ -108,7 +113,7 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>
-            <Button variant={isProd ? 'danger' : 'main'} solid={isProd} icon="▶" busy={busy} disabled={!auth.input || !understood} onClick={() => void submit()}>
+            <Button variant={isProd ? 'danger' : 'main'} solid={isProd} icon={<Icon name="play" />} busy={busy} disabled={!auth.input || !understood} onClick={() => void submit()}>
               {`Run workflow on ${ref}`}
             </Button>
           </>
@@ -124,27 +129,24 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
 
       {step === 1 && (
         <div className="dispatch-grid">
-          <div className="ref-picker">
+          <div className="ref-picker" onKeyDown={(e) => rove(e, 'option', 'y')}>
             <label className="small muted">Use workflow from</label>
-            <input value={refQuery} onChange={(e) => setRefQuery(e.target.value)} placeholder="Find a branch or tag…" spellCheck={false} />
-            <div className="ref-list">
-              <div className="dropdown-title">Branches</div>
+            <SearchField value={refQuery} onChange={setRefQuery} placeholder="Find a branch or tag…" />
+            <div className="ref-list" role="listbox" aria-label="Branches and tags">
+              {refs.b.length > 0 && <MenuTitle>Branches</MenuTitle>}
               {refs.b.map((b) => (
-                <div key={b} className={`dropdown-item ${ref === b ? 'active' : ''}`} onClick={() => setRef(b)}>
-                  <span className="ctx-ico">⎇</span>
-                  <span className="grow ellipsis mono">{b}</span>
-                  {b === ctx.defaultBranch && <span className="badge">default</span>}
-                </div>
+                <OptionRow key={b} selected={ref === b} icon={<Icon name="branch" />} hint={b === ctx.defaultBranch ? <span className="badge">default</span> : undefined} onClick={() => setRef(b)}>
+                  <span className="mono">{b}</span>
+                </OptionRow>
               ))}
-              {refs.t.length > 0 && <div className="dropdown-title">Tags</div>}
+              {refs.t.length > 0 && <MenuTitle>Tags</MenuTitle>}
               {refs.t.map((t) => (
-                <div key={t} className={`dropdown-item ${ref === t ? 'active' : ''}`} onClick={() => setRef(t)}>
-                  <span className="ctx-ico">🏷</span>
-                  <span className="grow ellipsis mono">{t}</span>
-                </div>
+                <OptionRow key={t} selected={ref === t} icon={<Icon name="tag" />} onClick={() => setRef(t)}>
+                  <span className="mono">{t}</span>
+                </OptionRow>
               ))}
-              {refs.b.length + refs.t.length === 0 && <div className="small muted pad">No branch or tag matches.</div>}
             </div>
+            {refs.b.length + refs.t.length === 0 && <EmptyState small>No branch or tag matches.</EmptyState>}
           </div>
           <div>
             <div className="small muted mb">

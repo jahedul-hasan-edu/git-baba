@@ -97,3 +97,14 @@ export const inApp: Decorator = (Story) => (
     </OpenRepo>
   </AppStateProvider>
 );
+
+/** The same, for a whole screen: it fills the window and scrolls inside it. */
+export const inWindow: Decorator = (Story) => (
+  <AppStateProvider>
+    <OpenRepo>
+      <div className="sb-window">
+        <Story />
+      </div>
+    </OpenRepo>
+  </AppStateProvider>
+);

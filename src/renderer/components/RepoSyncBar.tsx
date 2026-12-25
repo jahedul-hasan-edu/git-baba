@@ -16,6 +16,9 @@ import type { WorktreeInfo } from '../../shared/types';
 import { prefGet, prefSet } from '../services/repoPrefs';
 import { useTopLayer } from './ui/useTopLayer';
 import { LoadError } from './ui/LoadError';
+import { Menu, MenuItem } from './ui/Menu';
+import { EmptyState } from './ui/EmptyState';
+import { Icon } from './ui/Icon';
 
 /** Opens the branch picker in the repository bar. */
 export const OPEN_BRANCH_PICKER = 'gb:open-branch-picker';
@@ -313,11 +316,11 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
                     }}
                     title="Add a worktree"
                   >
-                    ＋ Create worktree
+                    <Icon name="plus" size={14} /> Create worktree
                   </button>
                 ) : (
                   <button onClick={() => rail('new-branch')} title="New branch from here">
-                    ＋ Create branch
+                    <Icon name="plus" size={14} /> Create branch
                   </button>
                 )}
                 <button
@@ -327,14 +330,14 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
                   }}
                   title="Merge this branch into another — or open a pull request"
                 >
-                  ⤵ Merge
+                  <Icon name="merge" size={14} /> Merge
                 </button>
                 <button
                   disabled={dirty === 0 && !stashes?.length}
                   onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
                   title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
                 >
-                  📦 Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
+                  <Icon name="box" size={14} /> Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
                 </button>
               </div>
             }
@@ -376,37 +379,33 @@ ${fetchedText}`}
           <span className="ab-orb-l">Pull</span>
         </button>
         {syncMenu && (
-          <div className="dropdown pop-in ab-pull-menu" role="menu" onClick={() => setSyncMenu(false)}>
+          <Menu className="ab-pull-menu" label="Pull" onClick={() => setSyncMenu(false)}>
             {(
               [
                 ['direct', 'Pull', 'Update your branch now', <DownIcon key="d" />, onPull],
                 ['review', 'Pull with review', 'Review incoming changes first', <ShieldIcon key="r" />, onPullReview],
               ] as const
             ).map(([mode, t, sub, ico, run]) => (
-              <div
+              <MenuItem
                 key={mode}
-                className="dropdown-item ab-pm"
-                role="menuitem"
+                icon={ico}
+                note={sub}
                 onClick={() => {
                   choosePull(mode);
                   run();
                 }}
               >
-                <span className="ab-pm-ico">{ico}</span>
-                <div className="grow">
-                  <div className="ab-pm-t">{t}</div>
-                  <div className="small muted">{sub}</div>
-                </div>
-              </div>
+                {t}
+              </MenuItem>
             ))}
-          </div>
+          </Menu>
         )}
       </div>
 
       {/* Push: violet with the count when there is something to push; quiet otherwise */}
       {!hasRemote ? (
         <button className="ab-orb" onClick={() => (setSettingsSection('general'), setRepoTab('settings'))} disabled={disabled} title="Add a remote in Settings, then publish this branch to it">
-          <span className="ab-orb-c">＋</span>
+          <span className="ab-orb-c"><Icon name="plus" size={14} /></span>
           <span className="ab-orb-l">Remote</span>
         </button>
       ) : (
@@ -502,18 +501,18 @@ function StashPanel({ repoId, stashes, dirty, onBack, onStash, onDrop, onChanged
         <span className="grow" />
         {dirty > 0 && (
           <button className="btn sm" onClick={onStash} title="Stash your uncommitted changes">
-            ＋ Stash {dirty}
+            <Icon name="plus" size={14} /> Stash {dirty}
           </button>
         )}
       </div>
       <div className="hs-list">
-        {stashes.length === 0 && <div className="bp-none">No stashes</div>}
+        {stashes.length === 0 && <EmptyState small>No stashes</EmptyState>}
         {stashes.map((st) => {
           const { on, text } = splitStash(st.message);
           const k = st.ref;
           return (
             <div key={k} className="hs-row" title={st.message}>
-              <span className="hs-ico">📦</span>
+              <span className="hs-ico"><Icon name="box" size={14} /></span>
               <span className="hs-main">
                 <span className="hs-text ellipsis">{text}</span>
                 <span className="hs-on ellipsis">{on ? `on ${on}` : st.ref}</span>
@@ -526,7 +525,7 @@ function StashPanel({ repoId, stashes, dirty, onBack, onStash, onDrop, onChanged
                   Pop
                 </button>
                 <button className="hs-x" disabled={!!busy} onClick={() => onDrop(st)} title="Drop this stash">
-                  ✕
+                  <Icon name="close" size={14} />
                 </button>
               </span>
             </div>

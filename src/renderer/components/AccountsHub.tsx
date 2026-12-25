@@ -8,9 +8,12 @@ import { useApp } from '../state/AppState';
 import { ConnectFlow } from './ConnectFlow';
 import { AccountRepos, LISTABLE } from './AccountRepos';
 import { CloneDialog } from '../dialogs/CloneDialog';
-import { Avatar } from './github/common';
 import { Modal } from './ui/Modal';
 import { ProviderMono } from './ProviderMono';
+import { EmptyState } from './ui/EmptyState';
+import { Badge } from './ui/Badge';
+import { Avatar } from './ui/Avatar';
+import { Icon } from './ui/Icon';
 
 type Rail = 'all' | ProviderId;
 
@@ -87,7 +90,7 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
     <div key={a.key} className="acx-cardwrap">
     <div className={`acx-card ${a.inUse ? 'inuse' : ''} ${browsing === a.key ? 'open' : ''}`}>
       <span className="acx-av">
-        {a.kind === 'github' ? <Avatar login={a.login} size={34} /> : <span className="acx-ini">{(a.name ?? a.login).slice(0, 2).toUpperCase()}</span>}
+        {a.kind === 'github' ? <Avatar name={a.login} size={28} /> : <Avatar name={a.login} size={28} />}
         <span className={`acx-dot ${a.status.tone}`} title={a.status.title} />
       </span>
       <span className="acx-text">
@@ -99,9 +102,9 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
         </span>
       </span>
       <span className="acx-meta">
-        <span className={`acx-chip ${a.status.tone}`} title={a.status.title}>
+        <Badge tone={a.status.tone === 'muted' ? 'neutral' : a.status.tone} title={a.status.title}>
           {a.status.label}
-        </span>
+        </Badge>
         <span className="acx-repos" title={`${a.repos} repositor${a.repos === 1 ? 'y' : 'ies'} in the sidebar`}>
           {a.repos} repo{a.repos === 1 ? '' : 's'}
         </span>
@@ -117,14 +120,14 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
             {/* A remembered account signs itself in when one of its repositories opens; only a real gap needs a button. */}
             {(a.status.tone === 'muted' || a.status.tone === 'warn') && (
               <button className="btn sm" onClick={() => setSignIn(a)}>
-                {a.github?.method === 'ssh' ? '⬆ Upgrade' : 'Sign in'}
+                {a.github?.method === 'ssh' ? <><Icon name="up" size={14} /> Upgrade</> : 'Sign in'}
               </button>
             )}
             <button className="btn sm ghost" onClick={() => void manage(a)} title="Profile, sessions, keys and Apps of this account">
               Manage
             </button>
             <button className="acx-x" onClick={() => setSignOut(a.id)} title="Sign out of this account">
-              ⎋
+              <Icon name="sign-out" size={14} />
             </button>
           </>
         ) : removing === a.id ? (
@@ -138,7 +141,7 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
           </>
         ) : (
           <button className="acx-x" onClick={() => setRemoving(a.id)} title="Remove this connection (deletes its token)">
-            ✕
+            <Icon name="close" size={14} />
           </button>
         )}
       </span>
@@ -148,14 +151,14 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
   );
 
   return (
-    <Modal title="Accounts" icon="👥" size="lg" flush onClose={onClose}>
+    <Modal title="Accounts" icon={<Icon name="users" />} size="lg" flush onClose={onClose}>
       <div className="acx">
         <nav className="acx-rail" aria-label="Providers">
           <button className="acx-add" onClick={() => (rail === 'all' ? setAdding((x) => (x === 'pick' ? null : 'pick')) : startAdding(rail))} title={rail === 'all' ? 'Add an account on any provider' : `Add a ${providerInfo(rail).name} account`}>
-            ＋ Add account
+            <Icon name="plus" size={14} /> Add account
           </button>
           <button className={`acx-rail-item ${rail === 'all' ? 'on' : ''}`} onClick={() => pickRail('all')}>
-            <span className="acx-rail-all">◎</span>
+            <span className="acx-rail-all"><Icon name="target" size={14} /></span>
             <span className="grow">All</span>
             <span className="acx-n">{all.length}</span>
           </button>
@@ -203,7 +206,7 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
                     <span className="grow" />
                     {(pid === 'github' || p.connect) && list.length > 0 && (
                       <button className="acx-another" onClick={() => startAdding(pid)} title={`Add another ${p.name} account`}>
-                        ＋ Add another
+                        <Icon name="plus" size={14} /> Add another
                       </button>
                     )}
                   </div>
@@ -238,11 +241,7 @@ export function AccountsHub({ onClose, focus }: { onClose: () => void; /** Open 
               );
             })}
             {rail === 'all' && all.length === 0 && (
-              <div className="acx-none">
-                <div className="acx-none-ico">👥</div>
-                <strong>No accounts yet</strong>
-                <span className="small muted">Local repositories work without one. Add an account to clone, push and get notifications.</span>
-              </div>
+              <EmptyState icon={<Icon name="users" />}>No accounts yet</EmptyState>
             )}
           </div>
         </section>

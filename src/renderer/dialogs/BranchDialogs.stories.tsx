@@ -1,5 +1,5 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { backend, inApp, pending, repo } from '../../../.storybook/backend';
+import { backend, inApp, pending, repo, status } from '../../../.storybook/backend';
 import { expectBusyAfter } from '../../../.storybook/busy';
 import preview from '../../../.storybook/preview';
 import { DeleteBranchDialog, PublishBranchDialog, SwitchBranchDialog } from './BranchDialogs';
@@ -22,9 +22,11 @@ const meta = preview.meta({
         remote: { name: 'origin', url: 'https://github.com/acme/harbor.git', branch: 'fix/tray-icon', oid: 'c07be1481bd0', isDefault: false, uniqueCommits: 2, uniqueCommitsWithLocal: 2 },
       },
       'git:deleteExecute': pending,
-      'git:switchPreview': { confirmationId: 'c2', current: 'feature/login-form', target: 'main', targetRef: 'refs/heads/main', targetOid: '81bd0e3', targetSubject: 'Release 2.3', createsLocalFrom: null, files: [], canCarry: true, canReapply: true, predictionAvailable: true, recommended: 'carry' },
+      'git:switchPreview': { confirmationId: 'c2', current: 'feature/login-form', target: 'main', targetRef: 'refs/heads/main', targetOid: '81bd0e3', targetSubject: 'Release 2.3', createsLocalFrom: null, files: [{ path: 'src/login/Form.tsx', kind: 'modified', staged: false, state: 'safe' }], canCarry: true, canReapply: true, predictionAvailable: true, recommended: 'carry' },
       'git:switchExecute': pending,
-      'git:publishPreview': { confirmationId: 'c3', name: 'feature/search', base: 'main', baseOid: '81bd0e3', baseSubject: 'Release 2.3', currentBranch: 'main', localExists: false, localOid: null, remote: { name: 'origin', url: 'https://github.com/acme/harbor.git' }, remoteTrackingExists: false, pendingFiles: [], canCommitPending: false, authOptions: [], savedSshKey: null, account },
+      'git:status': status,
+      'git:createBranch': pending,
+      'git:publishPreview': { confirmationId: 'c3', name: 'feature/search', base: 'main', baseOid: '81bd0e3', baseSubject: 'Release 2.3', currentBranch: 'main', localExists: false, localOid: null, remote: { name: 'origin', url: 'https://github.com/acme/harbor.git' }, remoteTrackingExists: false, pendingFiles: ['src/login/Form.tsx'], canCommitPending: true, authOptions: [], savedSshKey: null, account },
     }),
 });
 
@@ -58,9 +60,11 @@ export const Switch = meta.story({
   },
 });
 
+/** Uncommitted changes: publishing asks where they go first. */
 export const Publish = meta.story({
   render: (args) => <PublishBranchDialog {...args} name="feature/search" base="main" />,
-  play: async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Create & Publish' })).toBeEnabled());
+  play: async ({ canvasElement, userEvent }) => {
+    const button = await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Create only' });
+    await expectBusyAfter(button, () => userEvent.click(button));
   },
 });

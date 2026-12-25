@@ -5,6 +5,9 @@ import { useApp } from '../state/AppState';
 import { Hourglass } from './Hourglass';
 import { Notice } from './ui/Notice';
 import { Button } from './ui/Button';
+import { Segmented } from './ui/Segmented';
+import { Badge } from './ui/Badge';
+import { Icon } from './ui/Icon';
 
 interface Props {
   savedKey: SavedSshKey | null;
@@ -28,7 +31,7 @@ function MaskedKey({ value }: { value: string }) {
         {revealed ? value : maskPublicKey(value)}
       </span>
       <button type="button" className="btn sm ghost" onClick={() => setRevealed((r) => !r)} title={revealed ? 'Hide the key' : 'Show the full public key'}>
-        {revealed ? '🙈 Hide' : '👁 Show'}
+        {revealed ? <><Icon name="eye-off" size={14} /> Hide</> : <><Icon name="eye" size={14} /> Show</>}
       </button>
     </div>
   );
@@ -225,10 +228,10 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
     <div className="ssk">
       {savedKey && useSaved ? (
         <div className="ssk-bar">
-          <span className="ssk-bar-ico">🔑</span>
+          <span className="ssk-bar-ico"><Icon name="key" size={14} /></span>
           <span className="grow ssk-bar-text">
             <strong>{savedKey.fileName}</strong>
-            <span className="ssk-tag">remembered</span>
+            <Badge>remembered</Badge>
             {savedKey.fingerprint && <span className="mono muted ssk-fp">{shortFp(savedKey.fingerprint)}…</span>}
           </span>
           <button className="ssk-link" onClick={() => setUseSaved(false)}>
@@ -255,7 +258,7 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
               >
                 <span className="ssk-tile-top">
                   <strong className="ellipsis">{keyName(k.pubPath)}</strong>
-                  {k.match?.encrypted && <span title="Passphrase protected">🔒</span>}
+                  {k.match?.encrypted && <span title="Passphrase protected"><Icon name="lock" size={14} /></span>}
                 </span>
                 <span className="ssk-tile-sub ellipsis">
                   {k.type.replace('ssh-', '')}
@@ -265,13 +268,13 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
             ))}
             <button className={`ssk-tile add ${mode === 'generate' ? 'on' : ''}`} onClick={() => switchMode('generate')}>
               <span className="ssk-tile-top">
-                <strong>＋ New key</strong>
+                <strong><Icon name="plus" size={14} /> New key</strong>
               </span>
               <span className="ssk-tile-sub">generate in ~/.ssh</span>
             </button>
             <button className={`ssk-tile add ${mode === 'manual' ? 'on' : ''}`} onClick={() => switchMode('manual')}>
               <span className="ssk-tile-top">
-                <strong>⋯ Other</strong>
+                <strong><Icon name="more" size={14} /> Other</strong>
               </span>
               <span className="ssk-tile-sub">paste or load .pub</span>
             </button>
@@ -284,27 +287,20 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
 
           {mode === 'generate' && !generated && (
             <div className="ssk-gen">
-              <div className="segmented ssk-types">
-                {(
-                  [
-                    ['ed25519', 'ed25519 ★', 'Modern, fast, short — recommended'],
-                    ['ecdsa', 'ecdsa', 'Elliptic curve (521-bit)'],
-                    ['rsa', 'rsa', 'RSA 4096-bit, for older servers'],
-                  ] as [SshKeyType, string, string][]
-                ).map(([t, l, d]) => (
-                  <button
-                    key={t}
-                    className={genType === t ? 'on' : ''}
-                    title={d}
-                    onClick={() => {
-                      setGenType(t);
-                      setGenName('');
-                    }}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                className="ssk-types"
+                label="Key type"
+                value={genType}
+                onChange={(t) => {
+                  setGenType(t);
+                  setGenName('');
+                }}
+                options={[
+                  { value: 'ed25519', label: <>ed25519 <Icon name="star" size={14} filled /></>, title: 'Modern, fast, short — recommended' },
+                  { value: 'ecdsa', label: 'ecdsa', title: 'Elliptic curve (521-bit)' },
+                  { value: 'rsa', label: 'rsa', title: 'RSA 4096-bit, for older servers' },
+                ]}
+              />
               <input value={genComment} onChange={(e) => setGenComment(e.target.value)} placeholder="Email or label (optional)" spellCheck={false} aria-label="Key comment" />
               <div className="ssk-pass">
                 <input type="password" value={genPass} onChange={(e) => setGenPass(e.target.value)} placeholder="Passphrase (recommended)" autoComplete="new-password" aria-label="Passphrase" />
@@ -312,7 +308,7 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
               </div>
               <div className="ssk-gen-foot">
                 <span className={`small grow ${genPassMismatch && genPass2 ? 'text-danger' : genPass && genPass.length < 5 ? 'text-danger' : 'muted'}`}>
-                  {genPassMismatch && genPass2 ? 'Passphrases do not match' : genPass && genPass.length < 5 ? 'At least 5 characters' : !genPass ? 'No passphrase: anyone with the file can use it' : '✓ Protected'}
+                  {genPassMismatch && genPass2 ? 'Passphrases do not match' : genPass && genPass.length < 5 ? 'At least 5 characters' : !genPass ? 'No passphrase: anyone with the file can use it' : <><Icon name="ok" size={14} /> Protected</>}
                 </span>
                 <span className="small muted mono" title="File name in ~/.ssh — existing files are never overwritten">
                   <input className="ssk-name" value={genName} onChange={(e) => setGenName(e.target.value)} spellCheck={false} aria-label="File name" />
@@ -363,7 +359,7 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
           {matchError && <Notice tone="danger">{matchError}</Notice>}
           {mode === 'manual' && match && !key && (
             <div className="ssk-bar warn">
-              <span className="ssk-bar-ico">⚠</span>
+              <span className="ssk-bar-ico"><Icon name="warn" size={14} /></span>
               <span className="grow small">No private key for this public key on this computer.</span>
               <button className="btn sm" onClick={chooseManually}>
                 Choose private key…
@@ -376,25 +372,25 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
       {/* The chosen key, in one line — with what to do next. */}
       {key && !(savedKey && useSaved) && (
         <div className={`ssk-bar ok ${generated && mode === 'generate' ? 'fresh' : ''}`}>
-          <span className="ssk-bar-ico">🔑</span>
+          <span className="ssk-bar-ico"><Icon name="key" size={14} /></span>
           <span className="grow ssk-bar-text" title={`${key.path}\n${key.fingerprint ?? ''}`}>
             <strong>{key.fileName}</strong>
-            {match?.type && <span className="ssk-tag">{match.type.replace('ssh-', '')}</span>}
+            {match?.type && <Badge>{match.type.replace('ssh-', '')}</Badge>}
             <span className="mono muted ssk-fp">{shortFp(key.fingerprint)}…</span>
           </span>
           {shownPublicKey && (
             <>
               <button className="ssk-link" onClick={() => copy(shownPublicKey)} title="Copy the public key">
-                ⧉ Copy
+                <Icon name="copy" size={14} /> Copy
               </button>
               <button className="ssk-link" onClick={() => call('shell:openExternal', { url: 'https://github.com/settings/ssh/new' }).catch(() => undefined)} title="Open GitHub → Settings → SSH keys">
-                Add to GitHub ↗
+                Add to GitHub <Icon name="external" size={14} />
               </button>
             </>
           )}
           {generated && mode === 'generate' && (
             <button className="ssk-link" onClick={() => setGenerated(null)} title="Make another key">
-              ＋
+              <Icon name="plus" size={14} />
             </button>
           )}
         </div>
@@ -408,7 +404,7 @@ export function SshKeyFields({ savedKey, onChange }: Props) {
               type="password"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
-              placeholder={`🔒 Passphrase for ${key.fileName}`}
+              placeholder={`Passphrase for ${key.fileName}`}
               autoComplete="off"
               spellCheck={false}
               autoFocus

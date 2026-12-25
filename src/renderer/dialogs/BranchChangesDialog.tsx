@@ -3,10 +3,14 @@ import type { BranchChanges, BranchInfo, CommitDetails, FriendlyError } from '..
 import { BranchPicker, toPickerItems } from '../components/BranchPicker';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { FileDiffList, relative } from '../components/FileDiffList';
-import { Avatar, Skeleton } from '../components/github/common';
+import { Skeleton } from '../components/github/common';
 import { Modal, Spinner } from '../components/ui/Modal';
 import { call, toFriendly } from '../services/api';
 import { Notice } from '../components/ui/Notice';
+import { Tabs } from '../components/ui/Tabs';
+import { SearchField } from '../components/ui/SearchField';
+import { Avatar } from '../components/ui/Avatar';
+import { Icon } from '../components/ui/Icon';
 
 interface Props {
   repoId: string;
@@ -69,7 +73,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
   return (
     <Modal
       size="lg"
-      icon="⎇"
+      icon={<Icon name="branch" />}
       title={
         <span className="row" style={{ gap: 8 }}>
           <span className="branch-pill mono">{branch}</span>
@@ -128,16 +132,17 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
           ) : (
             <>
               <div className="row mb">
-                <div className="segmented">
-                  <button className={view === 'files' ? 'on' : ''} onClick={() => setView('files')}>
-                    Files changed <span className="badge">{data.files.length}</span>
-                  </button>
-                  <button className={view === 'commits' ? 'on' : ''} onClick={() => setView('commits')}>
-                    Commits <span className="badge">{data.commits.length}</span>
-                  </button>
-                </div>
+                <Tabs
+                  label="Changes on this branch"
+                  value={view}
+                  onChange={setView}
+                  items={[
+                    { id: 'files', label: 'Files changed', count: data.files.length },
+                    { id: 'commits', label: 'Commits', count: data.commits.length },
+                  ]}
+                />
                 <span className="spacer" />
-                {view === 'files' && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search within changes…" style={{ maxWidth: 280 }} />}
+                {view === 'files' && <SearchField value={search} onChange={setSearch} placeholder="Search within changes…" />}
               </div>
               {view === 'files' ? (
                 <FileDiffList repoId={repoId} files={data.files} diffs={data.diffs} atCommit={data.commits[0]?.hash ?? null} search={search} />
@@ -147,7 +152,7 @@ export function BranchChangesDialog({ repoId, branch, candidates, branchInfo, on
                     <div key={c.hash} className={`commit-item ${openCommit === c.hash ? 'open' : ''}`}>
                       <div className="commit-item-head" onClick={() => setOpenCommit(openCommit === c.hash ? null : c.hash)}>
                         <span className="muted">{openCommit === c.hash ? '▾' : '▸'}</span>
-                        <Avatar login={c.author} size={22} />
+                        <Avatar name={c.author} />
                         <div className="grow">
                           <div className="ellipsis">{c.subject}</div>
                           <div className="small muted">

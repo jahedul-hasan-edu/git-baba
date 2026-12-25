@@ -3,6 +3,9 @@ import type { BranchChanges, FileDiff } from '../../shared/types';
 import { fileIcon } from '../pages/history/CommitFilesExplorer';
 import { call, toFriendly } from '../services/api';
 import { Notice } from '../components/ui/Notice';
+import { SearchField } from '../components/ui/SearchField';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Icon } from '../components/ui/Icon';
 
 /** 'all' = the whole file; otherwise hunk → chosen line indexes. */
 export type FilePick = 'all' | Map<number, Set<number>>;
@@ -118,13 +121,13 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
 
   if (error) return <Notice tone="danger">{error}</Notice>;
   if (!data) return <div className="small muted mm-shimmer">Loading {source}’s own changes…</div>;
-  if (!data.files.length) return <div className="mp-empty">{source} has no changes of its own on top of {base}.</div>;
+  if (!data.files.length) return <EmptyState small>{source} has no changes of its own on top of {base}.</EmptyState>;
 
   return (
     <div className={`pk ${compact ? 'compact' : ''}`}>
       <div className="pk-files">
         <div className="pk-files-head">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter files…" spellCheck={false} />
+          <SearchField value={q} onChange={setQ} placeholder="Filter files…" />
           <button className="btn sm ghost" onClick={() => setPicks(() => (picks.size === data.files.length ? new Map() : new Map(data.files.map((f) => [f.path, 'all' as FilePick]))))}>
             {picks.size === data.files.length ? 'None' : 'All'}
           </button>
@@ -144,7 +147,7 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
                   }}
                   title={state === 'all' ? 'Leave this file out' : 'Take the whole file'}
                 >
-                  {state === 'all' ? '✓' : state === 'some' ? '–' : ''}
+                  {state === 'all' ? <Icon name="ok" size={14} /> : state === 'some' ? '–' : ''}
                 </button>
                 <span className={`fx-st ${f.status}`}>{f.status[0].toUpperCase()}</span>
                 <span className="fx-ico">{fileIcon(f.path)}</span>
@@ -169,7 +172,7 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
       </div>
 
       <div className="pk-diff">
-        {!d && <div className="mp-empty">Select a file to choose its lines.</div>}
+        {!d && <EmptyState small>Select a file to choose its lines.</EmptyState>}
         {d && (
           <>
             <div className="pk-diff-head">
@@ -196,7 +199,7 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
                       <span className="mono small grow ellipsis">{h.header}</span>
                       {lineSplittable(d) && (
                         <button className="hd-act" onClick={() => hunkAll(hi, got < changes)}>
-                          {got < changes ? `✓ Take hunk` : '✕ Drop hunk'}
+                          {got < changes ? <><Icon name="ok" size={14} /> Take hunk</> : <><Icon name="close" size={14} /> Drop hunk</>}
                         </button>
                       )}
                     </div>
@@ -231,7 +234,7 @@ export function PickChanges({ repoId, source, base, picks, setPicks, onLoaded, p
                               }}
                               onMouseEnter={() => can && drag.current?.hunk === hi && setLines(hi, [k], drag.current.on)}
                             >
-                              <td className="hd-pick">{can ? <span className={`hd-box ${on ? 'on' : ''}`}>{on ? '✓' : ''}</span> : null}</td>
+                              <td className="hd-pick">{can ? <span className={`hd-box ${on ? 'on' : ''}`}>{on ? <Icon name="ok" size={14} /> : ''}</span> : null}</td>
                               <td className="ln">{l.oldLine ?? ''}</td>
                               <td className="ln">{l.newLine ?? ''}</td>
                               <td className="sign">{l.type === 'add' ? '+' : l.type === 'del' ? '−' : ''}</td>

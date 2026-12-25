@@ -6,6 +6,8 @@ import { useApp } from '../../../state/AppState';
 import { elapsed, RunIcon, runState } from './shared';
 import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
+import { SearchField } from '../../../components/ui/SearchField';
+import { Icon } from '../../../components/ui/Icon';
 
 type Step = WorkflowJob['steps'][number];
 
@@ -112,7 +114,7 @@ function Annotations({ repoId, jobId, done }: { repoId: string; jobId: number; d
         <div className="annotations-list">
           {items.map((a, i) => (
             <div key={i} className={`annotation ${a.level}`}>
-              <span className="annotation-ico">{a.level === 'failure' ? '✕' : a.level === 'warning' ? '⚠' : 'ℹ'}</span>
+              <span className="annotation-ico">{a.level === 'failure' ? <Icon name="close" size={14} /> : a.level === 'warning' ? <Icon name="warn" size={14} /> : <Icon name="info" size={14} />}</span>
               <div className="grow" style={{ minWidth: 0 }}>
                 {a.title && <strong>{a.title}</strong>}
                 <div className="annotation-msg">{a.message}</div>
@@ -232,7 +234,7 @@ export function StepLogs({ repoId, runId, job, now }: Props) {
       <Annotations repoId={repoId} jobId={job.id} done={!running} />
       {source && source.kind !== 'job' && (
         <div className="small muted step-logs-note" title={source.note ?? ''}>
-          {source.kind === 'archive' ? '📦 Loaded from the run’s log archive (exact per-step output).' : '⌨ Loaded through your GitHub CLI login.'}
+          {source.kind === 'archive' ? <><Icon name="box" size={14} /> Loaded from the run’s log archive (exact per-step output).</> : <><Icon name="keyboard" size={14} /> Loaded through your GitHub CLI login.</>}
           {source.note ? ' The direct job log was not available.' : ''}
         </div>
       )}
@@ -306,8 +308,8 @@ const StepSection = memo(function StepSection({
         <span className={`step-caret ${open ? 'open' : ''}`}>▸</span>
         <RunIcon status={step.status} conclusion={step.conclusion} size={16} />
         <span className="step-sec-name ellipsis">{step.name}</span>
-        {errors > 0 && <span className="step-badge err">✕ {errors}</span>}
-        {warnings > 0 && <span className="step-badge warn">⚠ {warnings}</span>}
+        {errors > 0 && <span className="step-badge err"><Icon name="close" size={14} /> {errors}</span>}
+        {warnings > 0 && <span className="step-badge warn"><Icon name="warn" size={14} /> {warnings}</span>}
         {haveLog && lines.length > 0 && (
           <span className="step-badge" title="Log lines">
             {lines.length}
@@ -385,7 +387,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
             Running — this step’s log opens here once the job has finished.
           </span>
         ) : step.status === 'completed' && !loading && !problem ? (
-          <span className="step-wait">✓ Finished — the log is shown when the whole job completes.</span>
+          <span className="step-wait"><Icon name="ok" size={14} /> Finished — the log is shown when the whole job completes.</span>
         ) : step.status === 'completed' ? (
           problem && !loading ? (
             <span className="step-problem">
@@ -421,9 +423,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
   return (
     <div className="step-body">
       <div className="step-tools">
-        <div className="step-search">
-          <span>⌕</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go(e.shiftKey ? -1 : 1)} placeholder="Search this step (Enter / Shift+Enter)" spellCheck={false} />
+        <SearchField className="step-search" value={q} onChange={setQ} onKeyDown={(e) => e.key === 'Enter' && go(e.shiftKey ? -1 : 1)} placeholder="Search this step (Enter / Shift+Enter)">
           {query && (
             <span className="small muted nowrap">
               {hits.length ? `${hitIdx + 1}/${hits.length}` : '0 matches'}
@@ -435,10 +435,10 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
               </button>
             </span>
           )}
-        </div>
+        </SearchField>
         {firstError !== null && (
           <button className="btn sm ghost text-danger" onClick={() => scrollTo(firstError)}>
-            ⤓ First error
+            <Icon name="down" size={14} /> First error
           </button>
         )}
         <label className="check small nowrap">
@@ -450,7 +450,7 @@ function StepBody({ step, lines, haveLog, loading, problem, onRetry, onCopy }: {
           </label>
         )}
         <button className="btn sm ghost" onClick={() => onCopy(plain())} title="Copy this step's log">
-          ⧉ Copy
+          <Icon name="copy" size={14} /> Copy
         </button>
       </div>
       {rows.length === 0 ? (

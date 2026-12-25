@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeEntry } from '../../../shared/types';
 import { call } from '../../services/api';
+import { SearchField } from '../../components/ui/SearchField';
+import { Icon } from '../../components/ui/Icon';
 
 const ancestorsOf = (path: string) => {
   const parts = path.split('/').slice(0, -1);
@@ -162,7 +164,7 @@ export function CodeTree({
         <span className="ct-title">Explorer</span>
         <span className="spacer" />
         <button className="ct-btn" title="Collapse all folders" onClick={() => setOpen(new Set(['']))}>
-          ⊟
+          <Icon name="collapse" size={14} />
         </button>
         <button className="ct-btn" title="Hide the explorer" onClick={onHide}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
@@ -172,7 +174,7 @@ export function CodeTree({
         </button>
       </div>
       <div className="ct-filter">
-        <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter open folders…" onKeyDown={(e) => e.key === 'Escape' && setFilter('')} />
+        <SearchField value={filter} onChange={setFilter} placeholder="Filter open folders…" />
       </div>
       <div className="ct-list" ref={box} role="tree">
         {render('', 0)}

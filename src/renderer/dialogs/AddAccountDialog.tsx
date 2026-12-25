@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   AccountSummary,
   CliAccountsStatus,
@@ -13,7 +13,6 @@ import {
   NEW_FINE_GRAINED_TOKEN_URL,
 } from "../../shared/tokenKind";
 import { ErrorPanel } from "../components/ErrorPanel";
-import { Avatar } from "../components/github/common";
 import { openExternal } from "../components/github/SecureActionDialog";
 import { Modal, Spinner } from "../components/ui/Modal";
 import { Select } from "../components/Select";
@@ -22,6 +21,8 @@ import { useApp } from "../state/AppState";
 import { Notice } from '../components/ui/Notice';
 import { LoadError } from "../components/ui/LoadError";
 import { Button } from "../components/ui/Button";
+import { Avatar } from "../components/ui/Avatar";
+import { Icon } from "../components/ui/Icon";
 
 export type SignInMethod = "browser" | "pat" | "ssh";
 type Step = "choose" | SignInMethod | "done";
@@ -34,27 +35,27 @@ interface Done {
 
 const METHODS: {
   id: SignInMethod;
-  icon: string;
+  icon: ReactNode;
   title: string;
   text: string;
   tag?: string;
 }[] = [
   {
     id: "browser",
-    icon: "🌐",
+    icon: <Icon name="globe" />,
     title: "Sign in with browser",
     text: "Use your GitHub username, password & 2FA on github.com.",
     tag: "Recommended",
   },
   {
     id: "pat",
-    icon: "🎫",
+    icon: <Icon name="token" />,
     title: "Personal access token",
     text: "Paste a classic or fine-grained token.",
   },
   {
     id: "ssh",
-    icon: "🔑",
+    icon: <Icon name="key" />,
     title: "SSH key",
     text: "Prove who you are with your SSH key. Push & pull only.",
   },
@@ -133,7 +134,7 @@ export function AddAccountDialog({
   return (
     <Modal
       title={title}
-      icon={step === "done" ? "✓" : undefined}
+      icon={step === "done" ? <Icon name="ok" /> : undefined}
       size="sm"
       onClose={onClose}
       locked={busy}
@@ -268,7 +269,7 @@ export function AddAccountDialog({
 
       {step === "done" && done && (
         <div className="ax-done">
-          <Avatar login={done.account.login} size={40} />
+          <Avatar name={done.account.login} size={40} />
           <div className="grow" style={{ minWidth: 0 }}>
             <div>
               <strong>{done.account.login}</strong>{" "}
@@ -283,7 +284,7 @@ export function AddAccountDialog({
                 <span className="badge warn">SSH only</span>
               )}
               {done.account.remembered ? (
-                <span className="badge info">🔑 Remembered</span>
+                <span className="badge info"><Icon name="key" size={14} /> Remembered</span>
               ) : (
                 done.signedIn && <span className="badge">Until you quit</span>
               )}
@@ -484,7 +485,7 @@ function BrowserStep({
             className="btn primary"
             onClick={() => openExternal(GH_CLI_INSTALL_URL)}
           >
-            Get the GitHub CLI ↗
+            Get the GitHub CLI <Icon name="external" size={14} />
           </button>
           <button className="btn" onClick={onUseToken}>
             Use a token instead
@@ -529,7 +530,7 @@ function BrowserStep({
               </div>
               {usable.map((l) => (
                 <div key={l} className="ax-cli-row">
-                  <Avatar login={l} size={22} />
+                  <Avatar name={l} />
                   <strong className="grow">{l}</strong>
                   <Button
                     variant="main"
@@ -549,7 +550,7 @@ function BrowserStep({
               onClick={start}
               disabled={busy}
             >
-              🌐{" "}
+              <Icon name="globe" size={14} />{" "}
               {usable.length
                 ? "Sign in as someone else"
                 : `Get my code & open ${host}`}
@@ -574,10 +575,10 @@ function BrowserStep({
                   .catch(() => undefined)
               }
             >
-              {copied ? "✓ Copied" : "Copy code"}
+              {copied ? <><Icon name="ok" size={14} /> Copied</> : "Copy code"}
             </button>
             <button className="btn sm" onClick={() => openExternal(code.url)}>
-              Open {host}/login/device ↗
+              Open {host}/login/device <Icon name="external" size={14} />
             </button>
           </div>
           {addingAnother && (
@@ -690,7 +691,7 @@ function TokenStep({
         {kind ? (
           <span className={`ax-kind ${kind.usable ? "ok" : "bad"}`}>
             <strong>
-              {kind.usable ? "✓" : "✕"} {kind.label}
+              {kind.usable ? <Icon name="ok" size={14} /> : <Icon name="close" size={14} />} {kind.label}
             </strong>{" "}
             —{" "}
             {isPassword
@@ -717,7 +718,7 @@ function TokenStep({
           }
           title="Pre-filled with repo, read:org and workflow scopes"
         >
-          Create classic token ↗
+          Create classic token <Icon name="external" size={14} />
         </button>
         <button
           className="btn sm"
@@ -730,7 +731,7 @@ function TokenStep({
           }
           title="Pick repositories and permissions"
         >
-          Create fine-grained ↗
+          Create fine-grained <Icon name="external" size={14} />
         </button>
       </div>
       <div className="row mt">
@@ -815,7 +816,7 @@ function SshStep({
   return (
     <div className="ax-step">
       <div className="ax-note small">
-        <span>ℹ</span>
+        <span><Icon name="info" size={14} /></span>
         <span>
           An SSH key works for <strong>push & pull</strong>. Pull requests,
           Actions and your profile need GitHub’s API, which only accepts a
@@ -841,7 +842,7 @@ function SshStep({
         >
           <option
             value=""
-            data-icon="🔐"
+            data-icon="lock"
             data-desc="ssh-agent and the default keys in ~/.ssh"
           >
             Any key this computer offers
@@ -850,7 +851,7 @@ function SshStep({
             <option
               key={k.match!.handle}
               value={k.match!.handle}
-              data-icon="🔑"
+              data-icon="key"
               data-desc={`${k.type.replace("ssh-", "")}${k.comment ? ` · ${k.comment}` : ""}${k.match!.encrypted ? " · passphrase-protected" : ""}`}
             >
               {k.match!.fileName}
@@ -867,7 +868,7 @@ function SshStep({
         <div className={`ax-who ${who.ok ? "ok" : "bad"}`}>
           {who.ok && who.login ? (
             <>
-              <Avatar login={who.login} size={28} />
+              <Avatar name={who.login} size={28} />
               <div className="grow">
                 <strong>@{who.login}</strong>
                 <div className="small muted">
@@ -878,7 +879,7 @@ function SshStep({
               </div>
             </>
           ) : (
-            <div className="small">✕ {who.message}</div>
+            <div className="small"><Icon name="close" size={14} /> {who.message}</div>
           )}
         </div>
       )}

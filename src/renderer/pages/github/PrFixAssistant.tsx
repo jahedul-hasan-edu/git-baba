@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { PrAccessDiagnosis } from '../../../shared/github';
 import type { FriendlyError } from '../../../shared/types';
 import { ErrorPanel } from '../../components/ErrorPanel';
@@ -6,6 +6,7 @@ import { Modal, Spinner } from '../../components/ui/Modal';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { Button } from "../../components/ui/Button";
+import { Icon } from '../../components/ui/Icon';
 
 interface Props {
   repoId: string;
@@ -37,7 +38,7 @@ function tokenUrl(d: PrAccessDiagnosis): string {
 function Check({ ok, warn, children }: { ok: boolean; warn?: boolean; children: React.ReactNode }) {
   return (
     <div className="diag-row">
-      <span className={ok ? 'text-ok' : warn ? 'text-warn' : 'text-danger'}>{ok ? '✓' : warn ? '!' : '✗'}</span>
+      <span className={ok ? 'text-ok' : warn ? 'text-warn' : 'text-danger'}>{ok ? <Icon name="ok" size={14} /> : warn ? '!' : <Icon name="close" size={14} />}</span>
       <div className="grow">{children}</div>
     </div>
   );
@@ -115,7 +116,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
   return (
     <Modal
       size="lg"
-      icon="🩺"
+      icon={<Icon name="wrench" />}
       title="Fix pull request access"
       onClose={onClose}
       locked={busy}
@@ -181,7 +182,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
 
           <h3 className="mt">Choose how to fix it</h3>
           <div className="fix-options">
-            <FixCard id="cli" active={fix} set={setFix} icon="⌨" title="Use the GitHub CLI" badge={diag.cli.loggedIn ? 'Fastest' : null} sub="Creates this pull request with your gh login. Nothing to paste.">
+            <FixCard id="cli" active={fix} set={setFix} icon={<Icon name="keyboard" />} title="Use the GitHub CLI" badge={diag.cli.loggedIn ? 'Fastest' : null} sub="Creates this pull request with your gh login. Nothing to paste.">
               {diag.cli.loggedIn ? (
                 <>
                   <p className="small">
@@ -197,14 +198,14 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
                     <li>
                       Install the GitHub CLI.{' '}
                       <button className="btn sm" onClick={() => open('https://cli.github.com/')}>
-                        Open cli.github.com ↗
+                        Open cli.github.com <Icon name="external" size={14} />
                       </button>
                     </li>
                   )}
                   <li>
                     In a terminal, sign in: <code>gh auth login --hostname {diag.host}</code>{' '}
                     <button className="btn sm ghost" onClick={() => copy(`gh auth login --hostname ${diag.host}`, 'Command')}>
-                      ⧉
+                      <Icon name="copy" size={14} />
                     </button>
                   </li>
                   <li>
@@ -216,7 +217,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
               )}
             </FixCard>
 
-            <FixCard id="token" active={fix} set={setFix} icon="🔑" title="Give Git Baba a token that is allowed" badge={!diag.cli.loggedIn ? 'Recommended' : null} sub="Fixes it permanently for this account. Git Baba asks for the new token.">
+            <FixCard id="token" active={fix} set={setFix} icon={<Icon name="key" />} title="Give Git Baba a token that is allowed" badge={!diag.cli.loggedIn ? 'Recommended' : null} sub="Fixes it permanently for this account. Git Baba asks for the new token.">
               {tokenStep === 1 ? (
                 <ol className="fix-steps">
                   <li>
@@ -233,7 +234,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
                       </li>
                     </ul>
                     <button className="btn sm primary" onClick={() => open(tokenUrl(diag))}>
-                      Open token page on GitHub ↗
+                      Open token page on GitHub <Icon name="external" size={14} />
                     </button>
                   </li>
                   <li>Click “Generate token” and copy it.</li>
@@ -265,7 +266,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
               )}
             </FixCard>
 
-            <FixCard id="app" active={fix} set={setFix} icon="🤖" title="Use a GitHub App" sub="If your organisation installs a GitHub App for this repository.">
+            <FixCard id="app" active={fix} set={setFix} icon={<Icon name="bot" />} title="Use a GitHub App" sub="If your organisation installs a GitHub App for this repository.">
               <p className="small">Git Baba will ask for the App ID and its private key (.pem), create a short-lived installation token, and revoke it afterwards.</p>
               <button
                 className="btn primary"
@@ -278,14 +279,14 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
               </button>
             </FixCard>
 
-            <FixCard id="admin" active={fix} set={setFix} icon="✉" title="Ask an organisation owner" sub="When the token is pending approval or your role is too low.">
+            <FixCard id="admin" active={fix} set={setFix} icon={<Icon name="mail" />} title="Ask an organisation owner" sub="When the token is pending approval or your role is too low.">
               <pre className="admin-msg">{adminText}</pre>
               <div className="row">
                 <button className="btn sm" onClick={() => copy(adminText, 'Message')}>
-                  ⧉ Copy message
+                  <Icon name="copy" size={14} /> Copy message
                 </button>
                 <button className="btn sm ghost" onClick={() => open(`https://${diag.host}/${diag.owner}/${diag.name}`)}>
-                  Open repository ↗
+                  Open repository <Icon name="external" size={14} />
                 </button>
               </div>
             </FixCard>
@@ -297,7 +298,7 @@ export function PrFixAssistant({ repoId, base, head, createWithCli, retry, useGi
   );
 }
 
-function FixCard({ id, active, set, icon, title, sub, badge, children }: { id: Fix; active: Fix | null; set: (f: Fix) => void; icon: string; title: string; sub: string; badge?: string | null; children: React.ReactNode }) {
+function FixCard({ id, active, set, icon, title, sub, badge, children }: { id: Fix; active: Fix | null; set: (f: Fix) => void; icon: ReactNode; title: string; sub: string; badge?: string | null; children: React.ReactNode }) {
   const open = active === id;
   return (
     <div className={`fix-card ${open ? 'open' : ''}`}>

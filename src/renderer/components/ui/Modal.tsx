@@ -107,7 +107,7 @@ export function Spinner({ label }: { label?: string }) {
  * The animated "in progress" scene shown over a dialog while Git works: two ends joined by a wire with
  * packets travelling along it, and one short line of what is happening.
  */
-export function Working({ from, to, label, icon = '⬆' }: { from?: ReactNode; to?: ReactNode; label: ReactNode; icon?: ReactNode }) {
+export function Working({ from, to, label, icon = <Icon name="up" /> }: { from?: ReactNode; to?: ReactNode; label: ReactNode; icon?: ReactNode }) {
   return (
     <div className="wk" role="status" aria-live="polite">
       <div className="wk-scene">

@@ -1,2 +1,5 @@
 /* The app fills its window and scrolls inside it; a story or docs page scrolls as a page. */
 body { overflow: auto; }
+/* A whole screen: as tall as the window, as in the app. */
+.sb-window { display: flex; height: 100vh; }
+.sb-window > * { flex: 1; min-width: 0; }

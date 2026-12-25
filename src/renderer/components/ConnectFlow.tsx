@@ -4,6 +4,8 @@ import { providerInfo, type ProviderId } from '../../shared/providers';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { ProviderMono } from './ProviderMono';
+import { Avatar } from './ui/Avatar';
+import { Icon } from './ui/Icon';
 
 /** Recognises a pasted token by its shape, so the user sees at once whether it is the right kind. */
 function tokenKind(provider: ProviderId, t: string): { ok: boolean; label: string } | null {
@@ -112,19 +114,19 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
         <div className="cf-steps" aria-label="Steps">
           {['Where', 'Token', 'Ready'].map((label, i) => (
             <span key={label} className={`cf-step ${step > i + 1 ? 'done' : step === i + 1 ? 'on' : ''}`}>
-              <i>{step > i + 1 ? '✓' : i + 1}</i>
+              <i>{step > i + 1 ? <Icon name="ok" size={14} /> : i + 1}</i>
               {label}
             </span>
           ))}
         </div>
         <button className="cf-x" onClick={onCancel} title="Close" aria-label="Close">
-          ✕
+          <Icon name="close" size={14} />
         </button>
       </div>
 
       {phase.k === 'done' ? (
         <div className="cf-ready">
-          <span className="cf-avatar">{(phase.conn.displayName ?? phase.conn.username).slice(0, 2).toUpperCase()}</span>
+          <Avatar name={phase.conn.username} size={40} />
           <div className="cf-who">
             <strong>{phase.conn.displayName ?? phase.conn.username}</strong>
             <span className="mono">
@@ -133,7 +135,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
             </span>
           </div>
           <span className="cf-lock" title={phase.conn.remembered ? 'Encrypted on this computer, sent only to this server' : 'Kept for this session only'}>
-            🔒
+            <Icon name="lock" size={14} />
           </span>
           <button className="btn primary" onClick={() => onDone(phase.conn)}>
             Done
@@ -158,7 +160,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
                   </span>
                 ) : (
                   <button className="cf-chip add" onClick={() => (setOrg(''), setTypingOrg(true))}>
-                    ＋
+                    <Icon name="plus" size={14} />
                   </button>
                 )}
               </div>
@@ -169,7 +171,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
                   <input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} placeholder="username" spellCheck={false} />
                 </span>
                 <span className="cf-type">
-                  <span className="cf-pre">✉</span>
+                  <span className="cf-pre"><Icon name="mail" size={14} /></span>
                   <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Atlassian email" spellCheck={false} />
                 </span>
               </div>
@@ -177,18 +179,18 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
               <div className="cf-chips">
                 {known.hosts.map((h) => (
                   <button key={h} className={`cf-chip ${!typingHost && host === h ? 'on' : ''}`} onClick={() => (setHost(h), setTypingHost(false))}>
-                    {h === info.host ? '☁ ' : '🏢 '}
+                    {h === info.host ? <Icon name="cloud" size={14} /> : <Icon name="building" size={14} />}
                     <b>{h}</b>
                   </button>
                 ))}
                 {typingHost ? (
                   <span className="cf-type">
-                    <span className="cf-pre">🏢</span>
+                    <span className="cf-pre"><Icon name="building" size={14} /></span>
                     <input autoFocus value={host} onChange={(e) => setHost(e.target.value)} placeholder={provider === 'gitlab' ? 'gitlab.company.com' : 'git.company.com'} spellCheck={false} />
                   </span>
                 ) : (
                   <button className="cf-chip add" onClick={() => (setHost(''), setTypingHost(true))} title="Self-hosted server">
-                    ＋ 🏢
+                    <Icon name="plus" size={14} /> <Icon name="building" size={14} />
                   </button>
                 )}
               </div>
@@ -201,7 +203,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
             <div className="cf-token">
               <div className="cf-get">
                 <button className="cf-open" disabled={!where || !page} onClick={() => open(page)}>
-                  <ProviderMono id={provider} size={18} /> Get a token ↗
+                  <ProviderMono id={provider} size={18} /> Get a token <Icon name="external" size={14} />
                 </button>
                 <span className="cf-scopes">
                   {(SCOPES[provider] ?? []).map((s) => (
@@ -222,7 +224,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
                 }}
               >
                 <button className="cf-paste" disabled={!where || phase.k === 'checking'} onClick={() => void pasteToken()} title="Paste the token from the clipboard">
-                  📋
+                  <Icon name="paste" size={14} />
                 </button>
                 <input
                   ref={tokenRef}
@@ -248,7 +250,7 @@ export function ConnectFlow({ provider, onDone, onCancel }: { provider: Provider
                 />
                 {kind && <span className={`cf-kind ${kind.ok ? '' : 'bad'}`}>{kind.label}</span>}
                 <button className="cf-eye" onClick={() => setReveal((r) => !r)} title={reveal ? 'Hide' : 'Show'} disabled={!token}>
-                  {reveal ? '🙈' : '👁'}
+                  {reveal ? <Icon name="eye-off" size={14} /> : <Icon name="eye" size={14} />}
                 </button>
                 {phase.k === 'checking' ? (
                   <span className="cf-spin" aria-label="Checking" />

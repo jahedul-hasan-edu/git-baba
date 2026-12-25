@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { BlameInfo, DiffHunk, DiffLine, FileDiff } from '../../shared/types';
-import { initials } from '../pages/history/graphStyle';
 import { call } from '../services/api';
 import { relative } from './FileDiffList';
 import { Notice } from './ui/Notice';
 import { useTopLayer } from './ui/useTopLayer';
+import { Menu, MenuItem, MenuTitle } from './ui/Menu';
+import { EmptyState } from './ui/EmptyState';
+import { Button } from './ui/Button';
+import { Avatar } from './ui/Avatar';
+import { Icon } from './ui/Icon';
 
 const RENDER_LIMIT = 3000;
 
@@ -167,7 +171,7 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
   const hc = hover && hb ? hb.commits[hover.hash] : null;
   const hCount = hover && hb ? hb.lines.filter((x) => x === hover.hash).length : 0;
 
-  if (!diff) return <div className="empty">{emptyText}</div>;
+  if (!diff) return <EmptyState>{emptyText}</EmptyState>;
   const path = diff.status === 'deleted' ? diff.oldPath : diff.newPath;
   const modeChange = diff.oldMode && diff.newMode && diff.oldMode !== diff.newMode ? `Mode ${diff.oldMode} → ${diff.newMode}` : null;
   let budget = showAll ? Infinity : RENDER_LIMIT;
@@ -182,8 +186,8 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
         <span className="badge danger">−{diff.deletions}</span>
         <ViewMenu mode={mode} onMode={setMode} />
       </div>
-      {diff.binary && <div className="empty">Binary file — contents cannot be shown as text.</div>}
-      {!diff.binary && diff.hunks.length === 0 && <div className="empty">{diff.truncated ? 'File is too large to display.' : modeChange ? 'Only the file mode changed.' : 'No content changes.'}</div>}
+      {diff.binary && <EmptyState>Binary file — contents cannot be shown as text.</EmptyState>}
+      {!diff.binary && diff.hunks.length === 0 && <EmptyState>{diff.truncated ? 'File is too large to display.' : modeChange ? 'Only the file mode changed.' : 'No content changes.'}</EmptyState>}
       {diff.truncated && diff.hunks.length > 0 && <Notice tone="warn">This diff is very large and was truncated.</Notice>}
       <table className={`diff ${oldB || newB ? 'blamed' : ''}`} onMouseMove={oldB || newB ? onMove : undefined} onMouseLeave={leave}>
         {mode === 'split' ? (
@@ -249,7 +253,7 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
         createPortal(
           <div ref={card} className={`bl-card ${hover.side === 'old' ? 'before' : 'after'}`} role="tooltip">
             <div className="bl-card-head">
-              <span className="bl-avatar">{initials(hc.author)}</span>
+              <Avatar name={hc.author} size={28} />
               <div className="grow" style={{ minWidth: 0 }}>
                 <div className="bl-author">
                   <span className="ellipsis">{hc.author}</span>
@@ -271,12 +275,16 @@ export function DiffViewer({ diff, emptyText = 'Select a file to see its changes
           document.body,
         )}
       {!showAll && totalLines > RENDER_LIMIT && (
-        <div className="empty">
-          Showing the first {RENDER_LIMIT} of {totalLines} lines.{' '}
-          <button className="btn sm" onClick={() => setShowAll(true)}>
-            Show all
-          </button>
-        </div>
+        <EmptyState
+          small
+          action={
+            <Button size="sm" onClick={() => setShowAll(true)}>
+              Show all
+            </Button>
+          }
+        >
+          Showing the first {RENDER_LIMIT} of {totalLines} lines.
+        </EmptyState>
       )}
     </div>
   );
@@ -290,24 +298,22 @@ function ViewMenu({ mode, onMode }: { mode: 'unified' | 'split'; onMode: (m: 'un
   return (
     <div className="hd-more" ref={ref}>
       <button className={`hd-more-btn ${open ? 'on' : ''}`} onClick={() => setOpen((o) => !o)} title="View options" aria-haspopup="menu" aria-expanded={open}>
-        ⋮
+        <Icon name="more" size={14} />
       </button>
       {open && (
-        <div className="hd-menu" role="menu">
-          <div className="hd-menu-h">View</div>
+        <Menu label="View options">
+          <MenuTitle>View</MenuTitle>
           {(
             [
-              ['unified', '☰', 'Unified'],
-              ['split', '◫', 'Side-by-side'],
+              ['unified', <Icon name="list" />, 'Unified'],
+              ['split', <Icon name="split" />, 'Side-by-side'],
             ] as const
           ).map(([m, ico, label]) => (
-            <button key={m} role="menuitemradio" aria-checked={mode === m} className={`hd-mi ${mode === m ? 'on' : ''}`} onClick={() => (onMode(m), setOpen(false))}>
-              <span className="hd-mi-ico">{ico}</span>
-              <span className="grow">{label}</span>
-              {mode === m && <span className="hd-mi-hint">✓</span>}
-            </button>
+            <MenuItem key={m} icon={ico} checked={mode === m} onClick={() => (onMode(m), setOpen(false))}>
+              {label}
+            </MenuItem>
           ))}
-        </div>
+        </Menu>
       )}
     </div>
   );

@@ -13,6 +13,8 @@ import { githubHost } from '../hooks/useAllAccounts';
 import { SignInAs, signInReady, type SignInDraft } from '../components/SignInAs';
 import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
+import { Segmented } from '../components/ui/Segmented';
+import { Icon } from '../components/ui/Icon';
 
 type Stage = 'info' | 'summary' | 'workflow';
 const LOCAL = '__local';
@@ -229,11 +231,11 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                 </optgroup>
               ))}
               <optgroup label="This computer">
-                <option value={LOCAL} data-icon="💻">
+                <option value={LOCAL} data-icon="laptop">
                   Local only
                 </option>
               </optgroup>
-              <option value={ADD} data-icon="＋">
+              <option value={ADD} data-icon="plus">
                 Add account…
               </option>
             </Select>
@@ -273,18 +275,15 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
               </div>
               <div className="field">
                 <label>Visibility</label>
-                <div className="cr-vis" role="radiogroup" aria-label="Visibility">
-                  {(
-                    [
-                      ['private', '🔒', 'Private'],
-                      ['public', '🌐', 'Public'],
-                    ] as const
-                  ).map(([v, ico, label]) => (
-                    <button key={v} className={visibility === v ? 'on' : ''} onClick={() => setVisibility(v)} aria-pressed={visibility === v}>
-                      {ico} {label}
-                    </button>
-                  ))}
-                </div>
+                <Segmented
+                  label="Visibility"
+                  value={visibility}
+                  onChange={setVisibility}
+                  options={[
+                    { value: 'private', label: <><Icon name="lock" size={14} /> Private</> },
+                    { value: 'public', label: <><Icon name="globe" size={14} /> Public</> },
+                  ]}
+                />
               </div>
             </div>
           )}
@@ -300,7 +299,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
             <label>Save to</label>
             <div className="clone-dest">
               <span className="clone-dest-ico" aria-hidden>
-                📁
+                <Icon name="folder" size={14} />
               </span>
               <button className="clone-dest-pick mono ellipsis" onClick={pickFolder} title="Choose folder">
                 {folder?.path ?? 'Choose a folder…'}
@@ -328,7 +327,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
           <div className={`cr-preview ${infoComplete ? 'ready' : ''}`}>
             <span className="cr-preview-ico" aria-hidden>
-              {localOnly ? '💻' : visibility === 'private' ? '🔒' : '🌐'}
+              {localOnly ? <Icon name="laptop" size={14} /> : visibility === 'private' ? <Icon name="lock" size={14} /> : <Icon name="globe" size={14} />}
             </span>
             <span className="grow ellipsis">
               <strong>{localOnly ? name || 'name' : `${owner || 'owner'}/${name || 'name'}`}</strong>
@@ -413,7 +412,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
 
       {awaitingAuth && account && (
         <div className="card">
-          <h3>🔐 Sign in as {account.login}</h3>
+          <h3><Icon name="lock" size={14} /> Sign in as {account.login}</h3>
           <AccountCredentialFields key={credKey} account={account} encryptionAvailable={!!accounts?.encryptionAvailable} purpose="create this repository" onChange={onCred} />
         </div>
       )}

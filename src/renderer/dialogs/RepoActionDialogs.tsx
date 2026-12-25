@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fontToken } from '../services/typeScale';
 import type { AuthContext, CommitDetails, FriendlyError, RepoContributor, RepoSummary, TagInfo } from '../../shared/types';
 import { CONFIGURED } from '../services/configuredAuth';
 import { ErrorPanel } from '../components/ErrorPanel';
@@ -11,25 +10,18 @@ import { shortDate, timeAgo } from '../services/format';
 import { Select } from '../components/Select';
 import { LoadError } from '../components/ui/LoadError';
 import { Button } from '../components/ui/Button';
-function initials(name: string): string {
-  const parts = name.trim().split(/[\s._-]+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
-}
+import { Segmented } from '../components/ui/Segmented';
+import { Tabs } from '../components/ui/Tabs';
+import { SearchField } from '../components/ui/SearchField';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Avatar } from '../components/ui/Avatar';
+import { Icon } from '../components/ui/Icon';
 
-/** Stable hue per name so the same person always gets the same avatar colour. */
+/** Stable hue per name, so the same account keeps its colour. */
 export function hueOf(s: string): number {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
   return h;
-}
-
-export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-  const hue = hueOf(name);
-  return (
-    <span className="avatar" style={{ width: size, height: size, fontSize: fontToken(size * 0.4), background: `hsl(${hue} 55% 32%)`, color: `hsl(${hue} 90% 88%)` }}>
-      {initials(name)}
-    </span>
-  );
 }
 
 // ---------------------------------------------------------------- duplicate
@@ -55,7 +47,7 @@ export function DuplicateRepoDialog({ repo, onClose, onDone }: { repo: RepoSumma
   return (
     <Modal
       title="Duplicate Repository"
-      icon="⧉"
+      icon={<Icon name="copy" />}
       size="sm"
       onClose={onClose}
       locked={busy}
@@ -78,7 +70,7 @@ export function DuplicateRepoDialog({ repo, onClose, onDone }: { repo: RepoSumma
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && valid && !busy && run()} />
       </label>
       <div className="small muted ellipsis" title={`${parent}\\${name}`}>
-        📁 {parent}\{name || '…'}
+        <Icon name="folder" size={14} /> {parent}\{name || '…'}
       </div>
       {error && <ErrorPanel error={error} />}
     </Modal>
@@ -119,16 +111,22 @@ export function ContributorsDialog({ repo, onClose }: { repo: RepoSummary; onClo
   const label: Record<ContributorFilter, string> = { all: 'All', joined: 'Joined', active: 'Active', left: 'Removed' };
 
   return (
-    <Modal title={`Contributors · ${repo.name}`} icon="👥" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+    <Modal title={`Contributors · ${repo.name}`} icon={<Icon name="users" />} onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
       <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <div className="segmented sm">
-          {(Object.keys(label) as ContributorFilter[]).map((k) => (
-            <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>
-              {label[k]} <span className="muted">{counts[k]}</span>
-            </button>
-          ))}
-        </div>
-        <input className="grow" style={{ minWidth: 140 }} placeholder="Filter by name or email…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Segmented
+          label="Contributors to show"
+          value={filter}
+          onChange={setFilter}
+          options={(Object.keys(label) as ContributorFilter[]).map((k) => ({
+            value: k,
+            label: (
+              <>
+                {label[k]} <span className="muted">{counts[k]}</span>
+              </>
+            ),
+          }))}
+        />
+        <SearchField className="grow" value={q} onChange={setQ} placeholder="Filter by name or email…" />
       </div>
       <div className="small muted" style={{ marginBottom: 8 }}>
         From local history (all branches). <b>Joined</b>: first commit in the last 30 days · <b>Removed</b>: no commits for 90+ days.
@@ -234,22 +232,24 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
   const tag = tags?.find((t) => t.name === tagName) ?? null;
 
   return (
-    <Modal title={`Last Commit & Tag · ${repo.name}`} icon="◉" size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
-      <div className="segmented mb" role="tablist">
-        <button className={tab === 'commit' ? 'on' : ''} onClick={() => setTab('commit')}>
-          ◉ Last commit
-        </button>
-        <button className={tab === 'tag' ? 'on' : ''} onClick={() => setTab('tag')}>
-          🏷 Last tag{tags && tags.length > 0 ? ` · ${tags[0].name}` : ''}
-        </button>
-      </div>
+    <Modal title={`Last Commit & Tag · ${repo.name}`} icon={<Icon name="commit" />} size="lg" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+      <Tabs
+        className="mb"
+        label="Last commit and tag"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: 'commit', label: <><Icon name="commit" size={14} /> Last commit</> },
+          { id: 'tag', label: <><Icon name="tag" size={14} /> Last tag{tags && tags.length > 0 ? ` · ${tags[0].name}` : ''}</> },
+        ]}
+      />
 
       {error && <ErrorPanel error={error} />}
 
       {tab === 'commit' && (
         <>
           {head === undefined && !error && <Spinner label="Loading commit…" />}
-          {head === null && <div className="empty small">This repository has no commits yet.</div>}
+          {head === null && <EmptyState small>This repository has no commits yet.</EmptyState>}
           {head && <CommitView repoId={repo.id} hash={head} />}
         </>
       )}
@@ -258,14 +258,14 @@ export function LastCommitDialog({ repo, onClose }: { repo: RepoSummary; onClose
         <>
           {!!tagsError && <LoadError what="the tags" error={tagsError} onRetry={() => setAttempt((n) => n + 1)} />}
           {tags === null && !tagsError && <Spinner label="Loading tags…" />}
-          {tags && tags.length === 0 && <div className="empty small">This repository has no tags yet.</div>}
+          {tags && tags.length === 0 && <EmptyState small>This repository has no tags yet.</EmptyState>}
           {tags && tag && (
             <CommitView
               repoId={repo.id}
               hash={tag.commit}
               banner={
                 <div className="tag-banner">
-                  <span className="ref-badge tag">🏷 {tag.name}</span>
+                  <span className="ref-badge tag"><Icon name="tag" size={14} /> {tag.name}</span>
                   <div className="grow small" style={{ minWidth: 0 }}>
                     {tag.annotated ? 'Annotated tag' : 'Lightweight tag'}
                     {tag.tagger ? ` by ${tag.tagger}` : ''}
@@ -332,7 +332,7 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
   return (
     <Modal
       title="Remove Repository"
-      icon="⚠"
+      icon={<Icon name="warn" />}
       size="sm"
       alert
       onClose={onClose}
@@ -349,9 +349,9 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
       }
     >
       <div className="pu-chips mb">
-        <span className="pu-chip">📌 Off the sidebar</span>
-        <span className="pu-chip">🔑 Saved credentials forgotten</span>
-        {deleteFolder ? <span className="pu-chip warn" title={repo.path}>🗑 Folder → Recycle Bin</span> : <span className="pu-chip ok" title={repo.path}>📁 Files stay on disk</span>}
+        <span className="pu-chip"><Icon name="pin" size={14} /> Off the sidebar</span>
+        <span className="pu-chip"><Icon name="key" size={14} /> Saved credentials forgotten</span>
+        {deleteFolder ? <span className="pu-chip warn" title={repo.path}><Icon name="trash" size={14} /> Folder → Recycle Bin</span> : <span className="pu-chip ok" title={repo.path}><Icon name="folder" size={14} /> Files stay on disk</span>}
       </div>
       {error && <ErrorPanel error={error} onAction={() => void run()} available={['retry']} />}
       {!!optionsError && <LoadError what="how this repository signs in" error={optionsError} onRetry={() => setOptionsTry((n) => n + 1)} />}

@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { GhRepoContext } from "../../../shared/github";
 import { SecureActionDialog } from "../../components/github/SecureActionDialog";
 import { Modal } from "../../components/ui/Modal";
 import { RemoveRepoDialog } from "../../dialogs/RepoActionDialogs";
 import { call } from "../../services/api";
 import { useApp } from "../../state/AppState";
+import { Switch } from "../../components/ui/Switch";
+import { Badge } from "../../components/ui/Badge";
+import { Icon } from "../../components/ui/Icon";
 
 type Step = "idle" | "github" | "local";
 
@@ -43,13 +46,13 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
       {open && (
         <Modal
           title="Remove repository"
-          icon="🗑"
+          icon={<Icon name="trash" />}
           size="sm"
           onClose={() => setOpen(false)}
         >
           <div className="dz">
             <Layer
-              icon="📌"
+              icon={<Icon name="pin" />}
               title="Remove from Git Baba"
               sub="Sidebar entry and saved credentials"
               on
@@ -57,7 +60,7 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
             />
             {repo.exists && (
               <Layer
-                icon="🗑"
+                icon={<Icon name="trash" />}
                 title="Move the folder to the Recycle Bin"
                 sub={repo.path}
                 mono
@@ -67,7 +70,7 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
             )}
             {repo.github && (
               <Layer
-                icon="☁"
+                icon={<Icon name="cloud" />}
                 title={`Delete ${full || "the repository"} on GitHub`}
                 sub={
                   canDeleteRemote
@@ -105,7 +108,7 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
       {step === "github" && ctx && (
         <SecureActionDialog
           title={`Delete ${full}`}
-          icon="🗑"
+          icon={<Icon name="trash" />}
           danger
           confirmLabel="Delete on GitHub"
           repoId={repo.id}
@@ -132,11 +135,11 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
         >
           <div className="pu-chips">
             <span className="pu-chip">
-              {ctx.isPrivate ? "🔒 private" : "🌐 public"}
+              {ctx.isPrivate ? <><Icon name="lock" size={14} /> private</> : <><Icon name="globe" size={14} /> public</>}
             </span>
-            <span className="pu-chip">⎇ {ctx.defaultBranch}</span>
+            <span className="pu-chip"><Icon name="branch" size={14} /> {ctx.defaultBranch}</span>
             <span className="pu-chip ok">
-              👑 {ctx.permissions.level.toLowerCase()}
+              <Icon name="crown" size={14} /> {ctx.permissions.level.toLowerCase()}
             </span>
           </div>
         </SecureActionDialog>
@@ -176,7 +179,7 @@ function Layer({
   mono,
   onToggle,
 }: {
-  icon: string;
+  icon: ReactNode;
   title: string;
   sub: string;
   on: boolean;
@@ -187,12 +190,8 @@ function Layer({
   onToggle?: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={`dz-layer ${on ? "on" : ""} ${danger ? "danger" : ""}`}
-      disabled={locked || disabled}
-      onClick={onToggle}
-      aria-pressed={on}
+    <label
+      className={`dz-layer ${on ? "on" : ""} ${danger ? "danger" : ""} ${locked || disabled ? "off" : ""}`}
     >
       <span className="dz-ico">{icon}</span>
       <span className="grow" style={{ minWidth: 0 }}>
@@ -202,10 +201,15 @@ function Layer({
         </span>
       </span>
       {locked ? (
-        <span className="dz-lock">always</span>
+        <Badge>always</Badge>
       ) : (
-        <span className="dz-switch" aria-hidden />
+        <Switch
+          tone={danger ? "danger" : "warn"}
+          checked={on}
+          disabled={disabled}
+          onChange={onToggle}
+        />
       )}
-    </button>
+    </label>
   );
 }

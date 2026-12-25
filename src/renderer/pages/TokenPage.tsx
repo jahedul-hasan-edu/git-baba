@@ -10,6 +10,7 @@ import { AppKeyFiles } from '../components/AppKeyFiles';
 import { Notice } from '../components/ui/Notice';
 import { LoadError } from '../components/ui/LoadError';
 import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
 
 /** Raised when the saved App keys change, so the "Sign in as" dropdown can reload them. */
 export const APP_KEYS_CHANGED = 'gb:app-keys-changed';
@@ -287,7 +288,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
       {token ? (
         <div className="tk-result">
           <div className="tk-result-top">
-            <span className="tk-ok">✓ Token ready</span>
+            <span className="tk-ok"><Icon name="ok" size={14} /> Token ready</span>
             <span className="grow" />
             <span className="small muted">clears in {mmss(secondsLeft)}</span>
           </div>
@@ -325,7 +326,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
               </button>
             </span>
           ) : app ? (
-            installed ? <span className="tk-st ok">✓ Installed</span> : <span className="tk-st warn">Not installed</span>
+            installed ? <span className="tk-st ok"><Icon name="ok" size={14} /> Installed</span> : <span className="tk-st warn">Not installed</span>
           ) : null}
         </div>
       )}
@@ -357,7 +358,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
           {apps.map((a) => (
             <div key={a.id} className={`tk-li ${pickApps.has(a.id) ? 'on' : ''}`}>
               <button className={`tk-cb ${pickApps.has(a.id) ? 'on' : ''}`} onClick={() => setPickApps((s) => toggle(s, a.id))} aria-label={`Select ${a.name}`}>
-                {pickApps.has(a.id) && '✓'}
+                {pickApps.has(a.id) && <Icon name="ok" size={14} />}
               </button>
               <button className="tk-li-main" onClick={() => void useSaved(a)} title="Use this key once" disabled={!a.hasKey}>
                 <strong className="mono ellipsis">{a.name || a.slug}</strong>
@@ -387,7 +388,7 @@ export function TokenPage({ onClose }: { onClose?: () => void }) {
           {activeTokens.map((t) => (
             <div key={t.id} className={`tk-li ${pickTokens.has(t.id) ? 'on' : ''}`}>
               <button className={`tk-cb ${pickTokens.has(t.id) ? 'on' : ''}`} onClick={() => setPickTokens((s) => toggle(s, t.id))} aria-label={`Select ${t.masked}`}>
-                {pickTokens.has(t.id) && '✓'}
+                {pickTokens.has(t.id) && <Icon name="ok" size={14} />}
               </button>
               <span className="tk-li-main static">
                 <strong className="mono ellipsis">{t.masked}</strong>

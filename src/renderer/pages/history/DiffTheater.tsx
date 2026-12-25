@@ -6,6 +6,10 @@ import { DiffViewer } from '../../components/DiffViewer';
 import { fileIcon } from './CommitFilesExplorer';
 import { prefGet, prefSet } from '../../services/repoPrefs';
 import { isTopLayer, useTopLayer } from '../../components/ui/useTopLayer';
+import { Segmented } from '../../components/ui/Segmented';
+import { SearchField } from '../../components/ui/SearchField';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon } from '../../components/ui/Icon';
 
 interface Folder {
   /** Full path of the folder ('' for the root). */
@@ -228,7 +232,7 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
             ›
           </span>
           <span className="dt-folder-ico" aria-hidden>
-            {isOpen ? '📂' : '📁'}
+            {isOpen ? <Icon name="folder" size={14} /> : <Icon name="folder" size={14} />}
           </span>
           <span className="ellipsis grow">{c.name}</span>
           {!isOpen && (
@@ -294,11 +298,11 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
           <button onClick={() => setPrefs((x) => ({ ...x, size: stepFont(x.size, 1) }))}>A+</button>
         </div>
         <button className={`dt-toggle ${prefs.wrap ? 'on' : ''}`} onClick={() => setPrefs((x) => ({ ...x, wrap: !x.wrap }))} title="Wrap long lines ( w )">
-          ↩ Wrap
+          <Icon name="wrap" size={14} /> Wrap
         </button>
         {file && onViewFile && file.status !== 'deleted' && (
           <button className="btn sm" onClick={() => onViewFile(file)} title="Whole file at this commit">
-            👁 Full file
+            <Icon name="eye" size={14} /> Full file
           </button>
         )}
       </header>
@@ -306,39 +310,41 @@ export function DiffTheater({ files, diffs, start, context, highlight, onClose, 
       <div className="dt-body">
         <aside className="dt-rail">
           <div className="dt-rail-head">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${files.length} files…`} spellCheck={false} />
+            <SearchField value={q} onChange={setQ} placeholder={`Filter ${files.length} files…`} />
             <div className="small muted">
               {files.length} files · <span className="text-ok">+{totals.add}</span> <span className="text-danger">−{totals.del}</span>
             </div>
           </div>
           <div className="dt-rail-tools">
-            <div className="dt-seg" role="radiogroup" aria-label="File view">
-              <button role="radio" aria-checked={prefs.tree} className={prefs.tree ? 'on' : ''} onClick={() => setPrefs((x) => ({ ...x, tree: true }))} title="Folders">
-                ▤ Tree
-              </button>
-              <button role="radio" aria-checked={!prefs.tree} className={!prefs.tree ? 'on' : ''} onClick={() => setPrefs((x) => ({ ...x, tree: false }))} title="Flat list">
-                ☰ List
-              </button>
-            </div>
+            <Segmented
+              size="sm"
+              label="File view"
+              value={prefs.tree}
+              onChange={(tree) => setPrefs((x) => ({ ...x, tree }))}
+              options={[
+                { value: true, label: <><Icon name="tree" size={14} /> Tree</>, title: 'Folders' },
+                { value: false, label: <><Icon name="list" size={14} /> List</>, title: 'Flat list' },
+              ]}
+            />
             {prefs.tree && folderPaths.length > 0 && (
               <>
                 <span className="spacer" />
                 <button className="dt-mini" onClick={() => setClosed(new Set())} title="Expand all folders">
-                  ⊞
+                  <Icon name="expand" size={14} />
                 </button>
                 <button className="dt-mini" onClick={() => setClosed(new Set(folderPaths))} title="Collapse all folders">
-                  ⊟
+                  <Icon name="collapse" size={14} />
                 </button>
               </>
             )}
           </div>
           <div className="dt-rail-list" ref={rail}>
-            {shown.length === 0 && <div className="small muted dt-none">No file matches “{q}”.</div>}
+            {shown.length === 0 && <EmptyState small>No file matches “{q}”.</EmptyState>}
             {prefs.tree ? renderFolder(tree, 0) : shown.map((f) => fileRow(f, 0, false))}
           </div>
         </aside>
         <main className={`dt-main ${prefs.wrap ? '' : 'nowrap'}`} ref={main} style={{ ['--fs-code' as string]: `${prefs.size}px` }}>
-          {diff ? <DiffViewer key={path} diff={diff} highlight={highlight} /> : <div className="empty">No textual changes for this file.</div>}
+          {diff ? <DiffViewer key={path} diff={diff} highlight={highlight} /> : <EmptyState>No textual changes for this file.</EmptyState>}
         </main>
       </div>
       <footer className="dt-foot small muted">

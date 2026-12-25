@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { AccountProfile, ContributionDay } from '../../../shared/github';
 import { ErrorPanel } from '../../components/ErrorPanel';
-import { Avatar, Skeleton, useGh } from '../../components/github/common';
+import { Skeleton, useGh } from '../../components/github/common';
 import { openExternal } from '../../components/github/SecureActionDialog';
 import { call } from '../../services/api';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -46,14 +48,14 @@ export function ProfileOverview({ onProfile }: { onProfile?: (p: AccountProfile)
       </div>
 
       <div className="stat-tiles">
-        <Stat icon="◉" label="Commits" value={c.commits} />
-        <Stat icon="⇄" label="Pull requests" value={c.pullRequests} />
-        <Stat icon="✓" label="Reviews" value={c.reviews} />
+        <Stat icon={<Icon name="commit" />} label="Commits" value={c.commits} />
+        <Stat icon={<Icon name="pr" />} label="Pull requests" value={c.pullRequests} />
+        <Stat icon={<Icon name="ok" />} label="Reviews" value={c.reviews} />
         <Stat icon="!" label="Issues" value={c.issues} />
-        <Stat icon="📦" label="Repos contributed to" value={c.reposContributed} />
-        <Stat icon="🔥" label="Current streak" value={c.currentStreak} suffix=" days" accent />
-        <Stat icon="🏆" label="Longest streak" value={c.longestStreak} suffix=" days" />
-        <Stat icon="📅" label="Busiest day" value={c.busiestDay?.count ?? 0} suffix={c.busiestDay ? ` · ${new Date(c.busiestDay.date).toLocaleDateString()}` : ''} />
+        <Stat icon={<Icon name="box" />} label="Repos contributed to" value={c.reposContributed} />
+        <Stat icon={<Icon name="flame" />} label="Current streak" value={c.currentStreak} suffix=" days" accent />
+        <Stat icon={<Icon name="trophy" />} label="Longest streak" value={c.longestStreak} suffix=" days" />
+        <Stat icon={<Icon name="calendar" />} label="Busiest day" value={c.busiestDay?.count ?? 0} suffix={c.busiestDay ? ` · ${new Date(c.busiestDay.date).toLocaleDateString()}` : ''} />
       </div>
 
       <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -79,13 +81,13 @@ export function ProfileOverview({ onProfile }: { onProfile?: (p: AccountProfile)
           <div className="org-grid">
             {p.organizations.map((o) => (
               <button key={o.login} className="org-chip" onClick={() => openExternal(`https://github.com/${o.login}`)} title={`Open ${o.login} on GitHub`}>
-                <Avatar login={o.login} size={18} />
+                <Avatar name={o.login} />
                 {o.login}
               </button>
             ))}
           </div>
           <div className="small muted mt">
-            Member since {new Date(p.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })} · {p.followers} followers · {p.following} following · ★ {p.starred} starred
+            Member since {new Date(p.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })} · {p.followers} followers · {p.following} following · <Icon name="star" size={14} filled /> {p.starred} starred
           </div>
         </div>
       </div>
@@ -93,7 +95,7 @@ export function ProfileOverview({ onProfile }: { onProfile?: (p: AccountProfile)
   );
 }
 
-function Stat({ icon, label, value, suffix = '', accent }: { icon: string; label: string; value: number; suffix?: string; accent?: boolean }) {
+function Stat({ icon, label, value, suffix = '', accent }: { icon: ReactNode; label: string; value: number; suffix?: string; accent?: boolean }) {
   return (
     <div className={`stat-tile ${accent && value > 0 ? 'accent' : ''}`}>
       <span className="stat-ico">{icon}</span>

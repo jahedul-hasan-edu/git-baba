@@ -5,6 +5,8 @@ import { useApp } from '../state/AppState';
 import { DiffViewer } from './DiffViewer';
 import { Modal } from './ui/Modal';
 import { Notice } from './ui/Notice';
+import { EmptyState } from './ui/EmptyState';
+import { Icon } from './ui/Icon';
 
 export function relative(iso: string): string {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -78,7 +80,7 @@ export function FileDiffList({ repoId, files, diffs, atCommit, search }: { repoI
               {f.binary ? <span className="badge">binary</span> : <><span className="badge ok">+{f.additions}</span><span className="badge danger">−{f.deletions}</span></>}
               <span className="row" onClick={(e) => e.stopPropagation()}>
                 <button className="btn sm ghost" title="Copy file path" onClick={() => copy(f.path, 'File path')}>
-                  ⧉
+                  <Icon name="copy" size={14} />
                 </button>
                 {atCommit && f.status !== 'deleted' && (
                   <button
@@ -90,22 +92,22 @@ export function FileDiffList({ repoId, files, diffs, atCommit, search }: { repoI
                         .catch(showError)
                     }
                   >
-                    👁
+                    <Icon name="eye" size={14} />
                   </button>
                 )}
                 <button className="btn sm ghost" title="Show the file in its folder (does not open or run it)" onClick={() => call('graph:reveal', { repoId, path: f.path }).catch(showError)}>
-                  📂
+                  <Icon name="folder" size={14} />
                 </button>
               </span>
             </div>
-            {isOpen && <div className="file-card-body">{d ? <DiffViewer diff={d} highlight={term} /> : <div className="empty small">No textual changes.</div>}</div>}
+            {isOpen && <div className="file-card-body">{d ? <DiffViewer diff={d} highlight={term} /> : <EmptyState small>No textual changes.</EmptyState>}</div>}
           </div>
         );
       })}
       {viewing && (
         <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="lg" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>
           {viewing.binary ? (
-            <div className="empty">Binary file.</div>
+            <EmptyState>Binary file.</EmptyState>
           ) : (
             <pre className="file-view">
               {viewing.content.split('\n').map((l, i) => (

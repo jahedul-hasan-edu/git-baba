@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { languageColor } from '../../../shared/languages';
 import type { RepoOverview } from '../../../shared/github';
 import type { CodeInfo, FriendlyError } from '../../../shared/types';
-import { Avatar, relTime, Skeleton } from '../../components/github/common';
+import { relTime, Skeleton } from '../../components/github/common';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { LoadError } from '../../components/ui/LoadError';
+import { Avatar } from '../../components/ui/Avatar';
+import { Icon } from '../../components/ui/Icon';
 
 const fmt = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k` : n.toLocaleString());
 const open = (url: string) => void call('shell:openExternal', { url }).catch(() => undefined);
@@ -118,7 +120,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
           <span className="ab-k">About</span>
           {gh && (
             <button className="ab-icon" onClick={() => open(gh.htmlUrl)} title="Open on GitHub">
-              ↗
+              <Icon name="external" size={14} />
             </button>
           )}
         </div>
@@ -129,23 +131,23 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
             <div className="ab-stats">
               <div className={`ab-stat ${gh.viewerStarred ? 'on' : ''}`} title={gh.viewerStarred ? 'You starred this repository' : 'Stars'}>
                 <b>{fmt(gh.stars)}</b>
-                <span>{gh.viewerStarred ? '★' : '☆'} stars</span>
+                <span>{gh.viewerStarred ? <Icon name="star" size={14} filled /> : <Icon name="star" size={14} />} stars</span>
               </div>
               <div className="ab-stat" title="People watching this repository">
                 <b>{fmt(gh.watchers)}</b>
-                <span>◉ watching</span>
+                <span><Icon name="eye" size={14} /> watching</span>
               </div>
               <div className="ab-stat" title="Forks">
                 <b>{fmt(gh.forks)}</b>
-                <span>⑂ forks</span>
+                <span><Icon name="fork" size={14} /> forks</span>
               </div>
             </div>
             <div className="ab-meta">
-              <span>📖 Readme</span>
-              {gh.license && <span>⚖ {gh.license}</span>}
-              {gh.isFork && gh.parent && <span>⑂ from {gh.parent}</span>}
+              <span><Icon name="book" size={14} /> Readme</span>
+              {gh.license && <span><Icon name="scale" size={14} /> {gh.license}</span>}
+              {gh.isFork && gh.parent && <span><Icon name="fork" size={14} /> from {gh.parent}</span>}
               {gh.homepage && (
-                <a onClick={() => open(/^https?:\/\//.test(gh.homepage!) ? gh.homepage! : `https://${gh.homepage}`)}>🔗 {gh.homepage.replace(/^https?:\/\//, '')}</a>
+                <a onClick={() => open(/^https?:\/\//.test(gh.homepage!) ? gh.homepage! : `https://${gh.homepage}`)}><Icon name="link" size={14} /> {gh.homepage.replace(/^https?:\/\//, '')}</a>
               )}
             </div>
           </div>
@@ -232,7 +234,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
               {people.slice(0, 4).map((c, i) => (
                 <div key={c.key} className="ab-person" onClick={() => c.url && open(c.url)} style={{ cursor: c.url ? 'pointer' : 'default' }} title={`${c.name} · ${c.n} commit${c.n === 1 ? '' : 's'}`}>
                   <span className="ab-rank">{i + 1}</span>
-                  <Avatar login={c.name} size={22} />
+                  <Avatar name={c.name} />
                   <span className="grow ab-pname">
                     <span className="ellipsis">{c.name}</span>
                     <span className="ab-bar">
@@ -247,7 +249,7 @@ export function AboutPanel({ repoId, info, isGitHub, providerName = null }: { re
               <div className="ab-stack">
                 {people.slice(4, 14).map((c) => (
                   <span key={c.key} title={`${c.name} · ${c.n}`} onClick={() => c.url && open(c.url)}>
-                    <Avatar login={c.name} size={22} />
+                    <Avatar name={c.name} />
                   </span>
                 ))}
                 {peopleTotal > 14 && <span className="ab-more">+{peopleTotal - 14}</span>}

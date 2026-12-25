@@ -6,6 +6,8 @@ import { call } from '../../services/api';
 import { Notice } from '../../components/ui/Notice';
 import { branchColor } from '../history/graphStyle';
 import { Button } from '../../components/ui/Button';
+import { Segmented } from '../../components/ui/Segmented';
+import { Icon } from '../../components/ui/Icon';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
 const sepOf = (p: string) => (p.includes('\\') ? '\\' : '/');
@@ -75,7 +77,7 @@ export function AddWorktreeDialog(props: {
   return (
     <Modal
       title="New Worktree"
-      icon="🗂"
+      icon={<Icon name="folders" />}
       onClose={onClose}
       locked={busy}
       footer={
@@ -92,14 +94,16 @@ export function AddWorktreeDialog(props: {
         </>
       }
     >
-      <div className="segmented mb" role="tablist">
-        <button className={mode === 'existing' ? 'on' : ''} onClick={() => setMode('existing')}>
-          ⎇ Existing branch
-        </button>
-        <button className={mode === 'new' ? 'on' : ''} onClick={() => setMode('new')}>
-          ＋ New branch
-        </button>
-      </div>
+      <Segmented
+        className="mb"
+        label="Branch"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'existing', label: <><Icon name="branch" size={14} /> Existing branch</> },
+          { value: 'new', label: <><Icon name="plus" size={14} /> New branch</> },
+        ]}
+      />
 
       {mode === 'existing' ? (
         <div className="field">
@@ -122,7 +126,7 @@ export function AddWorktreeDialog(props: {
               value={base}
               onChange={setBase}
               items={toPickerItems([...local, ...remote])}
-              special={[{ name: '', label: 'Current commit (HEAD)', icon: '◉', subject: 'Start from where this window is' }]}
+              special={[{ name: '', label: 'Current commit (HEAD)', icon: <Icon name="commit" />, subject: 'Start from where this window is' }]}
               recentKey="branch-start"
             />
           </div>
@@ -150,20 +154,20 @@ export function AddWorktreeDialog(props: {
 
       {mode === 'new' && base && (
         <div className="small muted mb">
-          ⇣ This worktree keeps up with <strong>{base.replace(/^[^/]+\//, (m) => (remote.some((b) => b.name === base) ? '' : m))}</strong>: when anyone adds commits there, it offers to bring them in.
+          <Icon name="down" size={14} /> This worktree keeps up with <strong>{base.replace(/^[^/]+\//, (m) => (remote.some((b) => b.name === base) ? '' : m))}</strong>: when anyone adds commits there, it offers to bring them in.
         </div>
       )}
       {branch && folder && (
         <div className="wt-preview" style={{ ['--bc' as string]: branchColor(branch) }}>
           <div className="wt-preview-row">
-            <span>🏠</span>
+            <span><Icon name="home" size={14} /></span>
             <span className="ellipsis grow">{repoName}</span>
             <span className="muted small">this repository</span>
           </div>
           <div className="wt-preview-row new">
-            <span>🗂</span>
+            <span><Icon name="folders" size={14} /></span>
             <span className="ellipsis grow mono">{folderOf(folder)}</span>
-            <span className="wt-branch">⎇ {branch}</span>
+            <span className="wt-branch"><Icon name="branch" size={14} /> {branch}</span>
           </div>
         </div>
       )}

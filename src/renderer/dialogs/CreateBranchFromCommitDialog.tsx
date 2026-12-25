@@ -4,6 +4,7 @@ import { Modal } from '../components/ui/Modal';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { PublishBranchDialog } from './BranchDialogs';
+import { Icon } from '../components/ui/Icon';
 
 // Mirrors the main-process branch-name rules so mistakes show while typing.
 function nameProblem(name: string, existing: string[]): string | null {
@@ -43,7 +44,7 @@ export function CreateBranchFromCommitDialog({ repoId, commit, existing, onClose
   return (
     <Modal
       size="sm"
-      icon="⎇"
+      icon={<Icon name="branch" />}
       title="Create branch from commit"
       onClose={onClose}
       locked={busy}

@@ -14,6 +14,7 @@ import { useApp, type RepoTab } from '../state/AppState';
 import { requestNewBranch } from './changes/CleanSlate';
 import { AddWorktreeDialog } from './workspace/WorktreePanel';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { Icon } from '../components/ui/Icon';
 
 const COLLAPSE_KEY = 'gb.repoNav.collapsed';
 const OPEN_KEY = 'gb.repoNav.open';
@@ -297,7 +298,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
                     requestClearFilter();
                   }}
                 >
-                  ✕ filter
+                  <Icon name="close" size={14} /> filter
                 </span>
               )}
             </button>
@@ -333,7 +334,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
                 History
                 {filtered && tab === 'changes' && inWt && (
                   <span className="rn-clear" role="button" title="Show all commits again" onClick={(e) => (e.stopPropagation(), requestClearFilter())}>
-                    ✕ filter
+                    <Icon name="close" size={14} /> filter
                   </span>
                 )}
               </button>

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { AccountProfile, PublicProfilePatch } from '../../../../shared/github';
 import { ErrorPanel } from '../../../components/ErrorPanel';
-import { Avatar, Skeleton, useGh, useMutation } from '../../../components/github/common';
+import { Skeleton, useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { Button } from '../../../components/ui/Button';
+import { Avatar } from '../../../components/ui/Avatar';
+import { Icon } from '../../../components/ui/Icon';
 
 type Form = Required<Omit<PublicProfilePatch, 'hireable'>> & { hireable: boolean };
 
@@ -90,16 +92,16 @@ export function PublicProfile() {
 
       <div className="profile-preview">
         <div className="preview-card">
-          <Avatar login={profile.data.login} size={64} />
+          <Avatar name={profile.data.login} size={40} />
           <div className="preview-name">{form.name || profile.data.login}</div>
           <div className="muted">{profile.data.login}</div>
           {form.bio && <p className="preview-bio">{form.bio}</p>}
           <div className="preview-meta">
-            {form.company && <div>🏢 {form.company}</div>}
-            {form.location && <div>📍 {form.location}</div>}
-            {form.blog && <div>🔗 {form.blog}</div>}
+            {form.company && <div><Icon name="building" size={14} /> {form.company}</div>}
+            {form.location && <div><Icon name="place" size={14} /> {form.location}</div>}
+            {form.blog && <div><Icon name="link" size={14} /> {form.blog}</div>}
             {form.twitter_username && <div>𝕏 @{form.twitter_username}</div>}
-            {form.hireable && <div className="text-ok">✓ Available for hire</div>}
+            {form.hireable && <div className="text-ok"><Icon name="ok" size={14} /> Available for hire</div>}
           </div>
         </div>
       </div>

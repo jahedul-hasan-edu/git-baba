@@ -5,7 +5,8 @@ import { ghContext, metadata, pullRequest } from '../../../../.storybook/github'
 import preview from '../../../../.storybook/preview';
 import { PrList } from './PrList';
 
-const items = [pullRequest, { ...pullRequest, id: 'PR_127', number: 127, title: 'Redraw the tray icon', isDraft: true, headRefName: 'fix/tray-icon' }];
+const waiting = { ...pullRequest, reviewDecision: 'REVIEW_REQUIRED' };
+const items = [waiting, { ...waiting, id: 'PR_127', number: 127, title: 'Redraw the tray icon', headRefName: 'fix/tray-icon' }];
 
 const meta = preview.meta({
   component: PrList,
@@ -33,6 +34,6 @@ export const LoadingMore = meta.story({
 export const Empty = meta.story({
   beforeEach: () => backend({ 'gh:prList': { items: [], total: 0, endCursor: null, hasNextPage: false } }),
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('heading', { name: 'No open pull requests' })).toBeVisible();
+    await expect(await canvas.findByText('No open pull requests')).toBeVisible();
   },
 });

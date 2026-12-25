@@ -1,5 +1,6 @@
 import { setSettingsSection } from '../services/settingsNav';
 import { useApp } from '../state/AppState';
+import { Icon } from './ui/Icon';
 
 /**
  * Sign-in is managed per repository in Security & access ("Sign in as"); no action offers a choice.
@@ -15,7 +16,7 @@ export function SignInRequired({ onOpen }: { onOpen?: () => void }) {
   };
   return (
     <div className="sir">
-      <span className="small muted">🔒 Sign-in not set</span>
+      <span className="small muted"><Icon name="lock" size={14} /> Sign-in not set</span>
       <button type="button" className="btn sm" onClick={open}>
         Set up in Security &amp; access
       </button>

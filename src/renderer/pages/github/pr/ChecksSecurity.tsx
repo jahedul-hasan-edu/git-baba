@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { PrCheck, PrDetails, RefChecks, RepoMetadata } from '../../../../shared/github';
 import type { FriendlyError } from '../../../../shared/types';
 import { ErrorPanel } from '../../../components/ErrorPanel';
@@ -12,13 +12,16 @@ import { LabelGates } from './LabelGates';
 import { Select } from '../../../components/Select';
 import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
-const CHECK_ICON: Record<PrCheck['status'], [string, string, string]> = {
-  passed: ['✓', 'ok', 'Passed'],
-  failed: ['✕', 'danger', 'Failed'],
-  pending: ['○', 'warn', 'Queued'],
-  running: ['◌', 'warn', 'Running'],
-  cancelled: ['⊘', 'muted', 'Cancelled'],
-  skipped: ['⤼', 'muted', 'Skipped'],
+import { Segmented } from '../../../components/ui/Segmented';
+import { EmptyState } from '../../../components/ui/EmptyState';
+import { Icon } from '../../../components/ui/Icon';
+const CHECK_ICON: Record<PrCheck['status'], [ReactNode, string, string]> = {
+  passed: [<Icon name="ok" />, 'ok', 'Passed'],
+  failed: [<Icon name="close" />, 'danger', 'Failed'],
+  pending: [<Icon name="dot" />, 'warn', 'Queued'],
+  running: [<Icon name="waiting" />, 'warn', 'Running'],
+  cancelled: [<Icon name="block" />, 'muted', 'Cancelled'],
+  skipped: [<Icon name="skip" />, 'muted', 'Skipped'],
   neutral: ['–', 'muted', 'Neutral'],
 };
 
@@ -110,17 +113,16 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
   return (
     <div className="fade-in">
       <div className="target-bar">
-        <div className="segmented">
-          <button className={target.kind === 'pr' ? 'on' : ''} onClick={() => setTarget({ kind: 'pr' })}>
-            Latest commit
-          </button>
-          <button className={target.kind === 'commit' ? 'on' : ''} onClick={() => setTarget({ kind: 'commit', oid: commits.data?.commits[0]?.oid ?? pr.headRefOid })}>
-            A commit
-          </button>
-          <button className={target.kind === 'branch' ? 'on' : ''} onClick={() => setTarget({ kind: 'branch', name: pr.headRefName })}>
-            A branch
-          </button>
-        </div>
+        <Segmented
+          label="Checks of"
+          value={target.kind}
+          onChange={(kind) => setTarget(kind === 'pr' ? { kind } : kind === 'commit' ? { kind, oid: commits.data?.commits[0]?.oid ?? pr.headRefOid } : { kind, name: pr.headRefName })}
+          options={[
+            { value: 'pr', label: 'Latest commit' },
+            { value: 'commit', label: 'A commit' },
+            { value: 'branch', label: 'A branch' },
+          ]}
+        />
         {target.kind === 'commit' && (
           <Select kind="commit" value={target.oid} onChange={(e) => setTarget({ kind: 'commit', oid: e.target.value })} className="target-select">
             {(commits.data?.commits ?? [])
@@ -165,34 +167,38 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
                 <span className="mono">{data.oid.slice(0, 7)}</span> {data.headline} {data.date && <span className="muted">· {relTime(data.date)}</span>}
               </div>
               <div className="checks-hero-meta small">
-                <span className="text-ok">✓ {counts.passed}</span>
-                {counts.failed > 0 && <span className="text-danger">✕ {counts.failed}</span>}
-                {counts.running > 0 && <span className="text-warn">◌ {counts.running}</span>}
+                <span className="text-ok"><Icon name="ok" size={14} /> {counts.passed}</span>
+                {counts.failed > 0 && <span className="text-danger"><Icon name="close" size={14} /> {counts.failed}</span>}
+                {counts.running > 0 && <span className="text-warn"><Icon name="waiting" size={14} /> {counts.running}</span>}
                 {counts.other > 0 && <span className="muted">– {counts.other}</span>}
                 <span className={`checks-sec ${counts.securityFailed ? 'danger' : counts.security ? 'ok' : 'muted'}`} title={counts.security === 0 ? 'No code-security workflow ran (CodeQL, dependency review, secret scanning…)' : undefined}>
-                  🛡 {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
+                  <Icon name="shield" size={14} /> {counts.security === 0 ? 'No security checks' : counts.securityFailed ? `${counts.securityFailed} of ${counts.security} security failed` : `Security passed (${counts.security})`}
                 </span>
               </div>
             </div>
-            <div className="segmented sm">
-              {(['all', 'security', 'failed'] as const).map((o) => (
-                <button key={o} className={only === o ? 'on' : ''} onClick={() => setOnly(o)}>
-                  {o === 'all' ? `All ${checks.length}` : o === 'security' ? `Security ${counts.security}` : `Failed ${counts.failed}`}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              size="sm"
+              label="Checks to show"
+              value={only}
+              onChange={setOnly}
+              options={[
+                { value: 'all', label: `All ${checks.length}` },
+                { value: 'security', label: `Security ${counts.security}` },
+                { value: 'failed', label: `Failed ${counts.failed}` },
+              ]}
+            />
           </div>
 
-          {shown.length === 0 && <div className="empty small">{checks.length ? 'Nothing matches this filter.' : 'No checks reported for this commit.'}</div>}
+          {shown.length === 0 && <EmptyState small>{checks.length ? 'Nothing matches this filter.' : 'No checks reported for this commit.'}</EmptyState>}
           {groups.map(([wf, list]) => {
             const failed = list.some((c) => c.status === 'failed');
             const running = list.some((c) => c.status === 'running' || c.status === 'pending');
             return (
               <div key={wf} className={`wf-group ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>
                 <div className="wf-group-head">
-                  <span className={`mr-icon ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>{failed ? '✕' : running ? '◌' : '✓'}</span>
+                  <span className={`mr-icon ${failed ? 'danger' : running ? 'warn' : 'ok'}`}>{failed ? <Icon name="close" size={14} /> : running ? <Icon name="waiting" size={14} /> : <Icon name="ok" size={14} />}</span>
                   <strong className="grow">{wf}</strong>
-                  {list.some(isSecurity) && <span className="badge info">🛡 security</span>}
+                  {list.some(isSecurity) && <span className="badge info"><Icon name="shield" size={14} /> security</span>}
                   <span className="small muted">
                     {list.length} job{list.length === 1 ? '' : 's'}
                   </span>
@@ -224,7 +230,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
                       )}
                       {c.detailsUrl && (
                         <button className="btn sm ghost" onClick={() => call('shell:openExternal', { url: c.detailsUrl! }).catch(() => undefined)}>
-                          ↗
+                          <Icon name="external" size={14} />
                         </button>
                       )}
                     </div>

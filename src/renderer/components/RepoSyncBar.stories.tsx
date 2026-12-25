@@ -1,4 +1,4 @@
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { backend, hoursAgo, inApp, repo, status } from '../../../.storybook/backend';
 import preview from '../../../.storybook/preview';
 import { RepoSyncBar } from './RepoSyncBar';
@@ -42,6 +42,22 @@ export const UpToDate = meta.story({
 export const ToPullAndPush = meta.story({ args: { status: { ...status, ahead: 2, behind: 4 } } });
 
 export const NotPublished = meta.story({ args: { status: { ...status, upstream: null } } });
+
+/** Dropping a stash asks first, as it does in the repository rail. */
+export const DroppingStash = meta.story({
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /login-form/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Stash/ }));
+    const [drop] = await canvas.findAllByTitle('Drop this stash');
+    drop.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Drop Stash' });
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
+    // The stash list stays open behind it and must not cover it.
+    const { left, top, width } = dialog.getBoundingClientRect();
+    await waitFor(() => expect(dialog.contains(document.elementFromPoint(left + width / 2, top + 8))).toBe(true));
+  },
+});
 
 /** Apply, Pop and Drop show on hover, and also when the keyboard reaches them. */
 export const StashActionsByKeyboard = meta.story({

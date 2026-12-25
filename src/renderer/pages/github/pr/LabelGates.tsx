@@ -4,6 +4,7 @@ import { useGh, useMutation } from '../../../components/github/common';
 import { call } from '../../../services/api';
 import { Hourglass } from '../../../components/Hourglass';
 import { Button } from '../../../components/ui/Button';
+import { Icon } from '../../../components/ui/Icon';
 
 interface Props {
   repoId: string;
@@ -69,7 +70,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
       setNote({
         gate: watching.workflow,
         tone: watchedStatus.passed ? 'ok' : 'warn',
-        text: watchedStatus.passed ? `✓ ${watching.workflow} passed — the pull request can move on.` : `${watching.workflow} finished but still failed. Open its logs below to see why.`,
+        text: watchedStatus.passed ? `${watching.workflow} passed — the pull request can move on.` : `${watching.workflow} finished but still failed. Open its logs below to see why.`,
       });
       onChanged();
     }
@@ -164,7 +165,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
         return (
           <div key={g.workflowId} className={`label-gate ${state}`}>
             <div className="label-gate-head">
-              <span className="label-gate-icon">🏷</span>
+              <span className="label-gate-icon"><Icon name="tag" size={14} /></span>
               <div className="grow" style={{ minWidth: 0 }}>
                 <strong>{g.name}</strong>
                 <div className="small muted">
@@ -188,7 +189,7 @@ export function LabelGates({ repoId, pr, metadata, canWrite, checks, onChanged, 
                     key={l}
                     variant="main"
                     size="sm"
-                    icon="＋"
+                    icon={<Icon name="plus" />}
                     busy={working === `${g.workflowId}:${l}`}
                     disabled={!canWrite || busy || working !== null}
                     title={canWrite ? (repoHasLabel(l) ? `Add “${l}” to this pull request` : `“${l}” does not exist in the repository yet — it will be created`) : 'Changing labels needs write access'}
