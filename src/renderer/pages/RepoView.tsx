@@ -166,10 +166,12 @@ export function RepoView() {
     if (!autoSignIn || !repoId) return;
     let live = true;
     void (async () => {
+      // Reading the list again takes seconds with many repositories: the next step does not wait for it.
+      let shown = Promise.resolve();
       for (let more = true; more && live; ) {
         const step = await call('repo:autoSignIn', { repoId });
         more = step.more;
-        if (step.changed) await refreshRepos();
+        if (step.changed) shown = shown.then(refreshRepos);
       }
     })().catch(() => undefined);
     return () => {
