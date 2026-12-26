@@ -158,7 +158,7 @@ static RULES: Lazy<Vec<Rule>> = Lazy::new(|| {
             ["review-auth", "open-settings"]
         ),
         rule!(
-            r"Could not resolve host|Failed to connect|Connection timed out|Connection refused|Network is unreachable|unable to access .*: (Recv|Send) failure|SSL certificate problem|Operation timed out",
+            r"Could not resolve host|Failed to connect|Connection timed out|Connection refused|Network is unreachable|unable to access .*: (Recv|Send) failure|SSL certificate problem|Operation timed out|connect to host .* port \d+|No route to host|Connection (closed|reset) by|kex_exchange_identification|banner exchange",
             "network",
             "Network Problem",
             "The remote server could not be reached.",
@@ -448,5 +448,21 @@ mod tests {
             "permission-denied"
         );
         assert_eq!(code("fatal: not a git repository"), "not-a-repo");
+        // ssh without a connection says nothing about the key; a refused key is something else.
+        let end = "\nfatal: Could not read from remote repository.";
+        for said in [
+            "ssh: Could not resolve hostname gitlab.com: Name or service not known",
+            "ssh: connect to host gitlab.com port 22: No route to host",
+            "Connection closed by 172.65.251.78 port 22",
+            "Connection reset by 172.65.251.78 port 22",
+            "kex_exchange_identification: read: Connection reset by peer",
+            "banner exchange: Connection to 172.65.251.78 port 22: Software caused connection abort",
+        ] {
+            assert_eq!(code(&format!("{said}{end}")), "network", "{said}");
+        }
+        let refused = code(&format!(
+            "git@gitlab.com: Permission denied (publickey).{end}"
+        ));
+        assert_ne!(refused, "network");
     }
 }

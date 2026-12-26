@@ -60,7 +60,7 @@ pub fn parse_ssh_test_output(code: Option<i32>, output: &str, host: &str) -> Val
             format!("{host}'s host key does not match the one saved in known_hosts. Check https://docs.github.com/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints before trusting it."),
         );
     }
-    if ci(r"Could not resolve hostname|Connection timed out|Connection refused|Network is unreachable|Operation timed out|connect to host .* port \d+|Connection closed by remote host|kex_exchange_identification").is_match(output) {
+    if ci(r"Could not resolve hostname|Connection timed out|Connection refused|Network is unreachable|Operation timed out|connect to host .* port \d+|No route to host|Connection (closed|reset) by|kex_exchange_identification|banner exchange").is_match(output) {
         return res(
             false,
             Value::Null,

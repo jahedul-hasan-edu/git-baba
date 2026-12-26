@@ -6,9 +6,13 @@
 //   node scripts/git-http-standin.cjs <folder with bare repositories> <user> <token> [<other token> <App token>]
 //
 // Hooks of the repositories see which token was used: GB_TOKEN is "first", "other", or "app".
+// As a proxy (Git's http.proxy) it answers for https://github.com too, with the test's certificate.
 // Prints "listening <port>", then one line per request: "ok" or "refused", method and path.
 
+const fs = require('node:fs');
 const http = require('node:http');
+const path = require('node:path');
+const tls = require('node:tls');
 const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 
@@ -61,5 +65,13 @@ const server = http.createServer((req, res) => {
     res.writeHead(end < 0 ? 500 : status, headers);
     res.end(end < 0 ? '' : all.subarray(end + 4));
   });
+});
+server.on('connect', (req, socket) => {
+  const { key, cert } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-github-tls.json'), 'utf8'));
+  socket.on('error', () => undefined);
+  socket.write('HTTP/1.1 200 OK\r\n\r\n');
+  const secure = new tls.TLSSocket(socket, { isServer: true, key, cert });
+  secure.on('error', () => undefined);
+  server.emit('connection', secure);
 });
 server.listen(0, '127.0.0.1', () => console.log(`listening ${server.address().port}`));

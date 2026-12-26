@@ -463,8 +463,18 @@ async fn workflow_files_as_app(w: &mut World, port: &str) {
         "signIn": { "commit": "account", "others": "app", "appId": app_id, "appKeyPath": pem },
         "githubApp": { "appId": app_id, "owner": "standco", "repo": "widgets" },
     });
-    let url = format!("http://127.0.0.1:{port}/standco/widgets.git");
-    let dir = w.repo("appWorkflows", &url, settings);
+    // An App is only used on github.com: Git reaches the local server under that name.
+    let dir = w.repo(
+        "appWorkflows",
+        "https://github.com/standco/widgets.git",
+        settings,
+    );
+    let proxy = format!("http://127.0.0.1:{port}");
+    git(&dir, &["config", "http.https://github.com/.proxy", &proxy]);
+    git(
+        &dir,
+        &["config", "http.https://github.com/.sslVerify", "false"],
+    );
     let bare = w.root.join("remotes/standco/widgets.git");
     std::fs::create_dir_all(bare.parent().unwrap()).unwrap();
     std::fs::rename(w.root.join("remotes/acme/appWorkflows.git"), &bare).unwrap();
@@ -493,8 +503,10 @@ async fn workflow_files_as_app(w: &mut World, port: &str) {
     let r = w.push("appWorkflows", configured()).await;
     assert_eq!(r["ok"], true, "push: {}", r["error"]);
     assert_eq!(git(&bare, &["rev-parse", "main"]), head);
+    assert_eq!(r["data"]["tokenRevoked"], true, "{r}");
+    // The ordinary token (the stand-in gives the same one each time) and the wider one.
     let list = tokens(w.ok("github:tokenList", Value::Null).await);
-    assert_eq!(list, ["revoked", "revoked", "revoked"]);
+    assert_eq!(list, ["revoked", "revoked"]);
     assert!(!r.to_string().contains("ghs_standin"));
     w.ok("github:tokenClearFinished", Value::Null).await;
 }
