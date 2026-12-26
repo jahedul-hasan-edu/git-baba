@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { withLoader } from '../../../../.storybook/backend';
+import { later, withLoader } from '../../../../.storybook/backend';
 import { expectLoader } from '../../../../.storybook/busy';
 import preview from '../../../../.storybook/preview';
 import { Button } from './Button';
@@ -53,6 +53,10 @@ export const AsksBeforeDiscarding = meta.story({
   },
 });
 
+/** The work of a story, which ends when the story says so. */
+let work = later();
+const startWork = () => void (work = later());
+
 /** Its action runs: it steps aside, and Baba stands in the middle of the app. */
 export const Working = meta.story({
   args: { busy: true, working: 'Renaming feature/login-form' },
@@ -63,12 +67,13 @@ export const Working = meta.story({
 
 /** The action fails: the dialog is back with what was typed, where the cursor was, and says why. */
 export const BackAfterFailure = meta.story({
+  beforeEach: startWork,
   render: function Render(args) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const rename = async () => {
       setBusy(true);
-      await new Promise((done) => setTimeout(done, 400));
+      await work.promise;
       setError('A branch with this name already exists.');
       setBusy(false);
     };
@@ -88,10 +93,45 @@ export const BackAfterFailure = meta.story({
     await userEvent.type(input, 'main{Enter}');
     await expectLoader(body, 'Renaming feature/login-form');
     await expect(input).not.toHaveFocus();
+    work.resolve();
     await waitFor(() => expect(input).toBeVisible(), { timeout: 3000 });
     await expect(input).toHaveValue('main');
     await expect(input).toHaveFocus();
     await expect(body).toHaveTextContent('A branch with this name already exists.');
+  },
+});
+
+/** A dialog over another one: both step aside and come back, and the cursor returns to the one on top. */
+export const OverAnotherDialog = meta.story({
+  beforeEach: startWork,
+  render: function Render(args) {
+    const [busy, setBusy] = useState(false);
+    const check = async () => {
+      setBusy(true);
+      await work.promise;
+      setBusy(false);
+    };
+    return (
+      <>
+        <Modal {...args} />
+        <Modal title="Add account" size="sm" onClose={() => undefined} busy={busy} working="Checking the account">
+          <div className="field">
+            <label htmlFor="account-name">Account</label>
+            <input id="account-name" type="text" onKeyDown={(e) => e.key === 'Enter' && void check()} />
+          </div>
+        </Modal>
+      </>
+    );
+  },
+  play: async ({ canvasElement, userEvent }) => {
+    const body = canvasElement.ownerDocument.body;
+    const input = await within(body).findByRole('textbox', { name: 'Account' });
+    await userEvent.type(input, 'octo-dev{Enter}');
+    await expectLoader(body, 'Checking the account');
+    work.resolve();
+    await waitFor(() => expect(input).toBeVisible(), { timeout: 3000 });
+    await expect(input).toHaveFocus();
+    await expect(within(body).getByRole('dialog', { name: 'Rename branch' })).toBeVisible();
   },
 });
 
@@ -107,14 +147,16 @@ export const FirstLoad = meta.story({
 
 /** Loaded: the dialog shows, and the cursor is in its first field. */
 export const Loaded = meta.story({
+  beforeEach: startWork,
   render: function Render(args) {
     const [ready, setReady] = useState(false);
-    if (!ready) setTimeout(() => setReady(true), 400);
+    useEffect(() => void work.promise.then(() => setReady(true)), []);
     return <Modal {...args}>{ready ? args.children : <Loading size="sm" label="Checking both branches" />}</Modal>;
   },
   play: async ({ canvasElement }) => {
     const body = canvasElement.ownerDocument.body;
     await expectLoader(body, 'Checking both branches');
+    work.resolve();
     await waitFor(() => expect(body.querySelector('#branch-name')).toHaveFocus(), { timeout: 3000 });
     await expect(within(body).getByRole('dialog', { name: 'Rename branch' })).toBeVisible();
     await waitFor(() => expect(body.querySelector('.app-loader')).toBeNull());

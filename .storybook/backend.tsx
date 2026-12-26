@@ -8,6 +8,13 @@ import { call, onNotify, onProgress } from '../src/renderer/services/api';
 import { AppStateProvider, useApp } from '../src/renderer/state/AppState';
 
 /** ISO time this many hours before now, so "3 hours ago" stays the same text on every run. */
+/** An answer the story gives when it wants to. */
+export function later<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
 export const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 /** The repository stories run in. */

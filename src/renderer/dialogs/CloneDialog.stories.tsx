@@ -1,5 +1,5 @@
 import { expect, fn, waitFor, within } from 'storybook/test';
-import { backend, hoursAgo, inApp, pending } from '../../../.storybook/backend';
+import { backend, hoursAgo, inApp, later, pending } from '../../../.storybook/backend';
 import { expectLoader } from '../../../.storybook/busy';
 import preview from '../../../.storybook/preview';
 import type { CloneState } from '../../shared/types';
@@ -32,13 +32,6 @@ export const LoadingRepositories = meta.story({
     await expect(body.getByRole('button', { name: 'Load repositories' })).toBeDisabled();
   },
 });
-
-/** An answer the story gives when it wants to. */
-function later<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => (resolve = done));
-  return { promise, resolve };
-}
 
 const cloning: CloneState = {
   workflowId: 'w1',

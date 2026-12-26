@@ -84,7 +84,6 @@ export function Modal({ title, icon, onClose, footer, size = 'md', children, flu
     [],
   );
 
-  const opened = useRef(false);
   const focused = useRef<HTMLElement | null>(null);
   const noteFocus = () => {
     const at = document.activeElement as HTMLElement | null;
@@ -104,10 +103,9 @@ export function Modal({ title, icon, onClose, footer, size = 'md', children, flu
       at?.blur();
       return;
     }
-    const first = !opened.current;
-    opened.current = shown.current = true;
-    // An autoFocus field inside has already taken it, or a dialog over this one has it back.
-    if (el.contains(at) || (!first && at && at !== document.body)) return;
+    shown.current = true;
+    // An autoFocus field inside has already taken it, or it belongs to a dialog over this one.
+    if (el.contains(at) || [...document.querySelectorAll('.modal')].at(-1) !== el) return;
     const back = focused.current?.isConnected && !focused.current.matches(':disabled') ? focused.current : null;
     const start = back ?? el.querySelector<HTMLElement>(alert ? '.modal-footer button:not(:disabled)' : `.modal-body :is(${FIELD})`);
     (start ?? el).focus({ preventScroll: true });
