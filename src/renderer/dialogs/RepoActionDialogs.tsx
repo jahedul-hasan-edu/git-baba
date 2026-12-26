@@ -51,7 +51,8 @@ export function DuplicateRepoDialog({ repo, onClose, onDone }: { repo: RepoSumma
       icon={<Icon name="copy" />}
       size="sm"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Duplicating ${repo.name}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
@@ -337,7 +338,8 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
       size="sm"
       alert
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Removing ${repo.name}`}
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
@@ -356,7 +358,7 @@ export function RemoveRepoDialog({ repo, onClose, onRemoved, deleteFolder }: { r
       </div>
       {error && <ErrorPanel error={error} onAction={() => void run()} available={['retry']} />}
       {!!optionsError && <LoadError what="how this repository signs in" error={optionsError} onRetry={() => setOptionsTry((n) => n + 1)} />}
-      {!options && !optionsError && <Spinner />}
+      {!options && !optionsError && <Spinner label="Checking how it signs in…" />}
       <label className="field">
         <span>
           Type <strong>{repo.name}</strong> to confirm

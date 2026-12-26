@@ -3,7 +3,7 @@
 //! credentials for one git run.
 
 use super::common::{as_enum, as_optional_string, as_string, Friendly, Repo, StrOpts};
-pub use super::sign_in::{cleanup, resolve, Resolved};
+pub use super::sign_in::{cleanup, resolve, resolve_workflows, Resolved};
 use super::Env;
 use crate::git::remote_url::{parse_remote_url, ParsedRemote};
 use once_cell::sync::Lazy;

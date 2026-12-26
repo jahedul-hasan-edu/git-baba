@@ -3,10 +3,18 @@ import type { Decorator } from '@storybook/react-vite';
 import { mocked } from 'storybook/test';
 import type { ApiMap, Channel } from '../src/shared/api';
 import type { AccountsState, RepoStatus, RepoSummary } from '../src/shared/types';
+import { AppLoader } from '../src/renderer/components/AppLoader';
 import { call, onNotify, onProgress } from '../src/renderer/services/api';
 import { AppStateProvider, useApp } from '../src/renderer/state/AppState';
 
 /** ISO time this many hours before now, so "3 hours ago" stays the same text on every run. */
+/** An answer the story gives when it wants to. */
+export function later<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => (resolve = done));
+  return { promise, resolve };
+}
+
 export const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 /** The repository stories run in. */
@@ -65,6 +73,7 @@ const always: Answers = {
   'accounts:list': accounts,
   'session:status': { accountId: 'a1', login: 'octo-dev', active: true, expiresAt: null, scopes: ['repo'] },
   'providers:connections': [],
+  'repo:autoSignIn': { changed: false, more: false },
 };
 
 /** Answers the app's calls to its Rust backend with this data. A channel without an answer fails, as a broken call would. */
@@ -89,12 +98,21 @@ function OpenRepo({ children }: { children: ReactNode }) {
   return activeRepo ? children : null;
 }
 
+/** Baba in the middle of the app, as App has it, for a story that needs nothing else of the app. `inApp` and `inWindow` have it too. */
+export const withLoader: Decorator = (Story) => (
+  <>
+    <Story />
+    <AppLoader />
+  </>
+);
+
 /** Renders the story inside the app's state with the sample repository open. */
 export const inApp: Decorator = (Story) => (
   <AppStateProvider>
     <OpenRepo>
       <Story />
     </OpenRepo>
+    <AppLoader />
   </AppStateProvider>
 );
 
@@ -106,5 +124,6 @@ export const inWindow: Decorator = (Story) => (
         <Story />
       </div>
     </OpenRepo>
+    <AppLoader />
   </AppStateProvider>
 );

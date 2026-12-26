@@ -246,6 +246,46 @@ pub async fn prepare(payload: &Value, env: &Env) -> Outcome {
     Outcome::Ok(Value::Object(out))
 }
 
+/// GitHub refused the push only because the sign-in may not change workflow files.
+fn refused_for_workflows(e: &HistoryError) -> bool {
+    matches!(e, HistoryError::Git(e) if friendly_from_git_error("Push", e)["code"] == "workflow-permission")
+}
+
+/// `git.push` with this sign-in. Refused for a workflow file, it goes once more with the same
+/// sign-in's workflow access, if it has any; `resolved` is then that one.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn push_as(
+    env: &Env,
+    repo: &Repo,
+    g: &GitService,
+    (remote, remote_url): (&str, &str),
+    auth: &Value,
+    resolved: &mut auth::Resolved,
+    oid: &str,
+    remote_branch: &str,
+    set_upstream: Option<&str>,
+) -> Result<String, HistoryError> {
+    let send = |r: &auth::Resolved| {
+        let (vars, secrets, url) = (r.env.clone(), r.secrets.clone(), r.transport_url.clone());
+        async move {
+            let url = url.as_deref();
+            g.push(remote, oid, remote_branch, vars, secrets, set_upstream, url)
+                .await
+        }
+    };
+    let first = send(resolved).await;
+    if !first.as_ref().is_err_and(refused_for_workflows) {
+        return first;
+    }
+    let method = auth["method"].as_str().unwrap_or("");
+    let Some(wider) = auth::resolve_workflows(env, repo, remote_url, auth, method).await else {
+        return first;
+    };
+    auth::cleanup(env, resolved).await;
+    *resolved = wider;
+    send(resolved).await
+}
+
 pub async fn execute(payload: &Value, env: &Env) -> Outcome {
     let p = try_out!(as_object(payload));
     let (repo, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
@@ -287,17 +327,18 @@ pub async fn execute(payload: &Value, env: &Env) -> Outcome {
         .await
     );
     let set_upstream = (review["setUpstream"] == json!(true)).then_some(branch.as_str());
-    let pushed = g
-        .push(
-            &remote,
-            &head,
-            &remote_branch,
-            resolved.env.clone(),
-            resolved.secrets.clone(),
-            set_upstream,
-            resolved.transport_url.as_deref(),
-        )
-        .await;
+    let pushed = push_as(
+        env,
+        &repo,
+        &g,
+        (&remote, &remote_url),
+        &auth_value,
+        &mut resolved,
+        &head,
+        &remote_branch,
+        set_upstream,
+    )
+    .await;
     let (commits, files) = (&review["commitCount"], &review["fileCount"]);
     match pushed {
         Ok(out) => {

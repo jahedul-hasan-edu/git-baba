@@ -17,6 +17,8 @@ interface Props {
   impact?: ReactNode;
   danger?: boolean;
   confirmLabel: string;
+  /** What is going on while it runs, in a few words: "Deleting the key". */
+  working?: string;
   /** Repository the credential is for ('' for account-wide operations). */
   repoId: string;
   needs: string;
@@ -33,7 +35,7 @@ interface Props {
  * Every sensitive change goes through this: what happens → impact → authenticate for this one operation
  * (like a push) → optional typed confirmation → act. Errors stay in the dialog so the user can fix and retry.
  */
-export function SecureActionDialog({ title, icon, children, impact, danger, confirmLabel, repoId, needs, methods, typeToConfirm, ready = true, onClose, onConfirm }: Props) {
+export function SecureActionDialog({ title, icon, children, impact, danger, confirmLabel, working, repoId, needs, methods, typeToConfirm, ready = true, onClose, onConfirm }: Props) {
   const [auth, setAuth] = useState<{ input: ApiAuthInput | null; summary: string }>({ input: null, summary: '' });
   const onAuth = useCallback((input: ApiAuthInput | null, summary: string) => setAuth({ input, summary }), []);
   const [typed, setTyped] = useState('');
@@ -62,7 +64,8 @@ export function SecureActionDialog({ title, icon, children, impact, danger, conf
       size="sm"
       alert={danger}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={working}
       footer={
         <>
           <span className="small muted grow">{auth.summary ? `As ${auth.summary}` : 'Choose how to authenticate'}</span>

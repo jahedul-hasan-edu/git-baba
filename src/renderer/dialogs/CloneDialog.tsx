@@ -20,7 +20,6 @@ import { Notice } from '../components/ui/Notice';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
 import { Avatar } from '../components/ui/Avatar';
-import { BabaMini } from '../components/ui/Baba';
 import { Icon } from '../components/ui/Icon';
 type Source = 'github' | 'enterprise' | 'url';
 type Protocol = 'https' | 'pat' | 'ssh';
@@ -424,15 +423,12 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
   };
 
   const cancel = async () => {
-    if (state && state.phase === 'running') {
-      try {
-        setState(await call('clone:cancel', { workflowId: state.workflowId }));
-      } catch (err) {
-        setError(toFriendly(err));
-      }
-      return;
+    if (!state) return;
+    try {
+      setState(await call('clone:cancel', { workflowId: state.workflowId }));
+    } catch (err) {
+      setError(toFriendly(err));
     }
-    onClose();
   };
 
   const running = state?.phase === 'running';
@@ -447,16 +443,15 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
     <Modal
       title="Clone repository"
       size="md"
-      onClose={running ? cancel : onClose}
-      locked={busy && !running}
+      onClose={onClose}
+      busy={busy || running}
+      working={state?.phase === 'cancelled' ? 'Stopping the clone' : `Cloning ${target ? (local ? target.repo : `${target.owner}/${target.repo}`) : 'the repository'}`}
+      progress={running && state?.progress?.percent != null ? state.progress.percent / 100 : undefined}
+      stop={running ? { label: 'Cancel clone', run: () => void cancel() } : undefined}
       footer={
         done ? (
           <button className="btn primary" onClick={onClose}>
             Done
-          </button>
-        ) : running ? (
-          <button className="btn danger" onClick={cancel}>
-            Cancel clone
           </button>
         ) : (
           <>
@@ -567,9 +562,8 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
                   ))}
                 </Select>
                 <Button
-                  busy={loadingRepos}
                   onClick={() => void loadRepos()}
-                  disabled={locked || (ghList && (!credential || credential.accountId !== accountId))}
+                  disabled={locked || loadingRepos || (ghList && (!credential || credential.accountId !== accountId))}
                   title={remoteRepos ? 'Reload repositories' : 'Load repositories'}
                   aria-label="Load repositories"
                   icon={<Icon name="refresh" />}
@@ -821,7 +815,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
         <>
           {state.phase !== 'awaiting-auth' && (
             <div className="clone-run-head">
-              {state.phase === 'running' ? <BabaMini /> : <span className={`clone-run-dot ${state.phase}`} />}
+              <span className={`clone-run-dot ${state.phase}`} />
               <strong className="ellipsis">{state.summary.repository}</strong>
               <span className="mono small muted ellipsis grow" title={state.summary.destination}>
                 → {state.summary.destination}
@@ -862,6 +856,7 @@ export function CloneDialog({ onClose, onCloned, initialRepository, from: fromPr
           impact={`${state.leftoverFolder} and everything in it will be deleted. It did not exist before this clone started.`}
           affected={[state.leftoverFolder]}
           confirmLabel="Delete folder"
+          working="Deleting the folder"
           onCancel={() => setConfirmRemove(false)}
           onConfirm={async () => {
             try {

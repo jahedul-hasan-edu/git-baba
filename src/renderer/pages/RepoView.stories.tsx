@@ -1,5 +1,5 @@
-import { expect, waitFor } from 'storybook/test';
-import { backend, hoursAgo, inWindow, repo, status } from '../../../.storybook/backend';
+import { expect, fn, waitFor } from 'storybook/test';
+import { backend, hoursAgo, inWindow, repo, signedInRepo, status } from '../../../.storybook/backend';
 import { commit, commits } from '../../../.storybook/git';
 import { ghContext } from '../../../.storybook/github';
 import preview from '../../../.storybook/preview';
@@ -31,6 +31,32 @@ const meta = preview.meta({
 export const Default = meta.story({
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getByTitle('Pull requests')).toBeVisible());
+  },
+});
+
+const chooseSignIn = fn();
+
+/** Opening a repository sets its sign-in, one step after the other until nothing is left to try. */
+export const SignsInByItself = meta.story({
+  beforeEach: () => {
+    chooseSignIn.mockReset().mockResolvedValueOnce({ changed: true, more: true }).mockResolvedValue({ changed: false, more: false });
+    backend({ ...answers, 'repo:autoSignIn': chooseSignIn });
+  },
+  play: async () => {
+    await waitFor(() => expect(chooseSignIn).toHaveBeenCalledTimes(2));
+    await expect(chooseSignIn).toHaveBeenCalledWith({ repoId: repo.id });
+  },
+});
+
+/** A sign-in the person chose is left alone. */
+export const ChosenSignInStays = meta.story({
+  beforeEach: () => {
+    chooseSignIn.mockReset();
+    backend({ ...answers, 'repo:list': [signedInRepo], 'repo:autoSignIn': chooseSignIn });
+  },
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByTitle('Pull requests')).toBeVisible());
+    await expect(chooseSignIn).not.toHaveBeenCalled();
   },
 });
 

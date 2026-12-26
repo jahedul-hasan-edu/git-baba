@@ -111,6 +111,7 @@ export function DangerZone({ ctx }: { ctx: GhRepoContext | null }) {
           icon={<Icon name="trash" />}
           danger
           confirmLabel="Delete on GitHub"
+          working={`Deleting ${full}`}
           repoId={repo.id}
           needs="admin access and the “delete_repo” scope (classic) or “Administration: write” (fine-grained)"
           typeToConfirm={full}

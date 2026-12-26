@@ -842,6 +842,7 @@ export function CodePage() {
           }
           impact="Nothing is committed yet — you can restore the file from the Changes tab until you commit."
           confirmLabel="Delete file"
+          working={`Deleting ${baseName(dialog.path)}`}
           onCancel={() => setDialog(null)}
           onConfirm={async () => {
             const path = dialog.path;

@@ -217,7 +217,7 @@ export function BranchPickerPanel({
   onRowContextMenu?: (it: PickerItem, e: React.MouseEvent) => void;
   /** Without a search, show branches as a folder tree (searching always lists flat matches). */
   tree?: boolean;
-  /** Shown in place of the list when it could not be loaded. */
+  /** Shown in place of the list while it loads, or when it could not be loaded. */
   problem?: ReactNode;
 }) {
   const [q, setQ] = useState('');

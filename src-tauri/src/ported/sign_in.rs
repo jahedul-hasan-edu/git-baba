@@ -349,6 +349,7 @@ async fn resolve_app(
     parsed: &ParsedRemote,
     auth: &Value,
     purpose: &str,
+    workflows: bool,
 ) -> Result<Resolved, Friendly> {
     let or = |v: String, d: &Option<String>| {
         if v.is_empty() {
@@ -458,6 +459,7 @@ async fn resolve_app(
     drop(pem);
     let api_base = api_base()?;
     let permissions = match purpose {
+        "push" if workflows => json!({ "contents": "write", "workflows": "write" }),
         "push" => json!({ "contents": "write" }),
         "pr" => json!({ "pull_requests": "write", "contents": "read" }),
         _ => json!({ "contents": "read" }),
@@ -600,6 +602,7 @@ pub(super) fn connection_auth(
 }
 
 /// `resolveAuth(repo, remoteUrl, input, purpose)`: one choice into credentials for one operation.
+#[allow(clippy::too_many_arguments)]
 async fn resolve_auth(
     env: &Env,
     repo: &Repo,
@@ -608,6 +611,7 @@ async fn resolve_auth(
     method: &str,
     purpose: &str,
     ssh_command_configured: bool,
+    workflows: bool,
 ) -> Result<Resolved, Friendly> {
     if method == "configured" {
         return Err(auth_error("Choose how this repository signs in."));
@@ -632,7 +636,9 @@ async fn resolve_auth(
             resolve_ssh(env, repo, p, auth, ssh_command_configured).await
         }
         ("pat", Some(p)) if allowed => resolve_pat(env, repo, remote_url, p, auth).await,
-        ("github-app", Some(p)) if allowed => resolve_app(env, repo, p, auth, purpose).await,
+        ("github-app", Some(p)) if allowed => {
+            resolve_app(env, repo, p, auth, purpose, workflows).await
+        }
         _ => Err(err(
             "auth-not-applicable",
             "Authentication Method Not Available",
@@ -682,6 +688,7 @@ async fn account_auth(
     repo: &Repo,
     remote_url: &str,
     purpose: &str,
+    workflows: bool,
 ) -> Result<Resolved, Friendly> {
     let account = super::accounts::active_account(env).unwrap_or(Value::Null);
     let session = match account["id"].as_str() {
@@ -701,14 +708,25 @@ async fn account_auth(
         ));
     };
     check_own_server(&account, &login, remote_url)?;
+    let (token, how) = if workflows {
+        let wider = super::github_ops::workflow_token(env, &account).await;
+        (wider.ok_or_else(no_wider)?, "Git's saved sign-in")
+    } else {
+        (token, "signed in")
+    };
     let auth = json!({ "method": "pat", "token": token, "username": "x-access-token" });
-    let mut r = resolve_auth(env, repo, remote_url, &auth, "pat", purpose, false).await?;
-    r.description = format!("GitHub account {login} (signed in)");
+    let mut r = resolve_auth(env, repo, remote_url, &auth, "pat", purpose, false, false).await?;
+    r.description = format!("GitHub account {login} ({how})");
     Ok(r)
 }
 
 /// `configuredAuth`: the repository's saved "Sign in as", as a concrete auth input.
-async fn configured_auth(env: &Env, repo: &Repo, remote_url: &str) -> Result<Value, Friendly> {
+async fn configured_auth(
+    env: &Env,
+    repo: &Repo,
+    remote_url: &str,
+    purpose: &str,
+) -> Result<Value, Friendly> {
     let need = |message: String| {
         err(
             "auth-required",
@@ -724,10 +742,12 @@ async fn configured_auth(env: &Env, repo: &Repo, remote_url: &str) -> Result<Val
             repo.name.as_deref().unwrap_or("this repository")
         )));
     }
-    if si["others"] == json!("account") {
+    // SSH cannot call GitHub's API: the account signs in for a pull request.
+    let ssh = si["others"] == json!("ssh");
+    if si["others"] == json!("account") || (ssh && purpose == "pr") {
         return Ok(json!({ "method": "pat", "useAccount": true }));
     }
-    if si["others"] == json!("ssh") {
+    if ssh {
         if !truthy(repo.settings.get("sshKeyPath")) {
             return Err(need(
                 "No SSH key is set for this repository. Choose one in Security & Access.".into(),
@@ -763,15 +783,61 @@ pub async fn resolve(
     purpose: &str,
     ssh_command_configured: bool,
 ) -> Result<Resolved, Friendly> {
+    let ssh = ssh_command_configured;
+    resolve_with(env, repo, remote_url, auth, method, purpose, ssh, false).await
+}
+
+/// The same sign-in with the right to change workflow files, after GitHub refused a push for that
+/// alone. None when it has no such right (SSH keys always do, and a typed token is what it is).
+pub async fn resolve_workflows(
+    env: &Env,
+    repo: &Repo,
+    remote_url: &str,
+    auth: &Value,
+    method: &str,
+) -> Option<Resolved> {
+    resolve_with(env, repo, remote_url, auth, method, "push", false, true)
+        .await
+        .ok()
+}
+
+fn no_wider() -> Friendly {
+    auth_error("This sign-in may not change workflow files.")
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn resolve_with(
+    env: &Env,
+    repo: &Repo,
+    remote_url: &str,
+    auth: &Value,
+    method: &str,
+    purpose: &str,
+    ssh_command_configured: bool,
+    workflows: bool,
+) -> Result<Resolved, Friendly> {
     let configured;
+    let chosen;
+    let mut repo = repo;
     let (auth, method) = if method == "configured" {
-        configured = configured_auth(env, repo, remote_url).await?;
+        // Not set yet (the repository was just opened): set now, instead of refusing the action.
+        if super::auto_sign_in::needs_choice(&repo.settings) {
+            if let Some(r) = Box::pin(super::auto_sign_in::ensure(env, repo, remote_url)).await {
+                chosen = r;
+                repo = &chosen;
+            }
+        }
+        configured = configured_auth(env, repo, remote_url, purpose).await?;
         (&configured, raw_text(&configured, "method"))
     } else {
         (auth, method)
     };
-    if method == "pat" && is_true(auth, "useAccount") {
-        return account_auth(env, repo, remote_url, purpose).await;
+    let account = method == "pat" && is_true(auth, "useAccount");
+    if workflows && !account && method != "github-app" {
+        return Err(no_wider());
+    }
+    if account {
+        return account_auth(env, repo, remote_url, purpose, workflows).await;
     }
     let mut r = resolve_auth(
         env,
@@ -781,6 +847,7 @@ pub async fn resolve(
         method,
         purpose,
         ssh_command_configured,
+        workflows,
     )
     .await?;
     if method == "pat" {
@@ -866,9 +933,19 @@ pub(super) async fn resolve_clone(
         settings: json!({ "runHooks": false, "allowSystemCredentials": true, "allowSavedCredentials": false }),
     };
     if method == "pat" && is_true(auth, "useAccount") {
-        return account_auth(env, &placeholder, remote_url, "clone").await;
+        return account_auth(env, &placeholder, remote_url, "clone", false).await;
     }
-    resolve_auth(env, &placeholder, remote_url, auth, method, "clone", false).await
+    resolve_auth(
+        env,
+        &placeholder,
+        remote_url,
+        auth,
+        method,
+        "clone",
+        false,
+        false,
+    )
+    .await
 }
 
 /// Ends the credentials' use: GitHub App tokens are revoked and the outcome recorded.
@@ -961,7 +1038,7 @@ mod tests {
     async fn token_on_a_github_ssh_remote_goes_over_https() {
         let auth = json!({ "method": "pat", "token": "tok" });
         let url = "git@github.com:o/r.git";
-        let r = resolve_auth(&env(), &repo(), url, &auth, "pat", "push", false)
+        let r = resolve_auth(&env(), &repo(), url, &auth, "pat", "push", false, false)
             .await
             .unwrap_or_else(|f| panic!("{}", f.message));
         assert_eq!(

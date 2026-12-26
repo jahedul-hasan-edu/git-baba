@@ -158,6 +158,26 @@ export function RepoView() {
     setAccess(null);
     loadAccess();
   }, [loadAccess, ghKey]);
+  // "Sign in as" sets itself when a repository opens: an SSH key of this PC that works for it, else the account.
+  // Never over a person's choice, and in the background: it holds nothing up and any failure leaves things as they are.
+  const signIn = activeRepo?.settings.signIn;
+  const autoSignIn = !!activeRepo?.exists && !missingAccount && !switchingAccount && (!signIn || !!signIn.auto) ? activeRepo.remoteUrl : null;
+  useEffect(() => {
+    if (!autoSignIn || !repoId) return;
+    let live = true;
+    void (async () => {
+      // Reading the list again takes seconds with many repositories: the next step does not wait for it.
+      let shown = Promise.resolve();
+      for (let more = true; more && live; ) {
+        const step = await call('repo:autoSignIn', { repoId });
+        more = step.more;
+        if (step.changed) shown = shown.then(refreshRepos);
+      }
+    })().catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [autoSignIn, repoId, refreshRepos]);
   const pullsOff = !!access && !access.pulls.ok;
   const actionsOff = !!access && !access.actions.ok;
   const tabMissing =

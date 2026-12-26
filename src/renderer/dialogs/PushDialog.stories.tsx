@@ -1,8 +1,9 @@
 import { expect, fn, waitFor } from 'storybook/test';
-import { backend, inApp, repo } from '../../../.storybook/backend';
+import { backend, inApp, repo, signedInRepo } from '../../../.storybook/backend';
 import { commits } from '../../../.storybook/git';
 import preview from '../../../.storybook/preview';
 import { withToasts } from '../../../.storybook/toasts';
+import { ApiError } from '../services/api';
 import { PushDialog } from './PushDialog';
 
 const review = {
@@ -25,6 +26,42 @@ export const Pushed = meta.story({
   play: async ({ args, canvas }) => {
     await waitFor(() => expect(canvas.getByText('Pushed 2 commits · octo-dev')).toBeVisible());
     await expect(args.onDone).toHaveBeenCalledOnce();
+  },
+});
+
+/** What Rust answers when GitHub refuses a push that changes a file in .github/workflows. */
+const refused = new ApiError({ code: 'workflow-permission', title: 'Workflow Files Need More Access', message: 'GitHub refused the push.', reasons: [], actions: [] });
+
+/** The repository's GitHub App may not change workflow files: the account can push instead. */
+export const AppCannotChangeWorkflows = meta.story({
+  beforeEach: () =>
+    backend({
+      'repo:list': [{ ...repo, settings: { ...repo.settings, signIn: { commit: 'account', others: 'app', appId: '1234', appKeyPath: 'C:\\keys\\harbor.pem' } } }],
+      'push:prepare': review,
+      'push:execute': ({ auth }) => {
+        if (auth.method === 'configured') throw refused;
+        return { summary: '', authDescription: 'GitHub account octo-dev', tokenRevoked: null };
+      },
+    }),
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Push as account' }));
+    await waitFor(() => expect(canvas.getByText('Pushed 2 commits · GitHub account octo-dev')).toBeVisible());
+    await expect(args.onDone).toHaveBeenCalledOnce();
+  },
+});
+
+/** The account's own sign-in may not either: signing in again asks GitHub for it. */
+export const AccountCannotChangeWorkflows = meta.story({
+  beforeEach: () =>
+    backend({
+      'repo:list': [signedInRepo],
+      'push:prepare': review,
+      'push:execute': () => {
+        throw refused;
+      },
+    }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Sign in again' })).toBeVisible());
   },
 });
 

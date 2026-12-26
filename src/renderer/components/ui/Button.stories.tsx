@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
+import { withLoader } from '../../../../.storybook/backend';
 import { expectBusyAfter } from '../../../../.storybook/busy';
 import preview from '../../../../.storybook/preview';
 import { Button, IconButton } from './Button';
 import { Icon } from './Icon';
+import { Modal } from './Modal';
 
 const meta = preview.meta({
   component: Button,
@@ -48,6 +50,23 @@ export const Busy = meta.story({
 export const BusyWithIcon = Busy.extend({ args: { icon: <Icon name="up" /> } });
 
 export const BusySmall = Busy.extend({ args: { size: 'sm' } });
+
+/** In a dialog: the dialog steps aside, and Baba stands in the middle of the app. */
+export const BusyInADialog = Busy.extend({
+  decorators: [
+    (Story) => (
+      <Modal title="Push" size="sm" onClose={() => undefined} footer={<Story />}>
+        2 commits go to origin/main.
+      </Modal>
+    ),
+    withLoader,
+  ],
+  parameters: { layout: 'fullscreen', docs: { story: { inline: false, height: '360px' } } },
+  play: async ({ canvasElement, userEvent }) => {
+    const button = within(canvasElement.ownerDocument.body).getByRole('button', { name: 'Push' });
+    await expectBusyAfter(button, () => userEvent.click(button));
+  },
+});
 
 export const Disabled = meta.story({ args: { disabled: true } });
 

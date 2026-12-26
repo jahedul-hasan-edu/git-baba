@@ -5,7 +5,7 @@ import { AppFooter } from './components/AppFooter';
 import { AppHeader } from './components/AppHeader';
 import { TerminalHost } from './components/terminal/TerminalHost';
 import { GlobalErrorDialog } from './components/ErrorPanel';
-import { RepoOpening, useRepoOpening } from './components/RepoOpening';
+import { AppLoader } from './components/AppLoader';
 import { RepoSwitcher } from './components/RepoSwitcher';
 import { AddAccountDialog } from './dialogs/AddAccountDialog';
 import { TitleBar } from './components/TitleBar';
@@ -13,6 +13,7 @@ import { RepoView } from './pages/RepoView';
 import { Toasts } from './components/ui/Toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AppStateProvider, useApp } from './state/AppState';
+import { leaveLoader, useLoaderPhase, useTask } from './services/loader';
 import { setPrefsRepo } from './services/repoPrefs';
 import { Icon } from './components/ui/Icon';
 
@@ -33,9 +34,14 @@ function Main() {
     wasSignedIn.current = signedIn;
   }, [signedIn, accountsOpen, setAccountsOpen]);
   const inRepo = view === 'repo' && !!activeRepo;
-  const opening = useRepoOpening(inRepo && activeRepo.id === openingRepoId ? activeRepo.name : null, !inRepo);
+  useTask(inRepo && activeRepo.id === openingRepoId ? { text: `Opening ${activeRepo.name}`, done: 'Ready' } : null);
+  // Another screen is showing: no "Ready" for a repository that is not there any more.
+  useEffect(() => {
+    if (!inRepo) leaveLoader();
+  }, [inRepo]);
+  const loader = useLoaderPhase();
   return (
-    <div className={`shell ${opening.phase === 'hidden' ? '' : `opening-${opening.phase}`}`}>
+    <div className={`shell ${loader === 'hidden' ? '' : `loader-${loader}`}`}>
       <TitleBar />
       <AppHeader />
       <div className="app">
@@ -68,7 +74,7 @@ function Main() {
       )}
       <GlobalErrorDialog />
       <Toasts items={toasts} onDismiss={dismissToast} />
-      <RepoOpening {...opening} />
+      <AppLoader />
     </div>
   );
 }

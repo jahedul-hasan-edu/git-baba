@@ -10,15 +10,16 @@ export function setPrefsRepo(id: string | null) {
 }
 export const prefsRepo = () => current;
 
-const scoped = (k: string) => (current ? `${k}@${current}` : k);
+const scoped = (k: string, repo: string | null) => (repo ? `${k}@${repo}` : k);
 
-export function prefGet(k: string): string | null {
-  const v = localStorage.getItem(scoped(k));
-  return v !== null || !current ? v : localStorage.getItem(k);
+/** `repo`: another repository than the one being shown, such as one that is about to open. */
+export function prefGet(k: string, repo = current): string | null {
+  const v = localStorage.getItem(scoped(k, repo));
+  return v !== null || !repo ? v : localStorage.getItem(k);
 }
-export function prefSet(k: string, v: string) {
-  localStorage.setItem(scoped(k), v);
+export function prefSet(k: string, v: string, repo = current) {
+  localStorage.setItem(scoped(k, repo), v);
 }
 export function prefRemove(k: string) {
-  localStorage.removeItem(scoped(k));
+  localStorage.removeItem(scoped(k, current));
 }

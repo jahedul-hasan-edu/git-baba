@@ -1,3 +1,9 @@
+## UI rules
+
+Before any UI work, read and follow @UI_CONSTITUTION.md and the parts of [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) you touch. When a rule is in the way, stop and ask.
+
+`npm run check:ui` checks them, and every build runs it first. Never raise a limit, approve a token or remove a story to make it pass without the user's yes.
+
 <!-- BEGIN:storybook-skills -->
 <!-- Storybook updates this section on upgrade. Remove both markers to keep your own edits. -->
 

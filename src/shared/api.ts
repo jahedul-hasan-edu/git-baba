@@ -194,6 +194,8 @@ export interface ApiMap {
   'repo:duplicate': { req: R & { name: string }; res: RepoSummary };
   'repo:contributors': { req: R; res: RepoContributor[] };
   'repo:updateSettings': { req: R & { settings: RepoSettingsPatch }; res: RepoSummary };
+  /** One step of choosing "Sign in as" for a repository nobody chose it for. `more`: call again (the SSH keys are tried next). */
+  'repo:autoSignIn': { req: R; res: { changed: boolean; more: boolean } };
   'repo:forgetSecrets': { req: R & { kind?: 'pat' | 'githubAppKey' }; res: RepoSummary };
   'repo:authOptions': { req: R & { purpose: 'push' | 'fetch' | 'pr' }; res: AuthContext & { remoteUrl: string | null } };
   'repo:setupGitHubApp': {

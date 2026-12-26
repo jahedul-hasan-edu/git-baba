@@ -14,6 +14,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 
 const TOKEN: &str = "gbfix_standin_token_0001";
+/// The same account's other sign-in, kept by Git: it may change workflow files.
+const GIT_TOKEN: &str = "gbfix_standin_token_0002";
 const API: &str = "https://127.0.0.1:47321/api/v3";
 
 fn script(name: &str) -> PathBuf {
@@ -217,14 +219,21 @@ async fn signs_in_for_real() {
     let mut w = World::new(root.clone());
     std::fs::write(
         root.join("home/.gitconfig"),
-        "[user]\n\tname = T\n\temail = t@example.com\n",
+        format!("[user]\n\tname = T\n\temail = t@example.com\n[credential]\n\thelper = \"!f() {{ echo username=standin; echo password={GIT_TOKEN}; }}; f\"\n"),
     )
     .unwrap();
     let _github = Server::start("github-standin.cjs", &[]);
     let remotes = root.join("remotes");
     let server = Server::start(
         "git-http-standin.cjs",
-        &[remotes.to_str().unwrap(), "x-access-token", TOKEN],
+        &[
+            remotes.to_str().unwrap(),
+            "x-access-token",
+            TOKEN,
+            GIT_TOKEN,
+            "ghs_standin_install_0001",
+            "ghs_standin_workflow_0001",
+        ],
     );
     let port = server.first.trim().rsplit(' ').next().unwrap().to_string();
 
@@ -233,7 +242,11 @@ async fn signs_in_for_real() {
     signed_out_account(&mut w, &server, &port).await;
     typed_token(&mut w, &port).await;
     clone_with_token(&w, &port).await;
+    workflow_files(&mut w, &port).await;
+    workflow_files_as_app(&mut w, &port).await;
+    automatic_account(&mut w, &port).await;
     ssh_key(&mut w).await;
+    automatic_ssh(&mut w).await;
     github_app(&mut w).await;
     incomplete_settings(&w).await;
     let _ = std::fs::remove_dir_all(&root);
@@ -382,6 +395,261 @@ async fn clone_with_token(w: &World, port: &str) {
         git(&parent.join("typed-copy"), &["rev-parse", "HEAD"]),
         w.remote_head("typedRepo")
     );
+}
+
+/// GitHub refuses a push that changes a workflow file when the sign-in may not: it goes again with
+/// the account's sign-in that may, and is explained when there is none.
+async fn workflow_files(w: &mut World, port: &str) {
+    let refuse = |w: &World, id: &str, unless: &str| {
+        refuse_workflows(
+            &w.root.join(format!("remotes/acme/{id}.git")),
+            unless,
+            "an OAuth App",
+            "`workflow` scope",
+        );
+    };
+    let sign_in = json!({ "signIn": { "commit": "account", "others": "account" } });
+    let url = |id: &str| format!("http://127.0.0.1:{port}/acme/{id}.git");
+
+    let dir = w.repo("workflowRepo", &url("workflowRepo"), sign_in.clone());
+    refuse(w, "workflowRepo", "other");
+    let r = w.push("workflowRepo", configured()).await;
+    assert_eq!(r["ok"], true, "push: {}", r["error"]);
+    let how = &r["data"]["authDescription"];
+    assert_eq!(how, "GitHub account standin (Git's saved sign-in)");
+    assert_eq!(
+        w.remote_head("workflowRepo"),
+        git(&dir, &["rev-parse", "HEAD"])
+    );
+    assert!(!r.to_string().contains(GIT_TOKEN));
+
+    let dir = w.repo("refusedRepo", &url("refusedRepo"), sign_in);
+    refuse(w, "refusedRepo", "nobody");
+    let r = w.push("refusedRepo", configured()).await;
+    assert_eq!(r["error"]["code"], "workflow-permission", "{r}");
+    assert_ne!(
+        w.remote_head("refusedRepo"),
+        git(&dir, &["rev-parse", "HEAD"])
+    );
+    let history = std::fs::read_to_string(w.env.user_data.join("history.json")).unwrap();
+    assert!(!history.contains(TOKEN) && !history.contains(GIT_TOKEN));
+}
+
+/// GitHub's own refusal, for every sign-in but `unless` (GB_TOKEN, scripts/git-http-standin.cjs).
+fn refuse_workflows(bare: &Path, unless: &str, who: &str, what: &str) {
+    let hook = bare.join("hooks/pre-receive");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(
+        &hook,
+        format!("#!/bin/sh\n[ \"$GB_TOKEN\" = {unless} ] && exit 0\necho 'refusing to allow {who} to create or update workflow `.github/workflows/release.yml` without {what}' >&2\nexit 1\n"),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// The same with a GitHub App: explained while the App has no "Workflows" permission, and pushed once
+/// it was given. No token stays behind.
+async fn workflow_files_as_app(w: &mut World, port: &str) {
+    let app = fixture("fixture-github-app.json");
+    let pem = w.root.join("home/workflows.pem");
+    std::fs::write(&pem, app["privateKey"].as_str().unwrap()).unwrap();
+    let app_id = app["appId"].to_string();
+    let settings = json!({
+        "apiBaseUrl": API,
+        "signIn": { "commit": "account", "others": "app", "appId": app_id, "appKeyPath": pem },
+        "githubApp": { "appId": app_id, "owner": "standco", "repo": "widgets" },
+    });
+    // An App is only used on github.com: Git reaches the local server under that name.
+    let dir = w.repo(
+        "appWorkflows",
+        "https://github.com/standco/widgets.git",
+        settings,
+    );
+    let proxy = format!("http://127.0.0.1:{port}");
+    git(&dir, &["config", "http.https://github.com/.proxy", &proxy]);
+    git(
+        &dir,
+        &["config", "http.https://github.com/.sslVerify", "false"],
+    );
+    let bare = w.root.join("remotes/standco/widgets.git");
+    std::fs::create_dir_all(bare.parent().unwrap()).unwrap();
+    std::fs::rename(w.root.join("remotes/acme/appWorkflows.git"), &bare).unwrap();
+    refuse_workflows(
+        &bare,
+        "app-workflows",
+        "a GitHub App",
+        "`workflows` permission",
+    );
+    let head = git(&dir, &["rev-parse", "HEAD"]);
+    let tokens = |list: Value| -> Vec<Value> {
+        let all = list.as_array().unwrap();
+        all.iter().map(|t| t["status"].clone()).collect()
+    };
+
+    let r = w.push("appWorkflows", configured()).await;
+    assert_eq!(r["error"]["code"], "workflow-permission", "{r}");
+    assert_ne!(git(&bare, &["rev-parse", "main"]), head);
+    assert_eq!(
+        tokens(w.ok("github:tokenList", Value::Null).await),
+        ["revoked"]
+    );
+    // The app still opens it as a GitHub App: the person chose that.
+    assert_eq!(w.open("appWorkflows").await["signIn"]["others"], "app");
+
+    let r = w.push("appWorkflows", configured()).await;
+    assert_eq!(r["ok"], true, "push: {}", r["error"]);
+    assert_eq!(git(&bare, &["rev-parse", "main"]), head);
+    assert_eq!(r["data"]["tokenRevoked"], true, "{r}");
+    // The ordinary token (the stand-in gives the same one each time) and the wider one.
+    let list = tokens(w.ok("github:tokenList", Value::Null).await);
+    assert_eq!(list, ["revoked", "revoked"]);
+    assert!(!r.to_string().contains("ghs_standin"));
+    w.ok("github:tokenClearFinished", Value::Null).await;
+}
+
+impl World {
+    /// Opening the repository in the app: one step after the other, as RepoView does.
+    async fn open(&self, id: &str) -> Value {
+        for _ in 0..3 {
+            let r = self.ok("repo:autoSignIn", json!({ "repoId": id })).await;
+            if r["more"] == false {
+                return self.settings(id);
+            }
+        }
+        panic!("{id}: never done");
+    }
+
+    fn settings(&self, id: &str) -> Value {
+        let text = std::fs::read_to_string(self.env.user_data.join("repositories.json")).unwrap();
+        let all: Value = serde_json::from_str(&text).unwrap();
+        let repos = all["repos"].as_array().unwrap();
+        repos.iter().find(|r| r["id"] == id).unwrap()["settings"].clone()
+    }
+}
+
+/// Nobody chose a sign-in and there is no SSH key: the account, never a GitHub App.
+async fn automatic_account(w: &mut World, port: &str) {
+    let account = json!({ "commit": "account", "others": "account", "auto": true });
+    w.repo(
+        "autoRepo",
+        "https://github.com/acme/autoRepo.git",
+        json!({ "githubApp": { "appId": "1", "owner": "acme", "repo": "autoRepo" } }),
+    );
+    assert_eq!(w.open("autoRepo").await["signIn"], account);
+    // An action that comes first sets it too, instead of being refused.
+    w.repo(
+        "earlyRepo",
+        "https://github.com/acme/earlyRepo.git",
+        json!({}),
+    );
+    let repo = Repo {
+        id: "earlyRepo".into(),
+        name: Some("early".into()),
+        path: String::new(),
+        run_hooks: false,
+        settings: json!({}),
+    };
+    let e = auth::resolve(
+        &w.env,
+        &repo,
+        "https://github.com/acme/earlyRepo.git",
+        &configured(),
+        "configured",
+        "push",
+        false,
+    )
+    .await
+    .err()
+    .expect("the test's account is on another server");
+    assert_eq!(e.code, "repo-mismatch");
+    assert_eq!(w.settings("earlyRepo")["signIn"], account);
+
+    // What a person chose stays, also when it does not work.
+    for (id, signin) in [
+        (
+            "chosenApp",
+            json!({ "commit": "account", "others": "app", "appId": "1", "appKeyPath": "C:/x.pem" }),
+        ),
+        ("chosenSsh", json!({ "commit": "account", "others": "ssh" })),
+        (
+            "chosenAccount",
+            json!({ "commit": "account", "others": "account" }),
+        ),
+    ] {
+        w.repo(
+            id,
+            "https://github.com/acme/x.git",
+            json!({ "signIn": signin }),
+        );
+        assert_eq!(w.open(id).await["signIn"], signin);
+    }
+
+    // A server the app does not know is never shown a key, and has no account.
+    let url = format!("http://127.0.0.1:{port}/acme/otherServer.git");
+    w.repo("otherServer", &url, json!({}));
+    assert_eq!(w.open("otherServer").await["signIn"], Value::Null);
+}
+
+/// An SSH key of this PC that can read the repository is chosen, and the remote stays as it is.
+async fn automatic_ssh(w: &mut World) {
+    let key = w.root.join("home/.ssh/id_test");
+    let on_file = |s: &Value| {
+        let p = s["sshKeyPath"].as_str().unwrap_or("").replace('\\', "/");
+        p.ends_with("/.ssh/id_test")
+    };
+    let ssh = json!({ "commit": "account", "others": "ssh", "auto": true });
+    let known = "git@gitlab.com:acme/autoSshKey.git";
+    let dir = w.repo("autoSshKey", known, json!({}));
+    let s = w.open("autoSshKey").await;
+    assert_eq!(s["signIn"], ssh, "{s}");
+    assert!(on_file(&s), "{s}");
+    assert_eq!(git(&dir, &["remote", "get-url", "origin"]), known);
+    let r = w.push("autoSshKey", configured()).await;
+    assert_eq!(r["ok"], true, "push: {}", r["error"]);
+
+    // A GitHub repository starts with the account and moves to the key.
+    w.repo(
+        "autoHubKey",
+        "https://github.com/acme/autoHubKey.git",
+        json!({ "signIn": { "commit": "account", "others": "account", "auto": true } }),
+    );
+    assert_eq!(w.open("autoHubKey").await["signIn"], ssh);
+    // A repository the key cannot read keeps the account.
+    w.repo(
+        "autoNoAccess",
+        "https://github.com/acme/gone.git",
+        json!({}),
+    );
+    assert_eq!(w.open("autoNoAccess").await["signIn"]["others"], "account");
+    // A server only the repository names is not shown the key.
+    w.repo(
+        "autoStrange",
+        "git@git.example.test:acme/autoStrange.git",
+        json!({}),
+    );
+    assert_eq!(w.open("autoStrange").await["signIn"], Value::Null);
+
+    // The key is gone: the next opening goes back to the account, and to nothing elsewhere.
+    let away = w.root.join("home/id_test");
+    std::fs::rename(&key, &away).unwrap();
+    let s = w.open("autoHubKey").await;
+    assert_eq!(s["signIn"]["others"], "account", "{s}");
+    assert_eq!(w.open("autoSshKey").await["signIn"], Value::Null);
+    // Gone while the repository is open: the action itself chooses again (and gets as far as the
+    // account, which in this test is on another server).
+    w.repo(
+        "autoGone",
+        "https://github.com/acme/autoGone.git",
+        json!({ "signIn": ssh, "sshKeyPath": key }),
+    );
+    let r = w.push("autoGone", configured()).await;
+    assert_eq!(r["error"]["code"], "repo-mismatch", "{r}");
+    assert_eq!(w.settings("autoGone")["signIn"]["others"], "account");
+    std::fs::rename(&away, &key).unwrap();
 }
 
 /// "Sign in as: SSH key": git runs ssh with exactly the chosen key.

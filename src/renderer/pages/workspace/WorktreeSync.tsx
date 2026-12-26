@@ -8,7 +8,6 @@ import { Notice } from '../../components/ui/Notice';
 import { useApp } from '../../state/AppState';
 import { Button } from '../../components/ui/Button';
 import { Avatar } from '../../components/ui/Avatar';
-import { BabaMini } from '../../components/ui/Baba';
 import { Icon } from '../../components/ui/Icon';
 
 const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? p;
@@ -152,7 +151,9 @@ export function SyncDialog(props: {
       icon={<Icon name="down" />}
       size="lg"
       onClose={onClose}
-      locked={running}
+      busy={running}
+      working={single ? `Updating ${folderOf(single.path)}` : `Updating ${targets.length} worktrees`}
+      progress={targets.length > 1 ? Object.values(rows).filter((r) => r.status === 'done' || r.status === 'error').length / targets.length : undefined}
       footer={
         done ? (
           <button className="btn primary" onClick={onClose}>
@@ -335,7 +336,7 @@ export function SyncDialog(props: {
 function RowStatus({ r, w, onOpen }: { r: RowState | undefined; w: WorktreeInfo; onOpen: (w: WorktreeInfo) => void }) {
   if (!r) return null;
   if (r.status === 'waiting') return <span className="ws-st muted">waiting</span>;
-  if (r.status === 'running') return <span className="ws-st muted"><BabaMini /> updating</span>;
+  if (r.status === 'running') return <span className="ws-st muted">updating</span>;
   if (r.status === 'error') return <span className="ws-st text-danger" title={r.message}><Icon name="close" size={14} /> failed</span>;
   if (r.status !== 'done') return null;
   const res = r.result;

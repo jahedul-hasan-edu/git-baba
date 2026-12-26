@@ -207,7 +207,12 @@ async fn git_credential_token(env: &Env, host: &str, login: &str) -> Option<Stri
         .clone()
         .unwrap_or_else(|| crate::ssh_key::real_home().into());
     let mut cmd = tokio::process::Command::new("git");
+    if env.home.is_some() {
+        // Tests have their own home: never this PC's real sign-ins.
+        cmd.env("GIT_CONFIG_NOSYSTEM", "1");
+    }
     cmd.args(["-c", "credential.interactive=never", "credential", "fill"])
+        .envs(super::ssh::home_env(env))
         .current_dir(cwd)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GCM_INTERACTIVE", "never")
@@ -234,6 +239,33 @@ async fn git_credential_token(env: &Env, host: &str, login: &str) -> Option<Stri
         return None;
     }
     credential_password(&String::from_utf8_lossy(&out.stdout), login)
+}
+
+/// A sign-in this PC has for the same account that may change workflow files (`workflow` scope).
+/// The app's own often may not: the GitHub CLI does not ask for it, Git Credential Manager does.
+pub(super) async fn workflow_token(env: &Env, account: &Value) -> Option<String> {
+    let login = account["login"].as_str().filter(|l| !l.is_empty())?;
+    let api_base = account["apiBaseUrl"].as_str();
+    let host = host_for_api_base(api_base);
+    let gh = Service::new(
+        api_base.unwrap_or(DEFAULT_API_BASE),
+        env.github_ca.as_deref(),
+    );
+    let cli = match env.home {
+        None => gh_auth_token(env, &host, login).await,
+        Some(_) => None,
+    };
+    let git = git_credential_token(env, &host, login).await;
+    for token in [cli, git].into_iter().flatten() {
+        let Ok((who, _, scopes)) = gh.authenticated_user(&token).await else {
+            continue;
+        };
+        let may = scopes.is_some_and(|s| s.iter().any(|x| x == "workflow"));
+        if may && who.to_lowercase() == login.to_lowercase() {
+            return Some(token);
+        }
+    }
+    None
 }
 
 /// The password in `git credential fill` output, unless it belongs to another username.

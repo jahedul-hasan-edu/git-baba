@@ -13,7 +13,7 @@ const OTHERS_TEXT = {
   ssh: "SSH key",
   app: "GitHub App",
 } as const;
-const fileOf = (p?: string) => (p ? p.split(/[\/]/).pop() : undefined);
+const fileOf = (p?: string) => (p ? p.split(/[\\/]/).pop() : undefined);
 
 /**
  * General: an at-a-glance, read-only view of who this repository commits and pushes as, with the remotes
@@ -228,6 +228,7 @@ export function RepoSettingsPage({
           }
           impact="You can add it again any time."
           confirmLabel="Remove remote"
+          working={`Removing ${confirm.remote}`}
           onCancel={() => setConfirm(null)}
           onConfirm={async () => {
             try {

@@ -227,6 +227,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
           }
           impact={action === 'cancel' ? 'Running jobs are stopped; partial results (and partial deployments) may remain.' : 'Uses Actions minutes and may repeat deployment or publishing steps defined in the workflow.'}
           confirmLabel={action === 'cancel' ? 'Cancel run' : 'Re-run'}
+          working={action === 'cancel' ? 'Cancelling the run' : 'Re-running the jobs'}
           danger={action === 'cancel'}
           onCancel={() => setAction(null)}
           onConfirm={async () => {
@@ -244,6 +245,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
           explanation={<>Starts “{rerunJob.name}” again (jobs it depends on are not re-run).</>}
           impact="Uses Actions minutes and may repeat deployment steps in this job."
           confirmLabel="Re-run job"
+          working="Re-running the job"
           onCancel={() => setRerunJob(null)}
           onConfirm={async () => {
             await run(() => call('gh:rerunJob', { repoId, jobId: rerunJob.id, confirmed: true }), 'Job re-run started');

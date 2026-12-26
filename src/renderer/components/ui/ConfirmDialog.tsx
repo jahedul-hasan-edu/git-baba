@@ -14,6 +14,8 @@ interface Props {
   impact: ReactNode;
   affected?: string[];
   confirmLabel: string;
+  /** What is going on while it runs, in a few words: "Deleting the token". */
+  working?: string;
   danger?: boolean;
   /** Require typing a word to confirm very destructive actions. */
   typeToConfirm?: string;
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** What happens, what it touches, then what is lost right above the buttons. Focus starts on Cancel. */
-export function ConfirmDialog({ title, explanation, impact, affected, confirmLabel, danger, typeToConfirm, onConfirm, onCancel, onReview }: Props) {
+export function ConfirmDialog({ title, explanation, impact, affected, confirmLabel, working, danger, typeToConfirm, onConfirm, onCancel, onReview }: Props) {
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
@@ -45,7 +47,8 @@ export function ConfirmDialog({ title, explanation, impact, affected, confirmLab
       onClose={onCancel}
       size="sm"
       alert
-      locked={busy}
+      busy={busy}
+      working={working}
       footer={
         <>
           <Button onClick={onCancel} disabled={busy}>

@@ -9,6 +9,7 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          name: 'unit',
           include: ['tests/**/*.test.ts'],
           environment: 'node',
           testTimeout: 30000,

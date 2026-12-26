@@ -6,12 +6,12 @@ export type NavMode = 'branch' | 'worktree';
 const KEY = 'gb.nav.mode';
 /** Each repository keeps its own mode. */
 const modes = new Map<string, NavMode>();
-const read = (): NavMode => {
-  const id = prefsRepo() ?? '';
+const read = (repo = prefsRepo()): NavMode => {
+  const id = repo ?? '';
   let m = modes.get(id);
   if (!m) {
     try {
-      m = prefGet(KEY) === 'worktree' ? 'worktree' : 'branch';
+      m = prefGet(KEY, repo) === 'worktree' ? 'worktree' : 'branch';
     } catch {
       m = 'branch';
     }
@@ -21,11 +21,12 @@ const read = (): NavMode => {
 };
 const subs = new Set<() => void>();
 
-export function setNavMode(m: NavMode) {
-  if (m === read()) return;
-  modes.set(prefsRepo() ?? '', m);
+/** `repo`: a repository that is about to open, so it opens in this mode. Without it, the one being shown. */
+export function setNavMode(m: NavMode, repo = prefsRepo()) {
+  if (m === read(repo)) return;
+  modes.set(repo ?? '', m);
   try {
-    prefSet(KEY, m);
+    prefSet(KEY, m, repo);
   } catch {
     /* not remembered */
   }
@@ -33,7 +34,7 @@ export function setNavMode(m: NavMode) {
 }
 
 export function useNavMode(): NavMode {
-  return useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), read);
+  return useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => read());
 }
 
 /** The branch dropdown's "＋ Worktree": the sidebar opens its Add worktree dialog. */

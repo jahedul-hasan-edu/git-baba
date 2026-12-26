@@ -1,6 +1,6 @@
-# Git Baba: design system (proposal)
+# Git Baba: design system
 
-25 December 2026 · based on [UI-AUDIT.md](UI-AUDIT.md) · nothing here is implemented yet
+The approved design system, from 25 December 2026, based on [UI-AUDIT.md](UI-AUDIT.md). [UI_CONSTITUTION.md](UI_CONSTITUTION.md) has the rules for working with it.
 
 Paths are under `src/renderer/`. Codes like C1 or M6 point to audit findings.
 
@@ -401,15 +401,17 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | Situation | Show |
 | --- | --- |
 | Under 200ms | Nothing, to avoid a flash |
-| Opening a repository | `RepoOpening`: Baba over the lightly blurred app, then "Ready" |
-| First load of a page, panel or dialog | `Loading`: Baba and one short line |
+| Opening a repository | `AppLoader`: Baba in the middle of the lightly blurred app, then "Ready" |
+| The action of a dialog, or its first load | The dialog steps aside for the same `AppLoader`, with one short line such as "Merging feature/login into main" |
+| First load of a page or panel | `Loading`: Baba and one short line |
+| A part of a dialog that stays open | `Loading`: only the line of text |
 | Something small in a line of text, a row or a badge | `Spinner`, or `BabaMini` in place of the icon |
 | A CI job or check | Running: Baba. Queued or waiting: a clock. Done: its result |
 | Refresh | Keep the old content. A small Baba replaces the refresh icon |
-| Button action | A small Baba replaces the icon. Same label, same width |
-| Long Git work in a dialog | `Working`: Baba between where the work comes from and where it goes |
+| Button action on a page | A small Baba replaces the icon. Same label, same width |
 
 - The hourglass stays as the refresh and retry icon. It is part of the app's character.
+- **Never a Baba inside a dialog.** `Modal`, `Button` and `Loading` see to it: pass `busy` and `working` to `Modal`, or `working` to `ConfirmDialog`. Anything else that keeps the app waiting calls `useTask` (`services/loader.ts`).
 - Baba is the only loader: no circular spinners, no skeletons, no shimmer. Nothing else turns; a test checks it. The ring in its hand fills up only when the progress is real.
 - Loading text only if it says something useful: "Fetching origin", not "Loading…".
 
@@ -439,9 +441,9 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | Tab | Stays inside |
 | Escape or × | Closes. If something was typed, asks first |
 | Click outside | Nothing |
-| Working | Can't be closed. If the work can be stopped, show **Stop** |
+| Working | Out of sight, and Baba stands in the middle of the app. If the work can be stopped, a button under Baba and Escape stop it |
 | Closes | Focus returns to the control that opened it |
-| Fails | Stays open, keeps the input, shows the error inside |
+| Fails | Comes back with the input and the focus as they were, and shows the error inside |
 
 The title names the dialog for screen readers. The title bar keeps working.
 
@@ -600,7 +602,7 @@ src/renderer/
 4. No `!important`, and no styling a parent through `:has()`.
 5. Page CSS places shared parts. It doesn't restyle them.
 
-**Keeping it that way:** one test in the existing `npm test` counts raw colours, `!important`, inline styles and hand-written `<button>`s. The numbers may go down, never up.
+**Keeping it that way:** `npm run check:ui` checks these rules before every build (see [UI_CONSTITUTION.md](UI_CONSTITUTION.md#what-the-build-checks)). Its limits may go down, never up.
 
 ---
 

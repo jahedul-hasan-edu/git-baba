@@ -255,6 +255,7 @@ export function ChecksSecurity({ repoId, pr, metadata, canWrite, initialCommit, 
           explanation={<>Starts “{rerun.name}” again on GitHub Actions.</>}
           impact="It uses Actions minutes and may run deployment steps defined in the workflow."
           confirmLabel="Re-run"
+          working="Re-running the check"
           onCancel={() => setRerun(null)}
           onConfirm={async () => {
             await run(() => call('gh:rerunJob', { repoId, jobId: rerun.jobId!, confirmed: true }), 'Re-run requested');

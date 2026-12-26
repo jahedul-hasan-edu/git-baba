@@ -29,6 +29,6 @@ export const Starting = meta.story({
     await userEvent.click(body.getByRole('checkbox', { name: /I reviewed the ref and inputs/ }));
     const button = body.getByRole('button', { name: 'Run workflow on main' });
     await expectBusyAfter(button, () => userEvent.click(button));
-    await expect(await body.findByText('Waiting for the run…', undefined, { timeout: 3000 })).toBeVisible();
+    await expect(await body.findByText('Waiting for the run', undefined, { timeout: 3000 })).toBeVisible();
   },
 });

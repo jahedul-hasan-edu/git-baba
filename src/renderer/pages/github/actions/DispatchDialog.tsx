@@ -93,7 +93,8 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
       icon={<Icon name="play" />}
       size="lg"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={phase === 'locating' ? 'Waiting for the run' : `Starting ${workflow.name}`}
       footer={
         step === 1 ? (
           <>
@@ -110,7 +111,7 @@ export function DispatchDialog({ repoId, ctx, workflow, branches, tags, onClose,
             <button className="btn" onClick={() => setStep(1)} disabled={busy}>
               ← Back
             </button>
-            <span className="small muted grow">{phase === 'locating' && 'Waiting for the run…'}</span>
+            <span className="grow" />
             <button className="btn cancel" onClick={onClose} disabled={busy}>
               Cancel
             </button>

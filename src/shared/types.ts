@@ -50,6 +50,8 @@ export interface SignInConfig {
   appKeyPath?: string;
   /** GitHub App: its ID (public), found from the key when it was chosen. No linking or installing is needed. */
   appId?: string;
+  /** Set by the app when the repository opened (a working SSH key, else the account), not by a person. Never with 'app'. */
+  auto?: true;
 }
 
 export type RemoteAuthPreference = 'ssh' | 'pat' | 'system';

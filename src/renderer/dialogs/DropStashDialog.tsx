@@ -17,6 +17,7 @@ export function DropStashDialog({ repoId, stash, onClose, onDropped }: { repoId:
       }
       impact="The stashed changes will be lost."
       confirmLabel="Drop stash"
+      working="Dropping the stash"
       onCancel={onClose}
       onConfirm={async () => {
         await call('git:stashDrop', { repoId, index: stash.index, confirmed: true });

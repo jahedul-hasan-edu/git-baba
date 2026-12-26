@@ -3,7 +3,7 @@ import type { FileDiff, FriendlyError, PullPreview, PullResult, PullStrategy, Se
 import { DiffViewer } from '../components/DiffViewer';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { ResultCard } from '../components/ResultCard';
-import { Modal, Working } from '../components/ui/Modal';
+import { Modal } from '../components/ui/Modal';
 import { MethodGlyph } from '../pages/github/MergeDialog';
 import { SecurityReportView } from '../components/SecurityReportView';
 import { call, toFriendly } from '../services/api';
@@ -12,7 +12,6 @@ import { CONFIGURED } from '../services/configuredAuth';
 import { useApp } from '../state/AppState';import { DoneToast } from '../components/DoneToast';
 import { Tabs } from '../components/ui/Tabs';
 import { Icon } from '../components/ui/Icon';
-import { Loading } from '../components/ui/Loading';
 
 
 interface Props {
@@ -229,12 +228,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
       </>
     );
 
-  const working =
-    step === 'fetching' ? (
-      <Working from={<><Icon name="cloud" size={14} /> remote</>} to={<><Icon name="shield" size={14} /> scan</>} label="Fetching & scanning" />
-    ) : step === 'pulling' && preview ? (
-      <Working from={<><Icon name="cloud" size={14} /> {preview.upstream}</>} to={<><Icon name="branch" size={14} /> {preview.branch}</>} label="Pulling" />
-    ) : null;
+  const working = step === 'pulling' && preview ? `Pulling ${preview.upstream} into ${preview.branch}` : 'Fetching and scanning';
   const status = preview?.report.status;
   const dot = status === 'REVIEW_REQUIRED' ? 'danger' : status === 'REVIEW_RECOMMENDED' ? 'warn' : '';
 
@@ -256,7 +250,7 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
   const fmtDate = (d: string) => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
   return (
-    <Modal title={title} onClose={cancel} size="lg" locked={busy} footer={footer} working={working}>
+    <Modal title={title} onClose={cancel} size="lg" busy={busy} working={working} footer={footer}>
       <div className="prx-steps">
         {bars.map(([label, detail], i) => (
           <div key={label} className={`prx-step ${i < phase ? 'done' : i === phase ? 'on' : ''} ${error && i === 0 ? 'failed' : ''}`}>
@@ -272,7 +266,6 @@ export function PullDialog({ repoId, onClose, onDone, direct = false }: Props) {
 
       {(step === 'auth' || step === 'fetching') && (
         <div className="pl-auth">
-          {step === 'fetching' && <Loading size="sm" />}
           <div className="pl-safe">
             {direct ? <><Icon name="shield" size={14} /> Fetches and updates your branch in one step; it stops for review only if the security scan flags something.</> : <><Icon name="shield" size={14} /> Your files stay untouched until you confirm the reviewed changes.</>}
           </div>

@@ -7,7 +7,7 @@ use super::common::{
     as_boolean, as_branch_name, as_confirmed, as_enum, as_id, as_object, as_string, git_repo,
     record_operation, truthy, Friendly, Outcome, Repo, StrOpts,
 };
-use super::push::primary_remote;
+use super::push::{primary_remote, push_as};
 use super::{confirm, Env};
 use crate::git::errors::friendly_from_git_error;
 use crate::git::history::HistoryError;
@@ -1277,7 +1277,7 @@ pub async fn merge_execute(payload: &Value, env: &Env) -> Outcome {
                 None => Some(target.as_str()),
             };
             let attempt = async {
-                wgit.push(&rm.0, &new_oid, rb, resolved.env.clone(), resolved.secrets.clone(), set_upstream, resolved.transport_url.as_deref())
+                push_as(env, &repo, wgit, (&rm.0, &rm.1), &payload["auth"], &mut resolved, &new_oid, rb, set_upstream)
                     .await?;
                 verify_published(wgit, rm, rb, &new_oid, &resolved).await
             }
@@ -1714,17 +1714,18 @@ pub async fn publish_execute(payload: &Value, env: &Env) -> Outcome {
             }
             committed = json!(c);
         }
-        let out = g
-            .push(
-                &remote.0,
-                &oid,
-                &name,
-                resolved.env.clone(),
-                resolved.secrets.clone(),
-                Some(&name),
-                resolved.transport_url.as_deref(),
-            )
-            .await?;
+        let out = push_as(
+            env,
+            &repo,
+            &g,
+            (&remote.0, &remote.1),
+            &payload["auth"],
+            &mut resolved,
+            &oid,
+            &name,
+            Some(&name),
+        )
+        .await?;
         let verified = verify_published(&g, &remote, &name, &oid, &resolved).await?;
         let summary = format!(
             "{name} created from {} and published to {}/{name} using {}",

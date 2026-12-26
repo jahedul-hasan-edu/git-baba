@@ -445,7 +445,13 @@ function rest(req, res, url, raw) {
     }
     if (inst[1] !== String(APP.installationId)) return notFound(res);
     if (body.permissions && body.permissions.organization_secrets) return json(res, 422, { message: 'The permissions requested are not granted to this installation.' });
-    return json(res, 201, { token: INSTALL_TOKEN, expires_at: '2099-01-01T00:00:00Z', permissions: { metadata: 'read', ...(body.permissions ?? {}) }, repositories: (body.repositories ?? []).map((r) => ({ full_name: `${OWNER}/${r}` })) });
+    // A push's token that may change workflow files: not granted at first, then the App has the permission.
+    const wide = !!body.permissions?.workflows && body.permissions.contents === 'write';
+    if (wide && !workflowsAsked) {
+      workflowsAsked = true;
+      return json(res, 422, { message: 'The permissions requested are not granted to this installation.' });
+    }
+    return json(res, 201, { token: wide ? WORKFLOW_TOKEN : INSTALL_TOKEN, expires_at: '2099-01-01T00:00:00Z', permissions: { metadata: 'read', ...(body.permissions ?? {}) }, repositories: (body.repositories ?? []).map((r) => ({ full_name: `${OWNER}/${r}` })) });
   }
   const userKey = /^\/user\/(keys|ssh_signing_keys|gpg_keys)(?:\/(\d+))?$/.exec(p);
   if (userKey && req.method !== 'GET') {
@@ -834,8 +840,12 @@ function graphql(body) {
 // A test-only GitHub App (scripts/fixture-github-app.json): its JWTs are checked with the public key.
 const APP = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-github-app.json'), 'utf8'));
 const INSTALL_TOKEN = 'ghs_standin_install_0001';
+const WORKFLOW_TOKEN = 'ghs_standin_workflow_0001';
+let workflowsAsked = false;
 // A valid token of another user, for "token belongs to another account".
 const OTHER_TOKEN = 'gbfix_other_token_0002';
+// The same account's second sign-in: the one Git itself has saved (tests/sign_in.rs).
+const GIT_TOKEN = 'gbfix_standin_token_0002';
 
 function validJwt(authorization) {
   const m = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(authorization ?? '');
@@ -906,7 +916,7 @@ function start(port = STANDIN.port) {
       if (apiPath === '/user') return json(res, 200, { login: 'someone-else', name: null, id: 2 }, { 'x-oauth-scopes': '' });
       if (apiPath === '/user/orgs') return json(res, 200, []);
       return bad();
-    } else if (![`Bearer ${STANDIN.token}`, `token ${STANDIN.token}`, `Bearer ${INSTALL_TOKEN}`, `token ${INSTALL_TOKEN}`].includes(auth)) return bad();
+    } else if (![`Bearer ${STANDIN.token}`, `token ${STANDIN.token}`, `Bearer ${GIT_TOKEN}`, `token ${GIT_TOKEN}`, `Bearer ${INSTALL_TOKEN}`, `token ${INSTALL_TOKEN}`, `Bearer ${WORKFLOW_TOKEN}`, `token ${WORKFLOW_TOKEN}`].includes(auth)) return bad();
     let raw = '';
     req.on('data', (d) => (raw += d));
     req.on('end', () => {

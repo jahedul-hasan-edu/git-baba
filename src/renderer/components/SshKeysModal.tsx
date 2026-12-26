@@ -168,6 +168,8 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
       }
       size="lg"
       onClose={onClose}
+      busy={busy || test === 'busy'}
+      working={busy ? 'Generating the key' : 'Testing the connection'}
       footer={footer}
     >
       <div className="skm">
@@ -294,6 +296,7 @@ export function SshKeysModal({ onClose }: { onClose: () => void }) {
           title="Add SSH key to GitHub"
           icon={<Icon name="up" />}
           confirmLabel="Add to GitHub"
+          working="Adding the key to GitHub"
           repoId=""
           methods={['session', 'pat']}
           needs="the “Git SSH keys” account permission (fine-grained) or the admin:public_key scope (classic)"

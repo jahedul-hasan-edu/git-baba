@@ -695,7 +695,8 @@ function GenerateSshDialog({
       title={step === 2 ? 'SSH key ready' : 'New SSH key'}
       icon={step === 2 ? <Icon name="ok" /> : <Icon name="key" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Generating the key"
       footer={
         step === 0 ? (
           <>
@@ -907,6 +908,7 @@ function UploadDialog({ upload, onClose, onDone }: { upload: Upload; onClose: ()
       title={upload.kind === 'ssh' ? `Add SSH ${upload.sshKind} key to GitHub` : 'Add GPG key to GitHub'}
       icon={<Icon name="up" />}
       confirmLabel="Add to GitHub"
+      working="Adding the key to GitHub"
       repoId=""
       methods={USER_METHODS}
       needs={needs}
@@ -945,6 +947,7 @@ function RemoveDialog({ remove, onClose, onDone }: { remove: Remove; onClose: ()
       icon={<Icon name="trash" />}
       danger
       confirmLabel="Delete from GitHub"
+      working="Deleting the key"
       repoId=""
       methods={USER_METHODS}
       needs={remove.kind === 'ssh' ? (remove.key.kind === 'signing' ? 'the “SSH signing keys” permission or admin:ssh_signing_key scope' : 'the “Git SSH keys” permission or admin:public_key scope') : 'the “GPG keys” permission or admin:gpg_key scope'}
@@ -988,7 +991,8 @@ function UseForSigningDialog({ target, current, onClose, onDone }: { target: Sig
       title="Use for commit signing"
       icon={<Icon name="sign" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Saving the Git settings"
       footer={
         <>
           <button className="btn cancel" onClick={onClose} disabled={busy}>
@@ -1379,7 +1383,8 @@ function GenerateGpgDialog({
       title={step === 2 ? 'GPG key ready' : 'New GPG signing key'}
       icon={step === 2 ? <Icon name="ok" /> : <Icon name="sign" />}
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working="Generating the key"
       footer={
         step === 0 ? (
           <>

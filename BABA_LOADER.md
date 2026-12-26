@@ -2,6 +2,8 @@
 
 For the session that builds this into Git Baba. Paths are under `src/renderer/` unless they start with another folder. Written 25 December 2026 against the working tree on `develop`.
 
+> **Built, and extended since:** `RepoOpening` is now `components/AppLoader.tsx`, fed by `services/loader.ts`. It also stands in for dialogs while they work. See `DESIGN_SYSTEM.md` 3.2.
+
 Design: https://claude.ai/artifact/XeC3dW7RL8FEKHVgg8WC17#artboard-OpenSmall (private to the owner; everything needed is in this file).
 
 ## What to build

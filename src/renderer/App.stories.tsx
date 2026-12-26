@@ -1,4 +1,4 @@
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { backend, hoursAgo, pending, repo, status } from '../../.storybook/backend';
 import { commit, commits } from '../../.storybook/git';
 import { ghContext } from '../../.storybook/github';
@@ -26,7 +26,7 @@ const answers = {
   'gh:access': { login: 'octo-dev', via: 'token' as const, role: 'write' as const, visible: true, fineGrained: false, pulls: { ok: true }, actions: { ok: true }, checkedAt: hoursAgo(0) },
 };
 
-const loader = (root: HTMLElement) => root.querySelector('.repo-opening');
+const loader = (root: HTMLElement) => root.querySelector('.app-loader');
 
 const meta = preview.meta({
   component: App,
@@ -53,7 +53,7 @@ export const Opening = meta.story({
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
     await waitFor(() => expect(loader(canvasElement)).toHaveTextContent('Opening harbor'));
-    await expect(canvasElement.querySelector('.shell')).toHaveClass('opening-busy');
+    await expect(canvasElement.querySelector('.shell')).toHaveClass('loader-busy');
   },
 });
 
@@ -65,7 +65,7 @@ export const Opened = meta.story({
     await waitFor(() => expect(loader(canvasElement)).toHaveTextContent('Opening harbor'));
     await waitFor(() => expect(loader(canvasElement)).toHaveTextContent('Ready'), { timeout: 4000 });
     await waitFor(() => expect(loader(canvasElement)).toBeNull(), { timeout: 4000 });
-    await expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/);
+    await expect(canvasElement.querySelector('.shell')).not.toHaveClass(/loader-/);
   },
 });
 
@@ -88,7 +88,7 @@ export const QuickOpening = meta.story({
     // The first opening also loads the page's code, which can take longer.
     await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
     await after(600, null);
-    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/), { timeout: 4000 });
+    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/loader-/), { timeout: 4000 });
 
     const seen: string[] = [];
     const watch = new MutationObserver(() => loader(canvasElement) && seen.push('loader'));
@@ -112,6 +112,52 @@ export const FolderMissing = meta.story({
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
     await canvas.findByText('Folder not found');
-    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/opening-/), { timeout: 4000 });
+    await waitFor(() => expect(canvasElement.querySelector('.shell')).not.toHaveClass(/loader-/), { timeout: 4000 });
+  },
+});
+
+const worktreeRepo = { ...repo, id: 'w1', name: 'search-tree', path: 'C:\\work\\search-tree', branch: 'feature/search' };
+const tree = { head: '4f2a91c07be1', bare: false, locked: false, prunable: false, changes: 0, date: hoursAgo(2) };
+const branch = { current: false, remote: false, oid: '81bd0e3', subject: 'Release 2.3', date: hoursAgo(30) };
+
+/** Branch, clicked in an open worktree, goes to the main folder in Branch mode, also when that was left in Worktree mode. */
+export const BranchFromWorktree = meta.story({
+  beforeEach: () => {
+    backend({
+      ...answers,
+      'repo:list': [repo, worktreeRepo],
+      'git:status': (r) => ({ ...status, branch: r.repoId === 'w1' ? 'feature/search' : 'feature/login-form' }),
+      'git:stashList': [],
+      'git:branches': [
+        { ...branch, name: 'feature/login-form' },
+        { ...branch, name: 'feature/search' },
+        { ...branch, name: 'main' },
+      ],
+      'git:worktrees': (r) => [
+        { ...tree, path: repo.path, branch: 'feature/login-form', main: true, current: r.repoId === 'r1' },
+        { ...tree, path: worktreeRepo.path, branch: 'feature/search', main: false, current: r.repoId === 'w1' },
+      ],
+      'git:worktreeOpen': repo,
+    });
+    openTab('r1');
+    openTab('w1');
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const group = async (name: string) => within(await canvas.findByRole('navigation', { name: 'Repository' })).findByRole('button', { name: new RegExp(`^${name}`) });
+    const shows = (name: string) => waitFor(() => expect(canvasElement.querySelector('.rn-title')).toHaveTextContent(name), { timeout: 6000 });
+
+    await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
+    await shows('harbor');
+    await userEvent.click(await group('Worktree'));
+    await userEvent.click(canvas.getByRole('tab', { name: /search-tree/ }));
+    await shows('search-tree');
+    await waitFor(async () => expect(await group('Worktree')).toHaveAttribute('aria-expanded', 'true'));
+
+    await userEvent.click(await group('Branch'));
+    await shows('harbor');
+    await expect(await group('Branch')).toHaveAttribute('aria-expanded', 'true');
+    await expect(await group('Worktree')).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(await canvas.findByTitle(/Switch branch$/));
+    await waitFor(() => expect(canvas.queryAllByRole('option').map((row) => row.title)).toEqual(['main']));
   },
 });

@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import type { WorkflowStep } from '../../shared/types';
 import { ErrorPanel } from './ErrorPanel';
-import { BabaMini } from './ui/Baba';
 import { Icon } from './ui/Icon';
 
 const ICON: Record<WorkflowStep['status'], ReactNode> = {
   pending: <Icon name="dot" />,
-  running: <BabaMini />,
+  running: <Icon name="clock" />,
   done: <Icon name="ok" />,
   failed: <Icon name="close" />,
   skipped: '–',

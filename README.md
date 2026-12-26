@@ -43,6 +43,7 @@ Checks:
 
 ```bash
 npm run typecheck
+npm run check:ui  # the UI rules (UI_CONSTITUTION.md); every build runs them too
 npm test
 npm run gate    # Rust formatting, lint and tests
 ```
@@ -65,7 +66,7 @@ Saved sign-ins are encrypted, with the key kept in the system keychain. Nothing 
 
 **Each repository** (its Settings tab):
 
-- **Sign in as:** your account, an SSH key or a GitHub App.
+- **Sign in as:** your account, an SSH key or a GitHub App. Opening a repository chooses an SSH key of this computer that works for it, or else your account. A GitHub App is only used when you set it.
 - **Run repository Git hooks:** off by default.
 - **Allow saving credentials:** off by default. Turning it off deletes the saved ones.
 - **GitHub Enterprise API URL:** for example `https://ghe.example.com/api/v3`.
@@ -73,7 +74,7 @@ Saved sign-ins are encrypted, with the key kept in the system keychain. Nothing 
 **GitHub App** (optional, for short-lived tokens limited to one repository):
 
 1. Create an App in GitHub → Settings → Developer settings → GitHub Apps, with the webhook off.
-2. Give it **Contents: Read and write** and **Pull requests: Read and write**.
+2. Give it **Contents: Read and write** and **Pull requests: Read and write**. To push changes to `.github/workflows`, also **Workflows: Read and write**.
 3. Generate a private key and install the App on your repositories.
 4. In Git Baba, open the repository's **Settings → Security & access** and enter the App ID and key.
 

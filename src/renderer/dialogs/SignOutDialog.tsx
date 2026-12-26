@@ -39,7 +39,8 @@ export function SignOutDialog({ initial, onClose }: { initial?: string; onClose:
       icon={<Icon name="sign-out" />}
       size="sm"
       onClose={onClose}
-      locked={busy}
+      busy={busy}
+      working={`Signing out of ${chosen?.login ?? 'the account'}`}
       footer={
         <>
           <button className="btn" onClick={onClose} disabled={busy}>
