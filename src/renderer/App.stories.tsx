@@ -157,7 +157,7 @@ export const BranchFromWorktree = meta.story({
     await shows('harbor');
     await expect(await group('Branch')).toHaveAttribute('aria-expanded', 'true');
     await expect(await group('Worktree')).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(await canvas.findByRole('button', { name: /login-form/ }));
+    await userEvent.click(await canvas.findByTitle(/Switch branch$/));
     await waitFor(() => expect(canvas.queryAllByRole('option').map((row) => row.title)).toEqual(['main']));
   },
 });
