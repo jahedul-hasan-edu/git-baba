@@ -231,6 +231,8 @@ async fn signs_in_for_real() {
             "x-access-token",
             TOKEN,
             GIT_TOKEN,
+            "ghs_standin_install_0001",
+            "ghs_standin_workflow_0001",
         ],
     );
     let port = server.first.trim().rsplit(' ').next().unwrap().to_string();
@@ -241,6 +243,7 @@ async fn signs_in_for_real() {
     typed_token(&mut w, &port).await;
     clone_with_token(&w, &port).await;
     workflow_files(&mut w, &port).await;
+    workflow_files_as_app(&mut w, &port).await;
     automatic_account(&mut w, &port).await;
     ssh_key(&mut w).await;
     automatic_ssh(&mut w).await;
@@ -398,19 +401,12 @@ async fn clone_with_token(w: &World, port: &str) {
 /// the account's sign-in that may, and is explained when there is none.
 async fn workflow_files(w: &mut World, port: &str) {
     let refuse = |w: &World, id: &str, unless: &str| {
-        let hooks = w.root.join("remotes/acme").join(format!("{id}.git/hooks"));
-        std::fs::create_dir_all(&hooks).unwrap();
-        let hook = hooks.join("pre-receive");
-        std::fs::write(
-            &hook,
-            format!("#!/bin/sh\n[ \"$GB_TOKEN\" = {unless} ] && exit 0\necho 'refusing to allow an OAuth App to create or update workflow `.github/workflows/release.yml` without `workflow` scope' >&2\nexit 1\n"),
-        )
-        .unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        refuse_workflows(
+            &w.root.join(format!("remotes/acme/{id}.git")),
+            unless,
+            "an OAuth App",
+            "`workflow` scope",
+        );
     };
     let sign_in = json!({ "signIn": { "commit": "account", "others": "account" } });
     let url = |id: &str| format!("http://127.0.0.1:{port}/acme/{id}.git");
@@ -437,6 +433,70 @@ async fn workflow_files(w: &mut World, port: &str) {
     );
     let history = std::fs::read_to_string(w.env.user_data.join("history.json")).unwrap();
     assert!(!history.contains(TOKEN) && !history.contains(GIT_TOKEN));
+}
+
+/// GitHub's own refusal, for every sign-in but `unless` (GB_TOKEN, scripts/git-http-standin.cjs).
+fn refuse_workflows(bare: &Path, unless: &str, who: &str, what: &str) {
+    let hook = bare.join("hooks/pre-receive");
+    std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    std::fs::write(
+        &hook,
+        format!("#!/bin/sh\n[ \"$GB_TOKEN\" = {unless} ] && exit 0\necho 'refusing to allow {who} to create or update workflow `.github/workflows/release.yml` without {what}' >&2\nexit 1\n"),
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
+
+/// The same with a GitHub App: explained while the App has no "Workflows" permission, and pushed once
+/// it was given. No token stays behind.
+async fn workflow_files_as_app(w: &mut World, port: &str) {
+    let app = fixture("fixture-github-app.json");
+    let pem = w.root.join("home/workflows.pem");
+    std::fs::write(&pem, app["privateKey"].as_str().unwrap()).unwrap();
+    let app_id = app["appId"].to_string();
+    let settings = json!({
+        "apiBaseUrl": API,
+        "signIn": { "commit": "account", "others": "app", "appId": app_id, "appKeyPath": pem },
+        "githubApp": { "appId": app_id, "owner": "standco", "repo": "widgets" },
+    });
+    let url = format!("http://127.0.0.1:{port}/standco/widgets.git");
+    let dir = w.repo("appWorkflows", &url, settings);
+    let bare = w.root.join("remotes/standco/widgets.git");
+    std::fs::create_dir_all(bare.parent().unwrap()).unwrap();
+    std::fs::rename(w.root.join("remotes/acme/appWorkflows.git"), &bare).unwrap();
+    refuse_workflows(
+        &bare,
+        "app-workflows",
+        "a GitHub App",
+        "`workflows` permission",
+    );
+    let head = git(&dir, &["rev-parse", "HEAD"]);
+    let tokens = |list: Value| -> Vec<Value> {
+        let all = list.as_array().unwrap();
+        all.iter().map(|t| t["status"].clone()).collect()
+    };
+
+    let r = w.push("appWorkflows", configured()).await;
+    assert_eq!(r["error"]["code"], "workflow-permission", "{r}");
+    assert_ne!(git(&bare, &["rev-parse", "main"]), head);
+    assert_eq!(
+        tokens(w.ok("github:tokenList", Value::Null).await),
+        ["revoked"]
+    );
+    // The app still opens it as a GitHub App: the person chose that.
+    assert_eq!(w.open("appWorkflows").await["signIn"]["others"], "app");
+
+    let r = w.push("appWorkflows", configured()).await;
+    assert_eq!(r["ok"], true, "push: {}", r["error"]);
+    assert_eq!(git(&bare, &["rev-parse", "main"]), head);
+    let list = tokens(w.ok("github:tokenList", Value::Null).await);
+    assert_eq!(list, ["revoked", "revoked", "revoked"]);
+    assert!(!r.to_string().contains("ghs_standin"));
+    w.ok("github:tokenClearFinished", Value::Null).await;
 }
 
 impl World {

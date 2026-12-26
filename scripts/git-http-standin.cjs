@@ -3,21 +3,21 @@
 // `git http-backend` behind HTTP Basic auth. Only the given user name and token get in; everything
 // else is refused with 401, so a push that arrives proves the app sent the right credentials.
 //
-//   node scripts/git-http-standin.cjs <folder with bare repositories> <user> <token> [<other token>]
+//   node scripts/git-http-standin.cjs <folder with bare repositories> <user> <token> [<other token> <App token>]
 //
-// Hooks of the repositories see which token was used: GB_TOKEN is "first" or "other".
+// Hooks of the repositories see which token was used: GB_TOKEN is "first", "other", or "app".
 // Prints "listening <port>", then one line per request: "ok" or "refused", method and path.
 
 const http = require('node:http');
 const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 
-const [root, user, token, other] = process.argv.slice(2);
+const [root, user, ...tokens] = process.argv.slice(2);
 const basic = (t) => `Basic ${Buffer.from(`${user}:${t}`).toString('base64')}`;
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
-  const used = req.headers.authorization === basic(token) ? 'first' : other && req.headers.authorization === basic(other) ? 'other' : null;
+  const used = ['first', 'other', 'app', 'app-workflows'][tokens.findIndex((t) => req.headers.authorization === basic(t))];
   const allowed = !!used;
   const sent = allowed ? 'ok' : req.headers.authorization ? 'refused' : 'anonymous';
   console.log(`${sent} ${req.method} ${url.pathname}`);

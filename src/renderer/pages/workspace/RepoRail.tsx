@@ -10,6 +10,7 @@ import { useAsync } from '../../hooks/useAsync';
 import { call } from '../../services/api';
 import { requestQuickMerge } from '../../services/quickMerge';
 import { onRailAction } from '../../services/railActions';
+import { readBranches, readWorktrees } from '../../services/repoLists';
 import { useApp } from '../../state/AppState';
 import type { GraphFocus } from '../GitHistoryPage';
 import { type AddRequest } from './WorktreePanel';
@@ -58,8 +59,8 @@ interface Props {
  */
 export function RepoRail({ repoId, status, onFocus, hidden, setHidden }: Props) {
   const { revision, bump, showError, toast, refreshRepos } = useApp();
-  const branches = useAsync(() => call('git:branches', { repoId }), [repoId, revision]);
-  const worktrees = useAsync(() => call('git:worktrees', { repoId }), [repoId, revision]);
+  const branches = useAsync(() => readBranches(repoId), [repoId, revision]);
+  const worktrees = useAsync(() => readWorktrees(repoId), [repoId, revision]);
   const { activeRepo } = useApp();
   const [mode, setMode] = useState<'branches' | 'worktrees'>(() => readPref('gb.ws.railMode', 'branches'));
   useEffect(() => writePref('gb.ws.railMode', mode), [mode]);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BranchInfo, RepoStatus, StashEntry } from '../../shared/types';
 import { setSettingsSection } from '../services/settingsNav';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
@@ -13,9 +13,11 @@ import { requestNewBranch } from '../pages/changes/CleanSlate';
 import { requestQuickMerge } from '../services/quickMerge';
 import { requestAddWorktree, useNavMode } from '../services/navMode';
 import type { WorktreeInfo } from '../../shared/types';
+import { readBranches, readWorktrees } from '../services/repoLists';
 import { prefGet, prefSet } from '../services/repoPrefs';
 import { useTopLayer } from './ui/useTopLayer';
 import { LoadError } from './ui/LoadError';
+import { Loading } from './ui/Loading';
 import { Menu, MenuItem } from './ui/Menu';
 import { EmptyState } from './ui/EmptyState';
 import { Icon } from './ui/Icon';
@@ -91,12 +93,29 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
       /* not remembered */
     }
   };
-  const [branches, setBranches] = useState<BranchInfo[] | null>(null);
-  const [branchesError, setBranchesError] = useState<unknown>(null);
-  const [branchesTry, setBranchesTry] = useState(0);
+  /** All branches and worktrees, whatever the mode: the mode only picks from them, so changing it needs no new read and never shows the other mode's branches. */
+  const [lists, setLists] = useState<{ branches: BranchInfo[]; worktrees: WorktreeInfo[] } | null>(null);
+  const [listsError, setListsError] = useState<unknown>(null);
+  const listsSeq = useRef(0);
+  const loadLists = useCallback(async () => {
+    const seq = ++listsSeq.current;
+    setListsError(null);
+    try {
+      const [branches, worktrees] = await Promise.all([readBranches(repoId), readWorktrees(repoId).catch(() => [] as WorktreeInfo[])]);
+      if (seq === listsSeq.current) setLists({ branches, worktrees });
+    } catch (err) {
+      if (seq === listsSeq.current) setListsError(err);
+    }
+  }, [repoId]);
   const navMode = useNavMode();
-  const [wtList, setWtList] = useState<WorktreeInfo[]>([]);
-  const wtMode = navMode === 'worktree' || wtList.some((w) => w.current && !w.main);
+  const wtMode = navMode === 'worktree' || !!lists?.worktrees.some((w) => w.current && !w.main);
+  /** Worktree mode: only branches a worktree holds (the main folder included); Branch mode: every other branch. Local and remote alike. */
+  const items = useMemo(() => {
+    if (!lists) return [];
+    const held = new Set(lists.worktrees.map((w) => w.branch).filter((b): b is string => !!b));
+    const short = (b: BranchInfo) => (b.remote ? b.name.split('/').slice(1).join('/') : b.name);
+    return toPickerItems(lists.branches.filter((b) => held.has(short(b)) === wtMode));
+  }, [lists, wtMode]);
   /** The dropdown shows branches, or the stash list behind the Stash button. */
   const [view, setView] = useState<'branches' | 'stashes'>('branches');
   const [stashes, setStashes] = useState<StashEntry[] | null>(null);
@@ -176,23 +195,19 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
     };
   }, [checkRemote, revision]);
 
+  // Read before the dropdown is opened, and again after every change, so it opens with the current branches.
+  useEffect(() => {
+    if (!disabled) void loadLists();
+  }, [disabled, loadLists, revision]);
+
+  // Opening it reads them once more behind the list on show: a branch can also change outside the app.
   useEffect(() => {
     if (!branchOpen) return;
     setView('branches');
-    setBranchesError(null);
-    // Worktree mode: only branches a worktree holds (the main folder included); Branch mode: every other branch. Local and remote alike.
-    Promise.all([call('git:branches', { repoId }), call('git:worktrees', { repoId }).catch(() => [] as WorktreeInfo[])])
-      .then(([all, wts]) => {
-        setWtList(wts);
-        const inWt = navMode === 'worktree' || wts.some((w) => w.current && !w.main);
-        const held = new Set(wts.map((w) => w.branch).filter((b): b is string => !!b));
-        const short = (b: BranchInfo) => (b.remote ? b.name.split('/').slice(1).join('/') : b.name);
-        setBranches(all.filter((b) => held.has(short(b)) === inWt));
-      })
-      .catch(setBranchesError);
+    void loadLists();
     void loadStashes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchOpen, repoId, navMode, branchesTry]);
+  }, [branchOpen, loadLists]);
 
   const branch = st?.branch ?? (st?.detached ? 'detached HEAD' : '—');
   const ahead = st?.ahead ?? 0;
@@ -201,7 +216,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const canSync = !disabled && !inOperation;
   const canPush = canSync && !!st?.branch && !!st.headOid && (!hasUpstream || ahead > 0);
 
-  const localNames = new Set((branches ?? []).filter((b) => !b.remote).map((b) => b.name));
+  const localNames = new Set(items.filter((b) => !b.remote).map((b) => b.name));
 
   const dirty = st ? st.staged.length + st.unstaged.length + st.untracked.length : 0;
   /** New Branch and Stash live in the branch rail of the Changes tab: open them there. */
@@ -278,8 +293,8 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
           <BranchPickerPanel
             className="hb-pop pop-in"
             value={st?.branch ?? ''}
-            items={branches ? toPickerItems(branches) : []}
-            problem={!!branchesError && <LoadError what="the branches" error={branchesError} onRetry={() => setBranchesTry((n) => n + 1)} />}
+            items={items}
+            problem={listsError ? <LoadError what="the branches" error={listsError} onRetry={() => void loadLists()} /> : !lists && <Loading size="sm" label="Reading the branches" />}
             recentKey="header-switch"
             hideSubject
             tree
@@ -293,7 +308,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
               if (it.current) return setBranchOpen(false);
               // A branch another worktree holds: open that worktree instead of checking it out here.
               const name = it.remote ? it.name.split('/').slice(1).join('/') : it.name;
-              const wt = wtList.find((w) => w.branch === name && !w.current);
+              const wt = lists?.worktrees.find((w) => w.branch === name && !w.current);
               if (wt) {
                 setBranchOpen(false);
                 return void call('git:worktreeOpen', { repoId, path: wt.path })

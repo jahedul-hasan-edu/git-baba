@@ -13,6 +13,7 @@ import { ADD_WORKTREE_EVENT, setNavMode, useNavMode } from '../services/navMode'
 import { useApp, type RepoTab } from '../state/AppState';
 import { requestNewBranch } from './changes/CleanSlate';
 import { AddWorktreeDialog } from './workspace/WorktreePanel';
+import { readWorktrees } from '../services/repoLists';
 import { prefGet, prefSet } from '../services/repoPrefs';
 import { Icon } from '../components/ui/Icon';
 
@@ -57,17 +58,17 @@ function Ico({ d, size = 15 }: { d: ReactNode; size?: number }) {
   );
 }
 
-const read = <T,>(k: string, d: T): T => {
+const read = <T,>(k: string, d: T, repo?: string): T => {
   try {
-    const v = prefGet(k);
+    const v = prefGet(k, repo);
     return v === null ? d : (JSON.parse(v) as T);
   } catch {
     return d;
   }
 };
-const write = (k: string, v: unknown) => {
+const write = (k: string, v: unknown, repo?: string) => {
   try {
-    prefSet(k, JSON.stringify(v));
+    prefSet(k, JSON.stringify(v), repo);
   } catch {
     /* per-viewer convenience */
   }
@@ -85,7 +86,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
   // Each repository keeps its own expanded sections.
   const openKey = `${OPEN_KEY}.${repoId}`;
-  const readOpen = (k: string): Record<Section, boolean> => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(k, {}) });
+  const readOpen = (k: string, repo?: string): Record<Section, boolean> => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(k, {}, repo) });
   const [openState, setOpenState] = useState(() => ({ key: openKey, v: readOpen(openKey) }));
   const open = openState.key === openKey ? openState.v : readOpen(openKey);
   const setOpen = (f: (o: Record<Section, boolean>) => Record<Section, boolean>) =>
@@ -124,7 +125,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
       return next;
     });
 
-  const worktrees = useAsync(() => call('git:worktrees', { repoId }), [repoId, revision]);
+  const worktrees = useAsync(() => readWorktrees(repoId), [repoId, revision]);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
     const on = () => (setCollapsed(false), setAdding(true));
@@ -182,11 +183,17 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
     fn();
   };
 
-  const openWorktree = async (w: WorktreeInfo) => {
+  /** `inBranch`: it opens in Branch mode with Branch unfolded, however it was left. */
+  const openWorktree = async (w: WorktreeInfo, inBranch = false) => {
     if (w.current || w.prunable) return;
     try {
       const s = await call('git:worktreeOpen', { repoId, path: w.path });
       await refreshRepos();
+      if (inBranch) {
+        const key = `${OPEN_KEY}.${s.id}`;
+        setNavMode('branch', s.id);
+        write(key, { ...readOpen(key, s.id), history: true, worktrees: false }, s.id);
+      }
       selectRepo(s.id);
       bump();
     } catch (err) {
@@ -197,8 +204,8 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   /** Branch → History: the main folder's history (leaves a linked worktree for the main folder). */
   const branchHistory = () => {
     const main = wts.find((w) => w.main && !w.current);
-    if (main) void openWorktree(main);
-    setNavMode('branch');
+    if (main) void openWorktree(main, true);
+    else setNavMode('branch');
     go('changes');
     window.dispatchEvent(new Event(CLOSE_DOCK_EVENT));
   };
