@@ -836,6 +836,8 @@ const APP = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixture-github-app.
 const INSTALL_TOKEN = 'ghs_standin_install_0001';
 // A valid token of another user, for "token belongs to another account".
 const OTHER_TOKEN = 'gbfix_other_token_0002';
+// The same account's second sign-in: the one Git itself has saved (tests/sign_in.rs).
+const GIT_TOKEN = 'gbfix_standin_token_0002';
 
 function validJwt(authorization) {
   const m = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(authorization ?? '');
@@ -906,7 +908,7 @@ function start(port = STANDIN.port) {
       if (apiPath === '/user') return json(res, 200, { login: 'someone-else', name: null, id: 2 }, { 'x-oauth-scopes': '' });
       if (apiPath === '/user/orgs') return json(res, 200, []);
       return bad();
-    } else if (![`Bearer ${STANDIN.token}`, `token ${STANDIN.token}`, `Bearer ${INSTALL_TOKEN}`, `token ${INSTALL_TOKEN}`].includes(auth)) return bad();
+    } else if (![`Bearer ${STANDIN.token}`, `token ${STANDIN.token}`, `Bearer ${GIT_TOKEN}`, `token ${GIT_TOKEN}`, `Bearer ${INSTALL_TOKEN}`, `token ${INSTALL_TOKEN}`].includes(auth)) return bad();
     let raw = '';
     req.on('data', (d) => (raw += d));
     req.on('end', () => {

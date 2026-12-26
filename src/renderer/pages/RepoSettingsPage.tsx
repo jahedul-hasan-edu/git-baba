@@ -13,7 +13,7 @@ const OTHERS_TEXT = {
   ssh: "SSH key",
   app: "GitHub App",
 } as const;
-const fileOf = (p?: string) => (p ? p.split(/[\/]/).pop() : undefined);
+const fileOf = (p?: string) => (p ? p.split(/[\\/]/).pop() : undefined);
 
 /**
  * General: an at-a-glance, read-only view of who this repository commits and pushes as, with the remotes

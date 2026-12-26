@@ -73,6 +73,7 @@ const always: Answers = {
   'accounts:list': accounts,
   'session:status': { accountId: 'a1', login: 'octo-dev', active: true, expiresAt: null, scopes: ['repo'] },
   'providers:connections': [],
+  'repo:autoSignIn': { changed: false, more: false },
 };
 
 /** Answers the app's calls to its Rust backend with this data. A channel without an answer fails, as a broken call would. */

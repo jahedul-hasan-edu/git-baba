@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { FriendlyError } from '../../shared/types';
+import type { AuthInput, FriendlyError } from '../../shared/types';
 import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { logError } from '../services/errorLog';
@@ -20,12 +20,12 @@ interface Props {
 
 /** Pushes with the repository's configured sign-in (Security & Access, or as set when added). No dialog: progress and outcome show as toasts. */
 export function PushDialog({ repoId, onClose, onDone }: Props) {
-  const { toast } = useApp();
+  const { repos, activeAccount, setAccountsOpen, toast } = useApp();
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void (async () => {
+    const push = async (auth: AuthInput) => {
       try {
         const preview = await call('push:prepare', { repoId });
         if (!preview.commits.length && !preview.isNewRemoteBranch) {
@@ -33,17 +33,22 @@ export function PushDialog({ repoId, onClose, onDone }: Props) {
           return onClose();
         }
         toast(`Pushing ${preview.branch}…`, 'info');
-        const r = await call('push:execute', { repoId, confirmationId: preview.confirmationId, auth: { method: 'configured' } });
+        const r = await call('push:execute', { repoId, confirmationId: preview.confirmationId, auth });
         const n = preview.commits.length;
         toast(preview.isNewRemoteBranch ? `Published ${preview.branch}` : `Pushed ${n} commit${n === 1 ? '' : 's'} · ${r.authDescription}`, 'success');
         onDone();
       } catch (err) {
         const friendly = toFriendly(err);
         logError('Push', friendly);
-        toast(pushProblem(friendly), 'warning');
+        const others = repos.find((r) => r.id === repoId)?.settings.signIn?.others;
+        if (friendly.code !== 'workflow-permission') toast(pushProblem(friendly), 'warning');
+        // Refused only for a workflow file: say which sign-in cannot do that, and offer the one that can.
+        else if (auth.method === 'configured' && others === 'app' && activeAccount) toast('App lacks workflow access', 'warning', { label: 'Push as account', run: () => void push({ method: 'pat', useAccount: true }) });
+        else toast('No access to workflow files', 'warning', { label: 'Sign in again', run: () => setAccountsOpen(true) });
         onClose();
       }
-    })();
+    };
+    void push({ method: 'configured' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;

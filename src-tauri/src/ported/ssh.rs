@@ -50,7 +50,7 @@ pub(super) fn home_env(env: &Env) -> Vec<(String, String)> {
 }
 
 /// `sshDirectory()`: ~/.ssh.
-fn ssh_directory(env: &Env) -> String {
+pub(super) fn ssh_directory(env: &Env) -> String {
     let home = env
         .home
         .as_ref()

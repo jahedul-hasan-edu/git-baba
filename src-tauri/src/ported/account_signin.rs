@@ -171,6 +171,9 @@ async fn start_browser_login(cwd: &std::path::Path, host: &str) -> Result<Value,
         "--git-protocol",
         "https",
         "--skip-ssh-key",
+        // Without it GitHub refuses every push that changes a workflow file.
+        "--scopes",
+        "workflow",
     ])
     .current_dir(cwd)
     .env("NO_COLOR", "1")

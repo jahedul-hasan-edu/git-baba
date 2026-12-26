@@ -22,7 +22,7 @@ const LIMITS = {
   'stories that depend on chance or the clock': 1,
 };
 /** It may only go up. */
-const STORIES = 438;
+const STORIES = 444;
 
 const PACKAGES = ['react', 'react-dom', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit', '@fontsource-variable/inter', 'pdfjs-dist'];
 

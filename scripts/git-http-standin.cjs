@@ -3,20 +3,22 @@
 // `git http-backend` behind HTTP Basic auth. Only the given user name and token get in; everything
 // else is refused with 401, so a push that arrives proves the app sent the right credentials.
 //
-//   node scripts/git-http-standin.cjs <folder with bare repositories> <user> <token>
+//   node scripts/git-http-standin.cjs <folder with bare repositories> <user> <token> [<other token>]
 //
+// Hooks of the repositories see which token was used: GB_TOKEN is "first" or "other".
 // Prints "listening <port>", then one line per request: "ok" or "refused", method and path.
 
 const http = require('node:http');
 const zlib = require('node:zlib');
 const { spawn } = require('node:child_process');
 
-const [root, user, token] = process.argv.slice(2);
-const expected = `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`;
+const [root, user, token, other] = process.argv.slice(2);
+const basic = (t) => `Basic ${Buffer.from(`${user}:${t}`).toString('base64')}`;
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
-  const allowed = req.headers.authorization === expected;
+  const used = req.headers.authorization === basic(token) ? 'first' : other && req.headers.authorization === basic(other) ? 'other' : null;
+  const allowed = !!used;
   const sent = allowed ? 'ok' : req.headers.authorization ? 'refused' : 'anonymous';
   console.log(`${sent} ${req.method} ${url.pathname}`);
   if (!allowed) {
@@ -30,6 +32,7 @@ const server = http.createServer((req, res) => {
       GIT_PROJECT_ROOT: root,
       GIT_HTTP_EXPORT_ALL: '1',
       REMOTE_USER: user,
+      GB_TOKEN: used,
       REQUEST_METHOD: req.method,
       PATH_INFO: url.pathname,
       QUERY_STRING: url.search.slice(1),

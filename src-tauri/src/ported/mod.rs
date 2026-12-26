@@ -8,6 +8,7 @@ mod account_signin;
 mod accounts;
 mod app_info;
 pub mod auth;
+mod auto_sign_in;
 mod branch_flows;
 mod branches;
 mod clone;
@@ -230,6 +231,7 @@ pub const CHANNELS: &[&str] = &[
     "repo:contributors",
     "repo:forgetSecrets",
     "repo:updateSettings",
+    "repo:autoSignIn",
     "git:status",
     "git:identity",
     "git:branches",
@@ -565,6 +567,7 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "repo:contributors" => Box::pin(repos::contributors(payload, env)).await,
         "repo:forgetSecrets" => Box::pin(repos::forget_secrets(payload, env)).await,
         "repo:updateSettings" => Box::pin(repos::update_settings(payload, env)).await,
+        "repo:autoSignIn" => Box::pin(auto_sign_in::auto_sign_in(payload, env)).await,
         "git:remotes" => Box::pin(git_read::remotes(payload, env)).await,
         "git:branchOrigins" => Box::pin(git_read::branch_origins(payload, env)).await,
         "graph:refs" => Box::pin(git_read::graph_refs(payload, env)).await,

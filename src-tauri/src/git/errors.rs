@@ -53,6 +53,18 @@ macro_rules! rule {
 static RULES: Lazy<Vec<Rule>> = Lazy::new(|| {
     vec![
         rule!(
+            r"refusing to allow .+ to create or update workflow",
+            "workflow-permission",
+            "Workflow Files Need More Access",
+            "GitHub refused the push: it changes a file in .github/workflows, and this sign-in may not do that. Nothing was changed on GitHub.",
+            [
+                "Account: sign in again in Accounts, which now asks GitHub for workflow access",
+                "GitHub App: give it the \"Workflows: Read and write\" permission on GitHub",
+                "An SSH key of the account needs no extra access",
+            ],
+            ["review-auth"]
+        ),
+        rule!(
             r"Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED",
             "ssh-host-key",
             "SSH Host Not Trusted",
