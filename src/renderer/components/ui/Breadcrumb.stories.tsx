@@ -39,13 +39,16 @@ export const NarrowPath = meta.story({
   args: { items: path },
   render: (args) => (
     <div className="ct">
-      <Breadcrumb {...args} />
+      <div>
+        <Breadcrumb {...args} />
+      </div>
     </div>
   ),
   play: async ({ canvas, userEvent }) => {
     back.mockClear();
     const nav = canvas.getByRole('navigation', { name: 'Breadcrumb' });
     await expect(nav.scrollWidth).toBeLessThanOrEqual(nav.clientWidth);
+    await expect(nav.scrollHeight).toBeLessThanOrEqual(nav.clientHeight);
     await expect(canvas.getByTitle('notification_preferences_form.tsx')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: '…' }));
     await expect(back).toHaveBeenCalledOnce();

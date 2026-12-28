@@ -90,6 +90,12 @@ export const Compact = meta.story({ args: { compact: true } });
 /** In the workspace a clicked file opens over the page, beside the commit's other files. */
 export const InDialog = meta.story({
   args: { compact: true, dialog: true, start: undefined },
+  // The list fills the height it is given, as in the side panel of the history page.
+  render: (args) => (
+    <div className="sb-window">
+      <CommitFilesExplorer {...args} />
+    </div>
+  ),
   play: async ({ canvas, canvasElement, userEvent }) => {
     const row = (await canvas.findByText('login.css')).closest('.fx-file')!;
     await userEvent.click(row);
@@ -101,5 +107,8 @@ export const InDialog = meta.story({
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     await expect(row).toHaveClass('on');
+    await expect(canvas.getByText('logo.png')).toBeVisible();
+    const list = canvasElement.querySelector('.fx-list')!;
+    await expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
   },
 });
