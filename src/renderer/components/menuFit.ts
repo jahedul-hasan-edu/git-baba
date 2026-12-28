@@ -24,6 +24,14 @@ export function fitMenu(el: HTMLElement, x: number, y: number) {
   markScroll(el);
 }
 
+/** Places a menu at its button: under it, or above it when there is no room below. */
+function fitMenuTo(el: HTMLElement, button: HTMLElement, align: 'left' | 'right') {
+  const b = button.getBoundingClientRect();
+  const under = b.bottom + 4;
+  const fits = under + el.offsetHeight + GAP <= window.innerHeight;
+  fitMenu(el, align === 'left' ? b.left : b.right - el.offsetWidth, fits ? under : b.top - 4 - el.offsetHeight);
+}
+
 /** Toggles the edge fades of a scrolling menu. */
 export function markScroll(el: HTMLElement) {
   const scrolls = el.scrollHeight > el.clientHeight + 1;
@@ -42,6 +50,24 @@ export function useMenuFit(ref: RefObject<HTMLElement | null>, x: number | undef
     return () => el.removeEventListener('scroll', onScroll);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref, x, y, ...deps]);
+}
+
+/** Hook form of {@link fitMenuTo}; stays at the button when the window changes size. */
+export function useMenuFrom(ref: RefObject<HTMLElement | null>, from: RefObject<HTMLElement | null> | undefined, align: 'left' | 'right') {
+  // Every render: the items may have changed.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !from) return;
+    const fit = () => from.current && fitMenuTo(el, from.current, align);
+    const onScroll = () => markScroll(el);
+    fit();
+    window.addEventListener('resize', fit);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('resize', fit);
+      el.removeEventListener('scroll', onScroll);
+    };
+  });
 }
 
 /**

@@ -8,15 +8,17 @@ import { SearchField } from './ui/SearchField';
 import { EmptyState } from './ui/EmptyState';
 import { Badge } from './ui/Badge';
 import { Icon } from './ui/Icon';
+import { Button } from './ui/Button';
+import { TerminalButton } from './terminal/TerminalButton';
 
 type Dialog = 'shortcuts' | 'about' | 'edition' | 'logs' | null;
 
 /**
- * The slim status footer: app version and edition, Git and secure-storage state, keyboard shortcuts
- * and the edition. Help lives in the header's menu bar (File / Help). Present on every screen.
+ * The slim status footer: app version and edition, Git and secure-storage state, the open repository's
+ * terminal, logs, keyboard shortcuts and the edition. Help lives in the header's menu bar (File / Help). Present on every screen.
  */
 export function AppFooter() {
-  const { info } = useApp();
+  const { info, view, activeRepoId } = useApp();
   const [dialog, setDialog] = useState<Dialog>(null);
   const logs = useLogs();
 
@@ -38,6 +40,7 @@ export function AppFooter() {
         </span>
       )}
       <span className="spacer" />
+      {view === 'repo' && activeRepoId && <TerminalButton repoId={activeRepoId} />}
       <button
         className={`ft-item ft-logs ${logs.unseen ? 'has' : ''}`}
         onClick={() => {
@@ -124,14 +127,9 @@ const SHORTCUTS: { group: string; icon: ReactNode; keys: [string[], string][] }[
     ],
   },
   {
-    group: 'Diff focus view',
-    icon: <Icon name="full" />,
-    keys: [
-      [['[', ']'], 'Previous / next file'],
-      [['P', 'N'], 'Previous / next change'],
-      [['−', '+'], 'Text size'],
-      [['W'], 'Wrap long lines'],
-    ],
+    group: 'Files of a commit',
+    icon: <Icon name="file" />,
+    keys: [[['[', ']'], 'Previous / next file']],
   },
 ];
 
@@ -270,12 +268,12 @@ function LogsDialog({ entries, onClose }: { entries: LogEntry[]; onClose: () => 
       footer={
         <>
           <span className="grow small muted">{entries.length ? `${entries.length} recent problem${entries.length === 1 ? '' : 's'}` : ''}</span>
-          <button className="btn" onClick={clearLogs} disabled={!entries.length}>
+          <Button onClick={clearLogs} disabled={!entries.length}>
             Clear
-          </button>
-          <button className="btn primary" onClick={onClose}>
+          </Button>
+          <Button variant="main" onClick={onClose}>
             Close
-          </button>
+          </Button>
         </>
       }
     >

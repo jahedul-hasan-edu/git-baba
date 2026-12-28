@@ -460,7 +460,10 @@ export interface ApiMap {
   'code:fileHistory': { req: R & { ref: string | null; path: string }; res: FileCommit[] };
   'graph:reveal': { req: R & { path: string }; res: void };
   'app:copyText': { req: { text: string }; res: void };
+  /** The first line on the clipboard, for a field such as a token. */
   'app:readClipboard': { req: void; res: { text: string } };
+  /** All the text on the clipboard, for the code editor and the terminal. */
+  'app:clipboardText': { req: void; res: { text: string } };
   'app:quit': { req: void; res: void };
   /** Opens a title-bar menu as a native pop-up at (x, y) in window coordinates; resolves when it closes. */
   /** Window buttons and dragging for the app's own title bar (Tauri: the native frame is off). */
@@ -651,12 +654,23 @@ export interface ApiMap {
   'shell:openExternal': { req: { url: string }; res: void };
   /** Opens the repository folder in VS Code. */
   'repo:openInEditor': { req: R; res: void };
-  /** Integrated terminal: a shell in the repository folder. */
-  'term:create': { req: R & { cols: number; rows: number }; res: { id: string; cwd: string; shell: string } };
+  /** Integrated terminal: a shell in the repository folder. `shell`: an id of `term:shells` (default: the first). */
+  'term:create': { req: R & { cols: number; rows: number; shell?: string }; res: { id: string; cwd: string; /** Its name. */ shell: string } };
+  /** The shells of this computer, the default one first. */
+  'term:shells': { req: void; res: TermShell[] };
+  /** Opens a shell as administrator in a window of its own. `opened` is false when Windows was told no. */
+  'term:admin': { req: R & { shell: string }; res: { opened: boolean } };
   'term:write': { req: { id: string; data: string }; res: void };
   'term:resize': { req: { id: string; cols: number; rows: number }; res: void };
   'term:kill': { req: { id: string }; res: void };
   'term:busy': { req: void; res: Record<string, boolean> };
+}
+
+export interface TermShell {
+  id: string;
+  name: string;
+  /** It can also be opened as administrator. */
+  admin: boolean;
 }
 
 export type TermEvent = { type: 'data'; id: string; data: string } | { type: 'exit'; id: string; code: number } | { type: 'busy'; id: string; busy: boolean };

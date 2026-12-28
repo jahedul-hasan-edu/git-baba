@@ -11,7 +11,14 @@ const meta = preview.meta({
   parameters: { layout: 'fullscreen', docs: { story: { inline: false, height: '560px' } } },
 });
 
-export const StatusBar = meta.story();
+/** The terminal belongs to a repository, so its button is there only while one is open. */
+export const StatusBar = meta.story({
+  play: async ({ canvas }) => {
+    const terminal = await canvas.findByRole('button', { name: 'Terminal' });
+    const logs = canvas.getByRole('button', { name: 'Logs' });
+    await expect(terminal.compareDocumentPosition(logs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+});
 
 export const Shortcuts = meta.story({
   render: () => <ShortcutsDialog onClose={fn()} />,

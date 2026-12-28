@@ -5,8 +5,6 @@ import { useApp } from '../state/AppState';
 import { closeTab, moveTab, openTab, pruneTabs, requestRepoPicker, useRepoTabs } from '../services/repoTabs';
 import { openAccountsHub } from '../services/accountsHub';
 import { NotificationBell } from './NotificationBell';
-import { TERM_ICON } from './terminal/TerminalHost';
-import { repoBusy, toggleTerminal, useTerminals } from '../services/terminals';
 import { ProviderMono } from './ProviderMono';
 import { useTopLayer } from './ui/useTopLayer';
 import { Menu, MenuItem } from './ui/Menu';
@@ -26,8 +24,6 @@ export function RepoTabStrip() {
   const ids = useRepoTabs();
   const byId = useMemo(() => new Map(repos.map((r) => [r.id, r])), [repos]);
   const current = view === 'repo' ? activeRepoId : null;
-  const terms = useTerminals();
-  const termRunning = repoBusy(terms, current);
 
   // Whatever opens a repository (welcome page, worktree chips, …) gets a tab, next to the one you came from.
   const lastActive = useRef<string | null>(null);
@@ -183,18 +179,6 @@ export function RepoTabStrip() {
       </div>
 
       <div className="rt-end">
-        {current && (
-          <button
-            className={`rt-icon rt-term${termRunning ? ' run' : ''}${terms.mode !== 'closed' || terms.minimized ? ' on' : ''}`}
-            onClick={() => toggleTerminal(current)}
-            title={termRunning ? 'Terminal (running)' : 'Terminal'}
-            aria-label="Terminal"
-          >
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d={TERM_ICON} />
-            </svg>
-          </button>
-        )}
         <NotificationBell />
         <button className="rt-icon" onClick={() => openAccountsHub()} title="Accounts & connections" aria-label="Settings">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

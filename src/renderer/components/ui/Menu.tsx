@@ -1,5 +1,6 @@
-import { useEffect, useImperativeHandle, useRef, type ComponentProps, type ReactNode } from 'react';
-import { useMenuFit } from '../menuFit';
+import { useEffect, useImperativeHandle, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { useMenuFit, useMenuFrom } from '../menuFit';
 import { rove } from './rove';
 import { Icon } from './Icon';
 
@@ -8,20 +9,23 @@ interface MenuProps extends ComponentProps<'div'> {
   label: string;
   /** Opens at this point of the window (right-click) and stays inside it. Without it the menu hangs under its button. */
   at?: { x: number; y: number };
+  /** The button that opens it, for a menu in a bar or panel that would cut it off: it lies over the whole window, under the button or above it. */
+  from?: RefObject<HTMLElement | null>;
   align?: 'left' | 'right';
   /** Opens above its button. */
   up?: boolean;
 }
 
 /** The one menu box. It takes the focus when it opens, so the arrow keys work at once. The caller closes it with useTopLayer. */
-export function Menu({ label, at, align = 'right', up, className = '', ref, children, ...rest }: MenuProps) {
+export function Menu({ label, at, from, align = 'right', up, className = '', ref, children, ...rest }: MenuProps) {
   const box = useRef<HTMLDivElement>(null);
   useImperativeHandle(ref, () => box.current!);
   useMenuFit(box, at?.x, at?.y);
+  useMenuFrom(box, from, align);
   useEffect(() => {
     if (!box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true });
   }, []);
-  return (
+  const menu = (
     <div
       onContextMenu={(e) => e.preventDefault()}
       {...rest}
@@ -29,7 +33,7 @@ export function Menu({ label, at, align = 'right', up, className = '', ref, chil
       role="menu"
       aria-label={label}
       tabIndex={-1}
-      className={['ui-menu', at ? 'ui-menu-at' : align === 'left' && 'ui-menu-left', up && 'ui-menu-up', className].filter(Boolean).join(' ')}
+      className={['ui-menu', at || from ? 'ui-menu-at' : align === 'left' && 'ui-menu-left', up && 'ui-menu-up', className].filter(Boolean).join(' ')}
       onKeyDown={(e) => {
         rest.onKeyDown?.(e);
         if (!e.defaultPrevented) rove(e, 'menuitem', 'y');
@@ -38,6 +42,7 @@ export function Menu({ label, at, align = 'right', up, className = '', ref, chil
       {children}
     </div>
   );
+  return from ? createPortal(menu, document.body) : menu;
 }
 
 interface RowProps extends Omit<ComponentProps<'button'>, 'type' | 'role'> {

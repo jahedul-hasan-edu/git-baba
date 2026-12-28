@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { providerInfo } from '../../../shared/providers';
 import { FilePeople } from './FilePeople';
 import { isViewablePath } from './BinaryView';
@@ -16,7 +16,10 @@ import { JUMP_EVENT, takeJump } from '../../services/jump';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
-import { CodeEditor, FileView, formatBytes, resolveMdImage } from './FileView';
+import { CodeEditor } from './CodeEditor';
+import { FileView, formatBytes, resolveMdImage } from './FileView';
+import { draftOf, keepDraft, type EditView } from './drafts';
+import type { EditStart } from './textSpots';
 import { prefGet, prefSet } from '../../services/repoPrefs';
 import { Button } from '../../components/ui/Button';
 import { Segmented } from '../../components/ui/Segmented';
@@ -29,7 +32,7 @@ import { Loading } from '../../components/ui/Loading';
 type View =
   | { kind: 'tree' }
   | { kind: 'file'; path: string; line: number | null }
-  | { kind: 'edit'; path: string; create: boolean; original: string; content: string }
+  | EditView
   | { kind: 'search' };
 
 type ChangeMark = 'added' | 'modified' | 'deleted' | 'renamed';
@@ -65,11 +68,18 @@ export function CodePage() {
   const [ref, setRef] = useState<string | null>(null);
   const [info, setInfo] = useState<CodeInfo | null>(null);
   const [infoError, setInfoError] = useState<FriendlyError | null>(null);
-  const [dir, setDir] = useState('');
-  const [view, setView] = useState<View>({ kind: 'tree' });
+  const [dir, setDir] = useState(() => parentOf(draftOf(repoId)?.path ?? ''));
+  const [view, setView] = useState<View>(() => draftOf(repoId) ?? { kind: 'tree' });
   /** What to do once the user agrees to drop unsaved edits (null: not asking). */
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
-  const leaveEdit = (go: () => void) => (view.kind === 'edit' && view.content !== view.original ? setLeaving(() => go) : go());
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  const leaveEdit = (go: () => void) => {
+    const v = viewNow.current;
+    if (v.kind === 'edit' && v.content !== v.original) setLeaving(() => go);
+    else go();
+  };
+  useEffect(() => keepDraft(repoId, view.kind === 'edit' ? view : null), [repoId, view]);
   const [entries, setEntries] = useState<CodeEntry[] | null>(null);
   const [treeError, setTreeError] = useState<FriendlyError | null>(null);
   const [lastCommits, setLastCommits] = useState<Record<string, CodeLastCommit | null>>({});
@@ -309,15 +319,17 @@ export function CodePage() {
   }, []);
 
   // ---- navigation ----
-  const goDir = (d: string) => {
-    setDir(d);
-    setView({ kind: 'tree' });
-  };
-  const openFile = (path: string, line: number | null = null) => {
+  const goDir = (d: string) =>
+    leaveEdit(() => {
+      setDir(d);
+      setView({ kind: 'tree' });
+    });
+  const showFile = (path: string, line: number | null = null) => {
     setDir(parentOf(path));
     setFile((f) => (f?.path === path ? f : null));
     setView({ kind: 'file', path, line });
   };
+  const openFile = (path: string, line: number | null = null) => leaveEdit(() => showFile(path, line));
   useEffect(() => {
     const take = () => {
       const j = takeJump('file', activeRepo!.id);
@@ -360,16 +372,52 @@ export function CodePage() {
   };
 
   // ---- editing ----
-  const startEdit = async (path: string) => {
+  /** An opened file that becomes the editor: until it is there, keys are collected here. */
+  const opening = useRef<{ path: string; start: EditStart } | null>(null);
+  useLayoutEffect(() => {
+    if (view.kind === 'edit') opening.current = null;
+  }, [view.kind]);
+  const startEdit = async (path: string, start?: EditStart) => {
+    if (start && opening.current?.path === path) return void opening.current.start.keys.push(...start.keys);
+    const mine = (opening.current = start ? { path, start } : null);
+    const done = () => {
+      if (opening.current === mine) opening.current = null;
+    };
     try {
       const local = await call('gh:readLocalFile', { repoId, path });
-      if (local.truncated) return toast('This file is larger than 1 MB — edit it in your editor instead.');
-      setView({ kind: 'edit', path, create: false, original: local.content.replace(/\r\n/g, '\n'), content: local.content.replace(/\r\n/g, '\n') });
+      const now = viewNow.current;
+      if (start && !(now.kind === 'file' && now.path === path)) return done(); // another file was opened meanwhile
+      if (local.truncated) {
+        done();
+        return toast('This file is larger than 1 MB — edit it in your editor instead.');
+      }
+      const content = local.content.replace(/\r\n/g, '\n');
+      setView({ kind: 'edit', path, create: false, original: content, content, start });
     } catch (err) {
+      done();
       showError(err);
     }
   };
-  const startCreate = () => setView({ kind: 'edit', path: dir ? `${dir}/` : '', create: true, original: '', content: '' });
+  const startCreate = () => leaveEdit(() => setView({ kind: 'edit', path: dir ? `${dir}/` : '', create: true, original: '', content: '' }));
+
+  // Something else changed the file (a pull, another program) and nothing was typed here since: show the new text.
+  const cleanPath = view.kind === 'edit' && !view.create && view.content === view.original ? view.path : null;
+  useEffect(() => {
+    if (!cleanPath) return;
+    let cancelled = false;
+    call('gh:readLocalFile', { repoId, path: cleanPath })
+      .then(({ content, truncated }) => {
+        if (cancelled || truncated) return;
+        const now = content.replace(/\r\n/g, '\n');
+        setView((v) => (v.kind === 'edit' && v.path === cleanPath && v.content === v.original && v.content !== now ? { ...v, original: now, content: now } : v));
+      })
+      // It is gone, such as after switching branches.
+      .catch(() => !cancelled && showFile(cleanPath));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
 
   /**
    * Opens the commit dialog with the changes ready to go: the Code tab has no staging step, so files changed
@@ -406,7 +454,10 @@ export function CodePage() {
       await call('code:writeFile', { repoId, path, content: view.content, create: view.create });
       toast(view.create ? `Created ${path}` : `Saved ${path}`);
       const message = `${view.create ? 'Create' : 'Update'} ${baseName(path)}`;
-      openFile(path);
+      // The editor stays open, with its undo history and anything typed while it was saving.
+      const saved = view.content;
+      setDir(parentOf(path));
+      setView((v) => (v.kind === 'edit' ? { ...v, path, create: false, original: saved } : v));
       bump();
       if (andCommit) await startCommit(message, [path]);
     } catch (err) {
@@ -418,7 +469,7 @@ export function CodePage() {
 
   const cancelEdit = () => {
     leaveEdit(() => {
-      if (view.kind === 'edit' && !view.create) openFile(view.path);
+      if (view.kind === 'edit' && !view.create) showFile(view.path);
       else setView({ kind: 'tree' });
     });
   };
@@ -616,12 +667,13 @@ export function CodePage() {
               path={view.path || 'untitled'}
               value={view.content}
               dirty={view.content !== view.original}
-              onChange={(content) => setView({ ...view, content })}
+              start={view.start}
+              onChange={(content) => setView((v) => (v.kind === 'edit' ? { ...v, content } : v))}
               onSave={() => void save(false)}
               actions={
                 <>
                   <button className="btn sm cancel" onClick={cancelEdit} disabled={saving}>
-                    Cancel
+                    {view.create || view.content !== view.original ? 'Cancel' : 'Done'}
                   </button>
                   <button className="btn sm" onClick={() => void save(false)} disabled={saving || (!view.create && view.content === view.original)} title={entries?.find((e) => e.path === view.path)?.ignored ? 'Save to disk (ignored by .gitignore: never staged) (Ctrl+S)' : 'Save to your working copy and stage it (Ctrl+S)'}>
                     Save
@@ -652,6 +704,7 @@ export function CodePage() {
                   line={view.line}
                   term={search?.query ?? ''}
                   onLink={onLink(parentOf(file.path))}
+                  onEdit={canWrite && !file.binary && !file.truncated && !isViewablePath(file.path) && changes.get(file.path) !== 'deleted' ? (start) => void startEdit(file.path, start) : undefined}
                   toolbar={
                     <button className="btn sm" disabled={!canWrite || file.binary || isViewablePath(file.path) || changes.get(file.path) === 'deleted'} title={isCurrent ? 'Edit this file' : `Switch to ${viewRef} to edit`} onClick={() => void startEdit(file.path)}>
                       <Icon name="edit" size={14} /> Edit

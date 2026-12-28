@@ -101,7 +101,7 @@
   --fs-xs: 12px; /* meta, hints, badges, code: the smallest text in the app */
   --fs-sm: 13px; /* everything else, titles included */
   --fs-display: 28px; /* display numbers and large glyphs */
-  --fs-code: 12px; /* the diff focus view sets this from 12 to 18 */
+  --fs-code: 12px; /* not used now: it was the text size of the diff focus view */
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;

@@ -9,7 +9,7 @@ import {
   closePane,
   closeTabKey,
   focusPane,
-  newTab,
+  loadShells,
   repoTerms,
   selectTab,
   setMode,
@@ -21,9 +21,11 @@ import {
 } from '../../services/terminals';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Icon } from '../ui/Icon';
 import { Modal } from '../ui/Modal';
 import { Notice } from '../ui/Notice';
 import { useTopLayer } from '../ui/useTopLayer';
+import { ShellMenu } from './ShellMenu';
 
 const shortPath = (p: string) => p.replace(/^[A-Za-z]:\\Users\\[^\\]+|^\/(Users|home)\/[^/]+/, '~').replace(/\\/g, '/');
 
@@ -32,7 +34,6 @@ const Ico = ({ d, size = 14 }: { d: string; size?: number }) => (
     <path d={d} />
   </svg>
 );
-export const TERM_ICON = 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM7 10l3 2-3 2M12 15h5';
 const I = {
   plus: 'M12 5v14M5 12h14',
   split: 'M4 5h16v14H4zM12 5v14',
@@ -61,15 +62,22 @@ function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string
   const s = useTerminals();
   const r = repoTerms(s, repoId);
   const tab = r.tabs.find((t) => t.key === r.active) ?? null;
-  const label = (t: TermTab) => (t.n === 1 ? name : `${name} · ${t.n}`);
+  const plus = useRef<HTMLButtonElement>(null);
+  const [picking, setPicking] = useState(false);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Nothing is returned: scrollIntoView gives back a promise, which React would call as the clean-up.
+    void tabs.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [r.active]);
+  const label = (t: TermTab) => (t.n === 1 ? t.name : `${t.name} · ${t.n}`);
   return (
     <div ref={box} className={`term-panel ${mode}`} {...(mode === 'modal' && { role: 'dialog', 'aria-modal': true, 'aria-label': `Terminal · ${name}`, tabIndex: -1 })}>
       <div className="term-bar">
-        <div className="term-tabs">
+        <div className="term-tabs" ref={tabs}>
           {r.tabs.map((t) => (
             <div key={t.key} className={`term-tab${t.key === r.active ? ' on' : ''}`} onClick={() => selectTab(repoId, t.key)} onAuxClick={(e) => e.button === 1 && closeTabKey(repoId, t.key)}>
               <span className={`term-tab-ic${t.panes.some((p) => s.busy[p]) ? ' run' : ''}`}>
-                <Ico d={TERM_ICON} size={13} />
+                <Icon name="terminal" size={14} />
               </span>
               <span className="term-tab-name">{label(t)}</span>
               {t.panes.length > 1 && <span className="term-tab-n">{t.panes.length}</span>}
@@ -85,14 +93,15 @@ function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string
               </button>
             </div>
           ))}
-          <button className="term-btn" title="New terminal" onClick={() => void newTab(repoId)}>
-            <Ico d={I.plus} />
-          </button>
         </div>
+        <button ref={plus} className="term-btn" title="New terminal" aria-haspopup="menu" aria-expanded={picking} onClick={() => (picking ? setPicking(false) : void loadShells().then(setPicking))}>
+          <Ico d={I.plus} />
+        </button>
+        {picking && <ShellMenu repoId={repoId} from={plus} align="left" onClose={() => setPicking(false)} />}
         <span className="term-cwd" title={path}>
           {shortPath(path)}
         </span>
-        <button className="term-btn" title="Split" onClick={() => void splitTab(repoId)} disabled={!!tab && tab.panes.length >= 4}>
+        <button className="term-btn" title="Split" onClick={() => void splitTab(repoId)} disabled={!tab || tab.panes.length >= 4}>
           <Ico d={I.split} />
         </button>
         {mode === 'dock' ? (
@@ -119,11 +128,6 @@ function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string
             ))}
           </div>
         ))}
-        {!r.tabs.length && (
-          <button className="term-empty" onClick={() => void newTab(repoId)}>
-            <Ico d={I.plus} /> New terminal
-          </button>
-        )}
       </div>
     </div>
   );

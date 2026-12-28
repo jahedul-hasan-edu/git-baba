@@ -73,9 +73,6 @@ export const dialogOpen = () => layers.some((l) => l.modal);
 /** True while anything is open over the page: a dialog, menu or popover. */
 export const layerOpen = () => layers.length > 0;
 
-/** True while nothing is open over this part (for its own keys). */
-export const isTopLayer = (ref: Ref) => !!ref.current && layers[layers.length - 1]?.refs[0]?.current === ref.current;
-
 /**
  * One rule for everything that opens over the page: Escape closes only the top one, a click outside closes
  * menus but never dialogs, and focus goes back to where it was. `refs` are the parts that count as inside

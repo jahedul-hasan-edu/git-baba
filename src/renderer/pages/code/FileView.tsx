@@ -14,6 +14,10 @@ import { Menu, MenuItem, MenuSep } from '../../components/ui/Menu';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Avatar } from '../../components/ui/Avatar';
 import { Icon } from '../../components/ui/Icon';
+import { onClipboard, readClipboard, writeClipboard } from '../../services/clipboard';
+import { useApp } from '../../state/AppState';
+import { EditMenu } from './EditMenu';
+import { offsetOf, spotsIn, type EditKey, type EditStart } from './textSpots';
 
 export const isMarkdown = (p: string) => /\.(md|markdown|mdx)$/i.test(p);
 
@@ -73,7 +77,7 @@ function highlight(line: string, term: string): ReactNode {
 }
 
 /** Indent unit of a file (2, 4 or tab), from its indented lines. */
-function indentUnit(lines: string[]): number {
+export function indentUnit(lines: string[]): number {
   const counts = new Map<number, number>();
   let prev = 0;
   for (const l of lines.slice(0, 2000)) {
@@ -88,11 +92,12 @@ function indentUnit(lines: string[]): number {
 }
 
 /**
- * Read-only file view, IDE style (like JetBrains Rider): a file tab, syntax colours, a sticky line-number
- * gutter, indent guides, the caret line, search marks on the scrollbar and a status bar. It scrolls on its
- * own, inside the page. Markdown files can be previewed.
+ * File view, IDE style (like JetBrains Rider): a file tab, syntax colours, a sticky line-number gutter, indent
+ * guides, the caret line, search marks on the scrollbar and a status bar. It scrolls on its own, inside the page.
+ * Markdown files can be previewed. It is for reading; with `onEdit`, typing or pasting in it starts the editor.
  */
-export function FileView({ file, line, term, onLink, toolbar, menu, blame, source }: { file: FileAtCommit; line: number | null; term: string; onLink: (href: string) => void; toolbar: ReactNode; /** Extra entries for the "⋯" menu. */ menu?: FileMenuItem[]; /** Where to read line history from; hover a line to see who changed it and when. */ blame?: { repoId: string; rev: string }; /** Where to load the bytes of images, PDFs and other binary files from (ref null: working copy). */ source?: { repoId: string; ref: string | null } }) {
+export function FileView({ file, line, term, onLink, toolbar, menu, blame, source, onEdit }: { file: FileAtCommit; line: number | null; term: string; onLink: (href: string) => void; toolbar: ReactNode; /** Extra entries for the "⋯" menu. */ menu?: FileMenuItem[]; /** Where to read line history from; hover a line to see who changed it and when. */ blame?: { repoId: string; rev: string }; /** Where to load the bytes of images, PDFs and other binary files from (ref null: working copy). */ source?: { repoId: string; ref: string | null }; /** The file can be changed: called with the place and the keys once something is typed, pasted or cut. */ onEdit?: (start: EditStart) => void }) {
+  const { showError } = useApp();
   const svg = /\.svg$/i.test(file.path);
   const md = isMarkdown(file.path) || svg;
   // Images, PDFs and other binary files open in a viewer instead of as text.
@@ -178,8 +183,41 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
   const hits = useMemo(() => (t ? lines.map((l, i) => (l.toLowerCase().includes(t) ? i + 1 : 0)).filter(Boolean) : []), [lines, t]);
   const name = file.path.split('/').pop()!;
 
-  // Arrow keys move the caret line while the code has focus.
+  const [editMenu, setEditMenu] = useState<{ x: number; y: number } | null>(null);
+  /** The selection in the code, or the start of the caret line once the arrow keys moved it. */
+  const spots = () => {
+    const s = spotsIn(body.current!, lines, unit);
+    const moved = { line: active ?? 1, col: 0 };
+    return s && (s.from.line !== s.to.line || s.from.col !== s.to.col || s.from.line === active) ? s : { from: moved, to: moved };
+  };
+  /** The file's own text, with its tabs: the view draws those as spaces. */
+  const picked = () => {
+    const { from, to } = spots();
+    return lines.join('\n').slice(offsetOf(lines, from), offsetOf(lines, to));
+  };
+  const edit = (key: EditKey, at = spots()) => onEdit?.({ ...at, keys: [key], top: body.current?.scrollTop ?? 0 });
+  const paste = () => {
+    const at = spots();
+    void readClipboard().then((text) => text && edit({ k: 'insert', text }, at), showError);
+  };
+  const cut = () => {
+    const at = spots();
+    void writeClipboard(picked()).then(() => edit({ k: 'delete' }, at), showError);
+  };
+  const selectAll = () => window.getSelection()?.selectAllChildren(body.current!.querySelector('tbody')!);
+
   const onKey = (e: React.KeyboardEvent) => {
+    const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+    const key = e.key.toLowerCase();
+    const typed: EditKey | null = ctrl || (e.altKey && !e.ctrlKey) ? null : e.key.length === 1 ? { k: 'insert', text: e.key } : e.key === 'Enter' ? { k: 'insert', text: '\n' } : e.key === 'Backspace' ? { k: 'back' } : e.key === 'Delete' ? { k: 'delete' } : null;
+    const run = ctrl && key === 'a' ? selectAll : !onEdit ? null : ctrl && key === 'v' ? paste : ctrl && key === 'x' && picked() ? cut : typed ? () => edit(typed) : null;
+    if (run) {
+      // The page's own keys, such as "t" for the search, stay out of it.
+      e.preventDefault();
+      e.stopPropagation();
+      return run();
+    }
+    // Arrow keys move the caret line while the code has focus.
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'PageDown' && e.key !== 'PageUp' && e.key !== 'Home' && e.key !== 'End') return;
     if (!e.ctrlKey && (e.key === 'Home' || e.key === 'End')) return;
     e.preventDefault();
@@ -277,6 +315,17 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
             ref={body}
             tabIndex={0}
             onKeyDown={onKey}
+            onCopy={(e) => {
+              const text = picked();
+              if (!text) return;
+              e.preventDefault();
+              e.clipboardData.setData('text/plain', onClipboard(text));
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setHover(null);
+              setEditMenu({ x: e.clientX, y: e.clientY });
+            }}
             onMouseMove={bl ? onMove : undefined}
             onMouseLeave={() => {
               window.clearTimeout(hoverTimer.current);
@@ -346,6 +395,14 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
           </div>,
           document.body,
         )}
+      {editMenu && (
+        <EditMenu
+          at={editMenu}
+          readOnly={!onEdit}
+          onClose={() => setEditMenu(null)}
+          actions={{ cut: picked() ? cut : undefined, copy: picked() ? () => void writeClipboard(picked()).catch(showError) : undefined, paste, selectAll }}
+        />
+      )}
       <div className="cv-status">
         {mode === 'code' && !file.binary && !viewer && <span>{active ? `Ln ${active}` : `${lines.length} lines`}</span>}
         {bl && mode === 'code' && <span className="cv-blame-on" title="Hover a line to see who changed it and when"><Icon name="user" size={14} /> {Object.keys(bl.commits).length} commit{Object.keys(bl.commits).length === 1 ? '' : 's'} · {new Set(Object.values(bl.commits).map((c) => c.email || c.author)).size} author{new Set(Object.values(bl.commits).map((c) => c.email || c.author)).size === 1 ? '' : 's'}</span>}
@@ -361,102 +418,6 @@ export function FileView({ file, line, term, onLink, toolbar, menu, blame, sourc
         )}
         <span className="cv-lang">{viewer ? (/\.pdf$/i.test(file.path) ? 'PDF' : /\.(png|jpe?g|gif|webp|bmp|ico|avif|heic|heif|tiff?|icns)$/i.test(file.path) ? 'Image' : 'Binary') : file.binary ? 'Binary' : lang.name}</span>
         {file.truncated && <span className="cv-warn">first 1 MB shown</span>}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Editor that looks exactly like the read-only viewer: the same panel, tab, line numbers, colours and status bar.
- * The coloured code is drawn underneath; a transparent textarea with the same font and metrics sits on top, so
- * typing, selection and the caret behave natively. Tab indents with the file's own unit; Ctrl+S saves.
- */
-export function CodeEditor({ path, value, onChange, onSave, dirty = false, actions }: { path: string; value: string; onChange: (v: string) => void; onSave: () => void; dirty?: boolean; actions?: ReactNode }) {
-  const area = useRef<HTMLTextAreaElement>(null);
-  const lines = useMemo(() => value.replace(/\r\n/g, '\n').split('\n'), [value]);
-  const lang = useMemo(() => langFor(path), [path]);
-  const toks = useMemo(() => tokenize(lines, lang.key), [lines, lang.key]);
-  const unit = useMemo(() => indentUnit(lines), [lines]);
-  const crlf = value.includes('\r\n');
-  const [caret, setCaret] = useState(1);
-  const name = path.split('/').pop() || path;
-
-  useEffect(() => {
-    area.current?.focus();
-    area.current?.setSelectionRange(0, 0);
-  }, []);
-  const track = (el: HTMLTextAreaElement) => setCaret(el.value.slice(0, el.selectionStart).split('\n').length);
-
-  return (
-    <div className="file-panel cv is-code cv-edit fade-in">
-      <div className="cv-tabs">
-        <span className="cv-tab" title={path}>
-          <span className={`cv-dot lang-${lang.key}`} aria-hidden />
-          {name}
-          {dirty && <span className="cv-dirty" title="Unsaved changes" aria-label="Unsaved changes" />}
-        </span>
-        <span className="spacer" />
-        <div className="cv-actions">{actions}</div>
-      </div>
-      <div className="cv-frame">
-        <div className="cv-ed cv-scroll" onMouseDown={(e) => e.target === e.currentTarget && area.current?.focus()}>
-          <div className="cv-ed-ln" aria-hidden>
-            {lines.map((_, i) => (
-              <div key={i} className={caret === i + 1 ? 'on' : undefined}>
-                {i + 1}
-              </div>
-            ))}
-          </div>
-          <div className="cv-ed-stack">
-            <pre className="cv-ed-hl" aria-hidden>
-              {toks.map((row, i) => (
-                <div key={i} className={caret === i + 1 ? 'on' : undefined}>
-                  {row.length && row.some((t) => t.t) ? row.map((t, k) => (t.t ? <span key={k} className={`tk-${t.k}`}>{t.t}</span> : null)) : ' '}
-                </div>
-              ))}
-            </pre>
-            <textarea
-              ref={area}
-              className="cv-ed-input"
-              value={value}
-              rows={1}
-              cols={1}
-              spellCheck={false}
-              wrap="off"
-              aria-label={`Edit ${name}`}
-              onChange={(e) => {
-                onChange(e.target.value);
-                track(e.currentTarget);
-              }}
-              onSelect={(e) => track(e.currentTarget)}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                  e.preventDefault();
-                  onSave();
-                  return;
-                }
-                if (e.key === 'Tab' && !e.shiftKey) {
-                  e.preventDefault();
-                  const el = e.currentTarget;
-                  const { selectionStart: s, selectionEnd: end } = el;
-                  const pad = ' '.repeat(unit);
-                  onChange(`${value.slice(0, s)}${pad}${value.slice(end)}`);
-                  requestAnimationFrame(() => el.setSelectionRange(s + pad.length, s + pad.length));
-                }
-              }}
-            />
-          </div>
-        </div>
-      </div>
-      <div className="cv-status">
-        <span>{`Ln ${caret}`}</span>
-        <span>{`${lines.length} lines`}</span>
-        <span className="spacer" />
-        <span>{formatBytes(new Blob([value]).size)}</span>
-        <span>{crlf ? 'CRLF' : 'LF'}</span>
-        <span>UTF-8</span>
-        <span>{lines.some((x) => x.startsWith('\t')) ? 'Tab' : `${unit} spaces`}</span>
-        <span className="cv-lang">{lang.name}</span>
       </div>
     </div>
   );

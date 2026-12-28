@@ -1,0 +1,95 @@
+import { useRef } from 'react';
+import { expect, fn, screen, waitFor } from 'storybook/test';
+import { backend, inWindow, repo } from '../../../../.storybook/backend';
+import preview from '../../../../.storybook/preview';
+import type { TermShell } from '../../../shared/api';
+import { closeAll, loadShells, setMode } from '../../services/terminals';
+import { Button } from '../ui/Button';
+import { ShellMenu } from './ShellMenu';
+
+const windows: TermShell[] = [
+  { id: 'powershell', name: 'PowerShell', admin: true },
+  { id: 'cmd', name: 'Command Prompt', admin: true },
+  { id: 'git-bash', name: 'Git Bash', admin: false },
+];
+const mac: TermShell[] = [
+  { id: 'zsh', name: 'zsh', admin: false },
+  { id: 'bash', name: 'bash', admin: false },
+];
+
+const created = fn().mockName('term:create');
+const asAdmin = fn().mockName('term:admin');
+let n = 0;
+
+const start = async (shells: TermShell[]) => {
+  created.mockClear();
+  asAdmin.mockClear();
+  backend({
+    'term:busy': {},
+    'term:shells': shells,
+    'term:create': (req) => {
+      created(req.shell);
+      return { id: `m${++n}`, cwd: repo.path, shell: shells.find((s) => s.id === req.shell)?.name ?? shells[0].name };
+    },
+    'term:admin': (req) => {
+      asAdmin(req.shell);
+      return { opened: true };
+    },
+    'term:write': undefined,
+    'term:resize': undefined,
+    'term:kill': undefined,
+  });
+  await loadShells();
+  return () => {
+    closeAll(repo.id);
+    setMode('closed');
+  };
+};
+
+const meta = preview.meta({
+  component: ShellMenu,
+  tags: ['ai-generated'],
+  decorators: [inWindow],
+  parameters: { layout: 'fullscreen', docs: { story: { inline: false, height: '280px' } } },
+  args: { repoId: repo.id, align: 'left', from: { current: null }, onClose: fn() },
+  render: function Render(args) {
+    const button = useRef<HTMLButtonElement>(null);
+    return (
+      <>
+        <Button ref={button}>New terminal</Button>
+        <ShellMenu {...args} from={button} />
+      </>
+    );
+  },
+  beforeEach: () => start(windows),
+});
+
+/** Only the shells of this computer. Each opens a terminal, and none is marked as selected afterwards. */
+export const Default = meta.story({
+  play: async ({ args, userEvent }) => {
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Git Bash' }));
+    await expect(args.onClose).toHaveBeenCalled();
+    await waitFor(() => expect(created).toHaveBeenLastCalledWith('git-bash'));
+    await expect(screen.queryByRole('menuitemradio')).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Default PowerShell' }));
+    await waitFor(() => expect(created).toHaveBeenLastCalledWith(undefined));
+  },
+});
+
+/** Opens in a window of its own, so no terminal opens here. */
+export const AsAdministrator = meta.story({
+  play: async ({ userEvent }) => {
+    await expect(await screen.findAllByRole('menuitem', { name: /Admin/ })).toHaveLength(2);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Command Prompt (Admin)' }));
+    await waitFor(() => expect(asAdmin).toHaveBeenCalledWith('cmd'));
+    await expect(created).not.toHaveBeenCalled();
+  },
+});
+
+export const OnMac = meta.story({
+  beforeEach: () => start(mac),
+  play: async () => {
+    await expect(await screen.findAllByRole('menuitem')).toHaveLength(3);
+    await expect(screen.queryByRole('menuitem', { name: /Admin/ })).toBeNull();
+  },
+});

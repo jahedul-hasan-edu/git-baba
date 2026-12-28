@@ -515,7 +515,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
         </div>
         )}
 
-        <div className="bx-main" style={{ position: 'relative' }}>
+        <div className="bx-main">
           {!namesOpen && (
             <button className="bx-names-tab" onClick={toggleNames} title="Show branch names" aria-label="Show branch names">
               ›
@@ -600,6 +600,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                   <g
                     key={c.hash}
                     data-hash={c.hash}
+                    aria-current={selected === c.hash || undefined}
                     className={`bx-node ${selected === c.hash ? 'sel' : ''} ${isHead ? 'head' : ''} ${q && !matchSet.has(c.hash) ? 'dim' : ''} ${matchSet.has(c.hash) ? 'hit' : ''}`}
                     transform={`translate(${x} ${y})`}
                     onClick={() => !drag.current?.moved && onSelect(c.hash)}
@@ -616,6 +617,7 @@ export function BranchExplorer({ commits, headOid, headBranch, mainRef, selected
                     onMouseEnter={(e) => !drag.current && tip.current({ c, x: e.clientX, y: e.clientY, branch: branchOf(c) })}
                     onMouseLeave={() => tip.current(null)}
                   >
+                    {selected === c.hash && <circle r={zoom < 0.5 ? 12 : 17} className="bx-sel-ring" />}
                     {isHead && <circle r={13} className="bx-head-ring" stroke={color} />}
                     {c.parents.length > 1 ? (
                       <rect x={-7} y={-7} width={14} height={14} rx={3} transform="rotate(45)" fill={color} className="bx-dot" />

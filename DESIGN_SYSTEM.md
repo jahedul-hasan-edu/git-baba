@@ -118,7 +118,7 @@ Nothing gets bigger than 13px, except display numbers. Weight and colour show th
 | `--fs-xs` | 12px | Kept. Smallest size in the app |
 | `--fs-sm` | 13px | Kept |
 | `--fs-display` ● | 28px | New name for `--fs-3xl` |
-| `--fs-code` ● | 12px | New. The diff view can set it from 12 to 18, so its A+/A− buttons work (M8) |
+| `--fs-code` ● | 12px | Not used now. It was the text size of the diff focus view, which is gone |
 | `--fs-md`, `-lg`, `-xl`, `-2xl` | 13px | Removed. They already equal `--fs-sm`, so nothing changes on screen |
 
 - Fonts (`--font-sans`, `--font-mono`) and line heights (1.5, 1.3, 1.2) stay as they are.
@@ -259,6 +259,7 @@ One `Menu` replaces about 18 menu styles. It is placed by the existing `menuFit.
 
 - Use ⋮ everywhere, not ⋯. Add "…" to a label only when it opens a dialog.
 - Disabled items stay visible, with the reason in the tooltip.
+- A menu in a bar or panel that would cut it off gets `from`, its button. It then lies over the whole window, under the button or above it.
 - **`Popover`** is the same box for other content, such as filters or access details.
 
 ## 2.5 Dialogs
@@ -301,7 +302,7 @@ Three levels replace eight ways to confirm (M2).
 | Panel | Side | Example |
 | --- | --- | --- |
 | Side panel | Right | Changes, file details |
-| Bottom panel | Bottom | Terminal |
+| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open |
 
 - Panels push content and never cover it. They don't trap focus.
 - Drag the edge to resize, double-click to reset. The edge can also be focused and moved with arrow keys.

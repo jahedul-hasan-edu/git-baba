@@ -1,15 +1,14 @@
-import { CLOSE_DOCK_EVENT } from '../../services/dock';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CommitStatFile, FileAtCommit, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
+import { PaneIcon } from '../../components/PaneIcon';
 import { FileDiffList } from '../../components/FileDiffList';
+import { IconButton } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
-import { DiffTheater } from './DiffTheater';
-import { createPortal } from 'react-dom';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { prefGet, prefSet } from '../../services/repoPrefs';
-import { dialogOpen, useTopLayer } from '../../components/ui/useTopLayer';
+import { useTopLayer } from '../../components/ui/useTopLayer';
 import { Segmented } from '../../components/ui/Segmented';
 import { Menu, MenuItem, MenuSep, MenuTitle } from '../../components/ui/Menu';
 import { SearchField } from '../../components/ui/SearchField';
@@ -43,6 +42,10 @@ const EXT_ICON: [RegExp, ReactNode][] = [
 export const fileIcon = (p: string) => EXT_ICON.find(([re]) => re.test(p))?.[1] ?? <Icon name="file" />;
 const VIEW_KEY = 'gb.history.filesView';
 const VIEW_KEY_COMPACT = 'gb.ws.filesView';
+const LIST_KEY = 'gb.history.filesList';
+const LIST_W_KEY = 'gb.history.filesW';
+/** With `split`: the list's part of the width in percent, and the least it needs in pixels (as in styles.css). */
+const LIST_W = { start: 30, min: 15, max: 60, least: 240 };
 
 interface Folder {
   name: string;
@@ -98,10 +101,10 @@ function ChangeBar({ add, del, max }: { add: number; del: number; max: number })
 
 /** Commit file changes, GitKraken-style: tree/list of files with filters and a focused diff, or every diff stacked. */
 /**
- * `dockHost`: where a clicked file's diff opens (the centre pane, over the graph). Without it a click
- * only focuses the file and the diff opens inline or in the focus view.
+ * `dialog`: a clicked file opens in a dialog over the page, with all files beside it. Without it a click
+ * only picks the file, and its diff shows below the list, or beside it with `split`.
  */
-export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dockHost, split = false, baseRev, compact = false }: { /** Workspace commit pane: a plain "Files changed" header with a Path / Tree toggle. */ compact?: boolean; /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dockHost?: HTMLElement | null; split?: boolean }) {
+export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dialog = false, split = false, start, baseRev, compact = false }: { /** Workspace commit pane: a plain "Files changed" header with a Path / Tree toggle. */ compact?: boolean; /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dialog?: boolean; /** Files on the left, the picked one's diff on the right. */ split?: boolean; /** With `split`: the file to begin with. */ start?: string }) {
   const { toast, showError } = useApp();
   const [view, setView] = useState<View>(() => {
     try {
@@ -113,14 +116,59 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   });
   const [only, setOnly] = useState<Set<Status>>(new Set());
   const [search, setSearch] = useState('');
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(start ?? null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [viewing, setViewing] = useState<FileAtCommit | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const [theater, setTheater] = useState<string | null>(null);
-  const [docked, setDocked] = useState(false);
-  // Another commit (or comparison): close the centre diff.
-  useEffect(() => setDocked(false), [files]);
+  // With `split`: the list can be hidden, or made wider and narrower. Both are remembered.
+  const [listHidden, setListHidden] = useState(() => {
+    try {
+      return split && prefGet(LIST_KEY) === '0';
+    } catch {
+      return false;
+    }
+  });
+  const [listW, setListW] = useState(() => {
+    try {
+      const w = Number(prefGet(LIST_W_KEY));
+      return w >= LIST_W.min && w <= LIST_W.max ? w : LIST_W.start;
+    } catch {
+      return LIST_W.start;
+    }
+  });
+  useEffect(() => {
+    if (!split) return;
+    try {
+      prefSet(LIST_KEY, listHidden ? '0' : '1');
+      prefSet(LIST_W_KEY, listW.toFixed(1));
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }, [split, listHidden, listW]);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const handleRef = useRef<HTMLDivElement>(null);
+  /** While dragging: where on the handle it was taken. */
+  const grab = useRef<number | null>(null);
+  /** Moves the handle's left edge to `x` in the window. */
+  const moveHandle = (x: number) => {
+    const box = handleRef.current?.parentElement?.getBoundingClientRect();
+    if (!box?.width) return;
+    const least = Math.max(LIST_W.min, (LIST_W.least / box.width) * 100);
+    setListW(Math.min(LIST_W.max, Math.max(least, ((x - box.left) / box.width) * 100)));
+  };
+  /** The file opened in the dialog, still marked in the list after it is closed. */
+  const [opened, setOpened] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  // Another commit (or comparison): the dialog was about the last one.
+  useEffect(() => {
+    setOpen(false);
+    setOpened(null);
+  }, [files]);
+  // In the dialog the list (or its button, when it is hidden) has the keyboard, so [ and ] step through the files at once.
+  useLayoutEffect(() => {
+    if (start) (listRef.current ?? toggleRef.current)?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Inline / pop-up diff: one header row; layout and file actions live behind ⋮.
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -140,27 +188,6 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     }
   };
   useTopLayer(more, () => setMore(false), moreRef);
-  useEffect(() => {
-    const close = () => setDocked(false);
-    window.addEventListener(CLOSE_DOCK_EVENT, close);
-    return () => window.removeEventListener(CLOSE_DOCK_EVENT, close);
-  }, []);
-  const [openMode, setOpenMode] = useState<'focus' | 'inline'>(() => {
-    try {
-      return prefGet('gb.history.diffOpen') === 'inline' ? 'inline' : 'focus';
-    } catch {
-      return 'focus';
-    }
-  });
-  const pickOpenMode = (m: 'focus' | 'inline') => {
-    setOpenMode(m);
-    try {
-      prefSet('gb.history.diffOpen', m);
-    } catch {
-      /* per-viewer convenience */
-    }
-  };
-
   useEffect(() => {
     try {
       prefSet(compact ? VIEW_KEY_COMPACT : VIEW_KEY, view);
@@ -210,26 +237,12 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   }, [ordered]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-file="${CSS.escape(focus ?? '')}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [focus]);
+  }, [focus, listHidden]);
 
   const fi = ordered.findIndex((f) => f.path === focus);
   const step = (d: number) => ordered.length && setFocus(ordered[(fi + d + ordered.length) % ordered.length].path);
   // Split (pop-up window): files on the left, the picked file's diff on the right — something is always open.
   const focused = fi >= 0 ? ordered[fi] : split ? (ordered[0] ?? null) : null;
-  const dock = !!dockHost;
-  const inline = split || openMode === 'inline';
-
-  useEffect(() => {
-    if (!docked) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT' || dialogOpen()) return;
-      if (e.key === 'Escape') (e.preventDefault(), setDocked(false));
-      if (e.key === ']') (e.preventDefault(), step(1));
-      if (e.key === '[') (e.preventDefault(), step(-1));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
 
   const copy = async (text: string, what: string) => {
     try {
@@ -257,13 +270,14 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     <div
       key={f.path}
       data-file={f.path}
-      className={`fx-file ${depth ? 'tn' : ''} ${focus === f.path && !compact ? 'on' : ''} ${docked && focus === f.path ? 'docked' : ''}`}
+      className={`fx-file ${depth ? 'tn' : ''} ${(compact ? opened : focus) === f.path ? 'on' : ''}`}
       style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
       onClick={() => {
         setFocus(f.path);
-        if (dock) setDocked(true);
+        if (!dialog) return;
+        setOpened(f.path);
+        setOpen(true);
       }}
-      onDoubleClick={() => setTheater(f.path)}
       title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
     >
       <span className={`fx-st ${f.status}`}>{STATUS[f.status].letter}</span>
@@ -362,9 +376,14 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         </div>
       ) : (
       <div className="fx-toolbar">
-        <Segmented
+        {split && (
+          <IconButton ref={toggleRef} size="md" label={listHidden ? 'Show files' : 'Hide files'} onClick={() => setListHidden(!listHidden)}>
+            <PaneIcon />
+          </IconButton>
+        )}
+        {!listHidden && <Segmented
           label="View"
-          value={(split || dock) && view === 'stack' ? 'tree' : view}
+          value={(split || dialog) && view === 'stack' ? 'tree' : view}
           onChange={setView}
           options={(
             [
@@ -372,8 +391,8 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
               { value: 'list', label: <><Icon name="list" size={14} /> Path</>, title: 'Flat list with full paths' },
               { value: 'stack', label: <><Icon name="stack" size={14} /> All diffs</>, title: 'Every file diff stacked (classic view)' },
             ] as { value: View; label: ReactNode; title: string }[]
-          ).filter((o) => !(split || dock) || o.value !== 'stack')}
-        />
+          ).filter((o) => !(split || dialog) || o.value !== 'stack')}
+        />}
         <div className="fx-chips">
           {(Object.keys(STATUS) as Status[])
             .filter((s) => counts.get(s))
@@ -388,40 +407,54 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
             </button>
           )}
         </div>
-        {view !== 'stack' && !dock && !split && (
-          <Segmented
-            label="How a file’s diff opens"
-            value={openMode}
-            onChange={pickOpenMode}
-            options={[
-              { value: 'focus', label: <><Icon name="full" size={14} /> Focus view</>, title: 'Open diffs in the focus view (button below, double-click or )' },
-              { value: 'inline', label: <><Icon name="below" size={14} /> Inline</>, title: 'Show the diff below the file list' },
-            ]}
-          />
-        )}
         <SearchField className="fx-search" value={search} onChange={setSearch} placeholder="Search files & changes" title="Search file names and changed lines" />
       </div>
       )}
 
-      {view === 'stack' && !split && !dock ? (
+      {view === 'stack' && !split && !dialog ? (
         <FileDiffList repoId={repoId} files={shown} diffs={diffs} atCommit={atCommit} search={search} />
       ) : (
         <>
-          <div className={split ? 'fx-split' : 'fx-flow'}>
-          <div className="fx-list" ref={listRef} tabIndex={0}>
-            {shown.length === 0 && <EmptyState small>No files match.</EmptyState>}
-            {view === 'tree' || ((split || dock) && view === 'stack') ? folderRows(tree, 0) : shown.map((f) => fileRow(f, 0, f.path))}
-          </div>
-          {!split && !dock && openMode === 'focus' && shown.length > 0 && (
-            <button className="fx-focus-cta" onClick={() => setTheater(focused?.path ?? ordered[0]?.path ?? null)}>
-              <span className="fx-focus-ico"><Icon name="full" size={14} /></span>
-              <span>
-                <strong>Open the changes in focus view</strong>
-                <span className="small muted"> — big, readable diff with file rail{focused ? ` · starts at ${focused.path.split('/').pop()}` : ''}</span>
-              </span>
-            </button>
+          <div className={split ? `fx-split ${listHidden ? 'no-list' : ''}` : 'fx-flow'} style={split ? { ['--files-w' as string]: `${listW}%` } : undefined}>
+          {listHidden ? (
+            shown.length === 0 && <EmptyState small>No files match.</EmptyState>
+          ) : (
+            <div className="fx-list" ref={listRef} tabIndex={0}>
+              {shown.length === 0 && <EmptyState small>No files match.</EmptyState>}
+              {view === 'tree' || ((split || dialog) && view === 'stack') ? folderRows(tree, 0) : shown.map((f) => fileRow(f, 0, f.path))}
+            </div>
           )}
-          {!dock && inline && focused && (
+          {split && !listHidden && (
+            <div
+              ref={handleRef}
+              className="cx-rail-handle"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Width of the file list"
+              aria-valuemin={LIST_W.min}
+              aria-valuemax={LIST_W.max}
+              aria-valuenow={Math.round(listW)}
+              tabIndex={0}
+              title="Drag to resize · double-click to reset"
+              onDoubleClick={() => setListW(LIST_W.start)}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                grab.current = e.clientX - e.currentTarget.getBoundingClientRect().left;
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              // No text gets selected on the way, and the keyboard stays where it is.
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerMove={(e) => grab.current !== null && moveHandle(e.clientX - grab.current)}
+              onPointerUp={() => (grab.current = null)}
+              onPointerCancel={() => (grab.current = null)}
+              onKeyDown={(e) => {
+                if (e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+                e.preventDefault();
+                moveHandle(e.currentTarget.getBoundingClientRect().left + (e.key === 'ArrowLeft' ? -16 : 16));
+              }}
+            />
+          )}
+          {!dialog && focused && (
             <div className="fx-diff">
               <div className="fx-diff-head">
                 <span className={`fx-st ${focused.status}`}>{STATUS[focused.status].letter}</span>
@@ -460,11 +493,6 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
                         Next file
                       </MenuItem>
                       <MenuSep />
-                      {!split && (
-                        <MenuItem icon={<Icon name="full" />} onClick={() => setTheater(focused.path)}>
-                          Focus view
-                        </MenuItem>
-                      )}
                       {atCommit && focused.status !== 'deleted' && (
                         <MenuItem icon={<Icon name="eye" />} onClick={() => openAt(focused)}>
                           View whole file
@@ -487,25 +515,12 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         </>
       )}
 
-      {dock &&
-        docked &&
-        focused &&
-        createPortal(
-          <div className="ws-diff">
-            <div className="ws-diff-body">{byPath.get(focused.path) ? <DiffViewer diff={byPath.get(focused.path)!} highlight={term} /> : <EmptyState>No textual changes for this file.</EmptyState>}</div>
-          </div>,
-          dockHost!,
-        )}
-      {theater && (
-        <DiffTheater
-          files={ordered.length ? ordered : shown}
-          diffs={byPath}
-          start={theater}
-          context={context ?? (atCommit ? `Commit ${atCommit.slice(0, 7)}` : undefined)}
-          highlight={term}
-          onClose={() => setTheater(null)}
-          onViewFile={atCommit ? (f) => void openAt(f) : undefined}
-        />
+      {open && opened && (
+        <Modal title={context ?? 'Changes'} icon={<Icon name="commit" />} size="full" flush onClose={() => setOpen(false)}>
+          <div className="hist-modal-body hist-modal-split">
+            <CommitFilesExplorer split start={opened} repoId={repoId} files={files} diffs={diffs} atCommit={atCommit} baseRev={baseRev} context={context} />
+          </div>
+        </Modal>
       )}
       {viewing && (
         <Modal title={`${viewing.path} @ ${viewing.hash.slice(0, 8)}`} size="lg" onClose={() => setViewing(null)} footer={<button className="btn" onClick={() => setViewing(null)}>Close</button>}>

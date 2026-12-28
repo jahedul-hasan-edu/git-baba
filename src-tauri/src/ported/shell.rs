@@ -96,6 +96,12 @@ pub async fn read_clipboard(_payload: &Value, env: &Env) -> Outcome {
     Outcome::Ok(json!({ "text": crate::js::slice_utf16(first, 2048) }))
 }
 
+/// Everything on the clipboard, up to what a terminal or a file here can take.
+pub async fn clipboard_text(_payload: &Value, env: &Env) -> Outcome {
+    let text = tri!(host(env, "app:clipboardText", "clipboard.readText", &[]).await);
+    Outcome::Ok(json!({ "text": crate::js::slice_utf16(text.as_str().unwrap_or(""), 1_000_000) }))
+}
+
 // ------------------------------------------------------------------ app chrome
 
 pub async fn quit(_payload: &Value, env: &Env) -> Outcome {

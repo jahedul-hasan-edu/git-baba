@@ -25,7 +25,8 @@ import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
 import { onCompareRequest } from '../services/compareRequest';
 import { useNavMode } from '../services/navMode';
 import { prefGet, prefSet } from '../services/repoPrefs';
-import { layerOpen } from '../components/ui/useTopLayer';
+import { dialogOpen, layerOpen } from '../components/ui/useTopLayer';
+import { peekOpenFile } from '../services/openFile';
 import { Segmented } from '../components/ui/Segmented';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
@@ -219,8 +220,11 @@ export function GitHistoryPage({ workspace }: Props = {}) {
         /* per-viewer convenience */
       }
   };
-  // Workspace: the right pane shows the working changes until a commit is opened.
-  const [wip, setWip] = useState(!!ws);
+  // Workspace: the right pane shows the working changes until a commit is opened. Coming back to the page, the commit
+  // picked before is still picked and shown, unless a changed file is to be opened.
+  const [wip, setWip] = useState(() => !!ws && (!!peekOpenFile() || !lastHist(repoId)?.selected));
+  const wipNow = useRef(wip);
+  wipNow.current = wip;
   const [diffHost, setDiffHost] = useState<HTMLDivElement | null>(null);
   // A file diff open over the graph: neither graph view is "on", and picking one closes the diff.
   const [diffOpen, setDiffOpen] = useState(false);
@@ -283,7 +287,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
   const [hasMore, setHasMore] = useState(() => lastHist(repoId)?.hasMore ?? false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
-  const [selected, setSelected] = useState<string | null>(() => lastHist(repoId)?.selected ?? null);
+  const [selected, setSelected] = useState<string | null>(() => (wip ? null : (lastHist(repoId)?.selected ?? null)));
   const [details, setDetails] = useState<CommitDetails | null>(null);
   const [showInfo, setShowInfo] = useState(false);
   const [studio, setStudio] = useState(false);
@@ -525,7 +529,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       reading.current = false;
       setCommits(c.commits);
       setShownKey(cacheKey);
-      setSelected((s) => (s && c.commits.some((x) => x.hash === s) ? s : c.selected));
+      setSelected((s) => (s && c.commits.some((x) => x.hash === s) ? s : wipNow.current ? null : c.selected));
       setHasMore(c.hasMore);
       setMainRef(c.mainRef);
       setError(null);
@@ -587,6 +591,8 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA' || (e.target as HTMLElement).tagName === 'SELECT') return;
       // Keys already handled by the working-changes board, the diff or the rail stay there.
       if (e.defaultPrevented || (e.target as HTMLElement).closest?.('.cb-left, .ws-diff-host, .ws-rail')) return;
+      // The list under a dialog stands still, except when the dialog shows the picked commit itself.
+      if (dialogOpen() && placement !== 'modal') return;
       if (e.key === 'ArrowDown' || e.key === 'j') {
         e.preventDefault();
         navigate(1);
@@ -619,7 +625,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigate, index, commits]);
+  }, [navigate, index, commits, placement]);
 
   // A branch or tag picked in the rail: open its tip commit, showing that ref if it is not loaded.
   const openFocus = useCallback(
@@ -875,7 +881,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                 </div>
                 </Modal>
               )}
-              <CommitFilesExplorer repoId={repoId} files={details.files} diffs={details.diffs} atCommit={details.hash} baseRev={commits.find((c) => c.hash === details.hash)?.parents[0] ?? null} dockHost={placement === 'modal' ? undefined : diffHost} split={placement === 'modal'} compact={!!ws && placement !== 'modal'} context={`${details.hash.slice(0, 7)} · ${details.subject} — ${details.author}`} />
+              <CommitFilesExplorer repoId={repoId} files={details.files} diffs={details.diffs} atCommit={details.hash} baseRev={commits.find((c) => c.hash === details.hash)?.parents[0] ?? null} dialog={placement !== 'modal'} split={placement === 'modal'} compact={!!ws && placement !== 'modal'} context={`${details.hash.slice(0, 7)} · ${details.subject} — ${details.author}`} />
             </>
           )}
     </>
@@ -1057,6 +1063,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             {!folded && (
             <div
               data-hash={c.hash}
+              aria-current={selected === c.hash || undefined}
               className={`commit-row ${c.hash === head.oid ? 'is-head' : ''} ${hoverBranch && c.branch === hoverBranch ? 'lane-hl' : ''} ${selected === c.hash ? 'selected' : ''}`}
               style={{ height: CROW_H, ['--lc' as string]: lc }}
               onClick={() => clickCommit(c.hash)}
@@ -1117,7 +1124,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           {hasMore && !loading && <AutoMore root={listRef} onMore={() => void load(true)} />}
           </>}
         </div>
-        {/* A changed file (working or committed) opens here, over the graph, so the diff gets the room it needs. */}
+        {/* A working change opens here, over the graph, where it can be staged. */}
         <div className="ws-diff-host" ref={setDiffHost} />
         </div>
 

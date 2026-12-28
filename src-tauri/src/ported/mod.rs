@@ -51,6 +51,7 @@ mod repo_ops;
 mod repo_secrets;
 mod repos;
 mod shell;
+mod shells;
 mod sign_in;
 mod ssh;
 mod staging;
@@ -127,6 +128,8 @@ pub const CHANNELS: &[&str] = &[
     "term:resize",
     "term:kill",
     "term:busy",
+    "term:shells",
+    "term:admin",
     "create:start",
     "create:authenticate",
     "create:retry",
@@ -196,6 +199,7 @@ pub const CHANNELS: &[&str] = &[
     "github:tokenClearFinished",
     "app:copyText",
     "app:readClipboard",
+    "app:clipboardText",
     "app:quit",
     "app:menus",
     "app:window",
@@ -443,6 +447,8 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         "term:resize" => Box::pin(terminal::resize(payload, env)).await,
         "term:kill" => Box::pin(terminal::kill(payload, env)).await,
         "term:busy" => Box::pin(terminal::busy(payload, env)).await,
+        "term:shells" => Box::pin(terminal::list(payload, env)).await,
+        "term:admin" => Box::pin(terminal::admin(payload, env)).await,
         "create:start" => Box::pin(create::start(payload, env)).await,
         "create:authenticate" => Box::pin(create::authenticate(payload, env)).await,
         "create:retry" => Box::pin(create::retry(payload, env)).await,
@@ -528,6 +534,7 @@ pub async fn dispatch(channel: &str, payload: &Value, env: &Env) -> Option<Value
         }
         "app:copyText" => Box::pin(shell::copy_text(payload, env)).await,
         "app:readClipboard" => Box::pin(shell::read_clipboard(payload, env)).await,
+        "app:clipboardText" => Box::pin(shell::clipboard_text(payload, env)).await,
         "app:quit" => Box::pin(shell::quit(payload, env)).await,
         "app:menus" => Box::pin(shell::menus(payload, env)).await,
         "app:window" => Box::pin(shell::window_control(payload, env)).await,
