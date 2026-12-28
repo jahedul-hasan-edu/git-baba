@@ -3,7 +3,7 @@ import { expect, fn, screen, waitFor } from 'storybook/test';
 import { backend, inWindow, repo } from '../../../../.storybook/backend';
 import preview from '../../../../.storybook/preview';
 import type { TermShell } from '../../../shared/api';
-import { closeAll, loadShells, setMode } from '../../services/terminals';
+import { answerConfirm, closeAll, loadShells, setMode } from '../../services/terminals';
 import { Button } from '../ui/Button';
 import { ShellMenu } from './ShellMenu';
 
@@ -42,6 +42,7 @@ const start = async (shells: TermShell[]) => {
   await loadShells();
   return () => {
     closeAll(repo.id);
+    answerConfirm(true);
     setMode('closed');
   };
 };

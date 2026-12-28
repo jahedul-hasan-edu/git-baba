@@ -78,6 +78,15 @@ export const IconOnly = meta.story({
   ),
 });
 
+/** Something that is on or off, such as "Match case". */
+export const Pressed = meta.story({
+  render: () => (
+    <IconButton label="Match case" aria-pressed>
+      Aa
+    </IconButton>
+  ),
+});
+
 /** Fails when the app's styles or tokens are not loaded. */
 export const CssCheck = meta.story({
   args: { variant: 'main', children: 'Commit' },

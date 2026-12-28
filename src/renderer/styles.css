@@ -10,7 +10,7 @@ button, input, select, textarea, optgroup { font-family: inherit; }
 body { -webkit-font-smoothing: antialiased; }
 h1 { font-size: var(--fs-sm); } h2 { font-size: var(--fs-sm); } h3 { font-size: var(--fs-sm); } h4 { font-size: var(--fs-sm); color: var(--text-2); }
 p { margin: 0 0 var(--s-4); }
-a { color: var(--accent); cursor: pointer; }
+a { color: var(--accent); text-decoration: none; cursor: pointer; }
 code, pre, .mono { font-family: var(--font-mono); font-size: var(--fs-xs); }
 pre { white-space: pre-wrap; word-break: break-word; margin: 0; }
 ul { margin: var(--s-2) 0 var(--s-4); padding-left: var(--s-6); }
@@ -295,17 +295,13 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid 
 .file-tr:last-child { border-bottom: 0; }
 .file-tr:hover { background: var(--bg-3); }
 .file-tr:hover .fname a { text-decoration: underline; text-underline-offset: 3px; }
-.file-tr .fname { display: flex; align-items: center; gap: var(--s-3); }
-.file-tr .fname a { color: var(--text); }
+.file-tr .fname { position: relative; min-width: 0; display: flex; align-items: center; gap: var(--s-3); }
+.file-tr .fname a { min-width: 0; color: var(--text); }
+.file-tr .fi { position: relative; display: inline-flex; }
+.file-tr .fi .ct-dot { position: absolute; top: 0; left: 12px; }
 .file-tr .fsize, .file-tr .fdate { text-align: right; }
 .file-tr.is-deleted .fname a { text-decoration: line-through; color: var(--text-3); }
-.change-tag { font-size: var(--fs-xs); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: 0.03em; border-radius: var(--radius-sm); padding: 0 var(--s-3); line-height: 15px; }
-.change-tag.added { color: var(--ok); background: var(--ok-bg); }
-.change-tag.modified, .change-tag.renamed { color: var(--warn); background: var(--warn-bg); }
-.change-tag.deleted { color: var(--danger); background: var(--danger-bg); }
 
-.crumbs { display: flex; align-items: center; flex-wrap: wrap; font-size: var(--fs-sm); min-width: 0; }
-.crumbs a { color: var(--accent); }
 
 .readme-card { padding: 0 !important; margin-top: var(--s-5); }
 .readme-head { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--s-6); border-bottom: 1px solid var(--border); background: var(--bg-2); }
@@ -1917,15 +1913,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .prc-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--s-6) var(--s-6) var(--s-6); }
 .prc-scroll > * { flex: none; }
 .prc-top { display: flex; align-items: center; gap: var(--s-4); margin-bottom: var(--s-5); }
-.prc-crumbs { display: flex; align-items: stretch; min-width: 0; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }
-.prc-crumb { --cut: 12px; position: relative; display: inline-flex; align-items: center; gap: var(--s-3); height: 32px; padding: 0 calc(var(--cut) + var(--s-5)) 0 calc(var(--cut) + var(--s-5)); margin-left: calc(var(--cut) * -1 + 3px); font: inherit; font-size: var(--fs-sm); border: 0; color: var(--text-2); background: var(--bg-3);
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, 0 100%, var(--cut) 50%); transition: background var(--speed), color var(--speed), transform var(--speed); }
-.prc-crumb:first-child { margin-left: 0; padding-left: var(--s-6); border-radius: var(--radius) 0 0 var(--radius); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, 0 100%); }
-.prc-crumb-ico { font-size: var(--fs-xs); opacity: 0.8; }
-.prc-crumb.back { cursor: default; }
-.prc-crumb.back:hover { background: var(--bg-4); color: var(--text); }
-.prc-crumb.here { background: var(--primary); color: var(--on-fill); font-weight: var(--fw-semibold); z-index: 1; }
-.prc-crumb.tail { max-width: 340px; background: var(--bg-2); color: var(--text-3); font-family: var(--font-mono); font-size: var(--fs-xs); display: block; line-height: 32px; }
 
 .prc > .card { margin-bottom: var(--s-5); }
 
@@ -1981,10 +1968,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 
 /* ===== Compact header for "Open a pull request" ===== */
 .prc-top { margin-bottom: var(--s-4); }
-.prc-crumb { --cut: 9px; height: 26px; font-size: var(--fs-xs); gap: var(--s-3); padding: 0 calc(var(--cut) + 9px); }
-.prc-crumb:first-child { padding-left: var(--s-5); border-radius: var(--radius-md) 0 0 var(--radius-md); }
-.prc-crumb.tail { line-height: 26px; font-size: var(--fs-xs); }
-.prc-crumb-ico { font-size: var(--fs-xs); }
 
 .prc-typepick { position: relative; flex: none; }
 .prc-type-pill { --tc: var(--text-3); min-height: var(--size-sm); display: inline-flex; align-items: center; gap: var(--s-2); font: inherit; font-family: var(--font-mono); font-size: var(--fs-xs); padding: var(--s-1) var(--s-5); border-radius: var(--radius-full); border: 1px solid var(--border-2); background: var(--bg-2); color: var(--text-2); cursor: default; transition: border-color var(--speed), color var(--speed); }
@@ -2287,9 +2270,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .code-main.is-file .code-body > .code-card { overflow: auto; }
 .code-main.is-file .editor { height: auto; flex: 1; }
 .about.ab { position: static; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 var(--s-2) var(--s-5) 0; }
-.code-crumbs { flex-wrap: nowrap; overflow: hidden; }
-.code-crumbs .prc-crumb { flex: none; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.code-crumbs .prc-crumb.here { flex: 0 1 auto; min-width: 60px; }
 .code-file-head { flex-wrap: nowrap; min-width: 0; }
 .ab-hero .ab-stats { margin-bottom: var(--s-4); }
 .ab-hero .ab-stat { padding: var(--s-3) var(--s-2); }
@@ -2303,9 +2283,9 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 /* ===== Code viewer, IDE style ===== */
 .cv { display: flex; flex-direction: column; min-height: 0; border-radius: var(--radius); }
 .cv-tabs { flex: none; display: flex; align-items: center; gap: var(--s-4); min-height: 36px; padding: 0 var(--s-3) 0 0; background: var(--bg-3); border-bottom: 1px solid var(--border); }
-.cv-tab { position: relative; display: inline-flex; align-items: center; gap: var(--s-3); align-self: stretch; padding: 0 var(--s-6); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text); background: var(--code-bg); border-right: 1px solid var(--border); }
+.cv-tab { position: relative; min-width: 0; display: inline-flex; align-items: center; gap: var(--s-3); align-self: stretch; padding: 0 var(--s-6); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--text); background: var(--code-bg); border-right: 1px solid var(--border); }
 .cv-tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--brand-a), var(--brand-b)); }
-.cv-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--text-3); }
+.cv-dot { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--text-3); }
 .cv-dot.lang-py { background: #3572a5; } .cv-dot.lang-ts { background: #3178c6; } .cv-dot.lang-js { background: #e5c33a; } .cv-dot.lang-cs { background: #178600; }
 .cv-dot.lang-json { background: #cb8b2b; } .cv-dot.lang-html { background: #e34c26; } .cv-dot.lang-css { background: #563d7c; } .cv-dot.lang-sql { background: #e38c00; }
 .cv-dot.lang-yml { background: #cb171e; } .cv-dot.lang-sh { background: #89e051; } .cv-dot.lang-go { background: #00add8; } .cv-dot.lang-rs { background: #dea584; } .cv-dot.lang-java { background: #b07219; } .cv-dot.lang-md { background: #519aba; }
@@ -2313,7 +2293,32 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .cv-tool { min-height: var(--size-sm); font: inherit; font-size: var(--fs-xs); padding: var(--s-1) var(--s-4); border-radius: var(--radius-md); border: 1px solid transparent; background: transparent; color: var(--text-2); cursor: default; }
 .cv-tool:hover { background: var(--bg-4); }
 .cv-tool.on { color: var(--selected-text); border-color: color-mix(in srgb, var(--selected-line) 45%, transparent); }
-.cv-actions { display: flex; align-items: center; gap: var(--s-2); }
+.cv-actions { flex: none; display: flex; align-items: center; gap: var(--s-2); }
+.cv-find { flex: none; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 360px) auto 1fr; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--bg-3); border-bottom: 1px solid var(--border); }
+.cv-find.can-replace { grid-template-columns: auto minmax(0, 360px) auto 1fr; }
+.cv-find-x { justify-self: end; }
+.cv-find-into { grid-column: 2; }
+.cv-find-run { grid-column: 3 / -1; }
+.cv-find-acts { display: flex; align-items: center; gap: var(--s-1); }
+.cv-find-n { flex: none; color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
+/* Beside open side panels: the buttons go under their field. */
+@container (max-width: 300px) {
+  .cv-find > .cv-find-query { grid-column: 1 / -2; }
+  .can-replace > .cv-find-query { grid-column: 2 / -2; }
+  .cv-find > .cv-find-x { grid-area: 1 / -2 / auto / -1; }
+  .cv-find > .cv-find-acts { grid-area: 2 / 1 / auto / -1; }
+  .can-replace > .cv-find-acts { grid-column: 2 / -1; }
+  .cv-find > .cv-find-into { grid-area: 3 / 2 / auto / -1; }
+  .can-replace > .cv-find-run { grid-row: 4; }
+}
+/* Everything inside takes the marks over. Without the first part they would be worked out for each piece of a large file. */
+:is(.code-lines, .cv-ed-hl)::highlight(find) { background-color: var(--warn-line); }
+:is(.code-lines, .cv-ed-hl)::highlight(find-now) { background-color: var(--warn); color: var(--on-status); }
+/* The Mac's web view doesn't take them over. */
+@supports (font: -apple-system-body) {
+  ::highlight(find) { background-color: var(--warn-line); }
+  ::highlight(find-now) { background-color: var(--warn); color: var(--on-status); }
+}
 .cv-frame { position: relative; flex: 1; min-height: 0; display: flex; background: var(--code-bg); }
 .cv .code-lines.cv-scroll { flex: 1; min-height: 0; max-height: none; outline: none; padding: var(--s-2) 0 var(--s-7); }
 .file-panel-md.cv-scroll { flex: 1; min-height: 0; overflow: auto; }
@@ -2373,7 +2378,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .deck-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-top: var(--s-2); }
 
 .run-top { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-5); min-width: 0; }
-.run-top .prc-crumbs { min-width: 0; }
 .run-detail .run-hero { margin-bottom: var(--s-6); }
 
 /* Dialogs never grow past the window: long unwrapped content (logs) scrolls inside instead. */
@@ -2587,8 +2591,8 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .ct-ico.f-ts { background: var(--accent); } .ct-ico.f-js { background: var(--warn); } .ct-ico.f-cfg { background: #a78bfa; }
 .ct-ico.f-doc { background: #94a3b8; } .ct-ico.f-web { background: #ec4899; } .ct-ico.f-img { background: var(--ok); }
 .ct-name { flex: 1; min-width: 0; }
-.ct-mark { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-bold); font-family: var(--font-mono); }
-.ct-mark.added { color: var(--ok); } .ct-mark.modified, .ct-mark.renamed { color: var(--warn); } .ct-mark.deleted { color: var(--danger); }
+/* A changed file's mark takes the place of the folder arrow, so names stay in line. */
+.ct-row > .chg-kind { width: 14px; height: 14px; margin-left: calc(-1 * var(--s-2)); }
 .ct-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); opacity: 0.8; }
 .ct-note { display: block; font-size: var(--fs-xs); color: var(--text-3); padding: var(--s-2) var(--s-4); border: 0; background: none; text-align: left; }
 .ct-show { flex: none; align-self: flex-start; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-2); color: var(--text-2); cursor: default; animation: bp-in 0.15s ease-out; }
@@ -4021,16 +4025,9 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .prd2-face { margin-left: -6px; }
 .prd2-face.more { width: 20px; height: 20px; }
 
-/* ---------- New pull request (NP1): crumbs, one branch row, title, description, collapsible details ---------- */
+/* ---------- New pull request (NP1): one branch row, title, description, collapsible details ---------- */
 .prc .prc-scroll { display: flex; flex-direction: column; gap: var(--s-4); }
 .np-top { margin-bottom: var(--s-1); }
-.np-crumbs { display: flex; align-items: center; gap: 0; }
-.np-crumb { position: relative; display: inline-flex; align-items: center; gap: var(--s-3); height: 28px; padding: 0 var(--s-6) 0 var(--s-5); margin-right: -2px; border: 0; background: var(--bg-3); color: var(--text-2); font: inherit; font-size: var(--fs-xs); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%, 9px 50%); }
-.np-crumb:first-child { border-radius: var(--radius-md) 0 0 var(--radius-md); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); padding-left: var(--s-5); }
-.np-crumb + .np-crumb { padding-left: var(--s-6); }
-button.np-crumb { cursor: default; }
-button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
-.np-crumb.here { background: var(--primary); color: var(--on-fill); font-weight: var(--fw-semibold); }
 
 .np-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); }
 .np-branches { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--s-5); flex-wrap: wrap; }
@@ -4095,22 +4092,13 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .np-summary button { height: 26px; padding: 0 var(--s-4); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--selected-text); font: inherit; font-size: var(--fs-xs); cursor: default; }
 .np-summary button:hover, .np-summary button.on { background: color-mix(in srgb, var(--selected-line) 14%, transparent); }
 
-/* NP1 tweaks: tight, evenly spaced crumbs; one short merge status by Create. */
-.np-crumbs { gap: var(--s-2); }
-.np-crumb, .np-crumb + .np-crumb { margin-right: 0; padding-left: var(--s-6); }
-.np-crumb:first-child { padding-left: var(--s-5); }
+/* NP1 tweaks: one short merge status by Create. */
 .np-merge { display: inline-flex; align-items: center; height: 24px; padding: 0 var(--s-5); border-radius: var(--radius-full); font-size: var(--fs-xs); font-weight: var(--fw-semibold); white-space: nowrap; color: var(--text-3); background: var(--bg-3); }
 .np-merge.ok { color: var(--ok); background: var(--ok-bg); }
 .np-merge.warn { color: var(--warn); background: var(--warn-bg); }
 .np-merge.bad { color: var(--danger); background: var(--danger-bg); }
 .prc-dock { flex-wrap: nowrap; }
 .prc-dock-actions { margin-left: auto; }
-.np-crumbs { gap: var(--s-1); }
-.np-crumb, .np-crumb + .np-crumb { padding: 0 var(--s-6) 0 17px; margin: 0; }
-.np-crumb:first-child { padding-left: var(--s-5); }
-/* Chevron crumbs nest: each one tucks 7px under the previous arrow, leaving an even 2px seam. */
-.np-crumbs { gap: 0; }
-.np-crumb + .np-crumb { margin-left: -7px; padding-left: 19px; }
 /* Create split button reads as one control: same fill, no lift or glow on either half, and the caret dims with the main button. */
 /* New PR: banners use the page gap only; the type menu is compact, one line per type, and scrolls instead of being cut off. */
 .prc-scroll > .error-panel { margin: 0; }
@@ -4609,7 +4597,8 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* Commit pane: icon-only back; the pane holds still and only the file tree scrolls, like Changes / Staged. */
 .hist-split > .right.rise:not(.ws-pane) .cdv-back { padding: 0 var(--s-5); gap: var(--s-3); }
 .hist-split > .right.rise:not(.ws-pane):has(.fx-compact) { display: flex !important; flex-direction: column; overflow: hidden !important; padding-bottom: 0 !important; }
-.hist-split > .right.rise:not(.ws-pane):has(.fx-compact) > * { flex-shrink: 0; }
+/* No :has() here, though it only matters with .fx-compact: together with `> *` it made every change on any page restyle the whole page. */
+.hist-split > .right.rise:not(.ws-pane) > * { flex-shrink: 0; }
 .hist-split > .right.rise:not(.ws-pane) > .fx.fx-compact { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .fx.fx-compact > * { flex-shrink: 0; }
 /* `.fx-flow` is display: contents elsewhere; here it is the box that fills the rest of the pane. */
@@ -4664,21 +4653,17 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 .cv .cv-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 .cv .cv-scroll::-webkit-scrollbar-thumb { border: 0; border-radius: var(--radius-md); }
 .cv .cv-scroll::-webkit-scrollbar-thumb:hover { border-width: 0; }
-/* Current breadcrumb: the same fill as the selected repository tab. */
-.code-crumbs .prc-crumb.here { background: var(--tab-on); color: var(--tab-on-text); }
 
 /* Code explorer: tighter toolbar (32px controls) with less space around the breadcrumbs. */
 .code-actions { margin-bottom: var(--s-3); }
 
 .code-actions .ct-show, .code-more { width: 32px; height: 32px; }
-.code-crumbs.prc-crumbs { margin-top: 0; margin-bottom: var(--s-4); }
 /* Code explorer: one compact 32px control row, and the same small gap above and below the breadcrumb (folder and file views). */
 .code-main .code-actions { margin-bottom: var(--s-3); }
 
 .code-main .code-actions .ct-show, .code-main .code-actions .code-more { width: 32px; height: 32px; min-height: 32px; }
 
-.code-body .mb:has(> .code-crumbs), .code-body .code-file-head { margin-top: 0; margin-bottom: var(--s-3); }
-.code-body .code-crumbs.prc-crumbs { margin: 0; }
+.code-body .code-file-head { margin-top: 0; margin-bottom: var(--s-3); }
 /* Code explorer (folder view, where the page scrolls): the control row stays pinned at the top; the explorer sidebar
    pins right under it, so the two never overlap and rows never show through above the bar. */
 .code-main:not(.is-file) > .code-actions { position: sticky; top: 0; z-index: 6; margin-bottom: 0; padding-bottom: var(--s-3); background: var(--bg); box-shadow: 0 -6px 0 var(--bg); }
@@ -4686,10 +4671,9 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* Code explorer: files .gitignore excludes are shown dimmed. */
 
 .file-tr.is-ignored .fname a, .file-tr.is-ignored .fi, .ct-row.ign { opacity: 0.55; }
-.change-tag.ignored { color: var(--text-3); border-color: var(--border-2); background: transparent; }
 /* Code editor = the read-only viewer, editable: same panel, tab, line numbers, colours and metrics (20px lines,
    56px number column, 14px code inset). The coloured code is drawn below; a transparent textarea types on top. */
-.cv-edit .cv-tab .cv-dirty { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: var(--s-1); }
+.cv-edit .cv-tab .cv-dirty { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: var(--s-1); }
 .cv-edit .cv-actions { gap: var(--s-3); }
 .cv-ed { flex: 1; min-height: 0; display: flex; align-items: flex-start; overflow: auto; padding: var(--s-2) 0 var(--s-7); background: var(--code-bg); cursor: text; }
 .cv-ed-ln { position: sticky; left: 0; z-index: 2; flex: none; min-width: 56px; box-sizing: border-box; padding: 0 var(--s-6) 0 var(--s-5); background: var(--code-bg); border-right: 1px solid var(--border); color: var(--code-ln); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 20px; text-align: right; user-select: none; }
@@ -4978,10 +4962,13 @@ button.np-crumb:hover { color: var(--text); background: var(--bg-4); }
 /* Frameless (Tauri): the bar is the window's title bar, with its own window buttons on the right. */
 .titlebar.frameless { padding-right: 0; }
 .titlebar.frameless .tb-logo { pointer-events: none; }
-.tb-win { margin-left: auto; display: flex; align-self: stretch; }
+/* Without no-drag, Windows treats the buttons as title bar to drag, and they never see the pointer. */
+.tb-win { margin-left: auto; display: flex; align-self: stretch; -webkit-app-region: no-drag; }
 .tb-wb { width: 46px; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-2); cursor: default; }
 .tb-wb:hover { background: var(--bg-3); color: var(--text); }
+.tb-wb:active { background: var(--bg-4); }
 .tb-wb.close:hover { background: #c42b1c; color: var(--on-fill); }
+.tb-wb.close:active { background: var(--danger-fill-hover); }
 
 /* Merge two branches: compact — pills, one status line, method switch. */
 .bmx { display: flex; flex-direction: column; gap: var(--s-5); }

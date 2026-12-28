@@ -3,6 +3,7 @@ import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import type { TermEvent, TermShell } from '../../shared/api';
 import { call, toFriendly } from './api';
+import { isMac } from './keys';
 
 /** One tab holds one or more side-by-side panes; every pane is its own shell. */
 export interface TermTab {
@@ -28,7 +29,7 @@ interface State {
   last: Exclude<TermMode, 'closed'>;
   repos: Record<string, RepoTerms>;
   busy: Record<string, boolean>;
-  confirm: { text: string; run: () => void } | null;
+  confirm: { title: string; text: string; label: string; run: () => void } | null;
   error: string | null;
   /** The shells of this computer, the default one first. Empty until they were asked for. */
   shells: TermShell[];
@@ -85,8 +86,6 @@ new MutationObserver(() => {
     v.term.options.theme = theme;
   });
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
-
-const isMac = /mac/i.test(navigator.platform);
 
 /** `pastes`: the shell takes Ctrl+V itself, as PowerShell does, where several lines then stay one edit. */
 function makeView(id: string, pastes: boolean): View {
@@ -300,7 +299,7 @@ function kill(ids: string[]) {
 }
 
 function guarded(ids: string[], what: string) {
-  if (ids.some((id) => state.busy[id])) set({ confirm: { text: `A command is still running. Close ${what} and stop it?`, run: () => kill(ids) } });
+  if (ids.some((id) => state.busy[id])) set({ confirm: { title: 'Close terminal', text: `A command is still running. Close ${what} and stop it?`, label: 'Close and stop', run: () => kill(ids) } });
   else kill(ids);
 }
 
@@ -311,9 +310,20 @@ export function closeTabKey(repoId: string, key: string) {
   const t = repoOf(repoId).tabs.find((x) => x.key === key);
   if (t) guarded(t.panes, t.panes.length > 1 ? 'these terminals' : 'this terminal');
 }
+/** Ends every terminal of the repository, and the panel with them. Always asks first: one click would end them all. */
 export function closeAll(repoId: string) {
-  const ids = repoOf(repoId).tabs.flatMap((t) => t.panes);
-  guarded(ids, 'all terminals');
+  const ids = () => repoOf(repoId).tabs.flatMap((t) => t.panes);
+  const n = ids().length;
+  if (!n) return setMode('closed');
+  const running = ids().some((id) => state.busy[id]);
+  set({
+    confirm: {
+      title: n > 1 ? `Close ${n} terminals` : 'Close terminal',
+      text: running ? 'Commands that are still running will be stopped.' : `${n > 1 ? 'Their' : 'Its'} output will be lost.`,
+      label: n > 1 ? 'Close all' : 'Close terminal',
+      run: () => kill(ids()),
+    },
+  });
 }
 
 export function answerConfirm(yes: boolean) {

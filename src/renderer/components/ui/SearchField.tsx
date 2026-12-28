@@ -6,17 +6,19 @@ interface SearchFieldProps extends Omit<ComponentProps<'input'>, 'value' | 'onCh
   onChange: (value: string) => void;
   /** Its name for screen readers. Without it the placeholder is used. */
   label?: string;
+  /** In a narrow bar that says what it is: without the icon and ×. Escape still clears it. */
+  bare?: boolean;
   /** At the right end: a shortcut key, a count or a small button. */
   children?: ReactNode;
 }
 
 /** Filters what is on screen or searches for more. Escape clears it first; only then does it close what it is in. */
-export function SearchField({ value, onChange, label, children, className = '', ref, onKeyDown, disabled, placeholder, ...rest }: SearchFieldProps) {
+export function SearchField({ value, onChange, label, bare, children, className = '', ref, onKeyDown, disabled, placeholder, ...rest }: SearchFieldProps) {
   const box = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => box.current!);
   return (
     <div className={`ui-search ${className}`}>
-      <Icon name="search" size={14} />
+      {!bare && <Icon name="search" size={14} />}
       <input
         spellCheck={false}
         {...rest}
@@ -35,7 +37,7 @@ export function SearchField({ value, onChange, label, children, className = '', 
           onChange('');
         }}
       />
-      {value && !disabled && (
+      {value && !disabled && !bare && (
         <button
           type="button"
           className="ui-search-x"

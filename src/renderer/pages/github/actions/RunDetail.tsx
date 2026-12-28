@@ -13,6 +13,7 @@ import { Hourglass } from '../../../components/Hourglass';
 import { Notice } from '../../../components/ui/Notice';
 import { SearchField } from '../../../components/ui/SearchField';
 import { EmptyState } from '../../../components/ui/EmptyState';
+import { Breadcrumb } from '../../../components/ui/Breadcrumb';
 import { Icon } from '../../../components/ui/Icon';
 import { Loading } from '../../../components/ui/Loading';
 
@@ -105,15 +106,7 @@ export function RunDetail({ repoId, runId, canWrite, tags, onBack, onChanged }: 
   return (
     <div className="content run-detail">
       <header className="run-top">
-        <nav className="prc-crumbs" aria-label="Breadcrumb">
-          <button className="prc-crumb back" onClick={onBack} title="Back to all runs">
-            <span className="prc-crumb-ico"><Icon name="play" size={14} /></span> All runs
-          </button>
-          <span className="prc-crumb here ellipsis" aria-current="page" title={`${r.name} #${r.runNumber}`}>
-            {r.name} #{r.runNumber}
-          </span>
-        </nav>
-        <span className="spacer" />
+        <Breadcrumb items={[{ label: 'All runs', title: 'Back to all runs', icon: <Icon name="play" size={14} />, onClick: onBack }, { label: `${r.name} #${r.runNumber}` }]} />
         {live && <span className="live-dot" title="Updating live" />}
         {!done && (
           <button className="btn sm danger" disabled={!canWrite || busy} onClick={() => setAction('cancel')} title={canWrite ? 'Stop every job of this run' : 'Requires write access'}>

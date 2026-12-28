@@ -1,6 +1,7 @@
-import { expect, fn, within } from 'storybook/test';
-import { inApp } from '../../../.storybook/backend';
+import { expect, fn, mocked, within } from 'storybook/test';
+import { backend, inApp } from '../../../.storybook/backend';
 import preview from '../../../.storybook/preview';
+import { call } from '../services/api';
 import { AboutDialog, AppFooter, EditionDialog, ShortcutsDialog } from './AppFooter';
 
 const meta = preview.meta({
@@ -33,4 +34,17 @@ export const Shortcuts = meta.story({
 
 export const Edition = meta.story({ render: () => <EditionDialog onClose={fn()} /> });
 
-export const About = meta.story({ render: () => <AboutDialog onClose={fn()} onEdition={fn()} /> });
+/** The author and the repository open in the browser, by mouse or keyboard. */
+export const About = meta.story({
+  beforeEach: () => backend({ 'shell:openExternal': undefined }),
+  render: () => <AboutDialog onClose={fn()} onEdition={fn()} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'About Git Baba' }));
+    await userEvent.click(dialog.getByRole('link', { name: 'Jahedul hasan' }));
+    await expect(mocked(call)).toHaveBeenLastCalledWith('shell:openExternal', { url: 'https://github.com/jahedul-hasan-edu' });
+    await userEvent.tab();
+    await expect(dialog.getByRole('link', { name: 'jahedul-hasan-edu/git-baba' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(mocked(call)).toHaveBeenLastCalledWith('shell:openExternal', { url: 'https://github.com/jahedul-hasan-edu/git-baba' });
+  },
+});

@@ -1,7 +1,8 @@
-import { expect, screen, waitFor, within } from 'storybook/test';
+import { expect, mocked, screen, waitFor, within } from 'storybook/test';
 import { backend, inApp, repo } from '../../../../.storybook/backend';
 import preview from '../../../../.storybook/preview';
-import { closeAll, openShell, setMode } from '../../services/terminals';
+import { call } from '../../services/api';
+import { answerConfirm, closeAll, openShell, setMode } from '../../services/terminals';
 import { Button } from '../ui/Button';
 import { TerminalHost } from './TerminalHost';
 
@@ -32,6 +33,7 @@ const meta = preview.meta({
     });
     return () => {
       closeAll(repo.id);
+      answerConfirm(true);
       setMode('closed');
     };
   },
@@ -90,6 +92,33 @@ export const CloseLast = meta.story({
     await userEvent.click(await canvas.findByRole('button', { name: 'Terminal' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Close terminal' }));
     await waitFor(() => expect(canvasElement.querySelector('.term-dock')).toBeNull());
+  },
+});
+
+/** × in the panel's corner ends every terminal, split ones too, but only after a yes. */
+export const CloseAll = meta.story({
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const open = await canvas.findByRole('button', { name: 'Terminal' });
+    await userEvent.click(open);
+    await canvas.findByRole('button', { name: 'Close terminal' });
+    await userEvent.click(open);
+    await waitFor(() => expect(canvasElement.querySelectorAll('.term-tab')).toHaveLength(2));
+    await userEvent.click(canvas.getByRole('button', { name: 'Split' }));
+    await canvas.findAllByRole('button', { name: 'Close pane' });
+    const ended = () => mocked(call).mock.calls.filter(([channel]) => channel === 'term:kill').length;
+
+    const close = canvas.getByRole('button', { name: 'Close all terminals' });
+    await userEvent.click(close);
+    const ask = within(await screen.findByRole('alertdialog', { name: 'Close 3 terminals' }));
+    await userEvent.click(ask.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await expect(canvasElement.querySelectorAll('.term-tab')).toHaveLength(2);
+    await expect(ended()).toBe(0);
+
+    await userEvent.click(close);
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Close all' }));
+    await waitFor(() => expect(canvasElement.querySelector('.term-dock')).toBeNull());
+    await expect(ended()).toBe(3);
   },
 });
 

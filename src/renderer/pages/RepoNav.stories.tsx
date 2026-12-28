@@ -35,7 +35,7 @@ export const Default = meta.story({
 export const Collapsed = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Collapse sidebar' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Code explorer' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Explorer' }));
     await expect(args.onPick).toHaveBeenCalledWith('code');
     await expect(canvas.getByRole('button', { name: 'Expand sidebar' })).toBeEnabled();
   },
@@ -47,6 +47,6 @@ export const Conflicts = meta.story({ args: { tab: 'conflicts', showConflicts: t
 export const Locked = meta.story({
   args: { locked: true },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('button', { name: 'Code explorer' })).toBeDisabled();
+    await expect(await canvas.findByRole('button', { name: 'Explorer' })).toBeDisabled();
   },
 });

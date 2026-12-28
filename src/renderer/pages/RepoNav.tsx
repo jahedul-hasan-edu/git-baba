@@ -77,7 +77,7 @@ const folderOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ??
 
 /**
  * The repository's left sidebar (replaces the Changes / Code / … tab bar): Branches & History with its
- * actions, the worktrees, Code explorer, Pull requests, Actions and Settings. Collapses to an icon rail.
+ * actions, the worktrees, Explorer, Pull requests, Actions and Settings. Collapses to an icon rail.
  */
 export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount, showConflicts, locked, branch, extra }: Props) {
   const { activeRepo, revision, selectRepo, refreshRepos, bump, toast, showError, setTokenOpen } = useApp();
@@ -246,7 +246,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
         )}
         {rail('changes', 'Branch', I.history, () => (setOpen((o) => ({ ...o, history: true, worktrees: false })), branchHistory()), tab === 'changes' && !inWt)}
         {rail('worktrees', 'Worktree', I.worktree, () => (setOpen((o) => ({ ...o, worktrees: true, history: false })), worktreeHistory()), tab === 'changes' && inWt)}
-        {rail('code', 'Code explorer', I.code, () => go('code'), tab === 'code')}
+        {rail('code', 'Explorer', I.code, () => go('code'), tab === 'code')}
         {pullsLabel && rail('pulls', pullsLabel, I.pr, () => go('pulls'), tab === 'pulls')}
         {pipelinesLabel && rail('actions', pipelinesLabel, I.actions, () => go('actions'), tab === 'actions')}
         <span className="grow" />
@@ -352,7 +352,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
           </div>
         )}
 
-        {navItem('code', 'Code explorer', I.code)}
+        {navItem('code', 'Explorer', I.code)}
         {/* Pull requests: All / Open / Merged / Closed */}
         {pullsLabel && (
           <button className={`rn-item rn-group ${tab === 'pulls' ? 'here' : ''}`} disabled={locked} onClick={() => {

@@ -81,9 +81,80 @@ export const CopyFromReadOnly = meta.story({
     await userEvent.keyboard('{Control>}a{/Control}');
     row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 120 }));
     const body = canvasElement.ownerDocument.body;
-    await waitFor(() => expect(body.querySelectorAll('[role="menuitem"]')).toHaveLength(2));
+    await waitFor(() => expect(body.querySelectorAll('[role="menuitem"]')).toHaveLength(3));
     await userEvent.click(body.querySelector<HTMLElement>('[role="menuitem"]')!);
     await expect(write.mock.calls[0][0].replace(/\r/g, '')).toBe(tabbed.content.trimEnd());
     await expect(body.querySelector('[role="menu"]')).toBeNull();
+  },
+});
+
+/** What is marked in the text: every other match, and the current one. */
+const marked = () => ['find', 'find-now'].map((name) => [...(CSS.highlights.get(name) ?? [])].map(String));
+
+const server = { path: 'src/server.go', hash: '4f2a91c07be1', content: 'port := 80\n\tPort(port)\n\n\t// the report\n', binary: false, truncated: false };
+
+/** Ctrl+F finds in the opened file, also when something else on the page has the keyboard. */
+export const Find = meta.story({
+  args: { file: server },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByText('// the report');
+    await userEvent.keyboard('{Control>}f{/Control}');
+    await expect(await canvas.findByRole('searchbox', { name: 'Find' })).toHaveFocus();
+    await userEvent.keyboard('port');
+    const count = canvas.getByRole('status');
+    await waitFor(() => expect(count).toHaveTextContent('1/4'));
+    // The tab before "Port" is drawn as four spaces.
+    await expect(marked()).toEqual([['Port', 'port', 'port'], ['port']]);
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(marked()).toEqual([['port', 'port', 'port'], ['Port']]));
+    await expect(canvasElement.querySelector('tr.active')).toHaveAttribute('data-ln', '2');
+    await userEvent.click(canvas.getByRole('button', { name: 'Whole word' }));
+    await waitFor(() => expect(count).toHaveTextContent('2/3'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Match case' }));
+    await waitFor(() => expect(count).toHaveTextContent('2/2'));
+    await userEvent.keyboard('{F3}');
+    await waitFor(() => expect(count).toHaveTextContent('1/2'));
+    // It can't be changed, so there is nothing to replace.
+    await userEvent.keyboard('{Control>}h{/Control}');
+    await expect(canvas.queryByRole('textbox', { name: 'Replace with' })).toBeNull();
+    // Closed: the match is selected in the file.
+    await userEvent.click(canvas.getByRole('button', { name: /^Close/ }));
+    await waitFor(() => expect(canvas.queryByRole('searchbox')).toBeNull());
+    await expect(marked()).toEqual([[], []]);
+    await expect(String(window.getSelection())).toBe('port');
+    await expect(canvasElement.querySelector('.code-lines')).toHaveFocus();
+  },
+});
+
+/** In a preview, Ctrl+F shows the file's own text. */
+export const FindInMarkdown = meta.story({
+  args: { file: { path: 'README.md', hash: '4f2a91c07be1', content: '# Harbor\n\nA **desktop** client for Git.\n', binary: false, truncated: false } },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('heading', { name: 'Harbor' });
+    await userEvent.keyboard('{Control>}f{/Control}');
+    await canvas.findByRole('searchbox', { name: 'Find' });
+    await userEvent.keyboard('**');
+    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('1/2'));
+  },
+});
+
+/** The first replacement starts the editor, at the match that is current here. */
+export const ReplacingStartsEditing = meta.story({
+  args: { file: server, onEdit: fn() },
+  play: async ({ args, canvas, userEvent }) => {
+    await canvas.findByText('// the report');
+    await userEvent.keyboard('{Control>}h{/Control}');
+    await canvas.findByRole('searchbox', { name: 'Find' });
+    await userEvent.keyboard('port{Enter}{Tab}');
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Replace with' }), 'address');
+    await expect(args.onEdit).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onEdit).toHaveBeenCalledWith({
+      from: { line: 2, col: 1 },
+      to: { line: 2, col: 5 },
+      keys: [],
+      top: 0,
+      find: { run: 'one', state: { query: 'port', into: 'address', caps: false, word: false, replace: true } },
+    });
   },
 });

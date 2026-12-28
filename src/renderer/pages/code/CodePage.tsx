@@ -16,6 +16,7 @@ import { JUMP_EVENT, takeJump } from '../../services/jump';
 import { call, toFriendly } from '../../services/api';
 import { useApp } from '../../state/AppState';
 import { AboutPanel } from './AboutPanel';
+import { ChangeIcon, type ChangeMark } from './ChangeIcon';
 import { CodeEditor } from './CodeEditor';
 import { FileView, formatBytes, resolveMdImage } from './FileView';
 import { draftOf, keepDraft, type EditView } from './drafts';
@@ -26,7 +27,9 @@ import { Segmented } from '../../components/ui/Segmented';
 import { SearchField } from '../../components/ui/SearchField';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Avatar } from '../../components/ui/Avatar';
+import { Breadcrumb, type Crumb } from '../../components/ui/Breadcrumb';
 import { Icon } from '../../components/ui/Icon';
+import { MiddleText } from '../../components/ui/MiddleText';
 import { Loading } from '../../components/ui/Loading';
 
 type View =
@@ -34,8 +37,6 @@ type View =
   | { kind: 'file'; path: string; line: number | null }
   | EditView
   | { kind: 'search' };
-
-type ChangeMark = 'added' | 'modified' | 'deleted' | 'renamed';
 
 const README_RE = /^readme(\.(md|markdown|txt|rst))?$/i;
 const parentOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
@@ -477,38 +478,14 @@ export function CodePage() {
 
   // ---- rendering helpers ----
   const crumbs = (path: string, isFile: boolean) => {
-    const parts = path ? path.split('/') : [];
-    // Long paths keep the first folder and the last two; the middle folds into "…" (click to open the parent).
-    const fold = parts.length > 4;
-    const shown = fold ? [0, -1, parts.length - 2, parts.length - 1] : parts.map((_, i) => i);
-    return (
-      <nav className="prc-crumbs code-crumbs" aria-label="Folder">
-        <button className={`prc-crumb ${parts.length ? 'back' : 'here'}`} onClick={() => goDir('')} title="Repository root">
-          <span className="prc-crumb-ico"><Icon name="home" size={14} /></span> {activeRepo!.name}
-        </button>
-        {shown.map((i) => {
-          if (i === -1) {
-            const sub = parts.slice(0, parts.length - 2).join('/');
-            return (
-              <button key="fold" className="prc-crumb back" onClick={() => goDir(sub)} title={parts.slice(1, parts.length - 2).join(' / ')}>
-                …
-              </button>
-            );
-          }
-          const sub = parts.slice(0, i + 1).join('/');
-          const last = i === parts.length - 1;
-          return last ? (
-            <span key={sub} className="prc-crumb here" aria-current="page" title={sub}>
-              <span className="prc-crumb-ico">{isFile ? <Icon name="file" size={14} /> : <Icon name="folder" size={14} />}</span> {parts[i]}
-            </span>
-          ) : (
-            <button key={sub} className="prc-crumb back" onClick={() => goDir(sub)} title={sub}>
-              <span className="prc-crumb-ico"><Icon name="folder" size={14} /></span> {parts[i]}
-            </button>
-          );
-        })}
-      </nav>
-    );
+    const parts = path.split('/');
+    const mark = isFile && changes.get(path);
+    const folders: Crumb[] = parts.map((label, i) => {
+      const sub = parts.slice(0, i + 1).join('/');
+      const last = i === parts.length - 1;
+      return { label, title: sub, icon: last && mark ? <ChangeIcon mark={mark} /> : <Icon name={last && isFile ? 'file' : 'folder'} size={14} />, onClick: () => goDir(sub) };
+    });
+    return <Breadcrumb items={[{ label: activeRepo!.name, title: 'Repository root', icon: <Icon name="home" size={14} />, onClick: () => goDir('') }, ...folders]} />;
   };
 
   if (infoError && !info) {
@@ -656,7 +633,7 @@ export function CodePage() {
             <div className="row mb code-file-head">
               {view.create ? (
                 <div className="row grow code-new-path">
-                  <span className="muted">{activeRepo!.name} /</span>
+                  <Breadcrumb items={[{ label: activeRepo!.name, title: 'Repository root', icon: <Icon name="home" size={14} /> }]} />
                   <input autoFocus value={view.path} onChange={(e) => setView({ ...view, path: e.target.value })} placeholder="folder/name-your-file.md" spellCheck={false} className="mono" />
                 </div>
               ) : (
@@ -691,7 +668,6 @@ export function CodePage() {
           <div className="fade-in code-file">
             <div className="row mb code-file-head">
               {crumbs(view.path, true)}
-              {changes.get(view.path) && <span className={`change-tag ${changes.get(view.path)}`}>{changes.get(view.path) === 'added' ? 'new' : changes.get(view.path)}</span>}
             </div>
             {fileError && <ErrorPanel error={fileError} />}
             {!file && !fileError && <Loading />}
@@ -733,7 +709,7 @@ export function CodePage() {
           </div>
         ) : (
           <div className="fade-in">
-            {dir && <div className="mb">{crumbs(dir, false)}</div>}
+            {dir && <div className="mb code-file-head">{crumbs(dir, false)}</div>}
             <div className="card code-card flush-card">
               {info.lastCommit && (
                 <div className="last-commit">
@@ -785,11 +761,15 @@ export function CodePage() {
                         style={{ animationDelay: `${Math.min(idx, 20) * 12}ms` }}
                         onClick={() => (e.type === 'dir' ? goDir(e.path) : e.type === 'file' || e.type === 'symlink' ? openFile(e.path) : undefined)}
                       >
-                        <span className="fi">{entryIcon(e)}</span>
-                        <span className="fname ellipsis">
-                          <a>{e.name}</a>
-                          {mark && !e.ignored && <span className={`change-tag ${mark}`}>{mark === 'added' ? 'new' : mark}</span>}
-                          {e.ignored && <span className="change-tag ignored" title="Excluded by .gitignore: never committed">ignored</span>}
+                        <span className="fi">
+                          {mark && !e.ignored && e.type !== 'dir' ? <ChangeIcon mark={mark} /> : entryIcon(e)}
+                          {mark && !e.ignored && e.type === 'dir' && <span className="ct-dot" role="img" aria-label="Contains changes" title="Contains changes" />}
+                        </span>
+                        <span className="fname">
+                          <a title={e.ignored ? `${e.name}: ignored by .gitignore, never committed` : e.name}>
+                            <MiddleText text={e.name} />
+                          </a>
+                          {e.ignored && <span className="sr-only">ignored</span>}
                         </span>
                         <span className="fmsg ellipsis muted" title={lc?.subject}>
                           {idx === 0 && readingCommits ? <Spinner /> : lc?.subject}

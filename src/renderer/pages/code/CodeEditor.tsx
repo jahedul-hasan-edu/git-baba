@@ -1,23 +1,34 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readClipboard, writeClipboard } from '../../services/clipboard';
 import { useApp } from '../../state/AppState';
+import { MiddleText } from '../../components/ui/MiddleText';
 import { EditMenu } from './EditMenu';
+import { FindBar } from './FindBar';
+import { replaceMatches } from './findText';
 import { formatBytes, indentUnit } from './FileView';
-import { langFor, tokenize } from './syntax';
+import { langFor, tokenize, type Tok } from './syntax';
 import { TextHistory, type Snapshot } from './textHistory';
 import { offsetOf, press, type EditStart } from './textSpots';
+import { useFind } from './useFind';
 
 const ROW_H = 20;
+
+/** One coloured line. It is drawn again only when it changed: a large file has many. */
+const Line = memo(function Line({ toks, on }: { toks: Tok[]; on: boolean }) {
+  return <div className={on ? 'on' : undefined}>{toks.some((t) => t.t) ? toks.map((t, k) => (t.t ? <span key={k} className={`tk-${t.k}`}>{t.t}</span> : null)) : ' '}</div>;
+});
 
 /**
  * Editor that looks exactly like the read-only viewer: the same panel, tab, line numbers, colours and status bar.
  * The coloured code is drawn underneath; a transparent textarea with the same font and metrics sits on top, so
- * typing, selection and the caret behave natively. Tab indents with the file's own unit; Ctrl+S saves.
+ * typing, selection and the caret behave natively. Tab indents with the file's own unit; Ctrl+S saves, Ctrl+F finds.
  */
 export function CodeEditor({ path, value, onChange, onSave, dirty = false, actions, start }: { path: string; value: string; onChange: (v: string) => void; onSave: () => void; dirty?: boolean; actions?: ReactNode; /** Goes on where the viewer was: same place, with the keys that started the editing. */ start?: EditStart }) {
   const { showError } = useApp();
   const area = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const code = useRef<HTMLPreElement>(null);
   const lines = useMemo(() => value.replace(/\r\n/g, '\n').split('\n'), [value]);
   const lang = useMemo(() => langFor(path), [path]);
   const toks = useMemo(() => tokenize(lines, lang.key), [lines, lang.key]);
@@ -36,7 +47,10 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
   /** A character is being composed (accents, Asian input): it counts once it is finished. */
   const composing = useRef(false);
 
-  const track = (el: HTMLTextAreaElement) => setCaret(el.value.slice(0, el.selectionStart).split('\n').length);
+  const track = (el: HTMLTextAreaElement) => {
+    setCaret(el.value.slice(0, el.selectionStart).split('\n').length);
+    find.cursor(el.selectionStart, el.selectionEnd);
+  };
   const select = (from: number, to: number) => {
     const el = area.current!;
     el.setSelectionRange(from, to);
@@ -51,14 +65,54 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
     onChange(text);
   };
 
+  const drawn = useRef(value);
   useLayoutEffect(() => {
-    if (composing.current) return;
+    if (composing.current || drawn.current === value) return;
+    drawn.current = value;
     // Another text from outside, such as the file read again: what was typed before does not fit it.
     if (history.text !== value) setHistory(new TextHistory(value));
     if (next.current) select(...next.current);
     next.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+
+  // After the text above is in place, so a match is selected last.
+  const find = useFind({
+    lines,
+    drawn: toks,
+    panel,
+    scroller,
+    picked: () => ({ start: area.current!.selectionStart, end: area.current!.selectionEnd }),
+    show: (m) => {
+      area.current!.setSelectionRange(m.start, m.end);
+      track(area.current!);
+    },
+    row: (line) => code.current?.children[line],
+    onClosed: () => area.current?.focus({ preventScroll: true }),
+    canReplace: true,
+    start: start?.find && { state: start.find.state, pos: offsetOf(lines, start.from) },
+  });
+  /** Ctrl+Z in the bar takes back a replacement made there, not what was typed in its fields. */
+  const justReplaced = useRef(false);
+  const replaceOne = () => {
+    const m = find.matches[find.at];
+    if (!m) return find.step(1);
+    area.current!.setSelectionRange(m.start, m.end);
+    insert(find.state.into);
+    justReplaced.current = true;
+    find.replaced(m.start + find.state.into.length);
+  };
+  const replaceAll = () => {
+    const n = find.matches.length;
+    if (!n) return;
+    const el = area.current!;
+    const { text, moved } = replaceMatches(el.value, find.matches, find.state.into);
+    const at = moved(el.selectionStart);
+    history.record(text, [el.selectionStart, el.selectionEnd], [at, at]);
+    show({ text, start: at, end: at });
+    justReplaced.current = true;
+    find.replaced(at, { count: n, text });
+  };
 
   /** Puts `text` in place of the selection, as one step. */
   const insert = (text: string) => {
@@ -85,13 +139,17 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
   const begun = useRef(false);
   useLayoutEffect(() => {
     const el = area.current!;
-    el.focus({ preventScroll: true });
+    if (!find.open) el.focus({ preventScroll: true });
     if (begun.current) return;
     begun.current = true;
     if (!start) return el.setSelectionRange(0, 0);
     scroller.current!.scrollTop = start.top;
     const from = offsetOf(lines, start.from);
     const to = offsetOf(lines, start.to);
+    if (start.find) {
+      el.setSelectionRange(from, to);
+      return start.find.run === 'all' ? replaceAll() : replaceOne();
+    }
     if (!start.keys.length) return select(from, to);
     const { text, at } = press(value, from, to, start.keys);
     history.record(text, [from, to], [at, at]);
@@ -124,17 +182,57 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
     run();
   };
 
+  // Kept while something else changes, such as the search: a large file has many lines.
+  const numbers = useMemo(
+    () =>
+      lines.map((_, i) => (
+        <div key={i} className={caret === i + 1 ? 'on' : undefined}>
+          {i + 1}
+        </div>
+      )),
+    [lines, caret],
+  );
+  const coloured = useMemo(
+    () =>
+      toks.map((row, i) => <Line key={i} toks={row} on={caret === i + 1} />),
+    [toks, caret],
+  );
+
+  /** Save, undo and redo. */
+  const keyAction = (e: React.KeyboardEvent) => {
+    const key = e.key.toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
+    return key === 's' ? onSave : key === 'y' || (key === 'z' && e.shiftKey) ? redo : key === 'z' ? undo : null;
+  };
+
   return (
-    <div className="file-panel cv is-code cv-edit fade-in">
+    <div className="file-panel cv is-code cv-edit fade-in" ref={panel}>
       <div className="cv-tabs">
         <span className="cv-tab" title={path}>
           <span className={`cv-dot lang-${lang.key}`} aria-hidden />
-          {name}
+          <MiddleText text={name} />
           {dirty && <span className="cv-dirty" title="Unsaved changes" aria-label="Unsaved changes" />}
         </span>
         <span className="spacer" />
         <div className="cv-actions">{actions}</div>
       </div>
+      {find.open && (
+        <FindBar
+          {...find.bar}
+          replace={{ one: replaceOne, all: replaceAll }}
+          onChange={(part) => {
+            justReplaced.current = false;
+            find.bar.onChange(part);
+          }}
+          onKeyDown={(e) => {
+            const run = keyAction(e);
+            // What was typed in the fields has the browser's own undo.
+            if (!run || (run !== onSave && e.target instanceof HTMLInputElement && !justReplaced.current)) return;
+            e.preventDefault();
+            run();
+          }}
+        />
+      )}
       <div className="cv-frame">
         <div
           className="cv-ed cv-scroll"
@@ -151,19 +249,11 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
           }}
         >
           <div className="cv-ed-ln" aria-hidden>
-            {lines.map((_, i) => (
-              <div key={i} className={caret === i + 1 ? 'on' : undefined}>
-                {i + 1}
-              </div>
-            ))}
+            {numbers}
           </div>
           <div className="cv-ed-stack">
-            <pre className="cv-ed-hl" aria-hidden>
-              {toks.map((row, i) => (
-                <div key={i} className={caret === i + 1 ? 'on' : undefined}>
-                  {row.length && row.some((t) => t.t) ? row.map((t, k) => (t.t ? <span key={k} className={`tk-${t.k}`}>{t.t}</span> : null)) : ' '}
-                </div>
-              ))}
+            <pre className="cv-ed-hl" ref={code} aria-hidden>
+              {coloured}
             </pre>
             <textarea
               ref={area}
@@ -188,14 +278,12 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
               }}
               onSelect={(e) => track(e.currentTarget)}
               onKeyDown={(e) => {
-                const key = e.key.toLowerCase();
                 if (e.key === 'Tab' && !e.shiftKey) {
                   e.preventDefault();
                   insert(tabs ? '\t' : ' '.repeat(unit));
                   return;
                 }
-                if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-                const run = key === 's' ? onSave : key === 'y' || (key === 'z' && e.shiftKey) ? redo : key === 'z' ? undo : null;
+                const run = keyAction(e);
                 if (!run) return;
                 e.preventDefault();
                 run();
@@ -225,6 +313,8 @@ export function CodeEditor({ path, value, onChange, onSave, dirty = false, actio
             copy: picked() ? () => copy() : undefined,
             paste: () => void readClipboard().then((text) => text && withArea(() => insert(text))(), showError),
             selectAll: withArea(() => area.current!.select()),
+            find: () => find.openBar(false),
+            replace: () => find.openBar(true),
           }}
         />
       )}

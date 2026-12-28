@@ -1,3 +1,5 @@
+import type { FindState } from './findText';
+
 /** A place in a file: the line (from 1) and how many characters of it come before. */
 export interface Spot {
   line: number;
@@ -13,6 +15,8 @@ export interface EditStart {
   to: Spot;
   keys: EditKey[];
   top: number;
+  /** Replacing started it: what to look for from here on, and which to replace right away. */
+  find?: { state: FindState; run: 'one' | 'all' };
 }
 
 export const offsetOf = (lines: string[], { line, col }: Spot): number => {
@@ -44,6 +48,12 @@ export function colOf(line: string, shown: number, unit: number): number {
     width += line[i++] === '\t' ? unit : 1;
   }
   return Math.min(line.length, i + Math.max(0, shown - width));
+}
+
+/** The other way round: how many drawn characters come before `col`. */
+export function shownOf(line: string, col: number, unit: number): number {
+  const lead = /^[ \t]*/.exec(line.slice(0, col))![0];
+  return col + (lead.split('\t').length - 1) * (unit - 1);
 }
 
 /** One end of a selection in the viewer's table, as a place in the file. */

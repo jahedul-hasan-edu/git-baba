@@ -39,6 +39,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-btn-quiet, .btn.ghost { background: transparent; color: var(--text-2); }
 .ui-btn-quiet:hover:not(:disabled), .btn.ghost:hover:not(:disabled) { background: var(--bg-4); color: var(--text); }
 
+.ui-btn[aria-pressed='true'], .ui-btn[aria-pressed='true']:hover:not(:disabled) { background: var(--selected-bg); color: var(--selected-text); }
+
 .ui-btn-danger, .btn.danger { background: transparent; border-color: var(--danger-line); color: var(--danger); }
 .ui-btn-danger:hover:not(:disabled), .btn.danger:hover:not(:disabled) { background: var(--danger-bg); border-color: var(--danger); }
 .btn.ghost.danger { border-color: transparent; }
@@ -133,6 +135,43 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-badge-warn, .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .ui-badge-danger, .badge.danger { background: var(--danger-bg); color: var(--danger); }
 .ui-badge-info, .badge.info { background: var(--info-bg); color: var(--info); }
+
+/* ---------- names: a long one loses its middle, so its ending stays readable ---------- */
+.ui-mid { position: relative; display: flex; min-width: 0; }
+.ui-mid-start { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.ui-mid-start[aria-hidden] { min-width: 2.5ch; }
+.ui-mid-end { flex: 0 1 auto; overflow: hidden; white-space: pre; }
+
+/* ---------- breadcrumb: where you are, and the way back ---------- */
+.ui-crumbs { flex: 1 1 0; display: flex; align-items: stretch; min-width: 0; overflow: hidden; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }
+/* Only where it starts, before a box for the rest of the path. */
+.ui-crumbs:has(> :only-child) { flex: none; }
+.ui-crumb {
+  --cut: 9px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  max-width: 220px;
+  height: 26px;
+  margin-left: calc(var(--s-3) * -1);
+  padding: 0 calc(var(--cut) * 2);
+  border: 0;
+  background: var(--bg-3);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: default;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, 0 100%, var(--cut) 50%);
+  transition: background-color var(--speed), color var(--speed);
+}
+.ui-crumb:first-child { margin-left: 0; padding-left: var(--s-5); border-radius: var(--radius-md) 0 0 var(--radius-md); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% 50%, calc(100% - var(--cut)) 100%, 0 100%); }
+.ui-crumb:not([aria-current]):hover { background: var(--bg-4); color: var(--text); }
+.ui-crumb:focus-visible { outline-offset: -2px; }
+/* A long name gives way first, then the crumbs in the middle fold into "…". */
+.ui-crumb:has(.ui-mid-end) { flex: 0 1 auto; min-width: 128px; }
+.ui-crumb[aria-current] { max-width: none; background: var(--tab-on); color: var(--tab-on-text); font-weight: var(--fw-semibold); }
+.ui-crumb > .ui-icon { opacity: 0.8; }
 
 /* ---------- menus and pop-ups: one box, one row ---------- */
 .ui-menu, .ui-pop { border: 1px solid var(--border-2); border-radius: var(--radius); background: var(--bg-2); box-shadow: var(--shadow-pop); color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-regular); letter-spacing: normal; text-align: left; text-transform: none; }
@@ -310,8 +349,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-4); box-sizing: border-box; min-height: 260px; padding: var(--s-6); animation: ui-fade-in 200ms ease-out 200ms backwards; }
 .ui-loading-sm { min-height: 130px; padding: var(--s-5); }
 .ui-loading-fill { flex: 1; height: 100%; }
-.ui-loading-text { position: relative; min-height: 1lh; color: var(--text-2); font-size: var(--fs-sm); text-align: center; }
-.ui-seconds { position: absolute; top: 100%; left: 0; right: 0; color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; text-align: center; }
+.ui-loading-text { min-height: 1lh; color: var(--text-2); font-size: var(--fs-sm); text-align: center; }
 /* One Baba at a time: the big one speaks for the whole window. */
 .shell:is(.loader-busy, .loader-done) .ui-loading { visibility: hidden; }
 
@@ -338,7 +376,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .app-loader.over { z-index: calc(var(--z-dialog) + 1); } /* over the dialog that stepped aside */
 .app-loader :is(.ui-baba, .ui-btn) { pointer-events: auto; }
 .app-loader.closing { opacity: 0; transition: opacity 200ms ease-out; }
-.app-loader-text { position: relative; min-height: 1lh; max-width: 90%; overflow-wrap: anywhere; text-align: center; }
+.app-loader-text { min-height: 1lh; max-width: 90%; overflow-wrap: anywhere; text-align: center; }
 .app-loader > .ui-btn { margin-top: var(--s-5); text-shadow: none; }
 @keyframes ui-fade-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

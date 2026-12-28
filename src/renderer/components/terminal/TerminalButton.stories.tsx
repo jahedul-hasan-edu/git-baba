@@ -1,7 +1,7 @@
 import { expect, screen, waitFor } from 'storybook/test';
 import { backend, inWindow, repo } from '../../../../.storybook/backend';
 import preview from '../../../../.storybook/preview';
-import { closeAll, setMode } from '../../services/terminals';
+import { answerConfirm, closeAll, setMode } from '../../services/terminals';
 import { TerminalButton } from './TerminalButton';
 import { TerminalHost } from './TerminalHost';
 
@@ -41,6 +41,7 @@ const meta = preview.meta({
     });
     return () => {
       closeAll(repo.id);
+      answerConfirm(true);
       setMode('closed');
     };
   },

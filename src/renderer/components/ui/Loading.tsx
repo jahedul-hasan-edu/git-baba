@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useTask } from '../../services/loader';
 import { Baba } from './Baba';
 import { useDialog, type Dialog } from './dialog';
@@ -26,11 +26,8 @@ export function Loading({ label, size = 'md', fill }: LoadingProps) {
   return (
     <div className={`ui-loading ui-loading-${size} ${fill ? 'ui-loading-fill' : ''}`} aria-busy="true">
       {!dialog && <Baba size={size === 'sm' ? 56 : 88} />}
-      <div className="ui-loading-text">
-        <span role="status" aria-label={label ? undefined : 'Loading'}>
-          {label ?? (dialog && 'Loading…')}
-        </span>
-        <Seconds />
+      <div className="ui-loading-text" role="status" aria-label={label ? undefined : 'Loading'}>
+        {label ?? (dialog && 'Loading…')}
       </div>
     </div>
   );
@@ -41,21 +38,4 @@ function OpeningDialog({ dialog, label }: { dialog: Dialog; label?: string }) {
   useLayoutEffect(() => dialog.hold(), [dialog]);
   useTask({ text: label, dialog: true });
   return null;
-}
-
-/** From this many seconds on, the time so far shows. */
-const SLOW_S = 4;
-
-/** The seconds so far, once it takes long. Keep it outside the status text, so it isn't read out every second. */
-export function Seconds() {
-  const [s, setS] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(() => setS((v) => v + 1), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  return s >= SLOW_S ? (
-    <span className="ui-seconds" aria-hidden>
-      {s}s
-    </span>
-  ) : null;
 }

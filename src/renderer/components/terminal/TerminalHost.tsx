@@ -6,6 +6,7 @@ import {
   answerConfirm,
   attachView,
   clearError,
+  closeAll,
   closePane,
   closeTabKey,
   focusPane,
@@ -116,7 +117,7 @@ function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string
         <button className="term-btn" title="Minimize" onClick={() => minimizeTerminal()}>
           <Ico d={I.minimize} />
         </button>
-        <button className="term-btn" title="Hide" onClick={() => setMode('closed')}>
+        <button className="term-btn" title="Close all terminals" onClick={() => closeAll(repoId)}>
           <Ico d={I.close} />
         </button>
       </div>
@@ -161,7 +162,7 @@ export function TerminalHost() {
   const overlays = (
     <>
       {s.confirm && (
-        <ConfirmDialog title="Close terminal" impact={s.confirm.text} danger confirmLabel="Close and stop" onConfirm={() => answerConfirm(true)} onCancel={() => answerConfirm(false)} />
+        <ConfirmDialog title={s.confirm.title} impact={s.confirm.text} danger confirmLabel={s.confirm.label} onConfirm={() => answerConfirm(true)} onCancel={() => answerConfirm(false)} />
       )}
       {s.error && (
         <Modal title="Terminal" size="sm" alert onClose={clearError} footer={<Button onClick={clearError}>Close</Button>}>

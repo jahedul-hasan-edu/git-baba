@@ -30,7 +30,7 @@ export function TerminalButton({ repoId }: { repoId: string }) {
         aria-expanded={any ? s.mode !== 'closed' : open}
       >
         <span className={`term-tab-ic ${running ? 'run' : ''}`}>
-          <Icon name="terminal" size={14} />
+          <Icon name="terminal" />
         </span>
       </button>
       {open && <ShellMenu repoId={repoId} from={button} onClose={() => setOpen(false)} />}

@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { useLoader } from '../services/loader';
 import { Baba } from './ui/Baba';
 import { Button } from './ui/Button';
-import { Seconds } from './ui/Loading';
 import { useTopLayer } from './ui/useTopLayer';
 
 /**
@@ -19,11 +18,8 @@ export function AppLoader() {
   return (
     <div ref={box} className={`app-loader ${phase} ${task.dialog ? 'over' : ''}`}>
       <Baba mood={done ? 'done' : 'busy'} progress={task.progress} />
-      <div className="app-loader-text">
-        <span role="status" aria-label={task.text ? undefined : 'Working'}>
-          {done ? task.done : task.text}
-        </span>
-        {phase === 'busy' && <Seconds key={task.text} />}
+      <div className="app-loader-text" role="status" aria-label={task.text ? undefined : 'Working'}>
+        {done ? task.done : task.text}
       </div>
       {stop && <Button onClick={stop.run}>{stop.label}</Button>}
     </div>

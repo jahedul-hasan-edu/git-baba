@@ -1,8 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Modal } from './ui/Modal';
+import { isMac, keyName, REPLACE_KEYS } from '../services/keys';
 import { clearLogs, markLogsSeen, useLogs, type LogEntry } from '../services/errorLog';
 import { SearchField } from './ui/SearchField';
 import { EmptyState } from './ui/EmptyState';
@@ -127,6 +128,18 @@ const SHORTCUTS: { group: string; icon: ReactNode; keys: [string[], string][] }[
     ],
   },
   {
+    group: 'Opened file',
+    icon: <Icon name="file-code" />,
+    keys: [
+      [['Ctrl', 'F'], 'Find'],
+      [REPLACE_KEYS, 'Replace'],
+      [isMac ? ['Ctrl', 'G'] : ['F3'], 'Next match'],
+      [isMac ? ['Shift', 'Ctrl', 'G'] : ['Shift', 'F3'], 'Previous match'],
+      [['Ctrl', 'Enter'], 'Replace all'],
+      [['Ctrl', 'S'], 'Save'],
+    ],
+  },
+  {
     group: 'Files of a commit',
     icon: <Icon name="file" />,
     keys: [[['[', ']'], 'Previous / next file']],
@@ -152,7 +165,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
               <div key={desc + keys.join()} className="kb-row">
                 <span className="grow">{desc}</span>
                 <span className="kb-keys">
-                  {keys.map((k, i) => (k === '→' ? <span key={i} className="muted">→</span> : <kbd key={i}>{k}</kbd>))}
+                  {keys.map((k, i) => (k === '→' ? <span key={i} className="muted">→</span> : <kbd key={i}>{keyName(k)}</kbd>))}
                 </span>
               </div>
             ))}
@@ -164,9 +177,24 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+const AUTHOR_URL = 'https://github.com/jahedul-hasan-edu';
+const REPO_URL = `${AUTHOR_URL}/git-baba`;
+
 export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdition: () => void }) {
   const { info, toast, showError } = useApp();
   const details = `Git Baba ${info?.version ?? ''}\n${info?.gitVersion ?? 'git not found'}\nPlatform: ${info?.platform ?? ''}\nSecure storage: ${info?.encryptionAvailable ? 'yes' : 'no'}`;
+  /** In the browser, also with the middle button: the app's own window stays where it is. */
+  const web = (url: string, text: string) => {
+    const open = (e: MouseEvent) => {
+      e.preventDefault();
+      if (e.button !== 2) call('shell:openExternal', { url }).catch(showError);
+    };
+    return (
+      <a href={url} title={url} onClick={open} onAuxClick={open}>
+        {text} <Icon name="external" size={14} />
+      </a>
+    );
+  };
   return (
     <Modal
       title="About Git Baba"
@@ -207,6 +235,10 @@ export function AboutDialog({ onClose, onEdition }: { onClose: () => void; onEdi
         <dd>{info?.encryptionAvailable ? <><Icon name="ok" size={14} /> available</> : 'not available'}</dd>
         <dt>License</dt>
         <dd>MIT</dd>
+        <dt>Author</dt>
+        <dd>{web(AUTHOR_URL, 'Jahedul hasan')}</dd>
+        <dt>Repository</dt>
+        <dd>{web(REPO_URL, 'jahedul-hasan-edu/git-baba')}</dd>
       </dl>
     </Modal>
   );

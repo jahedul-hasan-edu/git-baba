@@ -9,20 +9,20 @@ import { describe, expect, it } from 'vitest';
 const LIMITS = {
   'raw colours': 62,
   'raw font sizes': 3,
-  'raw line heights': 23,
+  'raw line heights': 20,
   'raw radii': 24,
-  'raw spacings': 62,
+  'raw spacings': 56,
   'one-off shadows': 17,
   '!important': 98,
-  'repeated selectors': 256,
+  'repeated selectors': 244,
   'restyled shared parts': 29,
   'raw colours in markup': 34,
   'inline styles': 244,
-  'hand-written buttons': 668,
+  'hand-written buttons': 664,
   'stories that depend on chance or the clock': 1,
 };
 /** It may only go up. */
-const STORIES = 473;
+const STORIES = 504;
 
 const PACKAGES = ['react', 'react-dom', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit', '@fontsource-variable/inter', 'pdfjs-dist'];
 
@@ -34,7 +34,6 @@ const NO_STORIES = [
   'components/Hourglass.tsx',
   'components/PaneIcon.tsx',
   'components/ProviderMono.tsx',
-  'components/TitleBar.tsx',
   'pages/github/PullRequestsTab.tsx',
   'pages/github/actions/PipelineGraph.tsx',
   'pages/repoSettings/RepoAccess.tsx',

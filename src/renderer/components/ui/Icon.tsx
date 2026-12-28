@@ -72,7 +72,7 @@ const PATHS = {
   split: 'M4 5h16v14H4zM12 5v14',
   sidebar: 'M4 5h16v14H4zM15 5v14',
   window: 'M4 5h16v14H4zM4 9h16',
-  terminal: 'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM7 10l3 2-3 2M12 15h5',
+  terminal: 'M4 5.5l6.5 6.5L4 18.5M12.5 19H20.5',
   expand: 'M5 5h14v14H5zM12 9v6M9 12h6',
   collapse: 'M5 5h14v14H5zM9 12h6',
   full: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7',
