@@ -11,18 +11,18 @@ const LIMITS = {
   'raw font sizes': 3,
   'raw line heights': 20,
   'raw radii': 24,
-  'raw spacings': 56,
+  'raw spacings': 55,
   'one-off shadows': 17,
-  '!important': 98,
-  'repeated selectors': 244,
+  '!important': 94,
+  'repeated selectors': 229,
   'restyled shared parts': 29,
   'raw colours in markup': 34,
   'inline styles': 240,
-  'hand-written buttons': 658,
+  'hand-written buttons': 652,
   'stories that depend on chance or the clock': 1,
 };
 /** It may only go up. */
-const STORIES = 529;
+const STORIES = 532;
 
 const PACKAGES = ['react', 'react-dom', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit', '@fontsource-variable/inter', 'pdfjs-dist'];
 

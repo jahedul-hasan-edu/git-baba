@@ -78,6 +78,23 @@ export const IconOnly = meta.story({
   ),
 });
 
+/** The buttons in the top bar of a panel, such as the one with a commit's details. */
+export const Round = meta.story({
+  render: () => (
+    <div className="row">
+      <IconButton round size="md" label="Newer commit">
+        <Icon name="chevron-up" />
+      </IconButton>
+      <IconButton round size="md" label="Older commit" disabled>
+        <Icon name="chevron-down" />
+      </IconButton>
+      <IconButton round size="md" label="Commit actions">
+        <Icon name="dots" />
+      </IconButton>
+    </div>
+  ),
+});
+
 /** Something that is on or off, such as "Match case". */
 export const Pressed = meta.story({
   render: () => (

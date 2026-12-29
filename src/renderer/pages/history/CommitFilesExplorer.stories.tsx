@@ -224,7 +224,38 @@ export const NoMatch = meta.story({
   },
 });
 
-export const Compact = meta.story({ args: { compact: true } });
+/** In the side panel: totals above, and every folder with changes on one level, with subfolders before the folder they are in. */
+export const Compact = meta.story({
+  args: {
+    compact: true,
+    dialog: true,
+    files: ['README.md', 'src/App.tsx', 'src/login/api/index.ts', 'src/login/ui/Form.tsx', 'src/account/api/index.ts'].map((path, i) => ({ path, status: i === 3 ? 'added' : 'modified', additions: 10 + i, deletions: i, binary: false })),
+  },
+  render: (args) => (
+    <div className="sb-panel">
+      <CommitFilesExplorer {...args} />
+    </div>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Tree' }));
+    await expect(canvas.getByText('5 files')).toBeVisible();
+    await expect(canvas.getByText('+60')).toBeVisible();
+    await expect(canvas.getByText('−10')).toBeVisible();
+    const folders = () => canvas.getAllByRole('treeitem').filter((el) => el.hasAttribute('aria-expanded'));
+    // Two folders named "api" are told apart by the folder they are in.
+    await expect(folders().map((el) => el.textContent!.replace('›', ''))).toEqual(['account/api', 'login/api', 'ui', 'src']);
+    await expect(folders()[0]).toHaveAttribute('title', 'src/account/api · 1 file');
+
+    // Folding one leaves the others as they are, also when a file in one of them is opened.
+    await userEvent.click(folders()[3]);
+    await expect(canvas.queryByText('App.tsx')).toBeNull();
+    await expect(folders()[3]).not.toHaveClass('at');
+    await expect(canvas.getByText('Form.tsx')).toBeVisible();
+    await expect(canvas.getByText('README.md')).toBeVisible();
+    await userEvent.click(folders()[3]);
+    await expect(canvas.getByText('App.tsx')).toBeVisible();
+  },
+});
 
 /** In the workspace a clicked file opens over the page, beside the commit's other files. */
 export const InDialog = meta.story({

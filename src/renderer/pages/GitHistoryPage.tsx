@@ -4,6 +4,7 @@ import type { CommitDetails, FriendlyError, GraphCommit, HistoryQuery, HistorySc
 import { ChangesPage } from './ChangesPage';
 import { CleanSlate } from './changes/CleanSlate';
 import { relative } from '../components/FileDiffList';
+import { shortAgo } from '../services/format';
 import { ErrorPanel } from '../components/ErrorPanel';
 import { CompareStudio } from './history/CompareStudio';
 import { announceFilter, CLEAR_EVENT, JUMP_EVENT, takeJump } from '../services/jump';
@@ -38,6 +39,9 @@ const CROW_H = 38;
 const LANE_W = 20;
 const laneX = (i: number) => i * LANE_W + LANE_W / 2;
 const color = (i: number) => LANE_COLORS[i % LANE_COLORS.length];
+
+/** The least width of the history beside the 340px panel. In the smallest windows it gives way, so the panel is never cut off. */
+const LEFT_MIN = 'min(360px, calc(100% - 340px))';
 
 function BranchChip({ name }: { name: string; title?: string }) {
   const remote = /^[^/]+\/./.test(name) && name.startsWith('origin/');
@@ -788,16 +792,12 @@ export function GitHistoryPage({ workspace }: Props = {}) {
             <>
               <CommitDetailHeader
                 details={details}
-                branch={selectedCommit?.branch ?? null}
                 index={index}
                 total={commits.length}
                 onStep={navigate}
                 onBack={ws && placement !== 'modal' ? openWip : undefined}
                 dirty={head.dirty}
                 onCopySha={() => copy(details.hash, 'Commit SHA')}
-                onParent={(p) => setSelected(p)}
-                canOpenParent={(p) => commits.some((c) => c.hash === p)}
-                onAction={selectedCommit ? (a) => runAction(a, selectedCommit) : undefined}
                 onMenu={
                   selectedCommit
                     ? (el) => {
@@ -806,8 +806,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                       }
                     : undefined
                 }
-                onTitle={() => setShowInfo(true)}
-                extra={<TagChips refs={details.refs} max={2} />}
+                onDetails={() => setShowInfo(true)}
               />
               {showInfo && (
                 <Modal title={`Commit ${details.hash.slice(0, 7)}: ${details.subject}`} onClose={() => setShowInfo(false)}>
@@ -847,6 +846,14 @@ export function GitHistoryPage({ workspace }: Props = {}) {
                       <div className={`cd-tile ${selectedCommit.merged ? 'ok' : 'warn'}`} title={selectedCommit.merged ? `${mainRef} contains this commit` : `Not merged into ${mainRef} yet`}>
                         <span className="cd-k">In {mainShort}</span>
                         <span className="cd-v">{selectedCommit.merged ? <><Icon name="ok" size={14} /> Merged</> : 'Not yet'}</span>
+                      </div>
+                    )}
+                    {details.refs.some((r) => r.startsWith('tag: ')) && (
+                      <div className="cd-tile">
+                        <span className="cd-k">Tags</span>
+                        <span className="cd-v">
+                          <TagChips refs={details.refs} />
+                        </span>
                       </div>
                     )}
                     <div className="cd-tile">
@@ -891,7 +898,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
     <RefActionsContext.Provider value={refActions}>
     <div className="content flush" style={{ flexDirection: 'column' }}>
       {/* Search commits and Lanes / Explorer sit above the history; hidden while a changed file is open. */}
-      <div className={`history-toolbar ${ws ? 'ws-toolbar' : ''}`} ref={toolbarRef} hidden={diffOpen} style={diffOpen ? { display: 'none' } : lift ? { width: `max(360px, min(${100 - paneW}%, calc(100% - 340px)))`, boxSizing: 'border-box' } : undefined}>
+      <div className={`history-toolbar ${ws ? 'ws-toolbar' : ''}`} ref={toolbarRef} hidden={diffOpen} style={diffOpen ? { display: 'none' } : lift ? { width: `max(${LEFT_MIN}, min(${100 - paneW}%, calc(100% - 340px)))`, boxSizing: 'border-box' } : undefined}>
         {ws?.railToggle}
         <HistoryQueryBar
           scope={scope}
@@ -957,7 +964,7 @@ export function GitHistoryPage({ workspace }: Props = {}) {
       </div>
       {actions.undoBar}
       {studio && <CompareStudio repoId={repoId} initialSources={selected && !wip ? [selected] : []} initialTarget={refs?.current ?? null} onClose={() => setStudio(false)} />}
-      <div className="split hist-split" ref={splitRef} style={{ gridTemplateColumns: showSide ? `minmax(360px, ${100 - paneW}%) ${ws ? 0 : 6}px minmax(${ws ? 340 : 0}px, 1fr)` : '1fr' }}>
+      <div className="split hist-split" ref={splitRef} style={{ gridTemplateColumns: showSide ? `minmax(${ws ? LEFT_MIN : '360px'}, ${100 - paneW}%) ${ws ? 0 : 6}px minmax(${ws ? 340 : 0}px, 1fr)` : '1fr' }}>
         <div className={ws ? 'ws-center' : 'left-wrap'}>
         <div className={`left ${graphView === 'explorer' ? 'bx-host' : ''}`} ref={listRef}>
           {error && (
@@ -1226,19 +1233,4 @@ function AutoMore({ root, onMore }: { root: React.RefObject<HTMLDivElement | nul
       </button>
     </div>
   );
-}
-
-/** "now", "8m", "3h", "2d", "5w", then the date — compact enough for a one-line row. */
-function shortAgo(iso: string): string {
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return '';
-  const m = Math.max(0, Math.round((Date.now() - t) / 60_000));
-  if (m < 1) return 'now';
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h`;
-  const d = Math.round(h / 24);
-  if (d < 14) return `${d}d`;
-  if (d < 70) return `${Math.round(d / 7)}w`;
-  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d > 330 ? { year: '2-digit' } : {}) });
 }

@@ -13,7 +13,6 @@ import { useTopLayer } from '../../components/ui/useTopLayer';
 import { Segmented } from '../../components/ui/Segmented';
 import { Menu, MenuItem, MenuSep, MenuTitle } from '../../components/ui/Menu';
 import { SearchField } from '../../components/ui/SearchField';
-import { Badge } from '../../components/ui/Badge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Icon } from '../../components/ui/Icon';
 
@@ -77,9 +76,10 @@ function buildTree(files: CommitStatFile[]): Folder {
     }
     node.files.push(f);
   }
-  // Collapse single-child folder chains ("src/renderer/pages" instead of three levels).
+  // Sort the folders, and collapse single-child chains ("src/renderer/pages" instead of three levels).
   const squash = (n: Folder): Folder => {
-    for (const [k, c] of n.folders) n.folders.set(k, squash(c));
+    const inside = [...n.folders.values()].map(squash).sort((a, b) => a.name.localeCompare(b.name));
+    n.folders = new Map(inside.map((c) => [c.path, c]));
     if (n.path && n.files.length === 0 && n.folders.size === 1) {
       const only = [...n.folders.values()][0];
       return { ...only, name: `${n.name}/${only.name}` };
@@ -89,8 +89,32 @@ function buildTree(files: CommitStatFile[]): Folder {
   return squash(root);
 }
 
+/**
+ * For a narrow panel: one level, with every folder that has changed files of its own, and a subfolder before the
+ * folder it is in. A folder goes by its own name, with as much of its path as sets it apart from the others.
+ */
+function buildGroups(files: CommitStatFile[]): Folder {
+  const tree = buildTree(files);
+  const groups: Folder[] = [];
+  const walk = (n: Folder) => {
+    foldersIn(n).forEach(walk);
+    if (n.path && n.files.length) groups.push({ ...n, folders: new Map() });
+  };
+  walk(tree);
+  let same = groups;
+  for (let parts = 1; same.length; parts++) {
+    const times = new Map<string, number>();
+    for (const g of same) {
+      g.name = g.path.split('/').slice(-parts).join('/');
+      times.set(g.name, (times.get(g.name) ?? 0) + 1);
+    }
+    same = same.filter((g) => times.get(g.name)! > 1);
+  }
+  return { ...tree, folders: new Map(groups.map((g) => [g.path, g])) };
+}
+
 /** What is in a folder, in the order it is shown. */
-const foldersIn = (n: Folder) => [...n.folders.values()].sort((a, b) => a.name.localeCompare(b.name));
+const foldersIn = (n: Folder) => [...n.folders.values()];
 const filesIn = (n: Folder) => [...n.files].sort((a, b) => a.path.localeCompare(b.path));
 /** "a/b/c.ts" → "a", "a/b". */
 const dirsOf = (path: string) => path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'));
@@ -114,7 +138,7 @@ function ChangeBar({ add, del, max }: { add: number; del: number; max: number })
  * only picks the file, and its diff shows below the list, or beside it with `split`. There the folders start
  * folded, except those of the picked file, and everything has a key (see "Files of a commit" in the shortcuts window).
  */
-export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dialog = false, split = false, start, baseRev, compact = false }: { /** Workspace commit pane: a plain "Files changed" header with a Path / Tree toggle. */ compact?: boolean; /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dialog?: boolean; /** Files on the left, the picked one's diff on the right. */ split?: boolean; /** With `split`: the file to begin with. */ start?: string }) {
+export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dialog = false, split = false, start, baseRev, compact = false }: { /** The commit's side panel: the totals and a Path / Tree toggle above, and the folders on one level. */ compact?: boolean; /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dialog?: boolean; /** Files on the left, the picked one's diff on the right. */ split?: boolean; /** With `split`: the file to begin with. */ start?: string }) {
   const { toast, showError } = useApp();
   const [view, setView] = useState<View>(() => {
     try {
@@ -239,7 +263,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     [files, only, term, byPath],
   );
   const maxChange = useMemo(() => Math.max(1, ...files.map((f) => f.additions + f.deletions)), [files]);
-  const tree = useMemo(() => buildTree(shown), [shown]);
+  const tree = useMemo(() => (compact ? buildGroups(shown) : buildTree(shown)), [compact, shown]);
 
   const asTree = view === 'tree' || ((split || dialog) && view === 'stack');
   /** Every file in the order of the current view, also those in folded folders, and for each row the folder it is in. */
@@ -279,10 +303,11 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const show = (path: string) => {
     setFocus(path);
     setCursor(null);
-    setFolded(dirsOf(path), false);
+    setFolded(compact ? dirsOf(path).slice(-1) : dirsOf(path), false);
   };
   const toggleFolder = (dir: string) => {
-    setCursor(dir);
+    // A list that leaves the keys to the page has no place for them to show.
+    if (!dialog) setCursor(dir);
     if (!filtering) setFolded([dir], !isFolded(dir));
   };
 
@@ -403,7 +428,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
       aria-level={depth + 1}
       aria-selected={(compact ? opened : focus) === f.path}
       className={`fx-file ${depth ? 'tn' : ''} ${(compact ? opened : focus) === f.path ? 'on' : ''}`}
-      style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
+      style={{ paddingLeft: 8 + depth * (compact ? 16 : 14) }}
       onClick={() => {
         show(f.path);
         if (!dialog) return;
@@ -450,19 +475,17 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
             aria-level={depth + 1}
             aria-expanded={!closed}
             className={`fx-folder ${depth ? 'tn' : ''} ${at === c.path ? 'at' : ''}`}
-            style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
+            style={{ paddingLeft: 8 + depth * (compact ? 16 : 14) }}
+            title={compact ? `${c.path} · ${c.files.length} file${c.files.length === 1 ? '' : 's'}` : undefined}
             onClick={() => toggleFolder(c.path)}
           >
             {compact ? (
               <>
                 <span className={`rn-caret ${closed ? '' : 'open'}`} aria-hidden>›</span>
-                <span className="chg-folder" aria-hidden>
-                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-                    <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
-                  </svg>
+                <span className="row fx-dir" aria-hidden>
+                  <Icon name="folder" size={14} />
                 </span>
-                <span className="chg-dir-name">{c.name}</span>
-                <span className="chg-n">{c.count}</span>
+                <span className="ellipsis">{c.name}</span>
               </>
             ) : (
               <>
@@ -490,10 +513,13 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     <div className={`fx ${compact ? 'fx-compact' : ''}`} tabIndex={dialog ? undefined : -1} onKeyDown={onKeyDown}>
       {compact ? (
         <div className="cdv-files-h">
-          Files changed <Badge>{files.length}</Badge>
-          <span className="grow" />
+          <strong>
+            {files.length} file{files.length === 1 ? '' : 's'}
+          </strong>
+          <span className="fx-num add">+{files.reduce((n, f) => n + f.additions, 0)}</span>
+          <span className="fx-num del">−{files.reduce((n, f) => n + f.deletions, 0)}</span>
+          <span className="spacer" />
           <Segmented
-            size="sm"
             label="View"
             value={view === 'list' ? 'list' : 'tree'}
             onChange={setView}

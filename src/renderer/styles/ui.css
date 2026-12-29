@@ -50,6 +50,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-btn-sm, .btn.sm { min-height: var(--size-sm); padding: 0 var(--s-4); font-size: var(--fs-xs); }
 .ui-btn-icon { width: var(--size); padding: 0; flex: none; }
 .ui-btn-icon.ui-btn-sm { width: var(--size-sm); }
+.ui-btn-round { border-color: var(--border-2); border-radius: var(--radius-full); }
 .btn.block, .ui-btn.block { width: 100%; }
 /* Needs the user's attention before it is used (e.g. a sync that has something waiting). */
 .btn.attention { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }

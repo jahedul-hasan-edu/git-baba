@@ -64,6 +64,20 @@ export const PickedCommit = meta.story({
   },
 });
 
+/** The title opens the rest of the commit: its description, branch, tags, parents and release. */
+export const CommitDetails = meta.story({
+  beforeEach: () => backend({ ...answers, 'graph:commit': { ...commit, body: 'Addresses without a domain were accepted.', refs: [...commit.refs, 'tag: v2.4.0'] } }),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Linear' }));
+    await userEvent.click((await canvas.findAllByText('Validate the email field'))[0]);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Validate the email field' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: /Validate the email field/ }));
+    await waitFor(() => expect(dialog.getByText('Addresses without a domain were accepted.')).toBeVisible());
+    await expect(dialog.getByText('v2.4.0')).toBeVisible();
+    await expect(dialog.getByTitle('Go to parent')).toHaveTextContent('7de01b2');
+  },
+});
+
 export const NoCommits = meta.story({ beforeEach: () => backend({ ...answers, 'graph:log': { commits: [], hasMore: false, mainRef: null } }) });
 
 const unread = { ...repo, id: 'unread' };

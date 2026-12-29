@@ -3,3 +3,5 @@ body { overflow: auto; }
 /* A whole screen: as tall as the window, as in the app. */
 .sb-window { display: flex; height: 100vh; }
 .sb-window > * { flex: 1; min-width: 0; }
+/* A side panel at its narrowest, with the padding it has in the app. */
+.sb-panel { box-sizing: border-box; width: 340px; padding: var(--s-6); }

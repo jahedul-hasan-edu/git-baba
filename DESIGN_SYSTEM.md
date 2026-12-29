@@ -220,7 +220,7 @@ Today's buttons are about 33.5px and inputs about 35.5px, so side by side they d
 | Delete, Discard, Remove, Revoke, Abort | `danger`, or `solid` in the final dialog |
 
 - At most one `main` button is visible per view, and one per dialog.
-- **`IconButton`** is square, 26 or 32px. `label` is required and gives both the accessible name and the tooltip (H7).
+- **`IconButton`** is square, 26 or 32px. `label` is required and gives both the accessible name and the tooltip (H7). With `round` it is a circle with a border, only for the 32px buttons in a panel's top bar, such as Back, Newer, Older and ⋯ of a commit.
 - **Split button:** a normal button with an attached arrow that opens a `Menu`.
 - **Toggle:** `aria-pressed`, shown with `--selected-bg`.
 
@@ -503,6 +503,7 @@ Errors say what happened, then what to do. Technical details stay folded, as `Er
 - The current page has `--selected-bg` and `aria-current="page"`.
 - Two levels at most. Groups can be folded, and the state is remembered while the repository's tab is open.
 - A tab opened for the first time has only Branch unfolded, with its History selected; in a linked worktree's folder it is Worktree instead.
+- **A picked commit** (side panel): a bar with Back, Newer, Older and ⋯, then title, author, age and SHA, then its files. The title opens the rest: description, branch, tags, parents, release. The tree has one level: every folder with changes by its own name, with its parent only when two have the same name.
 - When collapsed to 48px, it shows icons with tooltips.
 
 ## 4.3 Header
@@ -588,6 +589,7 @@ src/renderer/
 | `size` | `sm`, `md`, `lg`, `full` | `Modal` |
 | `size` | `md` (default) in a panel, `lg` in a dialog | `ActionRow` |
 | `busy` | true, false | `Button`, `Modal` |
+| `round` | true, false | `IconButton` in a panel's top bar |
 
 - Two-line rows are `ListRow` with `meta` on its own line, not another size.
 - Shared parts take no `style` prop. `className` is for position only, not for look.
