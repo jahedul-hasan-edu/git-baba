@@ -30,6 +30,17 @@ export const Default = meta.story({
   },
 });
 
+/** In a narrow bar, such as Find in an opened file: all the room is for the text. */
+export const Bare = meta.story({
+  args: { value: 'login', bare: true },
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByRole('button', { name: 'Clear' })).toBeNull();
+    await userEvent.click(canvas.getByRole('searchbox'));
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('searchbox')).toHaveValue('');
+  },
+});
+
 /** × empties it and keeps the focus in the field. */
 export const Clearing = meta.story({
   args: { value: 'login' },

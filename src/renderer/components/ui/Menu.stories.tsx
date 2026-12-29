@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { expect, fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import preview from '../../../../.storybook/preview';
 import { Button } from './Button';
 import { Menu, MenuHead, MenuItem, MenuSep, MenuTitle, OptionRow } from './Menu';
@@ -137,6 +137,47 @@ export const ContextMenu = meta.story({
   play: async ({ canvas }) => {
     const box = canvas.getByRole('menu').getBoundingClientRect();
     await expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+  },
+});
+
+/** Opened from a bar at the bottom that would cut it off: it lies over the whole window, above its button. */
+export const FromBar = meta.story({
+  render: function Render(args) {
+    const [open, setOpen] = useState(false);
+    const button = useRef<HTMLButtonElement>(null);
+    const box = useRef<HTMLDivElement>(null);
+    useTopLayer(open, () => setOpen(false), [box, button]);
+    return (
+      <div className="shell">
+        <div className="grow" />
+        <footer className="app-footer">
+          <span className="spacer" />
+          <Button ref={button} size="sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+            Actions
+          </Button>
+          {open && <Menu {...args} ref={box} from={button} align="right" onClick={() => setOpen(false)} />}
+        </footer>
+      </div>
+    );
+  },
+  decorators: [
+    (Story) => (
+      <div className="sb-window">
+        <Story />
+      </div>
+    ),
+  ],
+  parameters: { layout: 'fullscreen' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Actions' });
+    await userEvent.click(button);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole('menu', { name: 'File actions' });
+    const at = button.getBoundingClientRect();
+    await expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(at.top);
+    await expect(Math.abs(menu.getBoundingClientRect().right - at.right)).toBeLessThan(2);
+    // A second click on the button closes it.
+    await userEvent.click(button);
+    await expect(menu).not.toBeInTheDocument();
   },
 });
 

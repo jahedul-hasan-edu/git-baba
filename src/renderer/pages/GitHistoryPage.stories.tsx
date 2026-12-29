@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { Decorator } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { backend, inWindow, pending, repo, status } from '../../../.storybook/backend';
 import { commit, commits } from '../../../.storybook/git';
 import preview from '../../../.storybook/preview';
@@ -35,6 +35,34 @@ export const Linear = meta.story({
 });
 
 export const Graph = meta.story();
+
+/** The picked commit stays marked, in both views and after one of its files was opened. */
+export const PickedCommit = meta.story({
+  beforeEach: () => {
+    // Every commit was made on one branch, so pointing at one tints the others.
+    const made = commits.map((c) => ({ ...c, branch: 'feature/login-form' }));
+    backend({ ...answers, 'graph:tips': 'one branch', 'graph:log': { commits: made, hasMore: false, mainRef: 'main' } });
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const row = (hash: string) => canvasElement.querySelector<HTMLElement>(`[data-hash="${hash}"]`)!;
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Linear' }));
+    await waitFor(() => expect(canvasElement.querySelector('.run-head')).toHaveTextContent('3 commits'));
+    await userEvent.click(row(commits[0].hash));
+    await expect(row(commits[0].hash)).toHaveAttribute('aria-current', 'true');
+    await userEvent.hover(row(commits[1].hash));
+    await waitFor(() => expect(row(commits[1].hash)).toHaveClass('lane-hl'));
+    const [picked, other] = [commits[0], commits[1]].map((c) => row(c.hash));
+    await waitFor(() => expect(getComputedStyle(picked).backgroundColor).not.toBe(getComputedStyle(other).backgroundColor));
+
+    await userEvent.click((await canvas.findAllByText('LoginForm.tsx'))[0]);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: /Validate the email field/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await expect(row(commits[0].hash)).toHaveAttribute('aria-current', 'true');
+
+    await userEvent.click(canvas.getByRole('radio', { name: 'Graph' }));
+    await waitFor(() => expect(canvasElement.querySelector(`g[data-hash="${commits[0].hash}"] .bx-sel-ring`)).toBeVisible());
+  },
+});
 
 export const NoCommits = meta.story({ beforeEach: () => backend({ ...answers, 'graph:log': { commits: [], hasMore: false, mainRef: null } }) });
 

@@ -1,13 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import type { TermEvent } from '../../shared/api';
+import type { TermEvent, TermShell } from '../../shared/api';
 import { call, toFriendly } from './api';
+import { isMac } from './keys';
 
 /** One tab holds one or more side-by-side panes; every pane is its own shell. */
 export interface TermTab {
   key: string;
   n: number;
+  /** What it was started with: an id of `term:shells`, or 'default'. */
+  shell: string;
+  /** The name of that shell. */
+  name: string;
   panes: string[];
   focus: string;
 }
@@ -19,16 +24,18 @@ interface RepoTerms {
 export type TermMode = 'closed' | 'modal' | 'dock';
 interface State {
   mode: TermMode;
-  /** Hidden by Minimize: the tab-strip icon stays lit and brings back `last`. */
+  /** Hidden by Minimize: the button in the status bar stays lit and brings back `last`. */
   minimized: boolean;
   last: Exclude<TermMode, 'closed'>;
   repos: Record<string, RepoTerms>;
   busy: Record<string, boolean>;
-  confirm: { text: string; run: () => void } | null;
+  confirm: { title: string; text: string; label: string; run: () => void } | null;
   error: string | null;
+  /** The shells of this computer, the default one first. Empty until they were asked for. */
+  shells: TermShell[];
 }
 
-let state: State = { mode: 'closed', minimized: false, last: 'dock', repos: {}, busy: {}, confirm: null, error: null };
+let state: State = { mode: 'closed', minimized: false, last: 'dock', repos: {}, busy: {}, confirm: null, error: null, shells: [] };
 const listeners = new Set<() => void>();
 function set(patch: Partial<State>) {
   state = { ...state, ...patch };
@@ -80,7 +87,8 @@ new MutationObserver(() => {
   });
 }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
 
-function makeView(id: string): View {
+/** `pastes`: the shell takes Ctrl+V itself, as PowerShell does, where several lines then stay one edit. */
+function makeView(id: string, pastes: boolean): View {
   const term = new Terminal({
     fontFamily: cssVar('--font-mono', 'Consolas, monospace'),
     fontSize: 12,
@@ -94,7 +102,11 @@ function makeView(id: string): View {
   term.loadAddon(fit);
   // Copy: Ctrl+C with a selection (no selection still sends ^C), Ctrl+Shift+C always; right-click copies too.
   term.attachCustomKeyEventHandler((e) => {
-    if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'c') return true;
+    const key = e.key.toLowerCase();
+    if (e.type !== 'keydown' || !e.ctrlKey || e.altKey) return true;
+    // Paste: left to the browser, whose paste goes to the terminal as text. Most shells would only get a ^V.
+    if (key === 'v') return isMac || (pastes && !e.shiftKey && !state.busy[id]);
+    if (key !== 'c') return true;
     const sel = term.getSelection();
     if (!sel && !e.shiftKey) return true;
     e.preventDefault();
@@ -187,23 +199,37 @@ function putRepo(repoId: string, r: RepoTerms) {
   set({ repos: { ...state.repos, [repoId]: r } });
 }
 
-async function spawn(repoId: string): Promise<string | null> {
+const fail = (err: unknown) => set({ error: toFriendly(err).message });
+
+/** Asks again each time: Git Bash may have been installed since. False when it failed. */
+export async function loadShells(): Promise<boolean> {
   try {
-    const { id } = await call('term:create', { repoId, cols: 100, rows: 28 });
-    makeView(id);
-    return id;
+    set({ shells: await call('term:shells') });
+    return true;
   } catch (err) {
-    set({ error: toFriendly(err).message });
+    fail(err);
+    return false;
+  }
+}
+
+async function spawn(repoId: string, shell: string): Promise<{ id: string; name: string } | null> {
+  try {
+    const { id, shell: name } = await call('term:create', { repoId, cols: 100, rows: 28, ...(shell !== 'default' && { shell }) });
+    makeView(id, name === 'PowerShell');
+    return { id, name };
+  } catch (err) {
+    fail(err);
     return null;
   }
 }
 
-export async function newTab(repoId: string) {
-  const id = await spawn(repoId);
-  if (!id) return;
+async function newTab(repoId: string, shell: string) {
+  const started = await spawn(repoId, shell);
+  if (!started) return;
+  const { id, name } = started;
   const r = repoOf(repoId);
   const n = r.counter + 1;
-  const tab: TermTab = { key: `k${id}`, n, panes: [id], focus: id };
+  const tab: TermTab = { key: `k${id}`, n, shell, name, panes: [id], focus: id };
   putRepo(repoId, { tabs: [...r.tabs, tab], active: tab.key, counter: n });
   requestAnimationFrame(() => focusView(id));
 }
@@ -211,9 +237,8 @@ export async function newTab(repoId: string) {
 export async function splitTab(repoId: string) {
   const r = repoOf(repoId);
   const tab = r.tabs.find((t) => t.key === r.active);
-  if (!tab) return newTab(repoId);
-  if (tab.panes.length >= 4) return;
-  const id = await spawn(repoId);
+  if (!tab || tab.panes.length >= 4) return;
+  const id = (await spawn(repoId, tab.shell))?.id;
   if (!id) return;
   const cur = repoOf(repoId);
   putRepo(repoId, { ...cur, tabs: cur.tabs.map((t) => (t.key === tab.key ? { ...t, panes: [...t.panes, id], focus: id } : t)) });
@@ -245,6 +270,7 @@ function dropPane(id: string) {
   const busy = { ...state.busy };
   delete busy[id];
   const repos = { ...state.repos };
+  const emptied: string[] = [];
   for (const [repoId, r] of Object.entries(repos)) {
     const tab = r.tabs.find((t) => t.panes.includes(id));
     if (!tab) continue;
@@ -259,8 +285,10 @@ function dropPane(id: string) {
       if (active === tab.key) active = tabs[Math.min(i, tabs.length - 1)]?.key ?? null;
     }
     repos[repoId] = { ...r, tabs, active, counter: tabs.length ? r.counter : 0 };
+    if (!tabs.length) emptied.push(repoId);
   }
   set({ repos, busy });
+  emptied.forEach(hideEmpty);
 }
 
 function kill(ids: string[]) {
@@ -271,7 +299,7 @@ function kill(ids: string[]) {
 }
 
 function guarded(ids: string[], what: string) {
-  if (ids.some((id) => state.busy[id])) set({ confirm: { text: `A command is still running. Close ${what} and stop it?`, run: () => kill(ids) } });
+  if (ids.some((id) => state.busy[id])) set({ confirm: { title: 'Close terminal', text: `A command is still running. Close ${what} and stop it?`, label: 'Close and stop', run: () => kill(ids) } });
   else kill(ids);
 }
 
@@ -282,9 +310,20 @@ export function closeTabKey(repoId: string, key: string) {
   const t = repoOf(repoId).tabs.find((x) => x.key === key);
   if (t) guarded(t.panes, t.panes.length > 1 ? 'these terminals' : 'this terminal');
 }
+/** Ends every terminal of the repository, and the panel with them. Always asks first: one click would end them all. */
 export function closeAll(repoId: string) {
-  const ids = repoOf(repoId).tabs.flatMap((t) => t.panes);
-  guarded(ids, 'all terminals');
+  const ids = () => repoOf(repoId).tabs.flatMap((t) => t.panes);
+  const n = ids().length;
+  if (!n) return setMode('closed');
+  const running = ids().some((id) => state.busy[id]);
+  set({
+    confirm: {
+      title: n > 1 ? `Close ${n} terminals` : 'Close terminal',
+      text: running ? 'Commands that are still running will be stopped.' : `${n > 1 ? 'Their' : 'Its'} output will be lost.`,
+      label: n > 1 ? 'Close all' : 'Close terminal',
+      run: () => kill(ids()),
+    },
+  });
 }
 
 export function answerConfirm(yes: boolean) {
@@ -311,17 +350,36 @@ export function setMode(mode: TermMode) {
   set(mode === 'closed' ? { mode, minimized: false } : { mode, minimized: false, last: mode });
 }
 
-/** Hides the terminal, keeping its shells and layout; the tab-strip icon restores it. */
+/** Hides the terminal, keeping its shells and layout; the button in the status bar restores it. */
 export function minimizeTerminal() {
   if (state.mode === 'closed') return;
   set({ last: state.mode, mode: 'closed', minimized: true });
 }
 
-/** The tab-strip button: opens docked (or hides) and starts a first shell when the repo has none. */
-export function toggleTerminal(repoId: string) {
-  if (state.mode !== 'closed') return set({ mode: 'closed', minimized: false });
-  set({ mode: state.minimized ? state.last : 'dock', minimized: false });
-  if (!repoOf(repoId).tabs.length) void newTab(repoId);
+const show = () => set({ mode: state.minimized ? state.last : 'dock', minimized: false });
+
+/** The button in the status bar: shows the open terminals, or hides them. */
+export function toggleTerminal() {
+  if (state.mode === 'closed') show();
+  else setMode('closed');
+}
+
+/** Without a terminal there is nothing to show: the panel goes too. */
+function hideEmpty(repoId: string) {
+  if (viewRepo && repoId !== viewRepo) termViews.delete(repoId);
+  else setMode('closed');
+}
+
+/** Opens a terminal with this shell: an id of `shells`, or 'default'. */
+export async function openShell(repoId: string, shell: string) {
+  if (state.mode === 'closed') show();
+  await newTab(repoId, shell);
+  if (!repoOf(repoId).tabs.length) hideEmpty(repoId);
+}
+
+/** Opens the shell as administrator in a window of its own; Windows asks for permission first. */
+export function openAsAdmin(repoId: string, shell: string) {
+  void call('term:admin', { repoId, shell }).catch(fail);
 }
 
 export function repoBusy(s: State, repoId: string | null): boolean {

@@ -161,3 +161,22 @@ export const BranchFromWorktree = meta.story({
     await waitFor(() => expect(canvas.queryAllByRole('option').map((row) => row.title)).toEqual(['main']));
   },
 });
+
+/** The status bar's shell menu lies over the page, also over the panel on the right. */
+export const ShellMenuOverPage = meta.story({
+  beforeEach: () => {
+    backend({ ...answers, 'term:busy': {}, 'term:shells': [{ id: 'powershell', name: 'PowerShell', admin: true }, { id: 'cmd', name: 'Command Prompt', admin: true }, { id: 'git-bash', name: 'Git Bash', admin: false }] });
+    openTab('r1');
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
+    await waitFor(() => expect(canvasElement.querySelector('.right.rise')).toBeVisible(), { timeout: 6000 });
+    await waitFor(() => expect(loader(canvasElement)).toBeNull(), { timeout: 4000 });
+    await userEvent.click(canvas.getByRole('button', { name: 'Terminal' }));
+    const menu = await within(document.body).findByRole('menu', { name: 'Shell' });
+    await Promise.all(menu.getAnimations().map((a) => a.finished));
+    const { left, right, top, bottom } = menu.getBoundingClientRect();
+    for (const x of [left + 12, right - 12]) for (const y of [top + 12, bottom - 12]) await expect(menu).toContainElement(document.elementFromPoint(x, y) as HTMLElement);
+    await expect(right).toBeLessThanOrEqual(window.innerWidth);
+  },
+});

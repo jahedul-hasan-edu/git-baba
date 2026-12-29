@@ -1,13 +1,18 @@
+import { useState } from 'react';
 import { expect, fn, waitFor } from 'storybook/test';
 import { backend, inApp, repo } from '../../../../.storybook/backend';
 import preview from '../../../../.storybook/preview';
+import { Button } from '../../components/ui/Button';
+import type { ChangeMark } from './ChangeIcon';
 import { CodeTree } from './CodeTree';
+
+let answerRemote = () => {};
 
 const meta = preview.meta({
   component: CodeTree,
   tags: ['ai-generated'],
   decorators: [inApp],
-  args: { repoId: repo.id, viewRef: 'main', activePath: 'README.md', changes: new Map([['README.md', 'modified']]), onOpen: fn(), onDir: fn(), onHide: fn() },
+  args: { repoId: repo.id, viewRef: 'main', activePath: 'README.md', changes: new Map<string, ChangeMark>([['README.md', 'modified']]), onOpen: fn(), onDir: fn(), onHide: fn() },
   beforeEach: () =>
     backend({
       'code:tree': ({ path }) =>
@@ -34,5 +39,57 @@ export const Filtering = meta.story({
     await userEvent.type(canvas.getByRole('searchbox', { name: 'Filter open folders…' }), 'read');
     await expect(canvas.queryByText('package.json')).toBeNull();
     await waitFor(() => expect(canvas.getByText('README.md')).toBeVisible());
+  },
+});
+
+const long = (end: string) => ({ name: `quarterly_customer_report_for_europe_${end}`, path: `quarterly_customer_report_for_europe_${end}`, type: 'file' as const, size: 820 });
+
+/** A changed file has its mark before the name, a folder with changes a dot. Long names lose their middle. */
+export const ChangesAndLongNames = meta.story({
+  args: { activePath: null, changes: new Map<string, ChangeMark>([[long('draft.xlsx').path, 'added'], ['README.md', 'modified'], ['src/main.ts', 'modified'], ['old.txt', 'deleted']]) },
+  beforeEach: () =>
+    backend({
+      'code:tree': [{ name: 'src', path: 'src', type: 'dir', size: null }, long('draft.xlsx'), long('final.xlsx'), { name: 'old.txt', path: 'old.txt', type: 'file', size: 12 }, { name: 'README.md', path: 'README.md', type: 'file', size: 1_640 }],
+    }),
+  play: async ({ canvas }) => {
+    const added = await canvas.findByRole('button', { name: 'New quarterly_customer_report_for_europe_draft.xlsx' });
+    await waitFor(() => expect(added).toBeVisible());
+    await expect(canvas.getByRole('button', { name: 'quarterly_customer_report_for_europe_final.xlsx' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Modified README.md' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Deleted old.txt' })).toBeVisible();
+    await expect(canvas.getByRole('img', { name: 'Contains changes' })).toBeVisible();
+  },
+});
+
+/** Switched to the files on disk while the committed ones were still loading: their late answer doesn't replace the tree. */
+export const LateAnswer = meta.story({
+  beforeEach: () =>
+    backend({
+      'code:tree': ({ local }) => {
+        const list = (name: string) => [{ name, path: name, type: 'file' as const, size: 12 }];
+        return local
+          ? list('on_disk.txt')
+          : new Promise((done) => {
+              answerRemote = () => done(list('committed.txt'));
+            });
+      },
+    }),
+  render: function Switching(args) {
+    const [local, setLocal] = useState(false);
+    return (
+      <>
+        <Button onClick={() => setLocal(true)}>Local</Button>
+        <CodeTree {...args} local={local} />
+      </>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText('Loading…');
+    await userEvent.click(canvas.getByRole('button', { name: 'Local' }));
+    await canvas.findByText('on_disk.txt');
+    answerRemote();
+    await new Promise((done) => setTimeout(done, 50));
+    await expect(canvas.getByText('on_disk.txt')).toBeInTheDocument();
+    await expect(canvas.queryByText('committed.txt')).toBeNull();
   },
 });

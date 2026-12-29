@@ -3,6 +3,8 @@ import type { CodeEntry } from '../../../shared/types';
 import { call } from '../../services/api';
 import { SearchField } from '../../components/ui/SearchField';
 import { Icon } from '../../components/ui/Icon';
+import { MiddleText } from '../../components/ui/MiddleText';
+import { ChangeIcon, type ChangeMark } from './ChangeIcon';
 
 const ancestorsOf = (path: string) => {
   const parts = path.split('/').slice(0, -1);
@@ -42,7 +44,7 @@ export function CodeTree({
   /** Read the folder on disk instead of the commit. */
   local?: boolean;
   activePath: string | null;
-  changes: Map<string, string>;
+  changes: Map<string, ChangeMark>;
   onOpen: (path: string) => void;
   onDir: (path: string) => void;
   onHide: () => void;
@@ -52,18 +54,20 @@ export function CodeTree({
   const [filter, setFilter] = useState('');
   const box = useRef<HTMLDivElement>(null);
 
-  // A different branch or commit is a different tree.
+  // A different branch or commit is a different tree. Answers for an earlier one that come in late are dropped.
+  const tree = useRef(0);
   useEffect(() => {
+    tree.current++;
     setDirs({});
     setOpen(new Set(['', ...(activePath ? ancestorsOf(activePath) : [])]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repoId, viewRef, local]);
 
   const load = (path: string) => {
+    const asked = tree.current;
+    const keep = (list: CodeEntry[] | 'error') => asked === tree.current && setDirs((d) => ({ ...d, [path]: list }));
     setDirs((d) => (d[path] && d[path] !== 'error' ? d : { ...d, [path]: 'loading' }));
-    call('code:tree', { repoId, ref: viewRef, path, local })
-      .then((list) => setDirs((d) => ({ ...d, [path]: sortEntries(list) })))
-      .catch(() => setDirs((d) => ({ ...d, [path]: 'error' })));
+    call('code:tree', { repoId, ref: viewRef, path, local }).then((list) => keep(sortEntries(list)), () => keep('error'));
   };
   useEffect(() => {
     for (const p of open) if (!dirs[p]) load(p);
@@ -144,13 +148,18 @@ export function CodeTree({
               {Array.from({ length: depth }, (_, i) => (
                 <span key={i} className="ct-guide" style={{ left: 14 + i * 14 }} aria-hidden />
               ))}
-              <span className={`ct-chev ${isDir ? (isOpen ? 'open' : '') : 'none'}`} aria-hidden>
-                ▸
-              </span>
+              {mark && !isDir ? (
+                <ChangeIcon mark={mark} />
+              ) : (
+                <span className={`ct-chev ${isDir ? (isOpen ? 'open' : '') : 'none'}`} aria-hidden>
+                  ▸
+                </span>
+              )}
               <span className={`ct-ico ${isDir ? (isOpen ? 'dir open' : 'dir') : `f-${fileTone(e.name)}`}`} aria-hidden />
-              <span className="ct-name ellipsis">{e.name}</span>
-              {mark && <span className={`ct-mark ${mark}`} title={mark}>{mark === 'added' ? 'U' : mark === 'deleted' ? 'D' : 'M'}</span>}
-              {!mark && isDir && changedDirs.has(e.path) && <span className="ct-dot" title="Contains changes" />}
+              <span className="ct-name">
+                <MiddleText text={e.name} />
+              </span>
+              {isDir && (mark || changedDirs.has(e.path)) && <span className="ct-dot" role="img" aria-label="Contains changes" title="Contains changes" />}
             </button>
             {isOpen && <div role="group">{render(e.path, depth + 1)}</div>}
           </div>

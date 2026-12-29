@@ -21,6 +21,7 @@ import { SearchField } from '../../components/ui/SearchField';
 import { rove } from '../../components/ui/rove';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Avatar } from '../../components/ui/Avatar';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Icon } from '../../components/ui/Icon';
 
 type Compare = ApiMap['gh:prCompare']['res'];
@@ -307,20 +308,12 @@ export function CreatePr({ repoId, ctx, metadata, initialBase, initialHead, onCa
     <div className="content prc">
       <div className="prc-scroll">
       <header className="prc-top np-top">
-        <nav className="np-crumbs" aria-label="Breadcrumb">
-          <button className="np-crumb" onClick={onCancel} title="Back to pull requests">
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-              <circle cx="4" cy="3.5" r="1.5" />
-              <circle cx="4" cy="12.5" r="1.5" />
-              <circle cx="12" cy="12.5" r="1.5" />
-              <path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H7.5" />
-            </svg>
-            Pull requests
-          </button>
-          <span className="np-crumb here" aria-current="page">
-            <Icon name="plus" size={14} /> New pull request
-          </span>
-        </nav>
+        <Breadcrumb
+          items={[
+            { label: 'Pull requests', title: 'Back to pull requests', icon: <Icon name="pr" size={14} />, onClick: onCancel },
+            { label: 'New pull request', icon: <Icon name="plus" size={14} /> },
+          ]}
+        />
       </header>
 
       <section className="np-card np-branches">

@@ -118,7 +118,7 @@ Nothing gets bigger than 13px, except display numbers. Weight and colour show th
 | `--fs-xs` | 12px | Kept. Smallest size in the app |
 | `--fs-sm` | 13px | Kept |
 | `--fs-display` ● | 28px | New name for `--fs-3xl` |
-| `--fs-code` ● | 12px | New. The diff view can set it from 12 to 18, so its A+/A− buttons work (M8) |
+| `--fs-code` ● | 12px | Not used now. It was the text size of the diff focus view, which is gone |
 | `--fs-md`, `-lg`, `-xl`, `-2xl` | 13px | Removed. They already equal `--fs-sm`, so nothing changes on screen |
 
 - Fonts (`--font-sans`, `--font-mono`) and line heights (1.5, 1.3, 1.2) stay as they are.
@@ -231,7 +231,7 @@ Today's buttons are about 33.5px and inputs about 35.5px, so side by side they d
 | Box | 32px high, `--bg`, 1px `--border-control`, 6px radius, 8px side padding |
 | `Field` | Label above, then input, then one line for a hint **or** an error |
 | Error | Red border, short text below, `aria-invalid`, linked to the input |
-| Search | Search icon, × to clear, Escape clears first and closes second |
+| Search | Search icon, × to clear, Escape clears first and closes second. `bare` in a narrow bar: without the icon and × |
 | Text area | At least 3 lines, resizes vertically |
 | Mono | Branch names, paths, URLs and keys use `--font-mono` |
 
@@ -259,6 +259,7 @@ One `Menu` replaces about 18 menu styles. It is placed by the existing `menuFit.
 
 - Use ⋮ everywhere, not ⋯. Add "…" to a label only when it opens a dialog.
 - Disabled items stay visible, with the reason in the tooltip.
+- A menu in a bar or panel that would cut it off gets `from`, its button. It then lies over the whole window, under the button or above it.
 - **`Popover`** is the same box for other content, such as filters or access details.
 
 ## 2.5 Dialogs
@@ -301,7 +302,7 @@ Three levels replace eight ways to confirm (M2).
 | Panel | Side | Example |
 | --- | --- | --- |
 | Side panel | Right | Changes, file details |
-| Bottom panel | Bottom | Terminal |
+| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them |
 
 - Panels push content and never cover it. They don't trap focus.
 - Drag the edge to resize, double-click to reset. The edge can also be focused and moved with arrow keys.
@@ -345,7 +346,7 @@ Toasts are only for **results of something that finished**.
 - The title is a real button that fills the row, so a click anywhere works and the keyboard works too (H3).
 - Row actions appear on hover **and** focus, and are also in the row's menu.
 
-**`table.list`:** 12px sticky header, 32px rows, a line between rows, no zebra stripes. Numbers align right. Long text is cut with "…" and the full text is in `title`.
+**`table.list`:** 12px sticky header, 32px rows, a line between rows, no zebra stripes. Numbers align right. Long text is cut with "…" and the full text is in `title`. File and folder names lose their middle, not their end: `MiddleText`.
 
 It stays a CSS class. With 8 tables in the app, a table component isn't worth it.
 
@@ -374,6 +375,9 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | `Badge` | 18px, 12px text, tinted. Tones: neutral, ok, warn, danger, info |
 | `Avatar` | Image or initials. One colour per person across the app |
 | `EmptyState` | Icon, one line, one button. No paragraph |
+| `Breadcrumb` | The only breadcrumb: 26px arrows, the page you are on in the colour of the selected repository tab. Too narrow: the middle folds into "…" |
+| `MiddleText` | File and folder names: "my_long…name.txt" when there is no room, in full when there is |
+| `ChangeIcon` | Before the name of a changed file, instead of a word: new, modified, deleted, renamed, in the colours of the Changes list. A folder with changes gets a dot |
 | `Icon` | 16px box, 1.5px line, current text colour. Never an emoji or a symbol: add a drawing to `Icon.tsx` |
 
 ---
@@ -557,7 +561,7 @@ src/renderer/
 
 | In `components/ui/` | From |
 | --- | --- |
-| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `Badge`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
+| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `Badge`, `Breadcrumb`, `MiddleText`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
 | `Modal`, `ConfirmDialog`, `Select`, `ErrorPanel`, `Toast` | Moved and improved |
 | `Avatar` | Replaces about 7 versions |
 | `useTopLayer` | One hook for Escape, outside click and focus. Used by `Modal`, `Menu`, `Popover` and `Select` |
