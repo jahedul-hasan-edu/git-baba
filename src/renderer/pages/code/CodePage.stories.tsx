@@ -2,6 +2,7 @@ import { expect, fn, waitFor, within } from 'storybook/test';
 import type { ChangeKind } from '../../../shared/types';
 import { backend, hoursAgo, inApp, pending, repo, status } from '../../../../.storybook/backend';
 import { expectBusyAfter } from '../../../../.storybook/busy';
+import { PRESS_REPLACE } from '../../../../.storybook/keys';
 import preview from '../../../../.storybook/preview';
 import { CodePage } from './CodePage';
 import { keepDraft } from './drafts';
@@ -124,7 +125,7 @@ export const ReplaceAll = meta.story({
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click((await canvas.findAllByText('config.ts'))[0]);
     await waitFor(() => expect(canvasElement.querySelector('.code-lines')).not.toBeNull());
-    await userEvent.keyboard('{Control>}h{/Control}');
+    await userEvent.keyboard(PRESS_REPLACE);
     await canvas.findByRole('searchbox', { name: 'Find' });
     await userEvent.keyboard('port{Tab}');
     await userEvent.type(canvas.getByRole('textbox', { name: 'Replace with' }), 'PORT');
