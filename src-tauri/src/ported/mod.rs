@@ -41,7 +41,7 @@ mod notify;
 pub mod notifications {
     pub use super::notify::{run, set_emitter};
 }
-mod picks;
+pub mod picks;
 mod pr;
 mod provider_detect;
 mod providers;

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { RepoStatus } from '../../../shared/types';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { ActionRow } from '../../components/ui/ActionRow';
 import { requestBranchPicker } from '../../components/RepoSyncBar';
 import { requestNewBranch } from './CleanSlate';
 import { ChangesTabs } from './ChangesTabs';
@@ -47,30 +48,29 @@ export function EmptyChanges({ repoId, status }: { repoId: string; status: RepoS
         <div className="chg-caught-text">Nothing to commit. Here’s what you might do next:</div>
       </div>
 
-      <div className="chg-next">
+      <div className="ui-actions">
         {canPr && (
-          <NextRow
-            icon={<path d="M6 3v12M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 17V9a3 3 0 0 0-3-3h-4m0 0 2-2m-2 2 2 2" />}
+          <ActionRow
+            icon={glyph(<path d="M6 3v12M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 17V9a3 3 0 0 0-3-3h-4m0 0 2-2m-2 2 2 2" />)}
             title="Create pull request"
-            sub={`${branch} → ${base}`}
-            end={<span className="chg-next-chev">›</span>}
+            note={`${branch} → ${base}`}
             onClick={() => {
               setPrDraft({ base: base!, head: branch! });
               setRepoTab('pulls');
             }}
           />
         )}
-        <NextRow
-          icon={<path d="M6 3v12M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9c0 6-12 3-12 8" />}
+        <ActionRow
+          icon={glyph(<path d="M6 3v12M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9c0 6-12 3-12 8" />)}
           title="Switch branch"
-          sub={locals === null ? 'Local branches' : `${locals} local branch${locals === 1 ? '' : 'es'}`}
+          note={locals === null ? 'Local branches' : `${locals} local branch${locals === 1 ? '' : 'es'}`}
           end={<kbd className="chg-kbd">Ctrl B</kbd>}
           onClick={requestBranchPicker}
         />
-        <NextRow
-          icon={<path d="M12 5v14M5 12h14" />}
+        <ActionRow
+          icon={glyph(<path d="M12 5v14M5 12h14" />)}
           title="Create new branch"
-          sub={branch ? `From ${branch}` : 'From the current commit'}
+          note={branch ? `From ${branch}` : 'From the current commit'}
           end={<kbd className="chg-kbd">Ctrl Shift N</kbd>}
           onClick={() => {
             if (repoTab !== 'changes') setRepoTab('changes'); // the New branch window lives on the History page
@@ -83,19 +83,8 @@ export function EmptyChanges({ repoId, status }: { repoId: string; status: RepoS
   );
 }
 
-function NextRow({ icon, title, sub, end, onClick }: { icon: ReactNode; title: string; sub: string; end: ReactNode; onClick: () => void }) {
-  return (
-    <button className="chg-next-row" onClick={onClick}>
-      <span className="chg-next-ico" aria-hidden>
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          {icon}
-        </svg>
-      </span>
-      <span className="chg-next-text">
-        <span className="chg-next-title">{title}</span>
-        <span className="chg-next-sub">{sub}</span>
-      </span>
-      {end}
-    </button>
-  );
-}
+const glyph = (path: ReactNode) => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    {path}
+  </svg>
+);

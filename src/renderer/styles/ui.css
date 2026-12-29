@@ -283,12 +283,34 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .modal-header, .modal-footer { flex: none; display: flex; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--s-6); }
 .modal-header { border-bottom: 1px solid var(--border); }
 .modal-header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.modal-header-sub { align-items: flex-start; border-bottom: 0; }
+.modal-titles { flex: 1; display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.modal-sub { display: flex; align-items: center; gap: var(--s-4); min-width: 0; color: var(--text-3); }
 .modal-footer { justify-content: flex-end; border-top: 1px solid var(--border); }
 .modal-body { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--s-6); overflow: auto; }
 .modal-body.modal-flush { display: flex; padding: 0; overflow: hidden; }
 .ui-stack { display: flex; flex-direction: column; gap: var(--s-5); }
 .ui-stack > .field { margin: 0; }
 .ui-affected { max-height: 160px; padding: var(--s-4) var(--s-5); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-3); font-family: var(--font-mono); font-size: var(--fs-xs); }
+
+/* ---------- action rows: a few big choices, each runs with one click ---------- */
+.ui-actions { display: flex; flex-direction: column; gap: var(--s-4); }
+.ui-action { display: flex; align-items: center; gap: var(--s-5); width: 100%; padding: var(--s-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: default; transition: background var(--speed), border-color var(--speed); }
+.ui-action:hover:not(:disabled) { background: var(--bg-2); border-color: var(--border-2); }
+.ui-action:disabled { opacity: 0.5; }
+.ui-action-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--bg-3); color: var(--text-2); }
+.ui-action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-heading); }
+.ui-action-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.ui-action-note { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-action-end { flex: none; color: var(--text-2); font-size: var(--fs-sm); }
+.ui-action-lg { padding: var(--s-4); padding-right: var(--s-6); border-color: transparent; border-radius: var(--radius); background: var(--bg-3); }
+.ui-action-lg:hover:not(:disabled) { background: var(--bg-3); border-color: var(--border-control); }
+.ui-action-lg > .ui-action-icon { width: 40px; height: 40px; border-radius: var(--radius); background: var(--bg-4); }
+.ui-action-lg .ui-action-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); }
+.ui-action-lg .ui-action-note { white-space: normal; overflow-wrap: anywhere; color: var(--text-2); }
+.ui-action-main, .ui-action-main:hover:not(:disabled) { border-color: color-mix(in srgb, var(--selected-line) 45%, transparent); background: var(--selected-bg); }
+.ui-action-main:hover:not(:disabled) { border-color: var(--selected-line); }
+.ui-action-main > .ui-action-icon { background: var(--primary); color: var(--on-fill); }
 
 /* ---------- notices: messages that belong to what is on screen ---------- */
 .ui-notice {

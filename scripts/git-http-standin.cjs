@@ -29,6 +29,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(401, { 'www-authenticate': 'Basic realm="git"' });
     return res.end();
   }
+  // A download that never comes, to cancel: "gone" is printed once Git has hung up.
+  if (req.method === 'POST' && url.pathname.includes('/have-stuck.git/')) {
+    res.on('close', () => console.log(`gone ${req.method} ${url.pathname}`));
+    return;
+  }
   const cgi = spawn('git', ['http-backend'], {
     windowsHide: true,
     env: {

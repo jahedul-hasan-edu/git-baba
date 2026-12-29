@@ -8,6 +8,9 @@ use super::common::{
 use super::github::{encode_uri_component, err};
 use super::github_ops::{authenticate_account, parse_account_credential};
 use super::Env;
+use crate::git::history::HistoryError;
+use crate::git::remote_url::ParsedRemote;
+use crate::git::service::GitService;
 use crate::github::service::{to_app_error, Auth, Service, Stage};
 use once_cell::sync::Lazy;
 use serde_json::{json, Value};
@@ -25,7 +28,7 @@ macro_rules! tri {
     };
 }
 
-const STEPS: [(&str, &str); 8] = [
+const STEPS: [(&str, &str); 9] = [
     ("authenticate", "Authenticate GitHub"),
     ("validate-account", "Validate account"),
     ("validate-name", "Validate repository name"),
@@ -33,13 +36,15 @@ const STEPS: [(&str, &str); 8] = [
     ("init-local", "Create local Git repository"),
     ("configure-remote", "Configure remote"),
     ("status-check", "Initial status check"),
+    ("publish", "Publish default branch"),
     ("ready", "Ready"),
 ];
-const GITHUB_STEPS: [&str; 4] = [
+const GITHUB_STEPS: [&str; 5] = [
     "authenticate",
     "validate-account",
     "create-github",
     "configure-remote",
+    "publish",
 ];
 const TOKEN_TTL: Duration = Duration::from_secs(30 * 60);
 
@@ -162,6 +167,9 @@ fn fail(wf: &mut Workflow, step_id: &str, error: Value, fixes: Value) {
             .map(|g| g["fullName"].as_str().unwrap_or("").to_string())
             .unwrap_or_default();
         wf.state["incomplete"] = json!(format!("The GitHub repository {full} was created successfully, but the local repository could not be set up. Retrying continues the local setup — the GitHub repository will not be created again."));
+    } else if step_id == "publish" {
+        wf.state["incomplete"] =
+            json!("The repository is created. Only its default branch is not on GitHub yet.");
     } else if status_of(&wf.state, "init-local") == "done" && step_id == "create-github" {
         wf.state["incomplete"] =
             json!("The local repository exists, but the GitHub repository could not be created.");
@@ -262,7 +270,7 @@ pub async fn start(payload: &Value, env: &Env) -> Outcome {
             "account": account.as_ref().map(|a| a["login"].clone()),
             "owner": owner, "name": name, "visibility": visibility, "localPath": local_path, "localOnly": local_only,
         },
-        "githubUrl": null, "repoId": null, "incomplete": null, "fixes": [],
+        "githubUrl": null, "repoId": null, "publishedBranch": null, "incomplete": null, "fixes": [],
     });
     FLOWS.lock().unwrap().insert(
         id.clone(),
@@ -389,7 +397,12 @@ pub async fn fix(payload: &Value, env: &Env) -> Outcome {
     let fix_id = tri!(as_enum(
         p.get("fixId"),
         "fix",
-        &["replace-remote", "use-existing", "init-nested"]
+        &[
+            "replace-remote",
+            "use-existing",
+            "init-nested",
+            "publish-later"
+        ]
     ));
     let (github, local_path, has_candidate) = tri!(with(&id, |w| (
         w.github.clone(),
@@ -397,15 +410,15 @@ pub async fn fix(payload: &Value, env: &Env) -> Outcome {
         w.candidate.is_some()
     )));
     if fix_id == "replace-remote" && github.is_some() {
-        let g = crate::git::service::GitService::new(&local_path, false);
+        let g = GitService::new(&local_path, false);
         let url = github
             .as_ref()
             .map(|g| g["cloneUrl"].as_str().unwrap_or("").to_string())
             .unwrap_or_default();
         match g.set_remote("origin", &url).await {
             Ok(()) => {}
-            Err(crate::git::history::HistoryError::App(f)) => return Outcome::Err(f),
-            Err(crate::git::history::HistoryError::Git(e)) => return Outcome::Git(e),
+            Err(HistoryError::App(f)) => return Outcome::Err(f),
+            Err(HistoryError::Git(e)) => return Outcome::Git(e),
         }
     } else if fix_id == "use-existing" && has_candidate {
         tri!(with(&id, |w| {
@@ -426,6 +439,17 @@ pub async fn fix(payload: &Value, env: &Env) -> Outcome {
         }));
     } else if fix_id == "init-nested" {
         tri!(with(&id, |w| w.allow_nested = true));
+    } else if fix_id == "publish-later"
+        && tri!(with(&id, |w| status_of(&w.state, "publish") == "failed"))
+    {
+        tri!(with(&id, |w| {
+            let s = step(&mut w.state, "publish");
+            s["status"] = json!("skipped");
+            s["detail"] = json!("Publish it from the repository");
+            if let Some(o) = s.as_object_mut() {
+                o.remove("error");
+            }
+        }));
     } else {
         return Outcome::Err(Friendly::invalid("That fix is not available"));
     }
@@ -511,6 +535,8 @@ async fn run(env: &Env, id: &str) {
         let r = exec(env, id, sid).await;
         let snap = with(id, |w| {
             match r {
+                // A step with nothing to do has said so itself.
+                Ok(true) if status_of(&w.state, sid) == "skipped" => {}
                 Ok(true) => step(&mut w.state, sid)["status"] = json!("done"),
                 Ok(false) => {}
                 Err(e) => {
@@ -521,7 +547,8 @@ async fn run(env: &Env, id: &str) {
                     fail(w, sid, e, json!([]));
                 }
             }
-            (w.state.clone(), status_of(&w.state, sid) == "done")
+            let st = status_of(&w.state, sid);
+            (w.state.clone(), st == "done" || st == "skipped")
         });
         let Ok((s, ok)) = snap else { return };
         emit(env, &s);
@@ -884,7 +911,7 @@ async fn exec(env: &Env, id: &str, sid: &str) -> Result<bool, Value> {
             let gh_repo = github.ok_or(Value::Null)?;
             let target = gh_repo["cloneUrl"].as_str().unwrap_or("").to_string();
             let full = gh_repo["fullName"].as_str().unwrap_or("").to_string();
-            let g = crate::git::service::GitService::new(&local_path, false);
+            let g = GitService::new(&local_path, false);
             let remotes = g
                 .remotes()
                 .await
@@ -912,8 +939,8 @@ async fn exec(env: &Env, id: &str, sid: &str) -> Result<bool, Value> {
                 return Ok(false);
             }
             g.set_remote("origin", &target).await.map_err(|e| match e {
-                crate::git::history::HistoryError::App(f) => f.to_json(),
-                crate::git::history::HistoryError::Git(e) => {
+                HistoryError::App(f) => f.to_json(),
+                HistoryError::Git(e) => {
                     crate::git::errors::friendly_from_git_error("Configure remote", &e)
                 }
             })?;
@@ -921,7 +948,7 @@ async fn exec(env: &Env, id: &str, sid: &str) -> Result<bool, Value> {
             Ok(true)
         }
         "status-check" => {
-            let g = crate::git::service::GitService::new(&local_path, false);
+            let g = GitService::new(&local_path, false);
             let st = g.status().await.map_err(|e| {
                 crate::git::errors::friendly_from_git_error("Initial status check", &e)
             })?;
@@ -944,6 +971,41 @@ async fn exec(env: &Env, id: &str, sid: &str) -> Result<bool, Value> {
             ));
             Ok(true)
         }
+        "publish" => {
+            let a = auth.ok_or_else(|| missing().to_json())?;
+            let gh_repo = github.ok_or(Value::Null)?;
+            let account = account.unwrap_or(Value::Null);
+            match publish(env, &a, &account, &gh_repo, &local_path).await {
+                Ok(First::Published(branch)) => {
+                    detail(format!("{branch} → origin/{branch}"));
+                    set(&|w| w.state["publishedBranch"] = json!(branch));
+                }
+                Ok(First::NotNeeded(why)) => {
+                    detail(why);
+                    set(&|w| step(&mut w.state, sid)["status"] = json!("skipped"));
+                }
+                Err(e) => {
+                    let e = match e {
+                        HistoryError::App(f) => f.to_json(),
+                        HistoryError::Git(e) => {
+                            crate::git::errors::friendly_from_git_error("Publish", &e)
+                        }
+                    };
+                    // This sign-in may not write: Retry asks for another one.
+                    let refused = ["permission-denied", "auth-failed", "workflow-permission"];
+                    let ask = refused.iter().any(|c| e["code"] == *c);
+                    set(&|w| {
+                        if ask {
+                            w.auth = None;
+                        }
+                        let later = json!([{ "id": "publish-later", "label": "Publish later" }]);
+                        fail(w, sid, e.clone(), later);
+                    });
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        }
         "ready" => {
             detail(if local_only {
                 "Local repository created".to_string()
@@ -959,6 +1021,104 @@ async fn exec(env: &Env, id: &str, sid: &str) -> Result<bool, Value> {
         }
         _ => Ok(true),
     }
+}
+
+/// How the default branch came to be on GitHub.
+enum First {
+    Published(String),
+    /// Nothing was sent, and why.
+    NotNeeded(String),
+}
+
+/// The default branch goes to the new GitHub repository, and is tracked. Without any commit it
+/// starts with an empty one: files in the folder wait in Changes, so none is sent unseen. A
+/// repository that has branches on GitHub already is only fetched, never pushed to.
+async fn publish(
+    env: &Env,
+    a: &AuthData,
+    account: &Value,
+    gh_repo: &Value,
+    local_path: &str,
+) -> Result<First, HistoryError> {
+    let url = gh_repo["cloneUrl"].as_str().unwrap_or("");
+    let parsed = super::auth::parse(url);
+    let part = |f: fn(&ParsedRemote) -> &Option<String>| {
+        parsed
+            .as_ref()
+            .and_then(|p| f(p).clone())
+            .unwrap_or_default()
+    };
+    let (prefix, host) = (part(|p| &p.http_prefix), part(|p| &p.host));
+    let login = a.verified["login"].as_str().unwrap_or("");
+    let sign_in = |token: &str| super::sign_in::basic_env(login, token, &prefix);
+    let g = GitService::new(local_path, false);
+    let (vars, secrets) = sign_in(&a.token);
+    let there = g.remote_heads(url, vars.clone(), secrets.clone()).await?;
+    let mut local = g.default_local_branch().await?;
+
+    if let Some((first, _)) = there.branches.first() {
+        let theirs = there.default.as_ref().unwrap_or(first).clone();
+        let mine = match &local {
+            Some(b) => g.try_rev_parse(&format!("refs/heads/{b}")).await,
+            None => None,
+        };
+        g.fetch("origin", vars.clone(), secrets.clone(), Some(url))
+            .await?;
+        g.set_remote_default("origin", &theirs).await?;
+        let st = g.status().await?.status;
+        if let Some(b) = local {
+            let same = there.branches.iter().find(|(n, _)| *n == b);
+            if same.is_some() {
+                g.track("origin", &b).await?;
+            }
+            // Sent by an attempt whose answer was lost.
+            if same.is_some_and(|(_, oid)| Some(oid) == mine.as_ref()) {
+                return Ok(First::Published(b));
+            }
+        } else if st.staged.is_empty() && !g.has_head().await {
+            g.start_from_remote("origin", &theirs, vars, secrets)
+                .await?;
+        }
+        return Ok(First::NotNeeded(format!("GitHub already has {theirs}")));
+    }
+
+    if local.is_none() && !g.has_head().await {
+        let st = g.status().await?.status;
+        let branch = st.branch.unwrap_or_else(|| "main".into());
+        let by = super::accounts::noreply_author(account, &host);
+        let who = |k: &str| by[k].as_str().unwrap_or("").to_string();
+        g.first_commit(&branch, &who("name"), &who("email")).await?;
+        local = Some(branch);
+    }
+    let Some(branch) = local else {
+        return Ok(First::NotNeeded(
+            "No default branch here: publish the one you want".into(),
+        ));
+    };
+    let oid = g
+        .try_rev_parse(&format!("refs/heads/{branch}"))
+        .await
+        .unwrap_or_default();
+    let send = |(vars, secrets): (Vec<(String, String)>, Vec<String>)| {
+        g.push(
+            "origin",
+            &oid,
+            &branch,
+            vars,
+            secrets,
+            Some(&branch),
+            Some(url),
+        )
+    };
+    let mut sent = send((vars, secrets)).await;
+    if sent.as_ref().is_err_and(super::push::refused_for_workflows) {
+        if let Some(wider) = super::github_ops::workflow_token(env, account).await {
+            sent = send(sign_in(&wider)).await;
+        }
+    }
+    sent?;
+    g.set_remote_default("origin", &branch).await?;
+    Ok(First::Published(branch))
 }
 
 /// `sameRepo(a, b)`: the same host, owner and repository.

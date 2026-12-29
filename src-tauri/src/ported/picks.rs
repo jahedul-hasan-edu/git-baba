@@ -18,7 +18,7 @@ static PICKS: Lazy<Mutex<HashMap<String, Pick>>> = Lazy::new(Default::default);
 const TTL: Duration = Duration::from_secs(30 * 60);
 
 /// `ctx.registerPick(path, purpose)`: the selection id.
-pub(super) fn register(path: &str, purpose: &str) -> String {
+pub fn register(path: &str, purpose: &str) -> String {
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     let mut b = [0u8; 12];
     let _ = getrandom::getrandom(&mut b);

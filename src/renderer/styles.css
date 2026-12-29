@@ -619,7 +619,6 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid 
 /* ---- clone dialog ---- */
 .clone-section { margin-bottom: var(--s-5); }
 
-.radio-card.disabled { opacity: 0.5; pointer-events: none; }
 .auth-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-5); background: var(--bg-2); transition: border-color var(--speed); }
 .auth-panel.invalid { border-color: var(--danger); }
 .req { color: var(--danger); font-weight: var(--fw-bold); margin-left: var(--s-1); }
@@ -3698,14 +3697,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .chg-caught-orb { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; color: var(--ok); background: var(--ok-bg); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 6%, transparent); margin-bottom: var(--s-6); animation: rs-pop .35s ease-out; }
 .chg-caught-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--text); margin-bottom: var(--s-4); }
 .chg-caught-text { max-width: 260px; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-2); }
-.chg-next { display: flex; flex-direction: column; gap: var(--s-4); }
-.chg-next-row { display: flex; align-items: center; gap: var(--s-5); width: 100%; padding: var(--s-5) var(--s-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: default; transition: background var(--speed), border-color var(--speed); }
-.chg-next-row:hover { background: var(--bg-2); border-color: var(--border-2); }
-.chg-next-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--bg-3); color: var(--text-2); }
-.chg-next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-heading); }
-.chg-next-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-.chg-next-sub { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chg-next-chev { flex: none; color: var(--text-2); font-size: var(--fs-sm); }
 .chg-kbd { flex: none; padding: 1px var(--s-3); border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: transparent; font: var(--fs-xs) var(--font-sans); color: var(--text-2); white-space: nowrap; }
 
 /* Selected commit (workspace right pane): back bar + pager, message card, quick actions, files */

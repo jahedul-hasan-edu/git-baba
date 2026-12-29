@@ -829,7 +829,17 @@ pub async fn remove_leftover(payload: &Value, env: &Env) -> Outcome {
             ));
         }
         // Only the exact folder this clone created (it did not exist when the clone started).
-        let _ = std::fs::remove_dir_all(&f.dest);
+        let removed = std::fs::remove_dir_all(&f.dest);
+        if let Some(e) = removed.err().filter(|_| Path::new(&f.dest).exists()) {
+            let mut f = err(
+                "folder-in-use",
+                "Folder Not Removed",
+                "Close what is using the folder and try again.",
+                vec![],
+            );
+            f.extra.insert("technical".into(), json!(e.to_string()));
+            return Err(f);
+        }
         f.state["leftoverFolder"] = Value::Null;
         Ok(f.state.clone())
     }));

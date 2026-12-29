@@ -167,18 +167,17 @@ pub async fn account_author(env: &Env, repo: &Repo, git: &GitService) -> Option<
     if owner["id"].as_str() != accounts.active_id() || accounts.active_id().is_none() {
         return None;
     }
-    let host = parsed.host.as_deref().unwrap_or("");
-    let host = if host == "github.com" {
-        "users.noreply.github.com".to_string()
-    } else {
-        format!("users.noreply.{host}")
-    };
-    let login = owner["login"].as_str().unwrap_or("");
-    let name = owner["name"]
+    Some(noreply_author(owner, parsed.host.as_deref().unwrap_or("")))
+}
+
+/// An account as the author of a commit, with the noreply address of its server.
+pub(super) fn noreply_author(account: &Value, host: &str) -> Value {
+    let login = account["login"].as_str().unwrap_or("");
+    let name = account["name"]
         .as_str()
         .filter(|n| !n.is_empty())
         .unwrap_or(login);
-    Some(json!({ "login": login, "name": name, "email": format!("{login}@{host}") }))
+    json!({ "login": login, "name": name, "email": format!("{login}@users.noreply.{host}") })
 }
 
 /// `repoAccount(repo, remoteUrl)`: `{ id, login }` of the account the repository belongs to.

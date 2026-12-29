@@ -274,9 +274,10 @@ One `Menu` replaces about 18 menu styles. It is placed by the existing `menuFit.
 | `full` | Window minus 24px | Same | Diffs, history, compare, expanded terminal | 1200, 1480, 1560 |
 
 - `size` is the only way to set the size. The `.modal:has(…)` rules go away (M1).
-- **Header:** title on the left, × on the right. Icon only if it adds meaning.
+- **Header:** title on the left, × on the right. Icon only if it adds meaning. `sub` is a line under the title, such as the branches it is about; the header then has no line below it.
 - **Body:** 16px padding and the only part that scrolls.
 - **Footer:** on the right, Cancel then the main action. Extra actions go on the left.
+- **2 to 4 ways to go on** are `ActionRow`s in the body: icon, title, one short note. A click runs it, so the footer has only Cancel. The recommended one is `variant="main"` with a badge; one that can't be used stays, with a lock and the reason as its note.
 - A dialog may open an alert dialog on top. Don't go deeper than that.
 - **Warnings go in the body**, right above the footer, using `Notice`. Never in a toast (C1).
 
@@ -564,7 +565,7 @@ src/renderer/
 
 | In `components/ui/` | From |
 | --- | --- |
-| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `Badge`, `Breadcrumb`, `MiddleText`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
+| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `ActionRow`, `Badge`, `Breadcrumb`, `MiddleText`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
 | `Modal`, `ConfirmDialog`, `Select`, `ErrorPanel`, `Toast` | Moved and improved |
 | `Avatar` | Replaces about 7 versions |
 | `useTopLayer` | One hook for Escape, outside click and focus. Used by `Modal`, `Menu`, `Popover` and `Select` |
@@ -580,9 +581,11 @@ src/renderer/
 | Prop | Values | Used by |
 | --- | --- | --- |
 | `variant` | `main`, `neutral`, `quiet`, `danger` | `Button`, `IconButton` |
+| `variant` | `main`, `neutral` | `ActionRow` |
 | `tone` | `neutral`, `info`, `ok`, `warn`, `danger` | `Notice`, `Badge`, `Toast` |
 | `size` | `sm`, `md` (default) | `Button`, `IconButton`, `Segmented`, `ListRow` |
 | `size` | `sm`, `md`, `lg`, `full` | `Modal` |
+| `size` | `md` (default) in a panel, `lg` in a dialog | `ActionRow` |
 | `busy` | true, false | `Button`, `Modal` |
 
 - Two-line rows are `ListRow` with `meta` on its own line, not another size.
