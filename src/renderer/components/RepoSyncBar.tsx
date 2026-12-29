@@ -18,7 +18,7 @@ import { prefGet, prefSet } from '../services/repoPrefs';
 import { useTopLayer } from './ui/useTopLayer';
 import { LoadError } from './ui/LoadError';
 import { Loading } from './ui/Loading';
-import { Menu, MenuItem } from './ui/Menu';
+import { Menu, MenuAction, MenuActions, MenuItem } from './ui/Menu';
 import { EmptyState } from './ui/EmptyState';
 import { Icon } from './ui/Icon';
 
@@ -322,39 +322,42 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
               else pickBranch(it.name, 'remote');
             }}
             footer={
-              <div className="hb-acts">
+              <MenuActions>
                 {wtMode ? (
-                  <button
+                  <MenuAction
+                    icon="plus"
                     onClick={() => {
                       setBranchOpen(false);
                       requestAddWorktree();
                     }}
                     title="Add a worktree"
                   >
-                    <Icon name="plus" size={14} /> Create worktree
-                  </button>
+                    Create worktree
+                  </MenuAction>
                 ) : (
-                  <button onClick={() => rail('new-branch')} title="New branch from here">
-                    <Icon name="plus" size={14} /> Create branch
-                  </button>
+                  <MenuAction icon="plus" onClick={() => rail('new-branch')} title="New branch from here">
+                    Create branch
+                  </MenuAction>
                 )}
-                <button
+                <MenuAction
+                  icon="merge"
                   onClick={() => {
                     setBranchOpen(false);
                     requestQuickMerge({ source: st?.branch ?? undefined });
                   }}
                   title="Merge this branch into another — or open a pull request"
                 >
-                  <Icon name="merge" size={14} /> Merge
-                </button>
-                <button
+                  Merge
+                </MenuAction>
+                <MenuAction
+                  icon="box"
                   disabled={dirty === 0 && !stashes?.length}
                   onClick={() => (stashes?.length ? setView('stashes') : rail('stash'))}
                   title={stashes?.length ? 'Your stashes' : dirty ? 'Shelve your uncommitted changes' : 'Nothing to stash'}
                 >
-                  <Icon name="box" size={14} /> Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
-                </button>
-              </div>
+                  Stash{stashes?.length ? <span className="hb-n">{stashes.length}</span> : null}
+                </MenuAction>
+              </MenuActions>
             }
           />
         )}

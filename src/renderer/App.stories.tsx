@@ -4,7 +4,7 @@ import { commit, commits } from '../../.storybook/git';
 import { ghContext } from '../../.storybook/github';
 import preview from '../../.storybook/preview';
 import { App } from './App';
-import { openTab } from './services/repoTabs';
+import { openTab, pruneTabs } from './services/repoTabs';
 
 const after = <T,>(ms: number, value: T) => new Promise<T>((done) => setTimeout(() => done(value), ms));
 
@@ -159,6 +159,63 @@ export const BranchFromWorktree = meta.story({
     await expect(await group('Worktree')).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(await canvas.findByTitle(/Switch branch$/));
     await waitFor(() => expect(canvas.queryAllByRole('option').map((row) => row.title)).toEqual(['main']));
+  },
+});
+
+/** Nothing in the app yet: the + of the tab strip offers what the welcome page does. */
+export const FirstRepository = meta.story({
+  beforeEach: () => {
+    backend({ ...answers, 'repo:list': [] });
+    pruneTabs(new Set());
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open repository in a new tab' }));
+    const panel = await within(document.body).findByRole('dialog', { name: 'Repositories' });
+    await expect(panel).toHaveTextContent('No repositories yet');
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Clone' })).toBeVisible());
+  },
+});
+
+/** What was unfolded in the sidebar stays while the tab is open. Closed and opened again, it starts with only Branch, or Worktree in a worktree. */
+export const SidebarPerTab = meta.story({
+  beforeEach: () => {
+    const linked = { ...worktreeRepo, worktreeOf: 'r1' };
+    backend({
+      ...answers,
+      'repo:list': [repo, linked],
+      'git:stashList': [],
+      'git:branches': [],
+      'git:worktrees': (r) => [
+        { ...tree, path: repo.path, branch: 'feature/login-form', main: true, current: r.repoId === 'r1' },
+        { ...tree, path: linked.path, branch: 'feature/search', main: false, current: r.repoId === 'w1' },
+      ],
+    });
+    pruneTabs(new Set());
+    openTab('r1');
+    openTab('w1');
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const unfolded = () => [...canvasElement.querySelectorAll('.rn-group[aria-expanded="true"] .rn-label')].map((label) => label.textContent);
+    const show = async (tab: RegExp, title: string) => {
+      await userEvent.click(await canvas.findByRole('tab', { name: tab }));
+      await waitFor(() => expect(canvasElement.querySelector('.rn-title')).toHaveTextContent(title), { timeout: 6000 });
+    };
+    await show(/harbor/, 'harbor');
+    await expect(unfolded()).toEqual(['Branch']);
+    await show(/search-tree/, 'search-tree');
+    await expect(unfolded()).toEqual(['Worktree']);
+
+    await show(/harbor/, 'harbor');
+    await userEvent.click(canvas.getByRole('button', { name: /^Settings ›/ }));
+    await show(/search-tree/, 'search-tree');
+    await show(/harbor/, 'harbor');
+    await expect(unfolded()).toEqual(['Branch', 'Settings']);
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Close harbor' }));
+    await waitFor(() => expect(canvasElement.querySelector('.rn-title')).toHaveTextContent('search-tree'), { timeout: 6000 });
+    openTab('r1');
+    await show(/harbor/, 'harbor');
+    await expect(unfolded()).toEqual(['Branch']);
   },
 });
 

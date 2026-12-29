@@ -195,9 +195,23 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-menu-text { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-text > small { display: block; color: var(--text-3); font-size: var(--fs-xs); white-space: normal; }
 .ui-menu-hint { flex: 0 1000 auto; min-width: 0; margin-left: var(--s-5); overflow: hidden; color: var(--text-3); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.ui-menu-row { position: relative; }
+.ui-menu-row > .ui-menu-item { padding-right: var(--size-sm); }
+:where(.ui-menu-row:hover) > .ui-menu-item { background: var(--bg-3); }
+.ui-menu-x { position: absolute; inset: 0 var(--s-1) 0 auto; margin: auto 0; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-3); font-size: var(--fs-sm); line-height: 1; cursor: default; opacity: 0; transition: opacity var(--speed), background var(--speed), color var(--speed); }
+.ui-menu-row:hover .ui-menu-x, .ui-menu-x:focus-visible { opacity: 1; }
+.ui-menu-x:hover { background: var(--bg-4); color: var(--text); }
+.ui-menu-x:focus-visible { outline-offset: -2px; }
 .ui-menu-sep { height: 1px; margin: var(--s-2); background: var(--border); }
 .ui-menu-title { padding: var(--s-3) var(--s-4) var(--s-1); color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
 .ui-menu-head { display: flex; flex-direction: column; margin-bottom: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-4); border-bottom: 1px solid var(--border); }
+/* The row of actions at the bottom of a dropdown to pick from. */
+.ui-menu-acts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--border); background: var(--bg-3); }
+.ui-menu-acts > button { padding: var(--s-4) var(--s-3); border: 0; border-radius: 0; background: transparent; color: var(--text-2); font-size: var(--fs-xs); cursor: default; }
+.ui-menu-acts > button + button { border-left: 1px solid var(--border); }
+.ui-menu-acts > button:hover:not(:disabled) { background: var(--bg-2); color: var(--text); }
+.ui-menu-acts > button:focus-visible { outline-offset: -2px; }
+.ui-menu-acts > button:disabled { opacity: 0.5; }
 .ui-pick { width: 280px; }
 .ui-pick > .ui-search { margin-bottom: var(--s-2); }
 .ui-pick-list { max-height: 280px; overflow-y: auto; }

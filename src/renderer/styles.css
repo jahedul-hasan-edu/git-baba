@@ -2657,11 +2657,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 
 /* ===== Header branch menu: the branch picker's panel, with Branch / Merge / Stash in the footer ===== */
 .bp-pop.hb-pop { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 60; width: 400px; max-width: calc(100vw - 24px); max-height: min(540px, calc(100vh - 140px)); }
-.hb-acts { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); background: var(--bg-3); }
-.hb-acts button { background: transparent; border: 0; border-radius: 0; padding: var(--s-4) var(--s-3); font-size: var(--fs-xs); color: var(--text-2); cursor: default; }
-.hb-acts button + button { border-left: 1px solid var(--border); }
-.hb-acts button:hover:not(:disabled) { background: var(--bg-2); color: var(--text); }
-.hb-acts button:disabled { opacity: 0.5; cursor: default; }
 
 /* The branch picker's headings and rows win over the Best-practices ".bp-*" classes of the same name. */
 .bp-pop .bp-head { display: block; width: auto; position: sticky; top: -4px; z-index: 2; padding: var(--s-3) var(--s-4) var(--s-1); border: 0; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); background: var(--bg-2); cursor: default; }
@@ -4294,7 +4289,8 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .term-tab { display: inline-flex; align-items: center; gap: var(--s-3); height: 24px; padding: 0 var(--s-2) 0 var(--s-4); border-radius: var(--radius-md); color: var(--text-3); font-size: var(--fs-xs); cursor: default; white-space: nowrap; flex: none; }
 .term-tab:hover { background: var(--bg-3); color: var(--text-2); }
 .term-tab.on { background: var(--bg-4); color: var(--text); }
-.term-tab-ic { display: inline-flex; }
+.term-pick { border: 0; padding-right: var(--s-4); }
+.term-tab-ic { display: inline-flex; vertical-align: -0.2em; }
 .term-tab-ic.run { color: var(--selected-line); }
 .term-tab-n { font-size: var(--fs-xs); padding: 0 var(--s-3); border-radius: var(--radius); background: var(--bg-3); color: var(--text-3); }
 .term-tab-x { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: default; opacity: 0; }
@@ -5013,9 +5009,7 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .nb-pop { position: absolute; top: calc(100% + var(--s-2)); z-index: var(--z-pop); }
 .np-prop > .ui-menu { right: var(--s-5); }
 .prc-typepick .ui-menu, .cc2 .ui-menu { max-width: 420px; }
-.rt-more-item { display: flex; align-items: center; }
 .rt-more-item .ui-menu-text { display: flex; align-items: center; gap: var(--s-4); }
-.rt-more-item:hover .rt-x { opacity: 1; }
 .nb-tag { max-width: 190px; justify-content: flex-start; overflow: hidden; }
 .cx-empty { flex: 1; min-height: 0; }
 .prc-files-empty { grid-column: 1 / -1; }

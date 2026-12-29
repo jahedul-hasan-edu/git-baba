@@ -12,7 +12,7 @@ import { useApp } from '../state/AppState';
 import { fitMenu, markScroll } from './menuFit';
 import { openTab, replaceTab, REPO_PICKER_EVENT, type RepoPickerRequest } from '../services/repoTabs';
 import { useTopLayer } from './ui/useTopLayer';
-import { Menu, MenuHead, MenuItem, MenuSep } from './ui/Menu';
+import { Menu, MenuAction, MenuActions, MenuHead, MenuItem, MenuSep } from './ui/Menu';
 import { EmptyState } from './ui/EmptyState';
 import { Icon } from './ui/Icon';
 
@@ -123,7 +123,7 @@ const addButton = {
 
 /**
  * The repository picker: a dropdown on the repository name in the header, grouped by account, with the
- * same right-click menu the sidebar had. Also hosts File → Add repository (open / create / clone).
+ * same right-click menu the sidebar had. Create, Clone and Existing are under the list and in File → Add repository.
  */
 export function RepoSwitcher() {
   const { repos, activeRepoId, activeRepo, selectRepo, view, showError, bump, toast } = useApp();
@@ -311,7 +311,7 @@ export function RepoSwitcher() {
         />
       </div>
       <div ref={listRef} className="rs-list" role="listbox" onScroll={(e) => markScroll(e.currentTarget)}>
-        {mainRepos.length === 0 && <EmptyState small>No repositories yet. Use File → Add repository.</EmptyState>}
+        {mainRepos.length === 0 && <EmptyState small>No repositories yet</EmptyState>}
         {mainRepos.length > 0 && flat.length === 0 && <EmptyState small>No repository matches “{query}”.</EmptyState>}
         {groups.map((g) => (
           <div key={g.key} className="rs-group">
@@ -345,6 +345,17 @@ export function RepoSwitcher() {
           </div>
         ))}
       </div>
+      <MenuActions>
+        <MenuAction icon="plus" onClick={act(() => setDialog('create'))} title="Create a repository">
+          Create
+        </MenuAction>
+        <MenuAction icon="download" onClick={act(() => setDialog('clone'))} title="Clone a repository">
+          Clone
+        </MenuAction>
+        <MenuAction icon="folder" onClick={act(() => void openExisting())} title="Open an existing repository from this computer">
+          Existing
+        </MenuAction>
+      </MenuActions>
     </div>
   );
 

@@ -9,7 +9,7 @@ import { CLOSE_DOCK_EVENT, FILE_DIFF_EVENT } from '../services/dock';
 import { setSettingsSection, useSettingsSection, type SettingsSection } from '../services/settingsNav';
 import { requestQuickMerge } from '../services/quickMerge';
 import { FILTER_EVENT, requestClearFilter } from '../services/jump';
-import { ADD_WORKTREE_EVENT, setNavMode, useNavMode } from '../services/navMode';
+import { ADD_WORKTREE_EVENT, setNav, setNavMode, useNavMode, useNavOpen, type NavSection } from '../services/navMode';
 import { useApp, type RepoTab } from '../state/AppState';
 import { requestNewBranch } from './changes/CleanSlate';
 import { AddWorktreeDialog } from './workspace/WorktreePanel';
@@ -18,9 +18,6 @@ import { prefGet, prefSet } from '../services/repoPrefs';
 import { Icon } from '../components/ui/Icon';
 
 const COLLAPSE_KEY = 'gb.repoNav.collapsed';
-const OPEN_KEY = 'gb.repoNav.open';
-
-type Section = 'history' | 'worktrees' | 'settings' | 'pulls';
 
 interface Props {
   tab: RepoTab;
@@ -58,17 +55,17 @@ function Ico({ d, size = 15 }: { d: ReactNode; size?: number }) {
   );
 }
 
-const read = <T,>(k: string, d: T, repo?: string): T => {
+const read = <T,>(k: string, d: T): T => {
   try {
-    const v = prefGet(k, repo);
+    const v = prefGet(k);
     return v === null ? d : (JSON.parse(v) as T);
   } catch {
     return d;
   }
 };
-const write = (k: string, v: unknown, repo?: string) => {
+const write = (k: string, v: unknown) => {
   try {
-    prefSet(k, JSON.stringify(v), repo);
+    prefSet(k, JSON.stringify(v));
   } catch {
     /* per-viewer convenience */
   }
@@ -84,16 +81,12 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const [sshOpen, setSshOpen] = useState(false);
   const repoId = activeRepo!.id;
   const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
-  // Each repository keeps its own expanded sections.
-  const openKey = `${OPEN_KEY}.${repoId}`;
-  const readOpen = (k: string, repo?: string): Record<Section, boolean> => ({ history: true, worktrees: false, settings: false, pulls: false, ...read<Partial<Record<Section, boolean>>>(k, {}, repo) });
-  const [openState, setOpenState] = useState(() => ({ key: openKey, v: readOpen(openKey) }));
-  const open = openState.key === openKey ? openState.v : readOpen(openKey);
-  const setOpen = (f: (o: Record<Section, boolean>) => Record<Section, boolean>) =>
-    setOpenState((st) => {
-      const v = f(st.key === openKey ? st.v : readOpen(openKey));
-      write(openKey, v);
-      return { key: openKey, v };
+  // Each open tab keeps its own unfolded sections.
+  const open = useNavOpen();
+  const setOpen = (f: (o: Record<NavSection, boolean>) => Record<NavSection, boolean>) =>
+    setNav((n) => {
+      const next = f(n.open);
+      return next === n.open ? n : { ...n, open: next };
     });
   useEffect(() => write(COLLAPSE_KEY, collapsed), [collapsed]);
   // Settings pages: Secrets is offered only to a repository admin on GitHub.
@@ -117,7 +110,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
     onPick('pulls');
   };
   // Branch and Worktree open one at a time: expanding one folds the other.
-  const toggle = (s: Section) =>
+  const toggle = (s: NavSection) =>
     setOpen((o) => {
       const next = { ...o, [s]: !o[s] };
       if (next[s] && s === 'history') next.worktrees = false;
@@ -137,14 +130,14 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
 
   /** Branch → History or Worktree → History: never both. A linked worktree open here is always Worktree. */
   const navMode = useNavMode();
-  const linkedOpen = wts.some((w) => w.current && !w.main);
+  const linkedOpen = worktrees.data ? wts.some((w) => w.current && !w.main) : !!activeRepo!.worktreeOf;
   const inWt = navMode === 'worktree' || linkedOpen;
   useEffect(() => {
     if (!linkedOpen) return;
     setNavMode('worktree');
-    // In a linked worktree: Worktree open, Branch collapsed.
-    setOpen((o) => ({ ...o, worktrees: true, history: false }));
-  }, [linkedOpen, repoId]);
+    // Branch belongs to the main folder: in a linked worktree Worktree is unfolded in its place.
+    setOpen((o) => (o.history ? { ...o, worktrees: true, history: false } : o));
+  }, [linkedOpen, !!worktrees.data, repoId]);
   const histOn = tab === 'changes';
 
   // A changed file open over the history: History is not the selected item then; clicking it closes the file.
@@ -189,11 +182,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
     try {
       const s = await call('git:worktreeOpen', { repoId, path: w.path });
       await refreshRepos();
-      if (inBranch) {
-        const key = `${OPEN_KEY}.${s.id}`;
-        setNavMode('branch', s.id);
-        write(key, { ...readOpen(key, s.id), history: true, worktrees: false }, s.id);
-      }
+      if (inBranch) setNav((n) => ({ mode: 'branch', open: { ...n.open, history: true, worktrees: false } }), s.id);
       selectRepo(s.id);
       bump();
     } catch (err) {

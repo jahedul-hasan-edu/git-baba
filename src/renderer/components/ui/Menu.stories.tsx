@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { expect, fn, within } from 'storybook/test';
 import preview from '../../../../.storybook/preview';
 import { Button } from './Button';
-import { Menu, MenuHead, MenuItem, MenuSep, MenuTitle, OptionRow } from './Menu';
+import { Menu, MenuAction, MenuActions, MenuHead, MenuItem, MenuSep, MenuTitle, OptionRow } from './Menu';
 import { SearchField } from './SearchField';
 import { useTopLayer } from './useTopLayer';
 import { Icon } from './Icon';
@@ -11,7 +11,7 @@ const copyPath = fn().mockName('copyPath');
 
 const meta = preview.meta({
   component: Menu,
-  subcomponents: { MenuItem, MenuTitle, MenuHead, MenuSep, OptionRow },
+  subcomponents: { MenuItem, MenuTitle, MenuHead, MenuSep, MenuActions, MenuAction, OptionRow },
   tags: ['ai-generated'],
   parameters: { docs: { story: { inline: false, height: '260px' } } },
   args: {
@@ -98,6 +98,51 @@ export const Choices = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Actions' }));
     await expect(canvas.getByRole('menuitemradio', { name: 'Unified' })).toBeChecked();
+  },
+});
+
+/** A list of open things: pick one, or close one with its ×. The menu stays open and keeps the focus. */
+export const OpenThings = meta.story({
+  render: function Render(args) {
+    const [open, setOpen] = useState(['harbor', 'lighthouse', 'notes']);
+    return (
+      <Menu {...args} label="Open repositories">
+        {open.map((name) => (
+          <MenuItem key={name} checked={name === open[0]} onRemove={() => setOpen(open.filter((n) => n !== name))} removeLabel={`Close ${name}`}>
+            {name}
+          </MenuItem>
+        ))}
+      </Menu>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const menu = canvas.getByRole('menu', { name: 'Open repositories' });
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Close lighthouse' }));
+    await expect(canvas.getAllByRole('menuitemradio').map((row) => row.textContent)).toEqual(['harbor', 'notes']);
+    await expect(menu).toHaveFocus();
+    await userEvent.pointer({ keys: '[MouseMiddle]', target: canvas.getByRole('menuitemradio', { name: 'notes' }) });
+    await expect(canvas.getAllByRole('menuitemradio')).toHaveLength(1);
+  },
+});
+
+/** Under a list to pick from, such as the branches or the repositories. */
+export const Actions = meta.story({
+  render: () => (
+    <MenuActions>
+      <MenuAction icon="plus" onClick={copyPath}>
+        Create
+      </MenuAction>
+      <MenuAction icon="merge">Merge</MenuAction>
+      <MenuAction icon="box" disabled title="Nothing to stash">
+        Stash
+      </MenuAction>
+    </MenuActions>
+  ),
+  play: async ({ canvas, userEvent }) => {
+    copyPath.mockClear();
+    await userEvent.click(canvas.getByRole('button', { name: 'Create' }));
+    await expect(copyPath).toHaveBeenCalledOnce();
+    await expect(canvas.getByRole('button', { name: 'Stash' })).toBeDisabled();
   },
 });
 

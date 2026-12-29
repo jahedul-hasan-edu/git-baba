@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { forgetNav } from './navMode';
 
 /** Repositories open as tabs, in order (repository ids). Remembered between sessions. */
 const KEY = 'gitbaba.repoTabs';
@@ -15,6 +16,7 @@ const listeners = new Set<() => void>();
 
 function set(next: string[]) {
   if (next.length === tabs.length && next.every((id, i) => id === tabs[i])) return;
+  tabs.filter((id) => !next.includes(id)).forEach(forgetNav);
   tabs = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(tabs));

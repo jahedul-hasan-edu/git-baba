@@ -261,6 +261,8 @@ One `Menu` replaces about 18 menu styles. It is placed by the existing `menuFit.
 - Disabled items stay visible, with the reason in the tooltip.
 - A menu in a bar or panel that would cut it off gets `from`, its button. It then lies over the whole window, under the button or above it.
 - **`Popover`** is the same box for other content, such as filters or access details.
+- **`MenuActions`** is the row of up to three actions under a dropdown to pick from: Create, Clone, Existing under the repositories; Create, Merge, Stash under the branches.
+- In a menu of open things (tabs, terminals), `onRemove` puts a × at the end of the row. Closing one keeps the menu open.
 
 ## 2.5 Dialogs
 
@@ -302,7 +304,7 @@ Three levels replace eight ways to confirm (M2).
 | Panel | Side | Example |
 | --- | --- | --- |
 | Side panel | Right | Changes, file details |
-| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them |
+| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them. More than three terminals: the tabs become one dropdown |
 
 - Panels push content and never cover it. They don't trap focus.
 - Drag the edge to resize, double-click to reset. The edge can also be focused and moved with arrow keys.
@@ -497,7 +499,8 @@ Errors say what happened, then what to do. Technical details stay folded, as `Er
 
 - 32px rows, 16px icons, 8px side padding, 6px radius.
 - The current page has `--selected-bg` and `aria-current="page"`.
-- Two levels at most. Groups can be folded, and the state is remembered.
+- Two levels at most. Groups can be folded, and the state is remembered while the repository's tab is open.
+- A tab opened for the first time has only Branch unfolded, with its History selected; in a linked worktree's folder it is Worktree instead.
 - When collapsed to 48px, it shows icons with tooltips.
 
 ## 4.3 Header
