@@ -1,5 +1,6 @@
 import { expect, fn, spyOn, waitFor } from 'storybook/test';
 import { backend, inApp } from '../../../../.storybook/backend';
+import { PRESS_FIND, PRESS_REPLACE } from '../../../../.storybook/keys';
 import preview from '../../../../.storybook/preview';
 import { FileView } from './FileView';
 
@@ -98,7 +99,7 @@ export const Find = meta.story({
   args: { file: server },
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByText('// the report');
-    await userEvent.keyboard('{Control>}f{/Control}');
+    await userEvent.keyboard(PRESS_FIND);
     await expect(await canvas.findByRole('searchbox', { name: 'Find' })).toHaveFocus();
     await userEvent.keyboard('port');
     const count = canvas.getByRole('status');
@@ -115,7 +116,7 @@ export const Find = meta.story({
     await userEvent.keyboard('{F3}');
     await waitFor(() => expect(count).toHaveTextContent('1/2'));
     // It can't be changed, so there is nothing to replace.
-    await userEvent.keyboard('{Control>}h{/Control}');
+    await userEvent.keyboard(PRESS_REPLACE);
     await expect(canvas.queryByRole('textbox', { name: 'Replace with' })).toBeNull();
     // Closed: the match is selected in the file.
     await userEvent.click(canvas.getByRole('button', { name: /^Close/ }));
@@ -131,7 +132,7 @@ export const FindInMarkdown = meta.story({
   args: { file: { path: 'README.md', hash: '4f2a91c07be1', content: '# Harbor\n\nA **desktop** client for Git.\n', binary: false, truncated: false } },
   play: async ({ canvas, userEvent }) => {
     await canvas.findByRole('heading', { name: 'Harbor' });
-    await userEvent.keyboard('{Control>}f{/Control}');
+    await userEvent.keyboard(PRESS_FIND);
     await canvas.findByRole('searchbox', { name: 'Find' });
     await userEvent.keyboard('**');
     await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent('1/2'));
@@ -143,7 +144,7 @@ export const ReplacingStartsEditing = meta.story({
   args: { file: server, onEdit: fn() },
   play: async ({ args, canvas, userEvent }) => {
     await canvas.findByText('// the report');
-    await userEvent.keyboard('{Control>}h{/Control}');
+    await userEvent.keyboard(PRESS_REPLACE);
     await canvas.findByRole('searchbox', { name: 'Find' });
     await userEvent.keyboard('port{Enter}{Tab}');
     await userEvent.type(canvas.getByRole('textbox', { name: 'Replace with' }), 'address');

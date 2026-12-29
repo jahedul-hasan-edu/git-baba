@@ -1,6 +1,7 @@
 import { StrictMode, useState, type ComponentProps } from 'react';
 import { expect, fn, spyOn, waitFor } from 'storybook/test';
 import { backend, inApp } from '../../../../.storybook/backend';
+import { PRESS_FIND, PRESS_REPLACE } from '../../../../.storybook/keys';
 import preview from '../../../../.storybook/preview';
 import { CodeEditor } from './CodeEditor';
 
@@ -115,7 +116,7 @@ export const FindAndReplace = meta.story({
     const area = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: 'Edit main.ts' });
     // What is selected is what to look for.
     area.setSelectionRange(6, 10);
-    await userEvent.keyboard('{Control>}h{/Control}');
+    await userEvent.keyboard(PRESS_REPLACE);
     const into = await canvas.findByRole('textbox', { name: 'Replace with' });
     await expect(into).toHaveFocus();
     const count = canvas.getByRole('status');
@@ -147,7 +148,7 @@ export const TypeWhileFinding = meta.story({
   args: { value: ports },
   play: async ({ canvas, userEvent }) => {
     const area = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: 'Edit main.ts' });
-    await userEvent.keyboard('{Control>}f{/Control}');
+    await userEvent.keyboard(PRESS_FIND);
     await canvas.findByRole('searchbox', { name: 'Find' });
     await userEvent.keyboard('port');
     const count = canvas.getByRole('status');
