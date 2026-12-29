@@ -142,7 +142,19 @@ const SHORTCUTS: { group: string; icon: ReactNode; keys: [string[], string][] }[
   {
     group: 'Files of a commit',
     icon: <Icon name="file" />,
-    keys: [[['[', ']'], 'Previous / next file']],
+    keys: [
+      [['↑', '↓'], 'Previous / next file (also [ / ])'],
+      [['←', '→'], 'Fold / unfold the folder'],
+      [['Home', 'End'], 'First / last file'],
+      [['PgUp', 'PgDn'], 'Scroll the changes'],
+      [['Ctrl', 'F'], 'Search files & changes'],
+      [['S'], 'Side by side / unified'],
+      [['T'], 'Tree / path'],
+      [['F'], 'Show / hide the files'],
+      [['O'], 'View the whole file'],
+      [['C'], 'Copy the file path'],
+      [['Shift', 'F10'], 'File menu'],
+    ],
   },
 ];
 
@@ -165,7 +177,8 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
               <div key={desc + keys.join()} className="kb-row">
                 <span className="grow">{desc}</span>
                 <span className="kb-keys">
-                  {keys.map((k, i) => (k === '→' ? <span key={i} className="muted">→</span> : <kbd key={i}>{keyName(k)}</kbd>))}
+                  {/* Between two others it isn't a key: "Drag → branch". */}
+                  {keys.map((k, i) => (k === '→' && i < keys.length - 1 ? <span key={i} className="muted">→</span> : <kbd key={i}>{keyName(k)}</kbd>))}
                 </span>
               </div>
             ))}

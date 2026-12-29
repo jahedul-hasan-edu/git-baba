@@ -436,6 +436,7 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | Shift+F10, Menu key | Open the item's menu |
 | Ctrl+Enter | Submit from a multi-line field |
 
+- **Changed files beside their diff** (the files of a commit): ↑ and ↓ go from file to file, also from the search field, and unfold what is in the way. ← and → fold and unfold, Page Up and Page Down scroll the diff while the list keeps the keyboard. Only the folders of the picked file start unfolded.
 - Ctrl means Cmd on macOS.
 - Single-letter shortcuts work only when their list is in use. They stop while a dialog or menu is open or someone is typing.
 - All shortcuts live in one list. The handlers and the shortcuts window both read it, so they can't disagree (M11).

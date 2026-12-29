@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { CommitStatFile, FileAtCommit, FileDiff } from '../../../shared/types';
 import { DiffViewer } from '../../components/DiffViewer';
 import { PaneIcon } from '../../components/PaneIcon';
@@ -7,6 +7,7 @@ import { IconButton } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { call } from '../../services/api';
 import { useApp } from '../../state/AppState';
+import { isMac, shortcut } from '../../services/keys';
 import { prefGet, prefSet } from '../../services/repoPrefs';
 import { useTopLayer } from '../../components/ui/useTopLayer';
 import { Segmented } from '../../components/ui/Segmented';
@@ -88,6 +89,14 @@ function buildTree(files: CommitStatFile[]): Folder {
   return squash(root);
 }
 
+/** What is in a folder, in the order it is shown. */
+const foldersIn = (n: Folder) => [...n.folders.values()].sort((a, b) => a.name.localeCompare(b.name));
+const filesIn = (n: Folder) => [...n.files].sort((a, b) => a.path.localeCompare(b.path));
+/** "a/b/c.ts" → "a", "a/b". */
+const dirsOf = (path: string) => path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+/** Gives a part the keyboard when it appears. Not an inline function: that would run again each time it is drawn. */
+const takeFocus = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
+
 function ChangeBar({ add, del, max }: { add: number; del: number; max: number }) {
   const total = add + del;
   const w = Math.max(6, Math.round((Math.min(total, max) / Math.max(max, 1)) * 48));
@@ -102,7 +111,8 @@ function ChangeBar({ add, del, max }: { add: number; del: number; max: number })
 /** Commit file changes, GitKraken-style: tree/list of files with filters and a focused diff, or every diff stacked. */
 /**
  * `dialog`: a clicked file opens in a dialog over the page, with all files beside it. Without it a click
- * only picks the file, and its diff shows below the list, or beside it with `split`.
+ * only picks the file, and its diff shows below the list, or beside it with `split`. There the folders start
+ * folded, except those of the picked file, and everything has a key (see "Files of a commit" in the shortcuts window).
  */
 export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, dialog = false, split = false, start, baseRev, compact = false }: { /** Workspace commit pane: a plain "Files changed" header with a Path / Tree toggle. */ compact?: boolean; /** The older side, for line authors (the commit's parent; omitted: only the new side shows authors). */ baseRev?: string | null; repoId: string; files: CommitStatFile[]; diffs: FileDiff[]; atCommit: string | null; context?: string; dialog?: boolean; /** Files on the left, the picked one's diff on the right. */ split?: boolean; /** With `split`: the file to begin with. */ start?: string }) {
   const { toast, showError } = useApp();
@@ -117,7 +127,13 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const [only, setOnly] = useState<Set<Status>>(new Set());
   const [search, setSearch] = useState('');
   const [focus, setFocus] = useState<string | null>(start ?? null);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  /** The folders that aren't as they start: open ones with `split`, folded ones without it. */
+  const [toggled, setToggled] = useState<Set<string>>(() => new Set(split && start ? dirsOf(start) : []));
+  /** The folder the arrow keys are on. Null: they are on the picked file. */
+  const [cursor, setCursor] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const diffRef = useRef<HTMLDivElement>(null);
+  const uid = useId();
   const [viewing, setViewing] = useState<FileAtCommit | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   // With `split`: the list can be hidden, or made wider and narrower. Both are remembered.
@@ -164,11 +180,18 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
     setOpen(false);
     setOpened(null);
   }, [files]);
-  // In the dialog the list (or its button, when it is hidden) has the keyboard, so [ and ] step through the files at once.
+  // In the dialog the list (or its button, when it is hidden) has the keyboard, so the arrow keys step through the files at once.
   useLayoutEffect(() => {
     if (start) (listRef.current ?? toggleRef.current)?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Hiding the list from the list itself: the keyboard moves on to its button.
+  const wasHidden = useRef(listHidden);
+  useLayoutEffect(() => {
+    if (wasHidden.current === listHidden) return;
+    wasHidden.current = listHidden;
+    if (document.activeElement === document.body) (listRef.current ?? toggleRef.current)?.focus({ preventScroll: true });
+  }, [listHidden]);
   // Inline / pop-up diff: one header row; layout and file actions live behind ⋮.
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -218,31 +241,71 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const maxChange = useMemo(() => Math.max(1, ...files.map((f) => f.additions + f.deletions)), [files]);
   const tree = useMemo(() => buildTree(shown), [shown]);
 
-  // Order used for keyboard / prev-next: the visual order of the current view.
-  const ordered = useMemo(() => {
-    if (view !== 'tree') return shown;
-    const out: CommitStatFile[] = [];
+  const asTree = view === 'tree' || ((split || dialog) && view === 'stack');
+  /** Every file in the order of the current view, also those in folded folders, and for each row the folder it is in. */
+  const { ordered, folders, parent } = useMemo(() => {
+    const ordered: CommitStatFile[] = [];
+    const folders = new Map<string, Folder>();
+    const parent = new Map<string, string>();
     const walk = (n: Folder) => {
-      [...n.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).forEach((c) => !collapsed.has(c.path) && walk(c));
-      [...n.files].sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => out.push(f));
+      for (const c of foldersIn(n)) {
+        if (n.path) parent.set(c.path, n.path);
+        folders.set(c.path, c);
+        walk(c);
+      }
+      for (const f of filesIn(n)) {
+        if (n.path) parent.set(f.path, n.path);
+        ordered.push(f);
+      }
     };
-    walk(tree);
-    return out;
-  }, [view, shown, tree, collapsed]);
+    if (asTree) walk(tree);
+    return { ordered: asTree ? ordered : shown, folders, parent };
+  }, [asTree, shown, tree]);
+
+  // Every match shows: nothing is folded while the files are searched or filtered.
+  const filtering = !!term || only.size > 0;
+  const isFolded = (dir: string) => !filtering && toggled.has(dir) !== split;
+  const at = cursor !== null && folders.has(cursor) ? cursor : null;
+  const setFolded = (dirs: string[], folded: boolean) =>
+    setToggled((s) => {
+      const n = new Set(s);
+      for (const d of dirs) {
+        if (folded === split) n.delete(d);
+        else n.add(d);
+      }
+      return n;
+    });
+  /** Picks a file and unfolds the folders it is in. */
+  const show = (path: string) => {
+    setFocus(path);
+    setCursor(null);
+    setFolded(dirsOf(path), false);
+  };
+  const toggleFolder = (dir: string) => {
+    setCursor(dir);
+    if (!filtering) setFolded([dir], !isFolded(dir));
+  };
 
   useEffect(() => {
     if (!ordered.length) return setFocus(null);
-    if (!focus || !ordered.some((f) => f.path === focus)) setFocus(ordered[0].path);
+    if (!focus || !ordered.some((f) => f.path === focus)) show(ordered[0].path);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ordered]);
   useEffect(() => {
-    listRef.current?.querySelector(`[data-file="${CSS.escape(focus ?? '')}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [focus, listHidden]);
+    const row = at !== null ? `[data-dir="${CSS.escape(at)}"]` : `[data-file="${CSS.escape(focus ?? '')}"]`;
+    listRef.current?.querySelector(row)?.scrollIntoView({ block: 'nearest' });
+  }, [focus, at, listHidden]);
 
   const fi = ordered.findIndex((f) => f.path === focus);
-  const step = (d: number) => ordered.length && setFocus(ordered[(fi + d + ordered.length) % ordered.length].path);
+  const step = (d: number, from = fi) => ordered.length && show(ordered[(from + d + ordered.length) % ordered.length].path);
   // Split (pop-up window): files on the left, the picked file's diff on the right — something is always open.
   const focused = fi >= 0 ? ordered[fi] : split ? (ordered[0] ?? null) : null;
+  // With an arrow key held down the list keeps up, and only the file it stops at gets its diff drawn.
+  const later = useDeferredValue(focused);
+  const showing = later && ordered.includes(later) ? later : focused;
+  useLayoutEffect(() => {
+    if (split && diffRef.current) diffRef.current.scrollTop = 0;
+  }, [split, showing?.path]);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -258,6 +321,71 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
       .then(setViewing)
       .catch(showError);
 
+  const canOpen = (f: CommitStatFile) => !!atCommit && f.status !== 'deleted';
+
+  /** What a key does while the list or the space around it has the keyboard. */
+  const treeKey = (key: string): (() => unknown) | null => {
+    if (key === 'Home') return () => step(0, 0);
+    if (key === 'End') return () => step(-1, 0);
+    if (listHidden) return null;
+    if (key === 'ArrowLeft') {
+      if (at !== null && !filtering && !isFolded(at)) return () => setFolded([at], true);
+      const up = parent.get(at ?? focus ?? '');
+      return up === undefined ? null : () => setCursor(up);
+    }
+    if (at === null) return null;
+    if (key === 'Enter' || key === ' ') return () => toggleFolder(at);
+    if (key !== 'ArrowRight') return null;
+    if (isFolded(at)) return () => setFolded([at], false);
+    const [inner] = foldersIn(folders.get(at)!);
+    return () => (inner ? setCursor(inner.path) : show(filesIn(folders.get(at)!)[0].path));
+  };
+  /** Keys that work anywhere in here while nothing is typed. */
+  const LETTERS: Record<string, () => unknown> = {
+    f: () => split && setListHidden(!listHidden),
+    t: () => !listHidden && setView(asTree ? 'list' : 'tree'),
+    s: () => pickDiffMode(diffMode === 'split' ? 'unified' : 'split'),
+    o: () => focused && canOpen(focused) && openAt(focused),
+    c: () => focused && copy(focused.path, 'File path'),
+  };
+  const keyAction = (e: KeyboardEvent<HTMLDivElement>): (() => unknown) | null | undefined => {
+    const { key } = e;
+    const target = e.target as HTMLElement;
+    const typing = target.tagName === 'INPUT';
+    const inDiff = !!diffRef.current?.contains(target);
+    const by = key === 'ArrowDown' || key === 'PageDown' || key === ']' ? 1 : -1;
+    if ((e.altKey && (key === 'ArrowDown' || key === 'ArrowUp')) || (!typing && (key === ']' || key === '['))) return () => step(by);
+    if ((isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey && key.toLowerCase() === 'f')
+      return () => {
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      };
+    if (!typing && focused && (key === 'ContextMenu' || (e.shiftKey && key === 'F10'))) return () => setMore(true);
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return null;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      if (inDiff) return null;
+      // From a folder: down to its first file, up to the one before that.
+      return () => (at === null ? step(by) : step(by === 1 ? 0 : -1, ordered.findIndex((f) => f.path.startsWith(`${at}/`))));
+    }
+    if (key === 'PageDown' || key === 'PageUp') {
+      const diff = diffRef.current;
+      return inDiff || !diff ? null : () => diff.scrollBy({ top: by * diff.clientHeight * 0.9 });
+    }
+    if (typing) return null;
+    return (target === listRef.current || target === e.currentTarget ? treeKey(key) : null) ?? LETTERS[key.toLowerCase()];
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    // A list that opens its files in a dialog leaves the keys to the page. A menu or a dialog over this one has its own.
+    if (dialog || more || e.defaultPrevented || e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return;
+    const action = keyAction(e);
+    if (action) {
+      e.preventDefault();
+      action();
+    }
+    // In the diff the arrows scroll; the page behind must not take them for its own list.
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') e.stopPropagation();
+  };
+
   const toggleStatus = (s: Status) =>
     setOnly((o) => {
       const n = new Set(o);
@@ -269,11 +397,15 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
   const fileRow = (f: CommitStatFile, depth: number, label: string) => (
     <div
       key={f.path}
+      id={`${uid}f-${encodeURIComponent(f.path)}`}
       data-file={f.path}
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-selected={(compact ? opened : focus) === f.path}
       className={`fx-file ${depth ? 'tn' : ''} ${(compact ? opened : focus) === f.path ? 'on' : ''}`}
       style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
       onClick={() => {
-        setFocus(f.path);
+        show(f.path);
         if (!dialog) return;
         setOpened(f.path);
         setOpen(true);
@@ -307,23 +439,19 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
 
   const folderRows = (n: Folder, depth: number): React.ReactNode[] => {
     const out: React.ReactNode[] = [];
-    [...n.folders.values()]
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .forEach((c) => {
-        const closed = collapsed.has(c.path);
+    foldersIn(n).forEach((c) => {
+        const closed = isFolded(c.path);
         out.push(
           <div
             key={`d:${c.path}`}
-            className={`fx-folder ${depth ? 'tn' : ''}`}
+            id={`${uid}d-${encodeURIComponent(c.path)}`}
+            data-dir={c.path}
+            role="treeitem"
+            aria-level={depth + 1}
+            aria-expanded={!closed}
+            className={`fx-folder ${depth ? 'tn' : ''} ${at === c.path ? 'at' : ''}`}
             style={{ paddingLeft: compact ? 10 + depth * 16 : 8 + depth * 14 }}
-            onClick={() =>
-              setCollapsed((s) => {
-                const x = new Set(s);
-                if (x.has(c.path)) x.delete(c.path);
-                else x.add(c.path);
-                return x;
-              })
-            }
+            onClick={() => toggleFolder(c.path)}
           >
             {compact ? (
               <>
@@ -338,7 +466,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
               </>
             ) : (
               <>
-                <span className="fx-caret">{closed ? '▸' : '▾'}</span>
+                <span className="fx-caret" aria-hidden>{closed ? '▸' : '▾'}</span>
                 <span className="fx-ico">{closed ? <Icon name="folder" size={14} /> : <Icon name="folder" size={14} />}</span>
                 <span className="ellipsis grow">{c.name}</span>
                 <span className="fx-count">{c.count}</span>
@@ -349,16 +477,17 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         );
         if (!closed) out.push(...folderRows(c, depth + 1));
       });
-    [...n.files].sort((a, b) => a.path.localeCompare(b.path)).forEach((f) => out.push(fileRow(f, depth, f.path.split('/').pop()!)));
+    filesIn(n).forEach((f) => out.push(fileRow(f, depth, f.path.split('/').pop()!)));
     return out;
   };
 
+  /** The row the arrow keys are on, for screen readers: a folder, or the picked file unless it is folded away. */
+  let up = parent.get(focus ?? '');
+  while (up !== undefined && !isFolded(up)) up = parent.get(up);
+  const activeRow = at !== null ? `${uid}d-${encodeURIComponent(at)}` : focus && up === undefined ? `${uid}f-${encodeURIComponent(focus)}` : undefined;
+
   return (
-    <div className={`fx ${compact ? 'fx-compact' : ''}`} onKeyDown={(e) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
-      if (e.key === ']' || (e.altKey && e.key === 'ArrowDown')) (e.preventDefault(), step(1));
-      if (e.key === '[' || (e.altKey && e.key === 'ArrowUp')) (e.preventDefault(), step(-1));
-    }}>
+    <div className={`fx ${compact ? 'fx-compact' : ''}`} tabIndex={dialog ? undefined : -1} onKeyDown={onKeyDown}>
       {compact ? (
         <div className="cdv-files-h">
           Files changed <Badge>{files.length}</Badge>
@@ -377,7 +506,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
       ) : (
       <div className="fx-toolbar">
         {split && (
-          <IconButton ref={toggleRef} size="md" label={listHidden ? 'Show files' : 'Hide files'} onClick={() => setListHidden(!listHidden)}>
+          <IconButton ref={toggleRef} size="md" label={listHidden ? 'Show files (F)' : 'Hide files (F)'} onClick={() => setListHidden(!listHidden)}>
             <PaneIcon />
           </IconButton>
         )}
@@ -387,8 +516,8 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           onChange={setView}
           options={(
             [
-              { value: 'tree', label: <><Icon name="tree" size={14} /> Tree</>, title: 'Folders' },
-              { value: 'list', label: <><Icon name="list" size={14} /> Path</>, title: 'Flat list with full paths' },
+              { value: 'tree', label: <><Icon name="tree" size={14} /> Tree</>, title: 'Folders (T)' },
+              { value: 'list', label: <><Icon name="list" size={14} /> Path</>, title: 'Flat list with full paths (T)' },
               { value: 'stack', label: <><Icon name="stack" size={14} /> All diffs</>, title: 'Every file diff stacked (classic view)' },
             ] as { value: View; label: ReactNode; title: string }[]
           ).filter((o) => !(split || dialog) || o.value !== 'stack')}
@@ -397,17 +526,17 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           {(Object.keys(STATUS) as Status[])
             .filter((s) => counts.get(s))
             .map((s) => (
-              <button key={s} className={`fx-chip ${s} ${only.has(s) ? 'on' : ''}`} onClick={() => toggleStatus(s)} title={`Show only ${STATUS[s].label.toLowerCase()} files`}>
+              <button key={s} aria-pressed={only.has(s)} className={`fx-chip ${s} ${only.has(s) ? 'on' : ''}`} onClick={() => toggleStatus(s)} title={`Show only ${STATUS[s].label.toLowerCase()} files`}>
                 {STATUS[s].letter} {counts.get(s)}
               </button>
             ))}
           {only.size > 0 && (
-            <button className="fx-chip clear" onClick={() => setOnly(new Set())}>
+            <button className="fx-chip clear" title="Show all files" aria-label="Show all files" onClick={() => setOnly(new Set())}>
               <Icon name="close" size={14} />
             </button>
           )}
         </div>
-        <SearchField className="fx-search" value={search} onChange={setSearch} placeholder="Search files & changes" title="Search file names and changed lines" />
+        <SearchField ref={searchRef} className="fx-search" value={search} onChange={setSearch} placeholder="Search files & changes" title={`Search file names and changed lines (${shortcut('Ctrl', 'F')})`} />
       </div>
       )}
 
@@ -419,9 +548,9 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
           {listHidden ? (
             shown.length === 0 && <EmptyState small>No files match.</EmptyState>
           ) : (
-            <div className="fx-list" ref={listRef} tabIndex={0}>
+            <div className="fx-list" ref={listRef} tabIndex={0} {...(shown.length > 0 && { role: 'tree', 'aria-label': 'Changed files', 'aria-activedescendant': dialog ? undefined : activeRow })}>
               {shown.length === 0 && <EmptyState small>No files match.</EmptyState>}
-              {view === 'tree' || ((split || dialog) && view === 'stack') ? folderRows(tree, 0) : shown.map((f) => fileRow(f, 0, f.path))}
+              {asTree ? folderRows(tree, 0) : shown.map((f) => fileRow(f, 0, f.path))}
             </div>
           )}
           {split && !listHidden && (
@@ -454,20 +583,29 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
               }}
             />
           )}
-          {!dialog && focused && (
+          {!dialog && showing && (
             <div className="fx-diff">
               <div className="fx-diff-head">
-                <span className={`fx-st ${focused.status}`}>{STATUS[focused.status].letter}</span>
-                <span className="mono ellipsis grow" title={focused.oldPath ? `${focused.oldPath} → ${focused.path}` : focused.path}>
-                  {focused.path.includes('/') && <span className="muted">{focused.path.slice(0, focused.path.lastIndexOf('/') + 1)}</span>}
-                  <strong>{focused.path.split('/').pop()}</strong>
-                  {focused.oldPath && <span className="muted"> ← {focused.oldPath.split('/').pop()}</span>}
+                <span className={`fx-st ${showing.status}`}>{STATUS[showing.status].letter}</span>
+                <span className="mono ellipsis grow" title={showing.oldPath ? `${showing.oldPath} → ${showing.path}` : showing.path}>
+                  {showing.path.includes('/') && <span className="muted">{showing.path.slice(0, showing.path.lastIndexOf('/') + 1)}</span>}
+                  <strong>{showing.path.split('/').pop()}</strong>
+                  {showing.oldPath && <span className="muted"> ← {showing.oldPath.split('/').pop()}</span>}
                 </span>
-                {!focused.binary && (
+                {!showing.binary && (
                   <span className="small mono nowrap">
-                    <span className="text-ok">+{focused.additions}</span> <span className="text-danger">−{focused.deletions}</span>
+                    <span className="text-ok">+{showing.additions}</span> <span className="text-danger">−{showing.deletions}</span>
                   </span>
                 )}
+                <span className="row small mono muted nowrap">
+                  <IconButton label="Previous file (↑)" disabled={ordered.length < 2} onClick={() => step(-1)}>
+                    <Icon name="up" />
+                  </IconButton>
+                  {ordered.indexOf(showing) + 1}/{ordered.length}
+                  <IconButton label="Next file (↓)" disabled={ordered.length < 2} onClick={() => step(1)}>
+                    <Icon name="down" />
+                  </IconButton>
+                </span>
                 <div className="hd-more" ref={moreRef}>
                   <button className={`hd-more-btn ${more ? 'on' : ''}`} onClick={() => setMore((m) => !m)} title="View and file actions" aria-haspopup="menu" aria-expanded={more}>
                     <Icon name="more" size={14} />
@@ -481,34 +619,29 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
                           ['split', <Icon name="split" />, 'Side-by-side'],
                         ] as const
                       ).map(([m, ico, label]) => (
-                        <MenuItem key={m} icon={ico} checked={diffMode === m} onClick={() => pickDiffMode(m)}>
+                        <MenuItem key={m} icon={ico} checked={diffMode === m} hint={diffMode === m ? undefined : 'S'} onClick={() => pickDiffMode(m)}>
                           {label}
                         </MenuItem>
                       ))}
                       <MenuSep />
-                      <MenuItem icon={<Icon name="up" />} hint="[" onClick={() => step(-1)}>
-                        Previous file
-                      </MenuItem>
-                      <MenuItem icon={<Icon name="down" />} hint={`] · ${fi + 1}/${ordered.length}`} onClick={() => step(1)}>
-                        Next file
-                      </MenuItem>
-                      <MenuSep />
-                      {atCommit && focused.status !== 'deleted' && (
-                        <MenuItem icon={<Icon name="eye" />} onClick={() => openAt(focused)}>
+                      {canOpen(showing) && (
+                        <MenuItem icon={<Icon name="eye" />} hint="O" onClick={() => openAt(showing)}>
                           View whole file
                         </MenuItem>
                       )}
-                      <MenuItem icon={<Icon name="copy" />} onClick={() => copy(focused.path, 'File path')}>
+                      <MenuItem icon={<Icon name="copy" />} hint="C" onClick={() => copy(showing.path, 'File path')}>
                         Copy path
                       </MenuItem>
-                      <MenuItem icon={<Icon name="folder" />} onClick={() => call('graph:reveal', { repoId, path: focused.path }).catch(showError)}>
+                      <MenuItem icon={<Icon name="folder" />} onClick={() => call('graph:reveal', { repoId, path: showing.path }).catch(showError)}>
                         Show in folder
                       </MenuItem>
                     </Menu>
                   )}
                 </div>
               </div>
-              {byPath.get(focused.path) ? <DiffViewer diff={byPath.get(focused.path)!} highlight={term} hideHeader forceMode={diffMode} blame={atCommit ? { repoId, oldRev: baseRev ?? null, newRev: atCommit } : undefined} /> : <EmptyState small>No textual changes.</EmptyState>}
+              <div className="fx-diff-body" ref={diffRef} role="region" aria-label={`Changes in ${showing.path}`} tabIndex={0}>
+                {byPath.get(showing.path) ? <DiffViewer diff={byPath.get(showing.path)!} highlight={term} hideHeader forceMode={diffMode} blame={atCommit ? { repoId, oldRev: baseRev ?? null, newRev: atCommit } : undefined} /> : <EmptyState small>No textual changes.</EmptyState>}
+              </div>
             </div>
           )}
           </div>
@@ -527,7 +660,7 @@ export function CommitFilesExplorer({ repoId, files, diffs, atCommit, context, d
         {viewing.binary ? (
           <EmptyState>Binary file.</EmptyState>
         ) : (
-          <pre className="file-view">
+          <pre className="file-view" ref={takeFocus} tabIndex={0} role="region" aria-label={viewing.path}>
             {viewing.content.split('\n').map((l, i) => (
               <div key={i}>
                 <span className="ln-view">{i + 1}</span>
