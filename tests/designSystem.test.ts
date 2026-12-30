@@ -18,11 +18,11 @@ const LIMITS = {
   'restyled shared parts': 29,
   'raw colours in markup': 34,
   'inline styles': 240,
-  'hand-written buttons': 652,
+  'hand-written buttons': 650,
   'stories that depend on chance or the clock': 1,
 };
 /** It may only go up. */
-const STORIES = 532;
+const STORIES = 536;
 
 const PACKAGES = ['react', 'react-dom', '@tauri-apps/api', '@xterm/xterm', '@xterm/addon-fit', '@fontsource-variable/inter', 'pdfjs-dist'];
 

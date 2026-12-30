@@ -2,17 +2,15 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AccountsHub } from './AccountsHub';
 import type { ProviderId } from '../../shared/providers';
 import { ACCOUNTS_HUB_EVENT } from '../services/accountsHub';
-import type { UpdateCheck } from '../../shared/api';
 import { call, onNotify } from '../services/api';
 import { useApp } from '../state/AppState';
 import { applyTheme, THEMES, type Theme } from '../services/theme';
 import { AboutDialog, EditionDialog, ShortcutsDialog } from './AppFooter';
-import { Hourglass } from './Hourglass';
-import { Loading } from './ui/Loading';
 import { Modal } from './ui/Modal';
 import { dialogOpen } from './ui/useTopLayer';
 import { SearchField } from './ui/SearchField';
 import { Icon } from './ui/Icon';
+import { UpdateDialog } from './UpdateDialog';
 
 type Dialog = 'shortcuts' | 'cheatsheet' | 'practices' | 'about' | 'edition' | 'update' | 'accounts-hub' | null;
 
@@ -235,71 +233,6 @@ function PracticesDialog({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
-    </Modal>
-  );
-}
-
-// ---------------------------------------------------------------- updates
-
-function UpdateDialog({ onClose }: { onClose: () => void }) {
-  const { info } = useApp();
-  const [res, setRes] = useState<UpdateCheck | null>(null);
-  const [busy, setBusy] = useState(false);
-  const check = async () => {
-    setBusy(true);
-    try {
-      setRes(await call('app:checkUpdate'));
-    } catch {
-      setRes({ current: info?.version ?? '', latest: null, url: null, notes: null, publishedAt: null, status: 'unknown', message: 'Could not check for updates.' });
-    } finally {
-      setBusy(false);
-    }
-  };
-  useEffect(() => {
-    void check();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return (
-    <Modal
-      title="Check for updates"
-      icon={<Icon name="history" />}
-      size="sm"
-      onClose={onClose}
-      busy={busy && !!res}
-      working="Checking for updates"
-      footer={
-        <>
-          <button className="btn" onClick={() => void check()} disabled={busy}>
-            <Hourglass /> Check again
-          </button>
-          <span className="spacer" />
-          {res?.status === 'available' && res.url && (
-            <button className="btn primary" onClick={() => void call('shell:openExternal', { url: res.url! })}>
-              Get v{res.latest}
-            </button>
-          )}
-          <button className={`btn ${res?.status === 'available' ? '' : 'primary'}`} onClick={onClose}>
-            Close
-          </button>
-        </>
-      }
-    >
-      {!res ? (
-        <Loading size="sm" label="Checking for updates" />
-      ) : (
-        <div className={`up-hero ${res.status}`}>
-          <span className="up-ico" aria-hidden>
-            {res.status === 'available' ? <Icon name="up" size={14} /> : res.status === 'up-to-date' ? <Icon name="ok" size={14} /> : '?'}
-          </span>
-          <div>
-            <strong>{res.status === 'available' ? `Version ${res.latest} is available` : res.status === 'up-to-date' ? 'You have the latest version' : 'Could not tell'}</strong>
-            <div className="small muted">
-              {res.message ?? `You are on v${res.current ?? info?.version ?? '…'}${res.latest ? ` · newest is v${res.latest}` : ''}${res.publishedAt ? ` (${new Date(res.publishedAt).toLocaleDateString()})` : ''}.`}
-            </div>
-          </div>
-        </div>
-      )}
-      {res?.status === 'available' && res.notes && <pre className="up-notes">{res.notes}</pre>}
     </Modal>
   );
 }

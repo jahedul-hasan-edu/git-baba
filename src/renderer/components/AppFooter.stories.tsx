@@ -1,5 +1,5 @@
-import { expect, fn, mocked, within } from 'storybook/test';
-import { backend, inApp } from '../../../.storybook/backend';
+import { expect, fn, mocked, waitFor, within } from 'storybook/test';
+import { backend, inApp, newVersion } from '../../../.storybook/backend';
 import preview from '../../../.storybook/preview';
 import { call } from '../services/api';
 import { AboutDialog, AppFooter, EditionDialog, ShortcutsDialog } from './AppFooter';
@@ -18,6 +18,27 @@ export const StatusBar = meta.story({
     const terminal = await canvas.findByRole('button', { name: 'Terminal' });
     const logs = canvas.getByRole('button', { name: 'Logs' });
     await expect(terminal.compareDocumentPosition(logs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  },
+});
+
+/** A newer version was found when the app opened. Its window opens with that answer, without asking GitHub again. */
+export const NewVersion = meta.story({
+  beforeEach: () => backend({ 'app:checkUpdate': newVersion }),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: '1.1.0 available' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Check for updates' }));
+    await expect(dialog.getByText('Version 1.1.0 is available')).toBeVisible();
+    await expect(mocked(call).mock.calls.filter(([channel]) => channel === 'app:checkUpdate')).toHaveLength(1);
+  },
+});
+
+/** Already the newest version: nothing shows. */
+export const NoNewVersion = meta.story({
+  beforeEach: () => backend({ 'app:checkUpdate': { ...newVersion, latest: '1.0.0', status: 'up-to-date' } }),
+  play: async ({ canvas }) => {
+    await waitFor(() => expect(mocked(call)).toHaveBeenCalledWith('app:checkUpdate'));
+    await canvas.findByText('v1.0.0');
+    await expect(canvas.queryByRole('button', { name: /available/ })).toBeNull();
   },
 });
 

@@ -185,6 +185,14 @@ pub async fn title_bar(payload: &Value, env: &Env) -> Outcome {
     Outcome::Done
 }
 
+/// Whether a release can be installed on a Mac: its Mac files are added later than the Windows ones.
+fn has_mac_files(release: &Value) -> bool {
+    let files = release["assets"].as_array().into_iter().flatten();
+    files
+        .filter_map(|f| f["name"].as_str())
+        .any(|name| name.ends_with(".dmg"))
+}
+
 /// `app:checkUpdate`: the newest published version of the app on GitHub.
 pub async fn check_update(_payload: &Value, env: &Env) -> Outcome {
     const REPO: &str = "jahedul-hasan-edu/git-baba";
@@ -243,6 +251,7 @@ pub async fn check_update(_payload: &Value, env: &Env) -> Outcome {
     };
     let outcome: Result<Value, Option<u16>> = async {
         let (mut latest, mut url, mut notes, mut published) = (None, None, None, None);
+        let mut ready = true;
         match get(format!(
             "https://api.github.com/repos/{REPO}/releases/latest"
         ))
@@ -256,6 +265,7 @@ pub async fn check_update(_payload: &Value, env: &Env) -> Outcome {
                     .filter(|b| !b.is_empty())
                     .map(|b| crate::js::slice_utf16(b, 4000));
                 published = r["published_at"].as_str().map(str::to_string);
+                ready = !cfg!(target_os = "macos") || has_mac_files(&r);
             }
             Err(Some(404)) => {
                 // No published release yet: the highest version tag.
@@ -280,6 +290,12 @@ pub async fn check_update(_payload: &Value, env: &Env) -> Outcome {
             return Ok(base("unknown", Some("No published version was found yet.")));
         };
         let available = newer(&latest, &current);
+        if available && !ready {
+            return Ok(base(
+                "up-to-date",
+                Some(&format!("{latest} is on its way to the Mac.")),
+            ));
+        }
         let mut v = base(if available { "available" } else { "up-to-date" }, None);
         v["latest"] = json!(latest.strip_prefix(['v', 'V']).unwrap_or(&latest));
         v["url"] = json!(url);
@@ -797,4 +813,18 @@ pub async fn remote_image(payload: &Value, _env: &Env) -> Outcome {
     }
     use base64::{engine::general_purpose::STANDARD, Engine};
     Outcome::Ok(json!({ "mime": mime, "base64": STANDARD.encode(&body) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_is_for_the_mac_once_its_mac_files_are_there() {
+        let windows = json!({ "assets": [{ "name": "GitBaba-Setup-1.1.0.exe" }, { "name": "SHA256SUMS.txt" }] });
+        let both = json!({ "assets": [{ "name": "GitBaba-Setup-1.1.0.exe" }, { "name": "GitBaba-1.1.0-mac-arm64.dmg" }] });
+        assert!(!has_mac_files(&windows));
+        assert!(has_mac_files(&both));
+        assert!(!has_mac_files(&json!({})));
+    }
 }

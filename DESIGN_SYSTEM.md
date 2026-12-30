@@ -336,6 +336,7 @@ Toasts are only for **results of something that finished**.
 - Bottom right, 12px above the status bar. Today they overlap it by 10px, from reading the CSS.
 - At most 3 at once. The timer pauses on hover and focus. Every toast has ×.
 - One line and one button. No toast if the result is already visible, such as a file moving to Staged.
+- A newer version of the app isn't a toast: "1.2.0 available" stands next to the version in the status bar until the app closes.
 
 ## 2.10 Tables and lists
 

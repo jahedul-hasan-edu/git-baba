@@ -1,4 +1,5 @@
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import type { UpdateCheck } from '../../shared/api';
 import logoUrl from '../assets/logo.png';
 import { call } from '../services/api';
 import { useApp } from '../state/AppState';
@@ -11,17 +12,24 @@ import { Badge } from './ui/Badge';
 import { Icon } from './ui/Icon';
 import { Button } from './ui/Button';
 import { TerminalButton } from './terminal/TerminalButton';
+import { UpdateDialog } from './UpdateDialog';
 
-type Dialog = 'shortcuts' | 'about' | 'edition' | 'logs' | null;
+type Dialog = 'shortcuts' | 'about' | 'edition' | 'logs' | 'update' | null;
 
 /**
- * The slim status footer: app version and edition, Git and secure-storage state, the open repository's
+ * The slim status footer: app version (and a newer one, when there is), Git and secure-storage state, the open repository's
  * terminal, logs, keyboard shortcuts and the edition. Help lives in the header's menu bar (File / Help). Present on every screen.
  */
 export function AppFooter() {
   const { info, view, activeRepoId } = useApp();
   const [dialog, setDialog] = useState<Dialog>(null);
   const logs = useLogs();
+  const [update, setUpdate] = useState<UpdateCheck | null>(null);
+
+  // Asked once, when the app opens. Without an answer nothing shows: the next start asks again.
+  useEffect(() => {
+    call('app:checkUpdate').then((r) => r.status === 'available' && setUpdate(r), () => undefined);
+  }, []);
 
   return (
     <footer className="app-footer">
@@ -29,6 +37,11 @@ export function AppFooter() {
         <img src={logoUrl} alt="" width={14} height={14} draggable={false} />
         Git Baba <span className="ft-ver">v{info?.version ?? '…'}</span>
       </button>
+      {update && (
+        <button className="ft-item ft-update" onClick={() => setDialog('update')} title="See what is new and get it">
+          <Icon name="up" size={14} /> {update.latest} available
+        </button>
+      )}
       {/* Only problems show here: Git missing, or no OS encryption for remembered tokens (both in About). */}
       {info && !info.gitVersion && (
         <span className="ft-item static ft-warn" title="Git was not found on this computer">
@@ -67,6 +80,7 @@ export function AppFooter() {
         Community
       </button>
 
+      {dialog === 'update' && update && <UpdateDialog found={update} onClose={() => setDialog(null)} />}
       {dialog === 'logs' && <LogsDialog entries={logs.entries} onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} onEdition={() => setDialog('edition')} />}

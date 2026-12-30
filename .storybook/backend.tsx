@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import type { Decorator } from '@storybook/react-vite';
 import { mocked } from 'storybook/test';
-import type { ApiMap, Channel } from '../src/shared/api';
+import type { ApiMap, Channel, UpdateCheck } from '../src/shared/api';
 import type { AccountsState, RepoStatus, RepoSummary } from '../src/shared/types';
 import { AppLoader } from '../src/renderer/components/AppLoader';
 import { call, onNotify, onProgress } from '../src/renderer/services/api';
@@ -63,6 +63,16 @@ const accounts: AccountsState = {
   signedOut: [],
   activeAccountId: 'a1',
   encryptionAvailable: true,
+};
+
+/** What `app:checkUpdate` answers when a newer version is out. */
+export const newVersion: UpdateCheck = {
+  current: '1.0.0',
+  latest: '1.1.0',
+  url: 'https://github.com/jahedul-hasan-edu/git-baba/releases/tag/v1.1.0',
+  notes: '- Find and replace in opened files\n- Choose the shell of a new terminal',
+  publishedAt: '2026-12-30T08:48:36Z',
+  status: 'available',
 };
 
 type Answers = { [C in Channel]?: ApiMap[C]['res'] | ((req: ApiMap[C]['req']) => ApiMap[C]['res'] | Promise<ApiMap[C]['res']>) };

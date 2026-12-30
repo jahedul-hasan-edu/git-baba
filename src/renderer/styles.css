@@ -1313,6 +1313,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .ft-item.static { cursor: default; color: var(--text-3); }
 .ft-brand { font-weight: var(--fw-semibold); color: var(--text); }
 .ft-ver { font-family: var(--font-mono); font-weight: var(--fw-regular); color: var(--text-3); }
+.ft-update { color: var(--info); }
 .ft-edition, .about-edition { display: inline-flex; align-items: center; gap: var(--s-2); height: 18px; padding: 0 var(--s-4); border-radius: var(--radius-full); border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-bg); color: var(--ok); font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); cursor: default; }
 .about-edition { margin-top: var(--s-3); }
 .ft-edition-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
