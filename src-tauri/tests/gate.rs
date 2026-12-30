@@ -436,9 +436,9 @@ async fn run_worker(channels: Vec<&'static str>, fixtures: PathBuf) -> Report {
     // Operations the port hands to the original's history, compared with a recorded history:list.
     let (op_tx, mut op_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
     let roots = vec![fixtures.display().to_string()];
-    // The recording run uses a valid key, and the package version (kept equal to Cargo's).
+    // The recording ran with a valid key, as version 4.0.1.
     let env = Env {
-        version: env!("CARGO_PKG_VERSION").to_string(),
+        version: "4.0.1".into(),
         encryption_available: true,
         user_data: fixtures.join("userData"),
         op_log: Some(op_tx),
