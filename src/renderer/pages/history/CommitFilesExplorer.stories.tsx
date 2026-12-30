@@ -1,6 +1,7 @@
 import { expect, waitFor, within } from 'storybook/test';
 import { backend, inApp, repo } from '../../../../.storybook/backend';
 import { commit, diffs, files } from '../../../../.storybook/git';
+import { PRESS_FIND } from '../../../../.storybook/keys';
 import preview from '../../../../.storybook/preview';
 import { CommitFilesExplorer } from './CommitFilesExplorer';
 
@@ -113,7 +114,7 @@ export const Keys = meta.story({
     const tree = await canvas.findByRole('tree', { name: 'Changed files' });
 
     // Search: every match shows, and the arrows go through them while typing.
-    await userEvent.keyboard('{Control>}f{/Control}');
+    await userEvent.keyboard(PRESS_FIND);
     const search = canvas.getByRole('searchbox');
     await expect(search).toHaveFocus();
     await userEvent.keyboard('log');
