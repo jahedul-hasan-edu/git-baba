@@ -23,6 +23,7 @@ import {
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Icon } from '../ui/Icon';
+import { Menu, MenuItem } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 import { Notice } from '../ui/Notice';
 import { useTopLayer } from '../ui/useTopLayer';
@@ -59,6 +60,62 @@ function Pane({ id, focused, onFocus, closable }: { id: string; focused: boolean
   );
 }
 
+/** With more terminals than this, the tabs become one dropdown. */
+const MAX_TABS = 3;
+
+const label = (t: TermTab) => (t.n === 1 ? t.name : `${t.name} · ${t.n}`);
+const TabIcon = ({ running }: { running: boolean }) => (
+  <span className={`term-tab-ic${running ? ' run' : ''}`}>
+    <Icon name="terminal" size={14} />
+  </span>
+);
+
+/** The current terminal's name; its menu lists them all, to switch to one or close it. */
+function TabPicker({ repoId, tabs, current }: { repoId: string; tabs: TermTab[]; current: TermTab }) {
+  const s = useTerminals();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useTopLayer(open, () => setOpen(false), [box, button]);
+  const running = (t: TermTab) => t.panes.some((p) => s.busy[p]);
+  return (
+    <>
+      <button ref={button} className="term-tab term-pick on" title={`${tabs.length} terminals`} aria-label={`Terminal: ${label(current)}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <TabIcon running={running(current)} />
+        <span className="term-tab-name">{label(current)}</span>
+        {current.panes.length > 1 && <span className="term-tab-n">{current.panes.length}</span>}
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M2.5 3.8 5 6.3l2.5-2.5" />
+        </svg>
+      </button>
+      {open && (
+        <Menu ref={box} from={button} align="left" label="Terminals">
+          {tabs.map((t) => (
+            <MenuItem
+              key={t.key}
+              icon={<TabIcon running={running(t)} />}
+              hint={t.panes.length > 1 ? t.panes.length : undefined}
+              checked={t === current}
+              onClick={() => {
+                setOpen(false);
+                selectTab(repoId, t.key);
+              }}
+              onRemove={() => {
+                // It asks first while a command runs, and that question takes the menu's place.
+                if (running(t)) setOpen(false);
+                closeTabKey(repoId, t.key);
+              }}
+              removeLabel={`Close ${label(t)}`}
+            >
+              {label(t)}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+    </>
+  );
+}
+
 function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string; path: string; mode: 'modal' | 'dock'; box?: React.RefObject<HTMLDivElement | null> }) {
   const s = useTerminals();
   const r = repoTerms(s, repoId);
@@ -70,31 +127,32 @@ function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string
     // Nothing is returned: scrollIntoView gives back a promise, which React would call as the clean-up.
     void tabs.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [r.active]);
-  const label = (t: TermTab) => (t.n === 1 ? t.name : `${t.name} · ${t.n}`);
   return (
     <div ref={box} className={`term-panel ${mode}`} {...(mode === 'modal' && { role: 'dialog', 'aria-modal': true, 'aria-label': `Terminal · ${name}`, tabIndex: -1 })}>
       <div className="term-bar">
-        <div className="term-tabs" ref={tabs}>
-          {r.tabs.map((t) => (
-            <div key={t.key} className={`term-tab${t.key === r.active ? ' on' : ''}`} onClick={() => selectTab(repoId, t.key)} onAuxClick={(e) => e.button === 1 && closeTabKey(repoId, t.key)}>
-              <span className={`term-tab-ic${t.panes.some((p) => s.busy[p]) ? ' run' : ''}`}>
-                <Icon name="terminal" size={14} />
-              </span>
-              <span className="term-tab-name">{label(t)}</span>
-              {t.panes.length > 1 && <span className="term-tab-n">{t.panes.length}</span>}
-              <button
-                className="term-tab-x"
-                title="Close terminal" aria-label="Close terminal"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  closeTabKey(repoId, t.key);
-                }}
-              >
-                <Ico d={I.close} size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
+        {tab && r.tabs.length > MAX_TABS ? (
+          <TabPicker repoId={repoId} tabs={r.tabs} current={tab} />
+        ) : (
+          <div className="term-tabs" ref={tabs}>
+            {r.tabs.map((t) => (
+              <div key={t.key} className={`term-tab${t.key === r.active ? ' on' : ''}`} onClick={() => selectTab(repoId, t.key)} onAuxClick={(e) => e.button === 1 && closeTabKey(repoId, t.key)}>
+                <TabIcon running={t.panes.some((p) => s.busy[p])} />
+                <span className="term-tab-name">{label(t)}</span>
+                {t.panes.length > 1 && <span className="term-tab-n">{t.panes.length}</span>}
+                <button
+                  className="term-tab-x"
+                  title="Close terminal" aria-label="Close terminal"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    closeTabKey(repoId, t.key);
+                  }}
+                >
+                  <Ico d={I.close} size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <button ref={plus} className="term-btn" title="New terminal" aria-haspopup="menu" aria-expanded={picking} onClick={() => (picking ? setPicking(false) : void loadShells().then(setPicking))}>
           <Ico d={I.plus} />
         </button>

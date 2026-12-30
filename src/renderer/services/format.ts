@@ -20,6 +20,21 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return '0 seconds ago';
 }
 
+/** "now", "8m", "3h", "2d", "5w", then the date — compact enough for a one-line row. */
+export function shortAgo(iso: string): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60_000));
+  if (m < 1) return 'now';
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  if (d < 14) return `${d}d`;
+  if (d < 70) return `${Math.round(d / 7)}w`;
+  return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d > 330 ? { year: '2-digit' } : {}) });
+}
+
 export function shortDate(iso: string): string {
   const d = new Date(iso);
   return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;

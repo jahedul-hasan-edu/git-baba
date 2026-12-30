@@ -69,20 +69,55 @@ export const NewTerminal = meta.story({
   },
 });
 
-/** With more terminals than fit, the newest is in view and plus stays where it is. */
+const openMany = async (canvasElement: HTMLElement, userEvent: { click: (el: Element) => Promise<void> }, n: number) => {
+  const button = await within(canvasElement).findByRole('button', { name: 'Terminal' });
+  for (let i = 1; i <= n; i++) {
+    await userEvent.click(button);
+    await waitFor(() => expect(canvasElement.querySelectorAll('.term-split')).toHaveLength(i));
+  }
+};
+
+/** Up to three terminals are tabs. */
+export const ThreeTerminals = meta.story({
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await openMany(canvasElement, userEvent, 3);
+    await expect(canvasElement.querySelectorAll('.term-tab')).toHaveLength(3);
+    await expect(canvas.queryByRole('button', { name: /^Terminal: / })).toBeNull();
+  },
+});
+
+/** With more than three the tabs become one dropdown, to switch to a terminal or close it. */
 export const ManyTerminals = meta.story({
   play: async ({ canvas, canvasElement, userEvent }) => {
-    const button = await canvas.findByRole('button', { name: 'Terminal' });
-    for (let i = 1; i <= 12; i++) {
-      await userEvent.click(button);
-      await waitFor(() => expect(canvasElement.querySelectorAll('.term-tab')).toHaveLength(i));
-    }
-    const inView = (el: Element) => {
-      const { left, top, width, height } = el.getBoundingClientRect();
-      return el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
-    };
-    await waitFor(() => expect(inView(canvasElement.querySelector('.term-tab.on')!)).toBe(true));
-    await expect(inView(canvas.getByRole('button', { name: 'New terminal' }))).toBe(true);
+    await openMany(canvasElement, userEvent, 5);
+    const picker = canvas.getByRole('button', { name: 'Terminal: PowerShell · 5' });
+    await userEvent.click(picker);
+    const menu = within(await screen.findByRole('menu', { name: 'Terminals' }));
+    await expect(menu.getAllByRole('menuitemradio')).toHaveLength(5);
+    await expect(menu.getByRole('menuitemradio', { name: 'PowerShell · 5' })).toBeChecked();
+
+    await userEvent.click(menu.getByRole('menuitemradio', { name: 'PowerShell · 2' }));
+    await expect(picker).toHaveAccessibleName('Terminal: PowerShell · 2');
+    await expect(screen.queryByRole('menu')).toBeNull();
+    const shown = [...canvasElement.querySelectorAll<HTMLElement>('.term-split')].map((t) => t.style.display !== 'none');
+    await expect(shown).toEqual([false, true, false, false, false]);
+
+    // Closing one keeps the menu open.
+    await userEvent.click(picker);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Close PowerShell · 4' }));
+    await expect(screen.getAllByRole('menuitemradio')).toHaveLength(4);
+  },
+});
+
+/** Back to three: the tabs are back too. */
+export const BackToTabs = meta.story({
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await openMany(canvasElement, userEvent, 4);
+    await userEvent.click(canvas.getByRole('button', { name: 'Terminal: PowerShell · 4' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Close PowerShell · 4' }));
+    await waitFor(() => expect(canvasElement.querySelectorAll('.term-tab')).toHaveLength(3));
+    await expect(screen.queryByRole('menu')).toBeNull();
+    await expect(canvasElement.querySelector('.term-tab.on')).toHaveTextContent('PowerShell · 3');
   },
 });
 

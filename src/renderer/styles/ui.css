@@ -50,6 +50,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-btn-sm, .btn.sm { min-height: var(--size-sm); padding: 0 var(--s-4); font-size: var(--fs-xs); }
 .ui-btn-icon { width: var(--size); padding: 0; flex: none; }
 .ui-btn-icon.ui-btn-sm { width: var(--size-sm); }
+.ui-btn-round { border-color: var(--border-2); border-radius: var(--radius-full); }
 .btn.block, .ui-btn.block { width: 100%; }
 /* Needs the user's attention before it is used (e.g. a sync that has something waiting). */
 .btn.attention { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn); }
@@ -195,9 +196,23 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-menu-text { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-text > small { display: block; color: var(--text-3); font-size: var(--fs-xs); white-space: normal; }
 .ui-menu-hint { flex: 0 1000 auto; min-width: 0; margin-left: var(--s-5); overflow: hidden; color: var(--text-3); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.ui-menu-row { position: relative; }
+.ui-menu-row > .ui-menu-item { padding-right: var(--size-sm); }
+:where(.ui-menu-row:hover) > .ui-menu-item { background: var(--bg-3); }
+.ui-menu-x { position: absolute; inset: 0 var(--s-1) 0 auto; margin: auto 0; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-3); font-size: var(--fs-sm); line-height: 1; cursor: default; opacity: 0; transition: opacity var(--speed), background var(--speed), color var(--speed); }
+.ui-menu-row:hover .ui-menu-x, .ui-menu-x:focus-visible { opacity: 1; }
+.ui-menu-x:hover { background: var(--bg-4); color: var(--text); }
+.ui-menu-x:focus-visible { outline-offset: -2px; }
 .ui-menu-sep { height: 1px; margin: var(--s-2); background: var(--border); }
 .ui-menu-title { padding: var(--s-3) var(--s-4) var(--s-1); color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
 .ui-menu-head { display: flex; flex-direction: column; margin-bottom: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-4); border-bottom: 1px solid var(--border); }
+/* The row of actions at the bottom of a dropdown to pick from. */
+.ui-menu-acts { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--border); background: var(--bg-3); }
+.ui-menu-acts > button { padding: var(--s-4) var(--s-3); border: 0; border-radius: 0; background: transparent; color: var(--text-2); font-size: var(--fs-xs); cursor: default; }
+.ui-menu-acts > button + button { border-left: 1px solid var(--border); }
+.ui-menu-acts > button:hover:not(:disabled) { background: var(--bg-2); color: var(--text); }
+.ui-menu-acts > button:focus-visible { outline-offset: -2px; }
+.ui-menu-acts > button:disabled { opacity: 0.5; }
 .ui-pick { width: 280px; }
 .ui-pick > .ui-search { margin-bottom: var(--s-2); }
 .ui-pick-list { max-height: 280px; overflow-y: auto; }
@@ -269,12 +284,34 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .modal-header, .modal-footer { flex: none; display: flex; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--s-6); }
 .modal-header { border-bottom: 1px solid var(--border); }
 .modal-header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.modal-header-sub { align-items: flex-start; border-bottom: 0; }
+.modal-titles { flex: 1; display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.modal-sub { display: flex; align-items: center; gap: var(--s-4); min-width: 0; color: var(--text-3); }
 .modal-footer { justify-content: flex-end; border-top: 1px solid var(--border); }
 .modal-body { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--s-6); overflow: auto; }
 .modal-body.modal-flush { display: flex; padding: 0; overflow: hidden; }
 .ui-stack { display: flex; flex-direction: column; gap: var(--s-5); }
 .ui-stack > .field { margin: 0; }
 .ui-affected { max-height: 160px; padding: var(--s-4) var(--s-5); overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-3); font-family: var(--font-mono); font-size: var(--fs-xs); }
+
+/* ---------- action rows: a few big choices, each runs with one click ---------- */
+.ui-actions { display: flex; flex-direction: column; gap: var(--s-4); }
+.ui-action { display: flex; align-items: center; gap: var(--s-5); width: 100%; padding: var(--s-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: default; transition: background var(--speed), border-color var(--speed); }
+.ui-action:hover:not(:disabled) { background: var(--bg-2); border-color: var(--border-2); }
+.ui-action:disabled { opacity: 0.5; }
+.ui-action-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--bg-3); color: var(--text-2); }
+.ui-action-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-heading); }
+.ui-action-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.ui-action-note { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-action-end { flex: none; color: var(--text-2); font-size: var(--fs-sm); }
+.ui-action-lg { padding: var(--s-4); padding-right: var(--s-6); border-color: transparent; border-radius: var(--radius); background: var(--bg-3); }
+.ui-action-lg:hover:not(:disabled) { background: var(--bg-3); border-color: var(--border-control); }
+.ui-action-lg > .ui-action-icon { width: 40px; height: 40px; border-radius: var(--radius); background: var(--bg-4); }
+.ui-action-lg .ui-action-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-4); }
+.ui-action-lg .ui-action-note { white-space: normal; overflow-wrap: anywhere; color: var(--text-2); }
+.ui-action-main, .ui-action-main:hover:not(:disabled) { border-color: color-mix(in srgb, var(--selected-line) 45%, transparent); background: var(--selected-bg); }
+.ui-action-main:hover:not(:disabled) { border-color: var(--selected-line); }
+.ui-action-main > .ui-action-icon { background: var(--primary); color: var(--on-fill); }
 
 /* ---------- notices: messages that belong to what is on screen ---------- */
 .ui-notice {

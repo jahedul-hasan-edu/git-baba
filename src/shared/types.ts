@@ -1060,6 +1060,8 @@ export interface CreateRepoState {
   };
   githubUrl: string | null;
   repoId: string | null;
+  /** The default branch, once it is on GitHub. null: nothing was sent (local only, already there, or left for later). */
+  publishedBranch: string | null;
   /** Shown when the workflow stopped half-way (e.g. GitHub repo created, local setup failed). */
   incomplete: string | null;
   /** Fixes the user can apply for the failed step. */

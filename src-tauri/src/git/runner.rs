@@ -270,6 +270,23 @@ async fn run_git_raw(
     Ok((out.stdout, stderr, code))
 }
 
+/// Stops git and what it started. On Windows `git` is usually a launcher with the real git under it:
+/// stopping only that one would let the download go on.
+async fn stop(child: &mut tokio::process::Child) {
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        let _ = tokio::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .status()
+            .await;
+    }
+    let _ = child.kill().await;
+}
+
 /// A long network run (clone) whose stderr progress lines are reported as they come, that
 /// `cancel` stops, with an idle timeout that output keeps resetting.
 pub async fn run_git_streaming(
@@ -347,11 +364,11 @@ pub async fn run_git_streaming(
     let stderr_r = crate::redact::redact_secrets(&err_text, &secrets);
     match end {
         End::Timeout => {
-            let _ = child.kill().await;
+            stop(&mut child).await;
             Err(fail(None, String::new(), "Git operation timed out"))
         }
         End::Cancelled => {
-            let _ = child.kill().await;
+            stop(&mut child).await;
             let code = child.wait().await.ok().and_then(|s| s.code());
             let mut e = fail(code, stderr_r, "Operation cancelled");
             e.unexpected = false;

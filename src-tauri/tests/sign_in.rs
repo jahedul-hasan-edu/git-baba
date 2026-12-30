@@ -5,103 +5,21 @@
 //! Git talks to `git http-backend` behind HTTP Basic auth (scripts/git-http-standin.cjs), GitHub's
 //! API is the gate's stand-in (scripts/github-standin.cjs), and SSH is a stub that checks the key.
 
+mod support;
+
 use git_baba_lib::ported::common::Repo;
 use git_baba_lib::ported::{auth, dispatch, Env};
 use serde_json::{json, Value};
-use std::io::BufRead;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::process::Command;
+use support::{commit, fixture, git, Server};
 
 const TOKEN: &str = "gbfix_standin_token_0001";
 /// The same account's other sign-in, kept by Git: it may change workflow files.
 const GIT_TOKEN: &str = "gbfix_standin_token_0002";
-const API: &str = "https://127.0.0.1:47321/api/v3";
-
-fn script(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("scripts")
-        .join(name)
-}
-
-fn fixture(name: &str) -> Value {
-    serde_json::from_str(&std::fs::read_to_string(script(name)).unwrap()).unwrap()
-}
-
-/// A Node helper that prints "… listening …" once it is ready; stopped at the end of the test.
-struct Server {
-    child: Child,
-    first: String,
-    log: Arc<Mutex<Vec<String>>>,
-}
-
-impl Server {
-    fn start(name: &str, args: &[&str]) -> Self {
-        let mut child = Command::new("node")
-            .arg(script(name))
-            .args(args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("start node");
-        let mut out = std::io::BufReader::new(child.stdout.take().unwrap());
-        let mut first = String::new();
-        out.read_line(&mut first).unwrap();
-        assert!(first.contains("listening"), "{name}: {first}");
-        let log = Arc::new(Mutex::new(vec![]));
-        let sink = log.clone();
-        std::thread::spawn(move || {
-            for l in out.lines().map_while(Result::ok) {
-                sink.lock().unwrap().push(l);
-            }
-        });
-        Server { child, first, log }
-    }
-
-    fn take_log(&self) -> Vec<String> {
-        // The lines come through a pipe: let the last ones arrive.
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        std::mem::take(&mut self.log.lock().unwrap())
-    }
-}
-
-impl Drop for Server {
-    fn drop(&mut self) {
-        // The whole tree: `node` may be a launcher (a version manager's shim) with node under it.
-        #[cfg(windows)]
-        let _ = Command::new("taskkill")
-            .args(["/PID", &self.child.id().to_string(), "/T", "/F"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(["-c", "user.name=T", "-c", "user.email=t@example.com"])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("git");
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
-
-fn commit(dir: &Path, file: &str) -> String {
-    std::fs::write(dir.join(file), format!("{file}\n")).unwrap();
-    git(dir, &["add", "."]);
-    git(dir, &["commit", "-q", "-m", &format!("Add {file}")]);
-    git(dir, &["rev-parse", "HEAD"])
-}
+/// Its own port, so it can run beside the gate.
+const API_PORT: &str = "47341";
+const API: &str = "https://127.0.0.1:47341/api/v3";
 
 struct World {
     root: PathBuf,
@@ -222,7 +140,7 @@ async fn signs_in_for_real() {
         format!("[user]\n\tname = T\n\temail = t@example.com\n[credential]\n\thelper = \"!f() {{ echo username=standin; echo password={GIT_TOKEN}; }}; f\"\n"),
     )
     .unwrap();
-    let _github = Server::start("github-standin.cjs", &[]);
+    let _github = Server::start("github-standin.cjs", &[API_PORT]);
     let remotes = root.join("remotes");
     let server = Server::start(
         "git-http-standin.cjs",

@@ -14,6 +14,7 @@ import { Toasts } from './components/ui/Toast';
 import { WelcomePage } from './pages/WelcomePage';
 import { AppStateProvider, useApp } from './state/AppState';
 import { leaveLoader, useLoaderPhase, useTask } from './services/loader';
+import { startNav } from './services/navMode';
 import { setPrefsRepo } from './services/repoPrefs';
 import { Icon } from './components/ui/Icon';
 
@@ -48,7 +49,7 @@ function Main() {
         <RepoSwitcher />
         <main className="main">
 <Suspense fallback={<div className="content"><Loading fill /></div>}>
-          {view === 'repo' && activeRepo && (setPrefsRepo(activeRepo.id), <RepoView key={activeRepo.id} />)}
+          {view === 'repo' && activeRepo && (setPrefsRepo(activeRepo.id), startNav(activeRepo), <RepoView key={activeRepo.id} />)}
           {(view === 'welcome' || (view === 'repo' && !activeRepo)) && <WelcomePage />}
           {view === 'history' && <OperationHistoryPage />}
           {view === 'help' && <HelpPage />}

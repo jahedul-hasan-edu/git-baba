@@ -26,6 +26,8 @@ export const Shortcuts = meta.story({
   play: async ({ canvasElement, userEvent }) => {
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Keyboard shortcuts' }));
     const before = dialog.getAllByRole('heading').length;
+    // The → key is drawn as a key; the arrow in "Drag → branch" isn't.
+    await expect(dialog.getAllByText('→').map((el) => el.tagName)).toEqual(['SPAN', 'KBD']);
     await userEvent.type(dialog.getByRole('searchbox', { name: 'Search shortcuts…' }), 'branch');
     await expect(dialog.getAllByRole('heading').length).toBeLessThan(before);
     await expect(dialog.queryByText(/No shortcut matches/)).toBeNull();

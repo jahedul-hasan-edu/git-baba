@@ -619,7 +619,6 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid 
 /* ---- clone dialog ---- */
 .clone-section { margin-bottom: var(--s-5); }
 
-.radio-card.disabled { opacity: 0.5; pointer-events: none; }
 .auth-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-5); background: var(--bg-2); transition: border-color var(--speed); }
 .auth-panel.invalid { border-color: var(--danger); }
 .req { color: var(--danger); font-weight: var(--fw-bold); margin-left: var(--s-1); }
@@ -989,6 +988,7 @@ textarea.masked { -webkit-text-security: disc; }
 
 /* Commit files explorer */
 .fx { display: flex; flex-direction: column; gap: var(--s-4); }
+.fx:focus { outline: none; }
 .fx-toolbar { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
 .fx-chips { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .fx-chip { font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-bold); padding: var(--s-1) var(--s-4); border-radius: var(--radius); border: 1px solid var(--border-2); background: var(--bg-3); color: var(--text-2); cursor: default; }
@@ -1005,6 +1005,7 @@ textarea.masked { -webkit-text-security: disc; }
 .fx-file:hover, .fx-folder:hover { background: var(--bg-3); }
 .fx-file.on { background: color-mix(in srgb, var(--selected-line) 14%, transparent); box-shadow: inset 2px 0 0 var(--selected-line); }
 .fx-folder { color: var(--text-2); font-weight: var(--fw-semibold); }
+.fx-list:focus > .fx-folder.at { background: var(--bg-3); outline: 1px solid var(--accent); outline-offset: -1px; }
 .fx-caret { width: 10px; font-size: var(--fs-xs); color: var(--text-3); }
 .fx-ico { flex: none; width: 16px; text-align: center; font-size: var(--fs-xs); }
 .fx-ico .ui-icon, .hq-opt-dot .ui-icon { width: 14px; height: 14px; }
@@ -2657,11 +2658,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 
 /* ===== Header branch menu: the branch picker's panel, with Branch / Merge / Stash in the footer ===== */
 .bp-pop.hb-pop { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 60; width: 400px; max-width: calc(100vw - 24px); max-height: min(540px, calc(100vh - 140px)); }
-.hb-acts { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); background: var(--bg-3); }
-.hb-acts button { background: transparent; border: 0; border-radius: 0; padding: var(--s-4) var(--s-3); font-size: var(--fs-xs); color: var(--text-2); cursor: default; }
-.hb-acts button + button { border-left: 1px solid var(--border); }
-.hb-acts button:hover:not(:disabled) { background: var(--bg-2); color: var(--text); }
-.hb-acts button:disabled { opacity: 0.5; cursor: default; }
 
 /* The branch picker's headings and rows win over the Best-practices ".bp-*" classes of the same name. */
 .bp-pop .bp-head { display: block; width: auto; position: sticky; top: -4px; z-index: 2; padding: var(--s-3) var(--s-4) var(--s-1); border: 0; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); background: var(--bg-2); cursor: default; }
@@ -3050,6 +3046,7 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .fx-split > .fx-diff { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .fx-split > .fx-diff > :last-child { flex: 1; min-height: 0; overflow: auto; }
 .fx-split > .fx-diff .fx-diff-head { position: static; }
+.fx-diff-body { display: grid; grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 860px) { .fx-split:not(.no-list) { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 35%) 1fr; gap: var(--s-4); } .fx-split > .cx-rail-handle { display: none; } }
 
 /* ===== Calm action windows: result card, compact commit / pull ===== */
@@ -3703,68 +3700,39 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .chg-caught-orb { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; color: var(--ok); background: var(--ok-bg); box-shadow: 0 0 0 8px color-mix(in srgb, var(--ok) 6%, transparent); margin-bottom: var(--s-6); animation: rs-pop .35s ease-out; }
 .chg-caught-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--text); margin-bottom: var(--s-4); }
 .chg-caught-text { max-width: 260px; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text-2); }
-.chg-next { display: flex; flex-direction: column; gap: var(--s-4); }
-.chg-next-row { display: flex; align-items: center; gap: var(--s-5); width: 100%; padding: var(--s-5) var(--s-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: default; transition: background var(--speed), border-color var(--speed); }
-.chg-next-row:hover { background: var(--bg-2); border-color: var(--border-2); }
-.chg-next-ico { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--bg-3); color: var(--text-2); }
-.chg-next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--lh-heading); }
-.chg-next-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-.chg-next-sub { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chg-next-chev { flex: none; color: var(--text-2); font-size: var(--fs-sm); }
 .chg-kbd { flex: none; padding: 1px var(--s-3); border: 1px solid var(--border-2); border-radius: var(--radius-sm); background: transparent; font: var(--fs-xs) var(--font-sans); color: var(--text-2); white-space: nowrap; }
 
-/* Selected commit (workspace right pane): back bar + pager, message card, quick actions, files */
-.cdv { display: flex; flex-direction: column; gap: var(--s-5); margin-bottom: var(--s-3); font-size: var(--fs-sm); }
-.cdv button { font: inherit; margin: 0; box-shadow: none; transform: none; }
-.cdv-svg { flex: none; display: block; }
-.cdv-grow { flex: 1 1 auto; min-width: 0; }
-.cdv-top { display: flex; align-items: center; gap: var(--s-4); }
-.cdv-back { display: inline-flex; align-items: center; gap: var(--s-3); height: 30px; padding: 0 var(--s-4) 0 var(--s-4); border-radius: var(--radius); border: 1px solid var(--border-2); background: transparent; color: var(--text); font-size: var(--fs-sm); font-weight: var(--fw-semibold); cursor: default; white-space: nowrap; }
-.cdv-back:hover { background: var(--bg-3); }
+/* The picked commit: a bar with round buttons, what the commit is, and its files. The lines between them reach the edges
+   of the panel, which has 16px at each side. Rows reach 8px further out than the text above them. */
+.cdv { margin: calc(-1 * var(--s-6)) calc(-1 * var(--s-6)) 0; }
+.cdv-top { display: flex; align-items: center; gap: var(--s-4); box-sizing: border-box; height: var(--repo-bar-h, var(--size-lg)); padding: 0 var(--s-6); border-bottom: 1px solid var(--border); background: var(--chrome); }
+.cdv-about { display: flex; flex-direction: column; gap: var(--s-5); padding: var(--s-6) var(--s-6) var(--s-5); border-bottom: 1px solid var(--border); }
+.cdv-about h2 { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-heading); letter-spacing: 0; }
+.cdv-title { width: 100%; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; text-align: left; cursor: default; }
+.cdv-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cdv-title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cdv-author { display: flex; align-items: center; gap: var(--s-4); }
+.cdv-name { color: var(--text-2); }
+/* Its icon ends where the buttons above and the numbers below do. */
+.cdv-author > .cdv-sha { margin-right: calc(-1 * var(--s-4)); font-family: var(--font-mono); }
 
-.cdv-pager { flex: none; display: inline-flex; align-items: stretch; height: 30px; border: 1px solid var(--border-2); border-radius: var(--radius); overflow: hidden; }
-.cdv-pager button { display: grid; place-items: center; width: 30px; padding: 0; border: none; border-radius: 0; background: transparent; color: var(--text-2); cursor: default; }
-.cdv-pager button:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
-.cdv-pager button:disabled { opacity: 0.5; cursor: default; }
-.cdv-pos { display: grid; place-items: center; padding: 0 var(--s-5); font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; border-left: 1px solid var(--border-2); border-right: 1px solid var(--border-2); }
-.cdv-card { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-5); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); animation: cdv-in 0.16s ease-out; }
-@keyframes cdv-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.cdv-title { margin: 0; font-family: inherit; font-size: var(--fs-sm); font-weight: var(--fw-semibold); letter-spacing: 0; line-height: var(--lh-heading); color: var(--text); cursor: default; overflow-wrap: anywhere; }
+/* The page on its own has the full list with a toolbar below it. */
+.right > .cdv + .fx:not(.fx-compact) { margin-top: var(--s-6); }
 
-.cdv-author { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
-
-.cdv-who { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; line-height: var(--lh-heading); }
-.cdv-name { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cdv-when { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.cdv-sha { flex: none; display: inline-flex; align-items: center; gap: var(--s-3); height: 26px; padding: 0 var(--s-4); border-radius: var(--radius-md); border: 1px solid var(--border-2); background: var(--bg); color: var(--text-2); font-family: var(--font-mono); font-size: var(--fs-xs); cursor: default; }
-.cdv-sha:hover { color: var(--text); border-color: var(--text-3); }
-.cdv-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3) var(--s-4); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
-.cdv-branch { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: var(--s-1) var(--s-4); border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--selected-text); background: var(--selected-bg); }
-.cdv-parent { display: inline-flex; align-items: center; gap: var(--s-2); white-space: nowrap; }
-.cdv-parent button { padding: 0; border: none; background: none; color: var(--text-3); font-family: var(--font-mono); font-size: var(--fs-xs); cursor: default; }
-.cdv-parent button:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
-.cdv-parent button:disabled { cursor: default; }
-.cdv-stat { display: inline-flex; align-items: center; gap: var(--s-2); white-space: nowrap; font-size: var(--fs-xs); }
-.cdv-add { color: var(--ok); }
-.cdv-del { color: var(--danger); }
-
-.cdv-files-h { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2) var(--s-2) var(--s-1); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
-
-.fx-compact { gap: var(--s-2); }
+.cdv-files-h { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4); }
+.fx-compact { gap: 0; margin: 0 calc(-1 * var(--s-4)); }
 .fx-compact .fx-list { padding: 0; border: none; background: transparent; max-height: none; overflow: visible; resize: none; }
-.fx-compact .fx-file { gap: var(--s-4); min-height: 40px; padding-right: var(--s-3); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--fs-sm); box-shadow: none; background: transparent; }
-.fx-compact .fx-file:hover { background: var(--bg-3); }
+.fx-compact .fx-file, .fx-compact .fx-folder { min-height: 30px; }
+.fx-compact .fx-file { gap: var(--s-4); box-shadow: none; }
 .fx-compact .fx-file.on { background: var(--selected-bg); }
 .fx-compact .fx-ico, .fx-compact .fx-bar { display: none; }
-.fx-compact .fx-name { color: var(--text); }
-.fx-compact .fx-dir { color: var(--text-3); }
-.fx-compact .fx-st { width: 16px; height: 16px; border-radius: var(--radius-sm); border: 1px solid currentColor; background: transparent; font-size: var(--fs-xs); font-weight: var(--fw-bold); }
-.fx-compact .fx-st.modified { color: var(--warn); }
-.fx-compact .fx-st.added { color: var(--ok); }
-.fx-compact .fx-st.deleted { color: var(--danger); }
-.fx-compact .fx-st.renamed, .fx-compact .fx-st.copied, .fx-compact .fx-st.typechange { color: var(--info); }
-.fx-compact .fx-num { font-size: var(--fs-xs); }
-.fx-compact .fx-folder { min-height: 32px; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-2); }
+.fx-compact .fx-folder { font-weight: var(--fw-regular); }
+.fx-compact .fx-folder:hover { color: var(--text); }
+.fx-compact .fx-st { width: 18px; height: 18px; box-shadow: inset 0 0 0 1px currentColor; }
+.fx-compact .fx-st.modified { background: var(--warn-bg); color: var(--warn); }
+.fx-compact .fx-st.added { background: var(--ok-bg); color: var(--ok); }
+.fx-compact .fx-st.deleted { background: var(--danger-bg); color: var(--danger); }
+.fx-compact .fx-st.renamed, .fx-compact .fx-st.copied, .fx-compact .fx-st.typechange { background: var(--info-bg); color: var(--info); }
 
 /* ---------- Repository sidebar (replaces the Changes / Code / … tab bar) ---------- */
 .rn-layout { flex: 1; min-height: 0; display: flex; }
@@ -4294,7 +4262,8 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .term-tab { display: inline-flex; align-items: center; gap: var(--s-3); height: 24px; padding: 0 var(--s-2) 0 var(--s-4); border-radius: var(--radius-md); color: var(--text-3); font-size: var(--fs-xs); cursor: default; white-space: nowrap; flex: none; }
 .term-tab:hover { background: var(--bg-3); color: var(--text-2); }
 .term-tab.on { background: var(--bg-4); color: var(--text); }
-.term-tab-ic { display: inline-flex; }
+.term-pick { border: 0; padding-right: var(--s-4); }
+.term-tab-ic { display: inline-flex; vertical-align: -0.2em; }
 .term-tab-ic.run { color: var(--selected-line); }
 .term-tab-n { font-size: var(--fs-xs); padding: 0 var(--s-3); border-radius: var(--radius); background: var(--bg-3); color: var(--text-3); }
 .term-tab-x { display: inline-grid; place-items: center; width: 16px; height: 16px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: default; opacity: 0; }
@@ -4376,28 +4345,12 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .ab-orbs { gap: var(--s-6); }
 .ab-orbs { gap: var(--s-7); }
 
-/* Commit details in the right panel: the Back / pager row sits in the repository-bar zone (like the Changes tabs),
-   and the card starts below the panel's top line and its soft shadow — nothing is drawn across the title. */
-.hist-split > .right.rise:not(.ws-pane):has(.cdv) { padding-top: 0 !important; }
-.hist-split > .right.rise:not(.ws-pane) .cdv-top { box-sizing: border-box; height: var(--repo-bar-h, 54px); align-items: center; }
-.hist-split > .right.rise:not(.ws-pane) .cdv-card { margin-top: var(--s-6); }
-/* The container already spaces its rows by 12px; no extra margin on top of that. */
-.hist-split > .right.rise:not(.ws-pane) .cdv-card { margin-top: 0; }
-.hist-split > .right.rise:not(.ws-pane) .cdv-top { height: calc(var(--repo-bar-h, 54px) - 6px); }
-/* Commit details: a narrower side margin (was 16px). */
-.hist-split > .right.rise:not(.ws-pane):has(.cdv) { padding-left: var(--s-4) !important; padding-right: var(--s-4) !important; }
-
-/* Commit description: a link in the card, the text in a dialog. */
-
-.cdv-desc { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: var(--lh-body); color: var(--text); }
+/* In the side panel the bar is level with the repository bar, and the line under that one (.rise::after) goes on below it. */
+.rise .cdv { margin-top: 0; }
+.rise .cdv-top { border-bottom: 0; }
 
 /* Repository bar: a little shorter (5px above and below, was 8px). */
 .ah-deck { padding-top: var(--s-2); padding-bottom: var(--s-2); }
-
-/* Commit details: Back button and the commit pager are as tall as the Changes / Staged control (42px). */
-.hist-split > .right.rise:not(.ws-pane) .cdv-back { box-sizing: border-box; height: 42px; padding: 0 var(--s-6); border-radius: var(--radius); }
-.hist-split > .right.rise:not(.ws-pane) .cdv-pager { box-sizing: border-box; height: 42px; border-radius: var(--radius); }
-.hist-split > .right.rise:not(.ws-pane) .cdv-pager button { width: 36px; }
 
 /* Snackbar: icon, message and an optional follow-up button; slides in from the corner. */
 
@@ -4562,30 +4515,9 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .ab-orb:hover .ab-orb-l, .ab-orb:focus-visible .ab-orb-l { opacity: 1; }
 .ab-orb.on .ab-orb-l { opacity: 0 !important; }
 
-/* Commit panel header: same height and spacing as the Changes / Staged switch. */
-.cdv-top .cdv-back, .cdv-top .cdv-pager { height: 38px; box-sizing: border-box; }
-
-/* Commit file tree (side panel): the same rows as the Changes tree. */
-.fx-compact .fx-folder { gap: var(--s-3); min-height: 28px; padding-right: var(--s-4); border-radius: var(--radius-md); color: var(--text-2); font-family: inherit; font-size: var(--fs-sm); font-weight: var(--fw-regular); }
-.fx-compact .fx-folder:hover { background: var(--bg-3); color: var(--text); }
-.fx-compact .fx-folder .rn-caret { font-size: var(--fs-sm) !important; line-height: 1; }
-.fx-compact .fx-file { gap: var(--s-4); min-height: 30px; padding-right: var(--s-4); border-radius: var(--radius-md); font-family: inherit; font-size: var(--fs-sm); }
-.fx-compact .fx-name { font-weight: var(--fw-regular); }
-.fx-compact .fx-st { width: 16px; height: 16px; border-radius: var(--radius-sm); border: 0; box-shadow: inset 0 0 0 1px currentColor; font: var(--fw-bold) var(--fs-xs)/1 var(--font-mono); }
-.fx-compact .fx-st.modified { background: var(--warn-bg); color: var(--warn); }
-.fx-compact .fx-st.added { background: var(--ok-bg); color: var(--ok); }
-.fx-compact .fx-st.deleted { background: var(--danger-bg); color: var(--danger); }
-.fx-compact .fx-st.renamed, .fx-compact .fx-st.copied { background: var(--info-bg); color: var(--info); }
-.fx-compact .fx-num { font: var(--fs-xs) var(--font-mono); }
-
-/* Commit side panel: the back bar fills the header band (centred, like Changes / Staged) and stays there; the
-   commit card, actions and changed files scroll beneath it. */
+/* Commit side panel. */
 .hist-split > .right.rise:not(.ws-pane) { overflow-y: auto !important; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; padding-top: 0 !important; padding-bottom: var(--s-6) !important; }
 .hist-split > .right.rise:not(.ws-pane):hover { scrollbar-color: var(--border-2) transparent; }
-.right.rise .cdv-top { position: sticky; top: 0; z-index: 5; height: var(--repo-bar-h, 56px); box-sizing: border-box; margin: 0 calc(-1 * var(--s-6)); padding: 0 var(--s-6); background: var(--chrome); }
-
-.right.rise .cdv { gap: var(--s-5); }
-.right.rise .fx-compact { padding-bottom: var(--s-4); }
 
 /* Design pass. */
 /* History toolbar: keep Linear / Graph clear of the Changes panel's edge. */
@@ -4595,7 +4527,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .ab-name, .ab-pre { line-height: 1.25; }
 
 /* Commit pane: icon-only back; the pane holds still and only the file tree scrolls, like Changes / Staged. */
-.hist-split > .right.rise:not(.ws-pane) .cdv-back { padding: 0 var(--s-5); gap: var(--s-3); }
 .hist-split > .right.rise:not(.ws-pane):has(.fx-compact) { display: flex !important; flex-direction: column; overflow: hidden !important; padding-bottom: 0 !important; }
 /* No :has() here, though it only matters with .fx-compact: together with `> *` it made every change on any page restyle the whole page. */
 .hist-split > .right.rise:not(.ws-pane) > * { flex-shrink: 0; }
@@ -4609,21 +4540,9 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 /* `overflow: hidden` still lets scrollIntoView (focused file) scroll the pane and push the header out of view; clip cannot scroll. */
 .hist-split > .right.rise:not(.ws-pane):has(.fx-compact) { overflow: clip !important; }
 .hist-split > .right.rise:not(.ws-pane) > .fx.fx-compact, .fx.fx-compact > .fx-flow { overflow: clip; }
-/* The pane no longer scrolls, so the header is a plain block (sticky would attach to an outer scroller). */
-.hist-split > .right.rise:not(.ws-pane):has(.fx-compact) .cdv-top { position: relative; top: auto; }
 /* Top band (title bar, tabs, repository bar) lifted above everything below it: one shadow along its bottom edge, the
    same on the left pages and across the panels that rise into the bar (their own overlay sits above their content). */
 
-/* Commit card: the title alone until opened; Actions sits on the title row. */
-.cdv-head { display: flex; align-items: flex-start; gap: var(--s-3); }
-.cdv-head .cdv-title { flex: 1; min-width: 0; padding-top: var(--s-1); }
-.cdv-card:not(.open) .cdv-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.cdv-toggle { flex: none; width: 22px; height: 22px; margin-top: 1px; display: grid; place-items: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-3); cursor: default; }
-.cdv-toggle:hover { background: var(--bg-3); color: var(--text); }
-.cdv-actbtn { flex: none; display: inline-flex; align-items: center; gap: var(--s-2); height: 24px; padding: 0 var(--s-4); border: 1px solid var(--border-2); border-radius: var(--radius-full); background: var(--bg-3); color: var(--text-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); cursor: default; }
-.cdv-actbtn:hover { color: var(--text); border-color: var(--text-3); }
-.cdv-desc.inline { max-height: 180px; overflow: auto; font-size: var(--fs-sm); color: var(--text-2); white-space: pre-wrap; padding-left: 28px; }
-.cdv-card:not(.open) { padding: var(--s-5) var(--s-5); }
 /* One lift for the whole top band. The header casts it on the pages below; a panel that rises into the bar covers
    that part of the header, so it repeats the header's bottom edge exactly: a box as tall as the bar, with the same
    1px line in its last row and the same shadow. Same box, same line, same shadow: the two read as one edge. */
@@ -4631,17 +4550,10 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .app-header { box-shadow: var(--shadow-bar) !important; }
 .rise::after, .rn-changes::after { top: 0; height: var(--repo-bar-h, 0px); box-sizing: border-box; border-top: 0; border-bottom: 1px solid var(--border); background: none !important; box-shadow: var(--shadow-bar); z-index: 40; }
 
-/* Changes tabs and the commit Back / pager row: one bar look — same 40px controls, centred in the
-   repository-bar zone with equal space above and below. */
+/* Changes tabs: 40px controls, centred in the repository-bar zone with equal space above and below. */
 
 /* Every Changes panel (with changes or empty): the switch's margin does the centring, so no extra padding above it. */
 .rise .chg, .rn-changes .chg { padding-top: 0; }
-.hist-split > .right.rise:not(.ws-pane) .cdv-top { height: var(--repo-bar-h, 54px); padding: 0; }
-.cdv-top .cdv-back, .cdv-top .cdv-pager { height: 40px; border-radius: var(--radius); }
-/* Back and pager line up with the card below (same 8px inset) and are as tall as the Changes switch (40px). */
-.hist-split > .right.rise:not(.ws-pane) .cdv-top { margin: 0; }
-.hist-split > .right.rise:not(.ws-pane) .cdv-top .cdv-back, .hist-split > .right.rise:not(.ws-pane) .cdv-top .cdv-pager { height: 40px; }
-.cdv-top .cdv-pager button { width: 36px; }
 /* A blurred shadow fades out at the ends of its box: run the panel's copy 48px past both sides (the panel clips the
    overshoot) so it is as dark at the panel's left edge as the header's shadow right beside it. */
 .rise::after, .rn-changes::after { left: -48px; right: -48px; }
@@ -5013,9 +4925,7 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .nb-pop { position: absolute; top: calc(100% + var(--s-2)); z-index: var(--z-pop); }
 .np-prop > .ui-menu { right: var(--s-5); }
 .prc-typepick .ui-menu, .cc2 .ui-menu { max-width: 420px; }
-.rt-more-item { display: flex; align-items: center; }
 .rt-more-item .ui-menu-text { display: flex; align-items: center; gap: var(--s-4); }
-.rt-more-item:hover .rt-x { opacity: 1; }
 .nb-tag { max-width: 190px; justify-content: flex-start; overflow: hidden; }
 .cx-empty { flex: 1; min-height: 0; }
 .prc-files-empty { grid-column: 1 / -1; }

@@ -407,6 +407,23 @@ function security(req, res, url, rest, next) {
   return null;
 }
 
+// The account's own repositories, for creating and cloning (src-tauri/tests/repo_flows.rs). Their files are
+// on the Git stand-in at GIT_BASE. A name that starts with "have-" exists; any other can be created.
+const GIT_BASE = require.main === module ? process.argv[3] : undefined;
+function accountRepo(req, res, p, raw) {
+  const about = (name, isPrivate) => ({
+    id: 70, name, full_name: `${STANDIN.login}/${name}`, private: isPrivate, default_branch: 'main', owner: { login: STANDIN.login, type: 'User' },
+    html_url: `https://github.com/${STANDIN.login}/${name}`, clone_url: `${GIT_BASE}/${STANDIN.login}/${name}.git`, ssh_url: `git@github.com:${STANDIN.login}/${name}.git`,
+    permissions: { admin: true, push: true, pull: true },
+  });
+  if (p === '/user/repos' && req.method === 'POST') {
+    const body = JSON.parse(raw);
+    return json(res, 201, about(body.name, body.private));
+  }
+  const m = new RegExp(`^/repos/${STANDIN.login}/(have-[^/]+)$`).exec(p);
+  return m && req.method === 'GET' ? json(res, 200, about(m[1], true)) : null;
+}
+
 function rest(req, res, url, raw) {
   const p = url.pathname.replace(/^\/api\/v3/, '');
   if (p === '/user') return json(res, 200, { login: STANDIN.login, name: 'Stand In', id: 1 }, { 'x-oauth-scopes': 'repo, workflow' });
@@ -417,6 +434,10 @@ function rest(req, res, url, raw) {
       { full_name: 'standco/widgets', owner: { login: 'standco' }, name: 'widgets', private: true, fork: false, archived: false, description: 'Widgets', pushed_at: '2024-05-01T00:00:00Z' },
       { full_name: 'standin/notes', owner: { login: 'standin' }, name: 'notes', private: false, fork: true, archived: true, description: null, updated_at: '2024-04-01T00:00:00Z' },
     ]);
+  if (GIT_BASE) {
+    const made = accountRepo(req, res, p, raw);
+    if (made !== null) return made;
+  }
   if (p === '/user' && req.method === 'PATCH') return /echo/.test(raw) ? echo(res, req, url, raw) : json(res, 200, { login: STANDIN.login });
   if (p === '/user/emails') return json(res, 200, [{ email: 'standin@example.com', verified: true, primary: true }, { email: 'old@example.com', verified: 0 }, { email: 'noreply@example.com' }]);
   if (p === '/user/keys' && req.method === 'GET')
@@ -946,5 +967,7 @@ function start(port = STANDIN.port) {
 module.exports = { start };
 
 if (require.main === module) {
-  start().then(() => console.log(`stand-in listening on ${STANDIN.apiBase}`));
+  // node scripts/github-standin.cjs [<port> <address of the Git stand-in>]
+  const port = Number(process.argv[2]) || STANDIN.port;
+  start(port).then(() => console.log(`stand-in listening on https://127.0.0.1:${port}/api/v3`));
 }

@@ -14,6 +14,8 @@ export function useEnclosingModalClose(): (() => void) | null {
 
 interface Props {
   title: ReactNode;
+  /** A line under the title, such as the branches it is about. */
+  sub?: ReactNode;
   icon?: ReactNode;
   onClose: () => void;
   footer?: ReactNode;
@@ -40,9 +42,10 @@ interface Props {
 
 const FIELD = 'input:not(:disabled):not([type="hidden"]):not([readonly]), select:not(:disabled), textarea:not(:disabled):not([readonly])';
 
-export function Modal({ title, icon, onClose, footer, size = 'md', children, flush, alert, dirty, busy, working, progress, stop, locked }: Props) {
+export function Modal({ title, sub, icon, onClose, footer, size = 'md', children, flush, alert, dirty, busy, working, progress, stop, locked }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const subId = useId();
   const [asking, setAsking] = useState(false);
   const typingIn = useRef<Element | null>(null);
   const keepEditing = () => {
@@ -115,10 +118,19 @@ export function Modal({ title, icon, onClose, footer, size = 'md', children, flu
   return createPortal(
     <DialogContext.Provider value={dialog}>
       <div className={`modal-backdrop ${aside ? 'aside' : ''}`}>
-        <div ref={box} className={`modal modal-${size}`} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
-          <div className="modal-header">
+        <div ref={box} className={`modal modal-${size}`} role={alert ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={titleId} aria-describedby={sub ? subId : undefined} tabIndex={-1}>
+          <div className={`modal-header ${sub ? 'modal-header-sub' : ''}`}>
             {icon && <span aria-hidden>{icon}</span>}
-            <h2 id={titleId}>{title}</h2>
+            {sub ? (
+              <div className="modal-titles">
+                <h2 id={titleId}>{title}</h2>
+                <div className="modal-sub" id={subId}>
+                  {sub}
+                </div>
+              </div>
+            ) : (
+              <h2 id={titleId}>{title}</h2>
+            )}
             <IconButton label="Close" onClick={close} disabled={locked || busy}>
               <Icon name="close" size={14} />
             </IconButton>

@@ -220,7 +220,7 @@ Today's buttons are about 33.5px and inputs about 35.5px, so side by side they d
 | Delete, Discard, Remove, Revoke, Abort | `danger`, or `solid` in the final dialog |
 
 - At most one `main` button is visible per view, and one per dialog.
-- **`IconButton`** is square, 26 or 32px. `label` is required and gives both the accessible name and the tooltip (H7).
+- **`IconButton`** is square, 26 or 32px. `label` is required and gives both the accessible name and the tooltip (H7). With `round` it is a circle with a border, only for the 32px buttons in a panel's top bar, such as Back, Newer, Older and ⋯ of a commit.
 - **Split button:** a normal button with an attached arrow that opens a `Menu`.
 - **Toggle:** `aria-pressed`, shown with `--selected-bg`.
 
@@ -261,6 +261,8 @@ One `Menu` replaces about 18 menu styles. It is placed by the existing `menuFit.
 - Disabled items stay visible, with the reason in the tooltip.
 - A menu in a bar or panel that would cut it off gets `from`, its button. It then lies over the whole window, under the button or above it.
 - **`Popover`** is the same box for other content, such as filters or access details.
+- **`MenuActions`** is the row of up to three actions under a dropdown to pick from: Create, Clone, Existing under the repositories; Create, Merge, Stash under the branches.
+- In a menu of open things (tabs, terminals), `onRemove` puts a × at the end of the row. Closing one keeps the menu open.
 
 ## 2.5 Dialogs
 
@@ -272,9 +274,10 @@ One `Menu` replaces about 18 menu styles. It is placed by the existing `menuFit.
 | `full` | Window minus 24px | Same | Diffs, history, compare, expanded terminal | 1200, 1480, 1560 |
 
 - `size` is the only way to set the size. The `.modal:has(…)` rules go away (M1).
-- **Header:** title on the left, × on the right. Icon only if it adds meaning.
+- **Header:** title on the left, × on the right. Icon only if it adds meaning. `sub` is a line under the title, such as the branches it is about; the header then has no line below it.
 - **Body:** 16px padding and the only part that scrolls.
 - **Footer:** on the right, Cancel then the main action. Extra actions go on the left.
+- **2 to 4 ways to go on** are `ActionRow`s in the body: icon, title, one short note. A click runs it, so the footer has only Cancel. The recommended one is `variant="main"` with a badge; one that can't be used stays, with a lock and the reason as its note.
 - A dialog may open an alert dialog on top. Don't go deeper than that.
 - **Warnings go in the body**, right above the footer, using `Notice`. Never in a toast (C1).
 
@@ -302,7 +305,7 @@ Three levels replace eight ways to confirm (M2).
 | Panel | Side | Example |
 | --- | --- | --- |
 | Side panel | Right | Changes, file details |
-| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them |
+| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them. More than three terminals: the tabs become one dropdown |
 
 - Panels push content and never cover it. They don't trap focus.
 - Drag the edge to resize, double-click to reset. The edge can also be focused and moved with arrow keys.
@@ -433,6 +436,7 @@ It stays a CSS class. With 8 tables in the app, a table component isn't worth it
 | Shift+F10, Menu key | Open the item's menu |
 | Ctrl+Enter | Submit from a multi-line field |
 
+- **Changed files beside their diff** (the files of a commit): ↑ and ↓ go from file to file, also from the search field, and unfold what is in the way. ← and → fold and unfold, Page Up and Page Down scroll the diff while the list keeps the keyboard. Only the folders of the picked file start unfolded.
 - Ctrl means Cmd on macOS.
 - Single-letter shortcuts work only when their list is in use. They stop while a dialog or menu is open or someone is typing.
 - All shortcuts live in one list. The handlers and the shortcuts window both read it, so they can't disagree (M11).
@@ -497,7 +501,9 @@ Errors say what happened, then what to do. Technical details stay folded, as `Er
 
 - 32px rows, 16px icons, 8px side padding, 6px radius.
 - The current page has `--selected-bg` and `aria-current="page"`.
-- Two levels at most. Groups can be folded, and the state is remembered.
+- Two levels at most. Groups can be folded, and the state is remembered while the repository's tab is open.
+- A tab opened for the first time has only Branch unfolded, with its History selected; in a linked worktree's folder it is Worktree instead.
+- **A picked commit** (side panel): a bar with Back, Newer, Older and ⋯, then title, author, age and SHA, then its files. The title opens the rest: description, branch, tags, parents, release. The tree has one level: every folder with changes by its own name, with its parent only when two have the same name.
 - When collapsed to 48px, it shows icons with tooltips.
 
 ## 4.3 Header
@@ -561,7 +567,7 @@ src/renderer/
 
 | In `components/ui/` | From |
 | --- | --- |
-| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `Badge`, `Breadcrumb`, `MiddleText`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
+| `Button`, `IconButton`, `Field`, `Notice`, `Menu`, `Popover`, `Tabs`, `Segmented`, `ListRow`, `EmptyState`, `ActionRow`, `Badge`, `Breadcrumb`, `MiddleText`, `Tooltip`, `Icon`, `Baba`, `Loading` | New |
 | `Modal`, `ConfirmDialog`, `Select`, `ErrorPanel`, `Toast` | Moved and improved |
 | `Avatar` | Replaces about 7 versions |
 | `useTopLayer` | One hook for Escape, outside click and focus. Used by `Modal`, `Menu`, `Popover` and `Select` |
@@ -577,10 +583,13 @@ src/renderer/
 | Prop | Values | Used by |
 | --- | --- | --- |
 | `variant` | `main`, `neutral`, `quiet`, `danger` | `Button`, `IconButton` |
+| `variant` | `main`, `neutral` | `ActionRow` |
 | `tone` | `neutral`, `info`, `ok`, `warn`, `danger` | `Notice`, `Badge`, `Toast` |
 | `size` | `sm`, `md` (default) | `Button`, `IconButton`, `Segmented`, `ListRow` |
 | `size` | `sm`, `md`, `lg`, `full` | `Modal` |
+| `size` | `md` (default) in a panel, `lg` in a dialog | `ActionRow` |
 | `busy` | true, false | `Button`, `Modal` |
+| `round` | true, false | `IconButton` in a panel's top bar |
 
 - Two-line rows are `ListRow` with `meta` on its own line, not another size.
 - Shared parts take no `style` prop. `className` is for position only, not for look.

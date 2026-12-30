@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, type ComponentProps, type React
 import { createPortal } from 'react-dom';
 import { useMenuFit, useMenuFrom } from '../menuFit';
 import { rove } from './rove';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 interface MenuProps extends ComponentProps<'div'> {
   /** What the menu acts on, for screen readers. */
@@ -80,10 +80,35 @@ interface MenuItemProps extends RowProps {
   danger?: boolean;
   /** Makes it a choice, with a tick when it is the current one. */
   checked?: boolean;
+  /** For a list of open things: a × at the end of the row (also the middle mouse button) closes this one, and the menu stays open. */
+  onRemove?: () => void;
+  /** What × does, such as "Close harbor". */
+  removeLabel?: string;
 }
 
-export function MenuItem({ danger, checked, className = '', ...rest }: MenuItemProps) {
-  return <Row {...rest} role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} ticked={checked} className={danger ? `ui-menu-danger ${className}` : className} />;
+export function MenuItem({ danger, checked, onRemove, removeLabel, className = '', ...rest }: MenuItemProps) {
+  const row = <Row onAuxClick={onRemove && ((e) => e.button === 1 && onRemove())} {...rest} role={checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={checked} ticked={checked} className={danger ? `ui-menu-danger ${className}` : className} />;
+  if (!onRemove) return row;
+  return (
+    <div className="ui-menu-row" role="none">
+      {row}
+      <button
+        type="button"
+        role="menuitem"
+        className="ui-menu-x"
+        title={removeLabel}
+        aria-label={removeLabel}
+        onClick={(e) => {
+          e.stopPropagation();
+          // The row is about to go: the menu keeps the focus, so the arrow keys still work.
+          e.currentTarget.closest<HTMLElement>('[role="menu"]')?.focus({ preventScroll: true });
+          onRemove();
+        }}
+      >
+        ×
+      </button>
+    </div>
+  );
 }
 
 /** The same row in a list to pick from (inside role="listbox"), often under a SearchField. */
@@ -95,6 +120,17 @@ export const MenuSep = () => <div className="ui-menu-sep" role="separator" />;
 
 /** Names the items under it. */
 export const MenuTitle = ({ children }: { children: ReactNode }) => <div className="ui-menu-title">{children}</div>;
+
+/** Up to three actions in one row, at the bottom of a dropdown to pick from (branches, repositories). */
+export const MenuActions = ({ children }: { children: ReactNode }) => <div className="ui-menu-acts">{children}</div>;
+
+export function MenuAction({ icon, children, ...rest }: Omit<ComponentProps<'button'>, 'type'> & { icon: IconName }) {
+  return (
+    <button {...rest} type="button">
+      <Icon name={icon} size={14} /> {children}
+    </button>
+  );
+}
 
 /** What a right-click menu belongs to: the name, then one short fact. */
 export const MenuHead = ({ name, children }: { name: ReactNode; children?: ReactNode }) => (

@@ -6,6 +6,7 @@ pub mod code;
 pub mod commit;
 pub mod conflicts;
 pub mod errors;
+pub mod first_publish;
 pub mod history;
 pub mod history_actions;
 pub mod parsers;

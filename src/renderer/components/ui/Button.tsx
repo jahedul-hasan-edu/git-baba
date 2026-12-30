@@ -61,11 +61,13 @@ export function Button({ variant = 'neutral', size = 'md', solid, busy, icon, cl
 interface IconButtonProps extends Omit<ButtonProps, 'solid' | 'icon' | 'busy' | 'title' | 'aria-label'> {
   /** Names the button for screen readers and in its tooltip. */
   label: string;
+  /** A circle with a border: the buttons in a panel's top bar. */
+  round?: boolean;
 }
 
-export function IconButton({ label, variant = 'quiet', size = 'sm', className = '', type = 'button', children, ...rest }: IconButtonProps) {
+export function IconButton({ label, variant = 'quiet', size = 'sm', round, className = '', type = 'button', children, ...rest }: IconButtonProps) {
   return (
-    <button {...rest} type={type} className={look(variant, size, false, `ui-btn-icon ${className}`)} title={label} aria-label={label}>
+    <button {...rest} type={type} className={look(variant, size, false, `ui-btn-icon ${round ? 'ui-btn-round ' : ''}${className}`)} title={label} aria-label={label}>
       {children}
     </button>
   );

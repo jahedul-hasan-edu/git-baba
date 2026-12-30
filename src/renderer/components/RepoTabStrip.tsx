@@ -198,21 +198,19 @@ export function RepoTabStrip() {
         createPortal(
         <Menu ref={moreRef} at={more} className="rt-more-menu" label="More repositories">
           {hidden.map((r) => (
-            <div key={r.id} className="rt-more-item" role="none">
-              <MenuItem
-                onClick={() => {
-                  setMore(null);
-                  selectRepo(r.id);
-                }}
-                onAuxClick={(e) => e.button === 1 && close(r.id)}
-                title={r.path}
-              >
-                <TabBody r={r} />
-              </MenuItem>
-              <button className="rt-x" role="menuitem" onClick={() => close(r.id)} aria-label={`Close ${r.name}`} title="Close tab">
-                ×
-              </button>
-            </div>
+            <MenuItem
+              key={r.id}
+              className="rt-more-item"
+              onClick={() => {
+                setMore(null);
+                selectRepo(r.id);
+              }}
+              onRemove={() => close(r.id)}
+              removeLabel={`Close ${r.name}`}
+              title={r.path}
+            >
+              <TabBody r={r} />
+            </MenuItem>
           ))}
         </Menu>,
           document.body,

@@ -41,6 +41,15 @@ export const Default = meta.story({
   },
 });
 
+/** What it is about, in a line under the title. */
+export const WithSub = meta.story({
+  args: { sub: <span className="branch-pill">feature/login-form</span> },
+  play: async ({ canvasElement }) => {
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Rename branch' });
+    await expect(dialog).toHaveAccessibleDescription('feature/login-form');
+  },
+});
+
 /** Something was typed: closing asks first. */
 export const AsksBeforeDiscarding = meta.story({
   args: { dirty: true },

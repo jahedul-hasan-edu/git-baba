@@ -7,7 +7,6 @@ import type {
   ErrorAction,
   FriendlyError,
   NewBranchChanges,
-  SwitchFileState,
   SwitchStrategy,
 } from '../../shared/types';
 import { Footer, useAuthState } from './branchDialogParts';
@@ -19,6 +18,8 @@ import { useApp } from '../state/AppState';
 import { PublishChanges } from './PublishChanges';
 import { ChangesChoice, changesSummary } from './ChangesChoice';
 import { Notice } from '../components/ui/Notice';
+import { ActionRow } from '../components/ui/ActionRow';
+import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { Loading } from '../components/ui/Loading';
@@ -29,11 +30,10 @@ export { MergeBranchesDialog } from './BranchMergeDialog';
 // Switch branches (with uncommitted changes)
 // ---------------------------------------------------------------------------
 
-const STATE_INFO: Record<SwitchFileState, { label: string; cls: string; help: string }> = {
-  safe: { label: 'comes along', cls: 'ok', help: 'Unchanged on the target branch — your edit simply comes along.' },
-  merges: { label: 'merges cleanly', cls: 'info', help: 'Changed on the target branch too, but your edits merge without overlapping.' },
-  conflict: { label: 'conflict', cls: 'danger', help: 'Your edits and the target branch overlap — you decide line by line.' },
-  blocked: { label: 'exists on target', cls: 'warn', help: 'This untracked file of yours also exists on the target branch.' },
+/** "RepoNav.tsx differs" or "RepoNav.tsx and 2 more differ": the files that are in the way. */
+const inTheWay = (files: BranchSwitchPreview['files'], one: string, more: string) => {
+  const name = files[0]?.path.split('/').filter(Boolean).pop() ?? 'A file';
+  return files.length > 1 ? `${name} and ${files.length - 1} more ${more}` : `${name} ${one}`;
 };
 
 export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { repoId: string; target: string; kind: 'local' | 'remote'; onClose: () => void; onDone: () => void }) {
@@ -58,9 +58,8 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
   const [heldBy, setHeldBy] = useState<string | null>(null);
   const [preview, setPreview] = useState<BranchSwitchPreview | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
-  const [strategy, setStrategy] = useState<SwitchStrategy>('carry');
-  const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<SwitchFileState | 'all'>('all');
+  /** The action that runs. */
+  const [running, setRunning] = useState<SwitchStrategy | null>(null);
 
   /** A refusal with nothing to decide (a merge in progress, …): one line in a snackbar, no window. */
   const snack = (err: unknown) => {
@@ -72,7 +71,7 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
 
   const execute = useCallback(
     async (p: BranchSwitchPreview, s: SwitchStrategy) => {
-      setBusy(true);
+      setRunning(s);
       setError(null);
       try {
         const r = await call('git:switchExecute', { repoId, confirmationId: p.confirmationId, strategy: s });
@@ -81,14 +80,17 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
         onDone();
         if (r.outcome === 'conflicts') setRepoTab('changes');
       } catch (err) {
+        // A review counts for one try, so the next pick needs a new one.
+        const again = p.files.length > 0 ? await call('git:switchPreview', { repoId, target, kind }).catch(() => null) : null;
         // Nothing to decide here (no uncommitted files): a refusal is just a snackbar.
-        if (p.files.length === 0) return snack(err);
+        if (!again?.files.length) return snack(err);
+        setPreview(again);
         setError(toFriendly(err));
-        setBusy(false);
+        setRunning(null);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [repoId, toast, onDone, setRepoTab],
+    [repoId, target, kind, toast, onDone, setRepoTab],
   );
 
   // Checks once (React runs mount effects twice in development).
@@ -110,7 +112,6 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
       .then((p) => {
         if (!p) return;
         setPreview(p);
-        setStrategy(p.recommended);
         // Nothing uncommitted: there is nothing to decide, switch right away.
         if (p.files.length === 0) {
           setProgress(`Switching to ${p.target}…`);
@@ -154,131 +155,100 @@ export function SwitchBranchDialog({ repoId, target, kind, onClose, onDone }: { 
   }
 
   // Checking, or switching with nothing to decide: only the progress snackbar shows.
-  if (!error && (!preview || preview.files.length === 0)) return null;
+  if (!preview || preview.files.length === 0) return null;
 
-  const counts = (preview?.files ?? []).reduce<Record<SwitchFileState, number>>((acc, f) => ({ ...acc, [f.state]: acc[f.state] + 1 }), { safe: 0, merges: 0, conflict: 0, blocked: 0 });
-  const shown = (preview?.files ?? []).filter((f) => filter === 'all' || f.state === filter);
-  const options: { id: SwitchStrategy; title: string; body: ReactNode; disabled: string | null }[] = preview
-    ? [
-        {
-          id: 'carry',
-          title: 'Bring my changes along',
-          body: 'Plain switch. Your uncommitted files stay exactly as they are.',
-          disabled: preview.canCarry ? null : `Not possible: ${counts.merges + counts.conflict + counts.blocked} file(s) differ on ${preview.target} and Git would refuse to overwrite them.`,
-        },
-        {
-          id: 'stash-apply',
-          title: 'Stash, switch and re-apply my changes',
-          body:
-            counts.conflict > 0 ? (
-              <>
-                Your changes are merged into {preview.target}. <strong>{counts.conflict} file(s) will conflict</strong> — you resolve them interactively in the Conflicts tab. A backup stash is kept until you finish, so you can undo at any time.
-              </>
-            ) : (
-              <>Your changes are merged into {preview.target}{counts.merges ? ` (${counts.merges} file(s) merge automatically)` : ''}. A backup stash protects them during the switch.</>
-            ),
-          disabled: preview.canReapply ? null : `Not possible automatically: ${counts.blocked} untracked file(s) also exist on ${preview.target}.`,
-        },
-        {
-          id: 'stash',
-          title: 'Stash my changes and switch',
-          body: <>Your changes are saved in a named stash and {preview.target} opens clean. Apply or pop the stash later from Branches & stash.</>,
-          disabled: null,
-        },
-      ]
-    : [];
-  const chosenDisabled = options.find((o) => o.id === strategy)?.disabled;
+  const { files, current, createsLocalFrom } = preview;
+  const to = preview.target;
+  const conflicts = files.filter((f) => f.state === 'conflict').length;
+  const count = files.length === 1 ? 'file' : `${files.length} files`;
+  const choices: { id: SwitchStrategy; icon: ReactNode; title: string; note: string; badge?: ReactNode; blocked?: boolean }[] = [
+    {
+      id: 'carry',
+      icon: <Icon name="forward" />,
+      title: 'Bring changes as-is',
+      note: preview.canCarry ? 'Your files stay as they are' : `Blocked: ${inTheWay(files.filter((f) => f.state !== 'safe'), 'differs', 'differ')} on ${to}`,
+      blocked: !preview.canCarry,
+    },
+    {
+      id: 'stash-apply',
+      icon: <Icon name="archive" />,
+      title: 'Stash, switch & re-apply',
+      note: !preview.canReapply
+        ? `Blocked: ${inTheWay(files.filter((f) => f.state === 'blocked'), 'is', 'are')} already on ${to}`
+        : conflicts > 0
+          ? `Resolve ${conflicts === 1 ? 'it' : 'them'} on ${to}. A backup stash is kept.`
+          : `Your changes follow you to ${to}${files.some((f) => f.staged) ? ', unstaged' : ''}`,
+      badge: preview.canReapply && conflicts > 0 && <Badge tone="warn">{preview.predictionAvailable ? `${conflicts} conflict${conflicts === 1 ? '' : 's'}` : `${conflicts} may conflict`}</Badge>,
+      blocked: !preview.canReapply,
+    },
+    { id: 'stash', icon: <Icon name="box" />, title: 'Stash & switch clean', note: 'Changes wait in a stash' },
+  ];
 
   return (
     <Modal
-      title={preview ? `Switch ${preview.current ?? 'detached HEAD'} → ${preview.target}` : 'Switch branch'}
+      title="Switch branch"
+      sub={
+        <>
+          <span className="branch-pill ellipsis" title={current ?? undefined}>
+            {current ?? 'detached HEAD'}
+          </span>
+          <Icon name="forward" size={14} />
+          <span className="branch-pill ellipsis" title={to}>
+            {to}
+          </span>
+          {createsLocalFrom && <Badge title={`Creates the local branch ${to} from ${createsLocalFrom}`}>New</Badge>}
+        </>
+      }
+      size="sm"
       onClose={onClose}
-      busy={busy}
-      working={`Switching to ${preview?.target ?? target}`}
-      size="lg"
+      busy={!!running}
+      working={`Switching to ${to}`}
       footer={
         <>
-          <button
-            className="btn ghost"
-            disabled={busy}
-            onClick={() => {
-              onClose();
-              setRepoTab('changes');
-            }}
-          >
-            Commit them first instead
-          </button>
-          <span className="spacer" />
-          <button className="btn cancel" onClick={onClose} disabled={busy}>
+          <span className="grow small muted">Pick an action to switch</span>
+          <Button onClick={onClose} disabled={!!running}>
             Cancel
-          </button>
-          <Button variant="main" busy={busy} disabled={!preview || !!chosenDisabled} onClick={() => preview && execute(preview, strategy)}>
-            {`Switch to ${preview?.target ?? target}`}
           </Button>
         </>
       }
     >
-      {error && <ErrorPanel error={error} />}
-      {preview && (
-        <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
-          <div>
-            <Notice tone="warn">
-              You have <strong>{preview.files.length} uncommitted file(s)</strong> on {preview.current ?? 'detached HEAD'}. Nothing is lost whichever option you choose — Git Baba checked how each file fares on{' '}
-              <strong>{preview.target}</strong> without changing anything.
-            </Notice>
-            <dl className="kv mb">
-              <dt>Target</dt>
-              <dd>
-                <span className="branch-pill">{preview.target}</span> <span className="mono small muted">{preview.targetOid.slice(0, 10)}</span> {preview.targetSubject}
-              </dd>
-              {preview.createsLocalFrom && (
-                <>
-                  <dt>Creates</dt>
-                  <dd>
-                    local branch {preview.target} tracking {preview.createsLocalFrom}
-                  </dd>
-                </>
-              )}
-            </dl>
-            <div className="row wrap mb" style={{ gap: 6 }}>
-              <button className={`chip-filter ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>
-                All {preview.files.length}
-              </button>
-              {(Object.keys(STATE_INFO) as SwitchFileState[])
-                .filter((s) => counts[s] > 0)
-                .map((s) => (
-                  <button key={s} className={`chip-filter ${filter === s ? 'on' : ''}`} onClick={() => setFilter(s)} title={STATE_INFO[s].help}>
-                    <span className={`badge ${STATE_INFO[s].cls}`}>{STATE_INFO[s].label}</span> {counts[s]}
-                  </button>
-                ))}
-            </div>
-            <div className="card" style={{ maxHeight: 260, overflow: 'auto', padding: 6 }}>
-              {shown.map((f) => (
-                <div key={f.path} className="row small" style={{ padding: '3px 4px' }} title={STATE_INFO[f.state].help}>
-                  <span className="mono grow ellipsis">
-                    {f.path} {f.kind === 'untracked' ? <span className="muted">(new)</span> : f.staged ? <span className="muted">(staged)</span> : null}
-                  </span>
-                  <span className={`badge ${STATE_INFO[f.state].cls}`}>{STATE_INFO[f.state].label}</span>
-                </div>
-              ))}
-            </div>
-            {!preview.predictionAvailable && <div className="small muted mt">Conflict prediction is not available with this Git version; files changed on both sides are treated as possible conflicts.</div>}
-          </div>
-          <div>
-            <h3>How should your changes be handled?</h3>
-            {options.map((o) => (
-              <label key={o.id} className={`radio-card ${strategy === o.id ? 'selected' : ''} ${o.disabled ? 'disabled' : ''}`}>
-                <input type="radio" checked={strategy === o.id} disabled={!!o.disabled} onChange={() => setStrategy(o.id)} />
-                <div>
-                  <strong>{o.title}</strong> {preview.recommended === o.id && <span className="badge ok">recommended</span>}
-                  <div className="small muted">{o.disabled ?? o.body}</div>
-                </div>
-              </label>
-            ))}
-            {preview.files.some((f) => f.staged) && strategy !== 'carry' && <div className="small muted">Note: after re-applying, previously staged files are unstaged (their content is unchanged).</div>}
-          </div>
+      <div className="ui-stack">
+        {error && <ErrorPanel error={error} />}
+        <div className="row">
+          <i className="ui-dot ui-dot-warn" aria-hidden />
+          <span>
+            <strong>
+              {files.length} uncommitted file{files.length === 1 ? '' : 's'}
+            </strong>{' '}
+            <span className="muted">· nothing is lost</span>
+          </span>
         </div>
-      )}
+        <div className="ui-actions">
+          {choices.map(({ id, blocked, badge, ...row }) => (
+            <ActionRow
+              key={id}
+              {...row}
+              size="lg"
+              variant={preview.recommended === id ? 'main' : 'neutral'}
+              badge={badge || (preview.recommended === id && <Badge tone="ok">Recommended</Badge>)}
+              disabled={blocked || !!running}
+              aria-busy={running === id || undefined}
+              onClick={() => void execute(preview, id)}
+            />
+          ))}
+          <ActionRow
+            size="lg"
+            icon={<Icon name="commit" />}
+            title="Commit first"
+            note={`Stay here and commit the ${count}`}
+            disabled={!!running}
+            onClick={() => {
+              onClose();
+              setRepoTab('changes');
+            }}
+          />
+        </div>
+      </div>
     </Modal>
   );
 }

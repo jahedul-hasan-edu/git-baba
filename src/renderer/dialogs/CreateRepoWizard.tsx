@@ -159,7 +159,8 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
     const r = state?.repoId ? repos.find((x) => x.id === state.repoId) : null;
     if (r) {
       onCreated(r);
-      toast(`${r.name} is ready. Review its files in Changes and make the first commit.`);
+      if (state?.publishedBranch) toast(`Created ${r.name} · ${state.publishedBranch} published`);
+      else toast(state?.summary.localOnly ? `${r.name} is ready. Review its files in Changes and make the first commit.` : `${r.name} is ready.`);
     }
     onClose();
   };
@@ -178,6 +179,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
     if (state && state.phase !== 'done' && state.phase !== 'cancelled') {
       try {
         setState(await call('create:cancel', { workflowId: state.workflowId }));
+        if (state.repoId) bump(); // it is in the list already: only its publish was left
         return;
       } catch {
         // workflow already gone
@@ -352,6 +354,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
   const done = s.phase === 'done';
   const failed = s.phase === 'failed';
   const cancelled = s.phase === 'cancelled';
+  const publishFailed = s.steps.some((x) => x.id === 'publish' && x.status === 'failed');
 
   return (
     <Modal
@@ -389,7 +392,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
                 </button>
               ))}
               <button className="btn primary" onClick={() => wf(() => call('create:retry', { workflowId: s.workflowId }))} disabled={busy}>
-                {s.incomplete ? 'Retry local setup' : 'Retry'}
+                {s.incomplete && !publishFailed ? 'Retry local setup' : 'Retry'}
               </button>
             </>
           )}
@@ -430,7 +433,7 @@ export function CreateRepoWizard({ onClose, onCreated, from }: { onClose: () => 
       )}
       {done && (
         <Notice tone="ok">
-          <strong>Created.</strong> Make the first commit in Changes.
+          <strong>Created.</strong> {s.summary.localOnly && 'Make the first commit in Changes.'}
         </Notice>
       )}
       <WorkflowSteps steps={s.steps} onReviewAuth={awaitingAuth ? () => setCredKey((k) => k + 1) : undefined} />

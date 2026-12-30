@@ -247,7 +247,7 @@ pub async fn prepare(payload: &Value, env: &Env) -> Outcome {
 }
 
 /// GitHub refused the push only because the sign-in may not change workflow files.
-fn refused_for_workflows(e: &HistoryError) -> bool {
+pub(super) fn refused_for_workflows(e: &HistoryError) -> bool {
     matches!(e, HistoryError::Git(e) if friendly_from_git_error("Push", e)["code"] == "workflow-permission")
 }
 
