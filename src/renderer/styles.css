@@ -274,7 +274,7 @@ mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inhe
 
 /* ---------- code tab ---------- */
 .code-page { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: var(--s-6); align-items: start; }
-.code-main { min-width: 0; }
+.code-main { min-width: 0; container: explorer / inline-size; }
 
 kbd { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid var(--border-2); border-bottom-width: 2px; border-radius: var(--radius-sm); padding: 0 var(--s-3); color: var(--text-3); }
 .ref-picker { position: relative; }
@@ -289,6 +289,7 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid 
 
 .code-card { padding: 0; overflow: hidden; }
 .code-card:not(.flush-card) { padding: var(--s-5) var(--s-6); }
+.flush-card { container-type: inline-size; }
 .last-commit { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--s-5); background: var(--bg-3); border-bottom: 1px solid var(--border); }
 .file-table { display: flex; flex-direction: column; }
 .file-tr { display: grid; grid-template-columns: 22px minmax(140px, 1.1fr) minmax(0, 2fr) 70px 110px; align-items: center; gap: var(--s-4); padding: var(--s-3) var(--s-5); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); cursor: default; animation: gb-row 0.2s ease-out both; transition: background var(--speed); }
@@ -382,8 +383,11 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); border: 1px solid 
 @media (max-width: 1150px) {
   .code-page { grid-template-columns: minmax(0, 1fr); }
   .about { position: static; }
+}
+/* The table's own width counts: the Changes panel beside it leaves it narrow in a wide window too. */
+@container (max-width: 480px) {
   .file-tr { grid-template-columns: 22px minmax(120px, 1fr) minmax(0, 1.4fr) 90px; }
-  .file-tr .fsize { display: none; }
+  .file-tr .fsize, .last-commit > .mono { display: none; }
 }
 
 /* ---------- PR access fix assistant ---------- */
@@ -2599,7 +2603,13 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .ct-note { display: block; font-size: var(--fs-xs); color: var(--text-3); padding: var(--s-2) var(--s-4); border: 0; background: none; text-align: left; }
 .ct-show { flex: none; align-self: flex-start; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg-2); color: var(--text-2); cursor: default; animation: bp-in 0.15s ease-out; }
 .ct-show:hover { color: var(--text); border-color: var(--accent); }
-@media (max-width: 900px) { .ct { width: 200px; } }
+/* The tree and the files don't both fit: the files list the folders too. */
+@container explorer (max-width: 600px) { .code-explore > .ct, .code-actions > .ct-show { display: none; } }
+@container explorer (max-width: 420px) {
+  .code-actions { flex-wrap: wrap; }
+  .code-actions > .code-search { order: 1; flex-basis: 100%; }
+  .code-actions > .code-more { margin-left: auto; }
+}
 
 /* ---------------- Code tab: line history ---------------- */
 .code-lines.blamed td.ln[data-b] { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--bl) 65%, transparent); }
@@ -2658,7 +2668,8 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .nb-clash { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-2); }
 
 /* ===== Header branch menu: the branch picker's panel, with Branch / Merge / Stash in the footer ===== */
-.bp-pop.hb-pop { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 60; width: 400px; max-width: calc(100vw - 24px); max-height: min(540px, calc(100vh - 140px)); }
+.hb-float { position: fixed; z-index: calc(var(--z-dialog) - 1); } /* over the header and the panels, under dialogs */
+.bp-pop.hb-pop { position: static; transform-origin: top left; width: 400px; max-width: calc(100vw - 24px); max-height: min(540px, calc(100vh - 140px)); }
 
 /* The branch picker's headings and rows win over the Best-practices ".bp-*" classes of the same name. */
 .bp-pop .bp-head { display: block; width: auto; position: sticky; top: -4px; z-index: 2; padding: var(--s-3) var(--s-4) var(--s-1); border: 0; font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); background: var(--bg-2); cursor: default; }
@@ -3530,7 +3541,6 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 /* Repository name, branch name and Push label match the tab labels (Changes, Code, …): 13px, semibold. */
 .rs-name, .ab-name { font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
 /* The branch capsule sits on the left of the bar now: its dropdown opens from the capsule's left edge. */
-.ah-deck .bp-pop.hb-pop { left: 0; right: auto; transform-origin: top left; }
 
 /* ---------- Repository tabs: the layer above the repository bar ---------- */
 /* The shell stacks title bar, tabs, the repository bar (only with a repository open), the page and the footer. */
@@ -4095,6 +4105,7 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .acx-num { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
 .acx-meta { display: flex; align-items: center; gap: var(--s-3); min-width: 0; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; }
 .acx-meta strong { color: var(--text-2); font-weight: var(--fw-semibold); }
+.acx-meta > .prd2-ref, .acx-meta > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .acx-side { flex: none; display: flex; align-items: center; justify-content: flex-end; min-width: 120px; font-size: var(--fs-xs); color: var(--text-3); }
 .acx-dur { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .acx-waiting { color: var(--s-waiting); white-space: nowrap; }
@@ -4341,6 +4352,11 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 .rs-trigger, .ab-cap.ab-branch { box-sizing: border-box; flex: none; width: var(--pick-w); min-width: var(--pick-w); max-width: var(--pick-w); }
 .rs-text, .ab-text { flex: 1; }
 .ab-branch-wrap { flex: none; }
+/* Under this the branch button would reach the round buttons in the middle; pull and push there show the same counts. */
+@media (max-width: 1000px) {
+  :root { --pick-w: 160px; }
+  .ab-branch > .ab-count.out, .ab-branch > .ab-count.in { display: none; }
+}
 
 /* Fetch · Pull · Push: a little more air between the three buttons. */
 .ab-orbs { gap: var(--s-6); }
@@ -4555,9 +4571,10 @@ button.link { border: 0; background: none; color: var(--accent); font: inherit; 
 
 /* Every Changes panel (with changes or empty): the switch's margin does the centring, so no extra padding above it. */
 .rise .chg, .rn-changes .chg { padding-top: 0; }
-/* A blurred shadow fades out at the ends of its box: run the panel's copy 48px past both sides (the panel clips the
-   overshoot) so it is as dark at the panel's left edge as the header's shadow right beside it. */
-.rise::after, .rn-changes::after { left: -48px; right: -48px; }
+/* A blurred shadow fades out at the ends of its box: run the panel's copy 48px past its left side (the panel clips the
+   overshoot) so it is as dark there as the header's shadow right beside it. Not past the right side: that made the
+   panel 48px wider inside, and focusing a button near its edge scrolled the whole panel sideways. */
+.rise::after, .rn-changes::after { left: -48px; }
 /* Code explorer ⋮ panel: branch and tag counts as one quiet row at the top (no picker: the header has the branch menu). */
 .ab-refs { display: flex; gap: var(--s-4); }
 .ab-ref { flex: 1; display: flex; align-items: baseline; gap: var(--s-3); padding: var(--s-5) var(--s-5); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); color: var(--text-3); font-size: var(--fs-sm); }

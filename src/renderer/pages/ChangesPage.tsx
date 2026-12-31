@@ -161,10 +161,12 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
   );
   useEffect(() => loadDiff(selected), [selected, loadDiff, status]);
 
+  /** The staging still under way: a commit waits for it. */
+  const moving = useRef<Promise<unknown>>(Promise.resolve());
   const act = async (fn: () => Promise<unknown>, moved?: string[]) => {
     setBusy(true);
     try {
-      await fn();
+      await (moving.current = fn());
       if (moved?.length) {
         setFlash(new Set(moved));
         setTimeout(() => setFlash(new Set()), 900);
@@ -394,7 +396,10 @@ export function ChangesPage({ status, reload, error, docked, tree, onOpenFile, a
     }
     setCommitting(true);
     try {
-      if (status.staged.length === 0) await call('git:stage', { repoId, paths: unstagedAll });
+      // The list may still be from before the last click on Stage: a file staged a moment ago must not bring all the others along.
+      await moving.current.catch(() => undefined);
+      const now = status.staged.length ? status : await call('git:status', { repoId });
+      if (now.staged.length === 0) await call('git:stage', { repoId, paths: unstagedAll });
       const p = await call('commit:prepare', { repoId });
       const a = p.accountAuthor;
       const mine = !!a && [p.identity.name, p.identity.email].some((v) => (v ?? '').toLowerCase().includes(a.login.toLowerCase()));

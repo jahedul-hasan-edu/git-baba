@@ -61,6 +61,38 @@ export const ChangesAndLongNames = meta.story({
   },
 });
 
+let files = ['package.json', 'README.md'];
+
+/** A file was deleted and another one made: the tree follows, and the opened folders stay open. */
+export const FollowsChanges = meta.story({
+  beforeEach: () => {
+    files = ['package.json', 'README.md'];
+    backend({
+      'code:tree': ({ path }) =>
+        path === 'src'
+          ? [{ name: 'main.ts', path: 'src/main.ts', type: 'file' as const, size: 410 }]
+          : [{ name: 'src', path: 'src', type: 'dir' as const, size: null }, ...files.map((name) => ({ name, path: name, type: 'file' as const, size: 12 }))],
+    });
+  },
+  render: function Changing(args) {
+    const [revision, setRevision] = useState(0);
+    return (
+      <>
+        <Button onClick={() => ((files = ['README.md', 'notes.md']), setRevision(1))}>Change files</Button>
+        <CodeTree {...args} revision={revision} />
+      </>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByText('src'));
+    await canvas.findByText('main.ts');
+    await userEvent.click(canvas.getByRole('button', { name: 'Change files' }));
+    await waitFor(() => expect(canvas.getByText('notes.md')).toBeVisible());
+    await expect(canvas.queryByText('package.json')).toBeNull();
+    await expect(canvas.getByText('main.ts')).toBeVisible();
+  },
+});
+
 /** Switched to the files on disk while the committed ones were still loading: their late answer doesn't replace the tree. */
 export const LateAnswer = meta.story({
   beforeEach: () =>

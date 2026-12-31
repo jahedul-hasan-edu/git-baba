@@ -12,7 +12,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'Creates the .git folder only. Your files are not changed.',
     contactsRemote: false,
-    inApp: 'Sidebar → Add → Create repository (guided wizard).',
+    inApp: 'File → Add repository → Create repository.',
   },
   {
     command: 'git clone',
@@ -25,7 +25,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'Creates a new folder with the repository contents.',
     contactsRemote: true,
-    inApp: 'Sidebar → Add → Clone repository.',
+    inApp: 'File → Add repository → Clone repository.',
   },
   {
     command: 'git status',
@@ -38,7 +38,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'No.',
     contactsRemote: false,
-    inApp: 'Changes tab (refreshes automatically).',
+    inApp: 'Changes panel (refreshes automatically).',
   },
   {
     command: 'git add',
@@ -51,7 +51,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'Only the staging area; your working files are unchanged.',
     contactsRemote: false,
-    inApp: 'Changes tab → Stage / Stage All.',
+    inApp: 'Changes panel → Stage all, or pick the files to stage.',
   },
   {
     command: 'git restore',
@@ -64,7 +64,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'dangerous',
     modifiesLocalFiles: 'Yes when discarding (without --staged).',
     contactsRemote: false,
-    inApp: 'Changes tab → Unstage, or Discard (with confirmation and backup).',
+    inApp: 'Staged → Unstage, or Changes → Discard (with confirmation and backup).',
   },
   {
     command: 'git commit',
@@ -77,7 +77,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'No working files change; a new commit is added to your local branch.',
     contactsRemote: false,
-    inApp: 'Changes tab → Review & Commit (always confirmed).',
+    inApp: 'Staged → Commit staged.',
   },
   {
     command: 'git fetch',
@@ -90,7 +90,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'No.',
     contactsRemote: true,
-    inApp: 'Repository toolbar → Fetch.',
+    inApp: 'Fetch button in the header.',
   },
   {
     command: 'git pull',
@@ -103,7 +103,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'Yes.',
     contactsRemote: true,
-    inApp: 'Repository toolbar → Pull (Review).',
+    inApp: 'Pull button in the header.',
   },
   {
     command: 'git push',
@@ -116,7 +116,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'No.',
     contactsRemote: true,
-    inApp: 'Repository toolbar → Push (authenticate & confirm every time).',
+    inApp: 'Push button in the header (always confirmed).',
   },
   {
     command: 'git branch',
@@ -129,7 +129,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'No (deleting a branch does not touch files).',
     contactsRemote: false,
-    inApp: 'Branches tab.',
+    inApp: 'Branch menu in the header, or Branch → Create branch in the sidebar.',
   },
   {
     command: 'git switch',
@@ -142,7 +142,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'Yes — files change to match the target branch.',
     contactsRemote: false,
-    inApp: 'Branches tab → Switch.',
+    inApp: 'Branch menu in the header.',
   },
   {
     command: 'git merge',
@@ -155,7 +155,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'Yes.',
     contactsRemote: false,
-    inApp: 'Pull → Merge strategy; Conflicts tab for resolution.',
+    inApp: 'Branch → Merge branch in the sidebar. Conflicts are resolved in the app.',
   },
   {
     command: 'git rebase',
@@ -168,7 +168,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'dangerous',
     modifiesLocalFiles: 'Yes.',
     contactsRemote: false,
-    inApp: 'Pull → Rebase strategy; Conflicts tab to continue or abort.',
+    inApp: 'Right-click a commit → Rebase onto this, or Pull → Rebase.',
   },
   {
     command: 'git reset',
@@ -181,7 +181,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'dangerous',
     modifiesLocalFiles: 'With --hard, yes (destructively).',
     contactsRemote: false,
-    inApp: 'Not offered as a button. Use Unstage, Discard (with backup) or Revert instead.',
+    inApp: 'Right-click a commit → Reset (can be undone).',
   },
   {
     command: 'git revert',
@@ -194,7 +194,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'Yes — files change to reflect the reversal.',
     contactsRemote: false,
-    inApp: 'Use from a terminal; conflicts can be resolved in the Conflicts tab.',
+    inApp: 'Right-click a commit → Revert this commit.',
   },
   {
     command: 'git stash',
@@ -207,7 +207,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'Yes — changes are removed from (or restored to) your working tree.',
     contactsRemote: false,
-    inApp: 'Branches tab → Stash.',
+    inApp: 'Branch menu in the header → Stash.',
   },
   {
     command: 'git diff',
@@ -220,7 +220,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'No.',
     contactsRemote: false,
-    inApp: 'Changes tab diff viewer, Pull review and Pull Request views.',
+    inApp: 'Click a changed file, a commit or a pull request file.',
   },
   {
     command: 'git log',
@@ -233,7 +233,7 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'safe',
     modifiesLocalFiles: 'No.',
     contactsRemote: false,
-    inApp: 'History tab.',
+    inApp: 'Branch → History in the sidebar.',
   },
   {
     command: 'git remote',
@@ -246,6 +246,6 @@ export const GIT_HELP: GitCommandHelp[] = [
     riskLevel: 'caution',
     modifiesLocalFiles: 'Only .git/config.',
     contactsRemote: false,
-    inApp: 'Settings tab → Remotes.',
+    inApp: 'Settings → General in the sidebar.',
   },
 ];

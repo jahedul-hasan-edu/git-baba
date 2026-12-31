@@ -54,4 +54,30 @@ export const ContextMenu = meta.story({
   },
 });
 
+const stage = fn();
+const execute = fn();
+
+/** Committing before the list shows the file that was just staged: only that file goes in, not everything. */
+export const CommitRightAfterStaging = meta.story({
+  args: { status: { ...changed, staged: [] } },
+  beforeEach: () => {
+    stage.mockReset();
+    execute.mockReset().mockResolvedValue({ shortHash: '4f2a91c', subject: 'Add the login styles' });
+    backend({
+      'repo:list': [repo],
+      'git:changeStats': { staged: {}, unstaged: {} },
+      'git:status': changed,
+      'git:stage': stage,
+      'commit:prepare': { confirmationId: 'c1', accountAuthor: null, identity: { name: 'Octo Dev', email: 'octo@example.com' }, defaultSigning: 'none' } as never,
+      'commit:execute': execute,
+    });
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByPlaceholderText(/Summary/), 'Add the login styles');
+    await userEvent.click(canvas.getByRole('button', { name: /commit \(/ }));
+    await waitFor(() => expect(execute).toHaveBeenCalledOnce());
+    await expect(stage).not.toHaveBeenCalled();
+  },
+});
+
 export const Loading = meta.story({ args: { status: null } });

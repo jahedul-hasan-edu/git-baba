@@ -1,4 +1,4 @@
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 import { backend, hoursAgo, inWindow, repo, signedInRepo, status } from '../../../.storybook/backend';
 import { commit, commits } from '../../../.storybook/git';
 import { ghContext } from '../../../.storybook/github';
@@ -57,6 +57,29 @@ export const ChosenSignInStays = meta.story({
   play: async ({ canvas }) => {
     await waitFor(() => expect(canvas.getByTitle('Pull requests')).toBeVisible());
     await expect(chooseSignIn).not.toHaveBeenCalled();
+  },
+});
+
+/** After a reset the way back stays in reach: the panel on the right does not cover the bar. */
+export const UndoReset = meta.story({
+  beforeEach: () =>
+    backend({
+      ...answers,
+      'history:resetPreview': { branch: 'feature/login-form', detached: false, headOid: commits[0].hash, target: commits[1].hash, isAncestor: true, leaving: [commits[0]], arriving: [], unpushed: [], upstream: null, working: { staged: 0, unstaged: 1, untracked: 0, conflicted: 0 }, operation: null },
+      'history:reset': { previousOid: commits[0].hash, newOid: commits[1].hash, mode: 'soft', backupRef: 'refs/gitbaba/backups/reset-20260504090000', wipRef: 'refs/gitbaba/wip/reset-20260504090000', untrackedKept: 0 },
+    }),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Linear' }));
+    await userEvent.pointer({ keys: '[MouseRight]', target: (await canvas.findAllByText(commits[1].subject))[0] });
+    await userEvent.click(await body.findByRole('menuitem', { name: /Reset feature\/login-form to this/ }));
+    await userEvent.click(await body.findByRole('menuitem', { name: /Soft — keep/ }));
+    await userEvent.click(await body.findByRole('button', { name: /^Soft reset/ }));
+    const undo = await canvas.findByRole('button', { name: 'Undo reset' });
+    await waitFor(() => {
+      const { left, top, width, height } = undo.getBoundingClientRect();
+      expect(undo).toContainElement(canvasElement.ownerDocument.elementFromPoint(left + width / 2, top + height / 2) as HTMLElement);
+    });
   },
 });
 

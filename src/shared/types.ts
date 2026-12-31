@@ -894,6 +894,8 @@ export interface ConflictFile {
   content: string;
   hasMarkers: boolean;
   binary: boolean;
+  /** Some letters could not be read, so `content` is only for showing; `conflict:write` refuses it. */
+  notUtf8?: true;
   conflictCode: string;
   explanation: string;
   oursLabel: string;

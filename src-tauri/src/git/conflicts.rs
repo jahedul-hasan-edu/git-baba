@@ -135,27 +135,48 @@ impl GitService {
             .and_then(|c| c.conflict_code.clone())
             .unwrap_or_default();
         let op = status.operation;
+        let mut not_utf8 = false;
         let (content, binary) = match tokio::fs::read(self.full_path(&p)?).await {
             Ok(buf) if looks_binary(&buf) => (String::new(), true),
-            Ok(buf) => (String::from_utf8_lossy(&buf).into_owned(), false),
+            Ok(buf) => {
+                not_utf8 = std::str::from_utf8(&buf).is_err();
+                (String::from_utf8_lossy(&buf).into_owned(), false)
+            }
             Err(_) => (String::new(), false),
         };
         let rebase = op == Some("rebase");
-        Ok(json!({
+        let mut file = json!({
             "path": p, "hasMarkers": !binary && has_conflict_markers(&content), "content": content,
             "binary": binary, "conflictCode": code, "explanation": explain_conflict_code(&code, op),
             "oursLabel": if rebase { "Current (upstream you are rebasing onto)" } else { "Current (your branch)" },
             "theirsLabel": if rebase { "Incoming (your commit being replayed)" } else { "Incoming (remote/other branch)" },
-        }))
+        });
+        // The text has lost letters: good enough to show, never to save.
+        if not_utf8 {
+            file["notUtf8"] = json!(true);
+        }
+        Ok(file)
     }
 
-    /// Writes resolved content for a conflicted file. Never stages it.
+    /// Writes resolved content for a conflicted file. Never stages it. Refuses a file that is not UTF-8:
+    /// its text was shown with the unreadable letters replaced, and saving would replace them in the file.
     pub async fn write_resolution(&self, rel: &str, content: &str) -> R<()> {
         let p = sanitize_repo_path(rel)?;
         if self.conflict_entry(&p).await?.is_none() {
             return Err(not_conflicted("edited"));
         }
-        tokio::fs::write(self.full_path(&p)?, content)
+        let full = self.full_path(&p)?;
+        if tokio::fs::read(&full)
+            .await
+            .is_ok_and(|b| std::str::from_utf8(&b).is_err())
+        {
+            return Err(app(
+                "not-utf8",
+                "Not UTF-8 Text",
+                format!("{p} is not UTF-8 text, so saving it here would damage it. Keep one side, or resolve it in your editor and stage it."),
+            ));
+        }
+        tokio::fs::write(full, content)
             .await
             .map_err(|e| HistoryError::Git(super::runner::GitError::unexpected(e.to_string())))
     }

@@ -1,6 +1,6 @@
 import { SshKeysModal } from '../components/SshKeysModal';
 import { requestPrCreate, setPrState, usePrState, type PrState } from '../services/prNav';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { WorktreeInfo } from '../../shared/types';
 import { useAsync } from '../hooks/useAsync';
 import { call } from '../services/api';
@@ -18,6 +18,9 @@ import { prefGet, prefSet } from '../services/repoPrefs';
 import { Icon } from '../components/ui/Icon';
 
 const COLLAPSE_KEY = 'gb.repoNav.collapsed';
+/** The window is too narrow for the sidebar, a page and the Changes panel side by side. */
+const NARROW = window.matchMedia('(max-width: 1150px)');
+const useNarrow = () => useSyncExternalStore((f) => (NARROW.addEventListener('change', f), () => NARROW.removeEventListener('change', f)), () => NARROW.matches);
 
 interface Props {
   tab: RepoTab;
@@ -80,7 +83,13 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const { activeRepo, revision, selectRepo, refreshRepos, bump, toast, showError, setTokenOpen } = useApp();
   const [sshOpen, setSshOpen] = useState(false);
   const repoId = activeRepo!.id;
-  const [collapsed, setCollapsed] = useState<boolean>(() => read(COLLAPSE_KEY, false));
+  // In a narrow window it starts as the rail and can be opened; what was chosen for a wide one is kept.
+  const narrow = useNarrow();
+  const [folded, setFolded] = useState<boolean>(() => read(COLLAPSE_KEY, false));
+  const [openNarrow, setOpenNarrow] = useState(false);
+  useEffect(() => setOpenNarrow(false), [narrow]);
+  const collapsed = narrow ? !openNarrow : folded;
+  const setCollapsed = (on: boolean) => (narrow ? setOpenNarrow(!on) : setFolded(on));
   // Each open tab keeps its own unfolded sections.
   const open = useNavOpen();
   const setOpen = (f: (o: Record<NavSection, boolean>) => Record<NavSection, boolean>) =>
@@ -88,7 +97,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
       const next = f(n.open);
       return next === n.open ? n : { ...n, open: next };
     });
-  useEffect(() => write(COLLAPSE_KEY, collapsed), [collapsed]);
+  useEffect(() => write(COLLAPSE_KEY, folded), [folded]);
   // Settings pages: Secrets is offered only to a repository admin on GitHub.
   const settingsSection = useSettingsSection();
   const { ghKey } = useApp();
@@ -121,7 +130,7 @@ export function RepoNav({ tab, onPick, pullsLabel, pipelinesLabel, conflictCount
   const worktrees = useAsync(() => readWorktrees(repoId), [repoId, revision]);
   const [adding, setAdding] = useState(false);
   useEffect(() => {
-    const on = () => (setCollapsed(false), setAdding(true));
+    const on = () => (setFolded(false), setOpenNarrow(true), setAdding(true));
     window.addEventListener(ADD_WORKTREE_EVENT, on);
     return () => window.removeEventListener(ADD_WORKTREE_EVENT, on);
   }, []);

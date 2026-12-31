@@ -36,6 +36,16 @@ export const RemovingRemote = meta.story({
   },
 });
 
+/** A password inside the address: the warning stays whole beside a long one. */
+export const CredentialsInAddress = meta.story({
+  globals: { viewport: { value: 'mobile2' } },
+  beforeEach: () => backend({ 'repo:list': [signedInRepo], 'git:remotes': [{ ...remotes[0], hasEmbeddedCredentials: true, pushUrl: 'https://[REDACTED]@github.com/acme/harbor-with-a-long-name.git' }] }),
+  play: async ({ canvas, canvasElement }) => {
+    const badge = await canvas.findByText('credentials in URL!');
+    await expect(badge.getBoundingClientRect().right).toBeLessThan(canvasElement.querySelector('.gs-box')!.getBoundingClientRect().right);
+  },
+});
+
 /** Not linked to an account, no remote. */
 export const LocalOnly = meta.story({
   args: { ctx: null },

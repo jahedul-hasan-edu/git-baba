@@ -54,8 +54,9 @@ impl GitService {
     }
 }
 
-use super::history::{app, resolve_inside_repo};
+use super::history::{app, resolve_inside_repo, HistoryError};
 use super::partial_patch::{build_partial_patch, Pick};
+use crate::ported::common::Friendly;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -65,8 +66,45 @@ fn io_err(e: std::io::Error) -> super::history::HistoryError {
     super::history::HistoryError::Git(super::runner::GitError::unexpected(e.to_string()))
 }
 
+/// Copies a file of the working copy to `backup_dir`, before it is `done` ("discarded", "deleted").
+/// False when there is no file to copy; an error when there is one and the copy failed.
+pub fn back_up(root: &Path, parts: &[String], backup_dir: &Path, done: &str) -> R<bool> {
+    let join = |dir: &Path| parts.iter().fold(dir.to_path_buf(), |a, s| a.join(s));
+    let src = join(root);
+    let copy = || -> std::io::Result<bool> {
+        match std::fs::metadata(&src) {
+            Ok(m) if m.is_file() => {}
+            Ok(_) => return Ok(false),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            // Its folder was replaced by a file.
+            Err(_) if src.parent().is_some_and(|d| !d.is_dir()) => return Ok(false),
+            Err(e) => return Err(e),
+        }
+        let dest = join(backup_dir);
+        if let Some(dir) = dest.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::copy(&src, &dest)?;
+        Ok(true)
+    };
+    copy().map_err(|e| {
+        let mut f = Friendly {
+            code: "backup-failed",
+            title: "Backup Failed".into(),
+            message: format!(
+                "{} could not be copied to the app's data folder, so nothing was {done}.",
+                parts.join("/")
+            ),
+            ..Default::default()
+        };
+        f.extra.insert("technical".into(), e.to_string().into());
+        HistoryError::App(f)
+    })
+}
+
 impl GitService {
     /// Discards working-tree changes; a copy of every affected file goes to `backup_dir` first.
+    /// Nothing is discarded when one of them can't be copied.
     pub async fn discard(&self, paths: &[String], backup_dir: &Path) -> R<f64> {
         let clean = paths
             .iter()
@@ -92,24 +130,7 @@ impl GitService {
         let mut backed_up = 0.0;
         for p in &clean {
             let parts = resolve_inside_repo(p)?;
-            let src = parts
-                .iter()
-                .fold(self.root().to_path_buf(), |a, s| a.join(s));
-            let copied = (|| -> std::io::Result<bool> {
-                if !std::fs::metadata(&src)?.is_file() {
-                    return Ok(false);
-                }
-                // path.join(backupDir, p): p's own segments, "." and ".." resolved.
-                let dest = parts
-                    .iter()
-                    .fold(backup_dir.to_path_buf(), |a, s| a.join(s));
-                if let Some(dir) = dest.parent() {
-                    std::fs::create_dir_all(dir)?;
-                }
-                std::fs::copy(&src, &dest)?;
-                Ok(true)
-            })();
-            if let Ok(true) = copied {
+            if back_up(self.root(), &parts, backup_dir, "discarded")? {
                 backed_up += 1.0;
             }
         }

@@ -66,7 +66,18 @@ export const Default = meta.story({
   },
 });
 
-/** Narrow windows: the same pages as icons, each with its name. */
+/** A narrow window starts with the icons and can be opened; what was chosen for a wide one stays. */
+export const NarrowWindow = meta.story({
+  globals: { viewport: { value: 'tablet' } },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Expand sidebar' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Collapse sidebar' }));
+    await expect(await canvas.findByRole('button', { name: 'Expand sidebar' })).toBeEnabled();
+    await expect(localStorage.getItem('gb.repoNav.collapsed')).not.toBe('true');
+  },
+});
+
+/** The same pages as icons, each with its name. */
 export const Collapsed = meta.story({
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Collapse sidebar' }));

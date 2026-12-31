@@ -21,3 +21,12 @@ For every change to how the UI looks (you create, change, or delete a component,
 4. ALWAYS inform the user about the `/ui-review` skill after a change the user can see: "Use the /ui-review skill to see the changed components in Storybook"
 
 <!-- END:storybook-skills -->
+
+## Before a release
+
+Nothing is released until both checks below pass on the code that will be released, in the real app. Storybook and the Rust tests alone don't count: v1.1.1 passed them and closed as it opened.
+
+1. **UI and UX.** Look at every screen, dialog and menu in the full window, in every theme and at the smallest size (900 × 600). Nothing is broken or cut off, and all of it is consistent with [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+2. **Features.** Use every feature and compare the result with Git itself. The list is in [TEST_PLAN.md](TEST_PLAN.md).
+
+Tell the user what passed, what failed and what was not tested. Then ask before releasing.

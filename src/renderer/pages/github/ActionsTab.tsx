@@ -285,7 +285,7 @@ function Actions({ repoId, ctx }: { repoId: string; ctx: GhRepoContext }) {
               <button className="btn sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
                 ← Newer
               </button>
-              <span className="small muted">Page {page}</span>
+              <span className="small muted nowrap">Page {page}</span>
               <button className="btn sm" disabled={!runs.data.hasMore} onClick={() => setPage((p) => p + 1)}>
                 Older →
               </button>

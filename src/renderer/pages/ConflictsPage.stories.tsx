@@ -45,3 +45,36 @@ export const UndoingSwitch = meta.story({
     await expectBusyAfter(button, () => userEvent.click(button));
   },
 });
+
+const wrote = fn().mockName('conflict:write');
+const took = fn().mockName('conflict:takeSide');
+
+/** Saving a file that is not UTF-8 would replace its accented letters, so one side is kept whole. */
+export const NotUtf8 = meta.story({
+  beforeEach: () => {
+    wrote.mockClear();
+    took.mockClear();
+    backend({
+      ...answers,
+      'conflict:get': { ...answers['conflict:get'], content: `// caf\uFFFD\n${content}`, notUtf8: true },
+      'conflict:write': (req) => void wrote(req),
+      'conflict:takeSide': (req) => void took(req),
+      'conflict:markResolved': undefined,
+      'conflict:prepareContinue': pending,
+    });
+  },
+  play: async ({ canvas, userEvent }) => {
+    await waitFor(() => expect(canvas.getByText('Not UTF-8 text: keep one side, or resolve it in your editor and stage it.')).toBeVisible());
+    await expect(canvas.queryByRole('radio', { name: 'Both' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'File actions' }));
+    await canvas.findByRole('menuitem', { name: 'Current for this file' });
+    await expect(canvas.queryByRole('menuitem', { name: 'Edit manually' })).toBeNull();
+    await expect(canvas.queryByRole('menuitem', { name: 'Both for this file' })).toBeNull();
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Current for this file' }));
+    const confirm = canvas.getByRole('button', { name: 'Confirm merge' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    await waitFor(() => expect(took).toHaveBeenCalledWith(expect.objectContaining({ path: file.path, side: 'ours' })));
+    await expect(wrote).not.toHaveBeenCalled();
+  },
+});

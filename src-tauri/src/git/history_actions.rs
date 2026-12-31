@@ -282,8 +282,14 @@ impl GitService {
                 }
             }
         } else {
-            // Soft/mixed/keep left the working files alone: moving the branch back is enough.
-            self.git(&["reset", "--soft", "-q", previous], RunOpts::default())
+            // Soft only moved the branch. Mixed also reset what is staged, and keep the files that
+            // differ too: moving only the branch back would leave the undone commits staged in reverse.
+            let flag = match mode {
+                "mixed" => "--mixed",
+                "keep" => "--keep",
+                _ => "--soft",
+            };
+            self.git(&["reset", flag, "-q", previous], RunOpts::default())
                 .await?;
         }
         Ok(())

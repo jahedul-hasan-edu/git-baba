@@ -33,6 +33,7 @@ export function CodeTree({
   repoId,
   viewRef,
   local = false,
+  revision = 0,
   activePath,
   changes,
   onOpen,
@@ -43,6 +44,8 @@ export function CodeTree({
   viewRef: string;
   /** Read the folder on disk instead of the commit. */
   local?: boolean;
+  /** Goes up when something in the repository changed: the open folders are read again. */
+  revision?: number;
   activePath: string | null;
   changes: Map<string, ChangeMark>;
   onOpen: (path: string) => void;
@@ -73,6 +76,17 @@ export function CodeTree({
     for (const p of open) if (!dirs[p]) load(p);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, viewRef, local]);
+
+  // A file was made, deleted, committed or pulled: the list on show stays until the new one is there.
+  const read = useRef(revision);
+  useEffect(() => {
+    if (read.current === revision) return;
+    read.current = revision;
+    tree.current++;
+    setDirs((d) => Object.fromEntries(Object.entries(d).filter(([p]) => open.has(p))));
+    open.forEach(load);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision]);
 
   // Opening a file elsewhere (search, links, the folder list) unfolds its folders here and scrolls to it.
   useEffect(() => {

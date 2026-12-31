@@ -167,7 +167,28 @@ async fn signs_in_for_real() {
     automatic_ssh(&mut w).await;
     github_app(&mut w).await;
     incomplete_settings(&w).await;
+    folder_remote(&mut w).await;
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The remote is a folder or a network share: nothing to sign in to, whatever "Sign in as" says.
+async fn folder_remote(w: &mut World) {
+    for (id, settings) in [
+        ("folderRepo", json!({})),
+        (
+            "folderAccount",
+            json!({ "signIn": { "commit": "account", "others": "account" } }),
+        ),
+    ] {
+        let bare = w.root.join("remotes/acme").join(format!("{id}.git"));
+        let dir = w.repo(id, bare.to_str().unwrap(), settings);
+        let r = w.push(id, configured()).await;
+        assert_eq!(r["ok"], true, "{id}: {}", r["error"]);
+        assert_eq!(w.remote_head(id), git(&dir, &["rev-parse", "HEAD"]));
+        let req = json!({ "repoId": id, "auth": configured() });
+        w.ok("git:fetch", req.clone()).await;
+        assert_eq!(w.ok("pull:prepare", req).await["upToDate"], true);
+    }
 }
 
 /// "Sign in as: account" (Security & Access): the user's case.

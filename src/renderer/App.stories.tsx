@@ -103,6 +103,24 @@ export const QuickOpening = meta.story({
   },
 });
 
+/** In a small window the branch dropdown lies over the panel on the right, which used to cut it off. */
+export const BranchesInSmallWindow = meta.story({
+  globals: { viewport: { value: 'tablet' } },
+  beforeEach: () => {
+    backend({ ...answers, 'git:stashList': [{ index: 0, ref: 'stash@{0}', message: 'WIP on main: 81bd0e3 Release 2.3' }], 'git:branches': [{ name: 'feature/login-form', current: true, remote: false, oid: '4f2a91c', subject: 'Validate the email field', date: hoursAgo(2) }, { name: 'main', current: false, remote: false, oid: '81bd0e3', subject: 'Release 2.3', date: hoursAgo(30) }] });
+    openTab('r1');
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('tab', { name: /harbor/ }));
+    await userEvent.click(await canvas.findByTitle(/Switch branch$/, undefined, { timeout: 4000 }));
+    const stash = await within(canvasElement.ownerDocument.body).findByRole('button', { name: /^Stash/ });
+    await waitFor(() => {
+      const { right, top, height } = stash.getBoundingClientRect();
+      expect(stash).toContainElement(canvasElement.ownerDocument.elementFromPoint(right - 4, top + height / 2) as HTMLElement);
+    });
+  },
+});
+
 /** The folder is gone: the page says so, and the blur never stays. */
 export const FolderMissing = meta.story({
   beforeEach: () => {
@@ -158,7 +176,7 @@ export const BranchFromWorktree = meta.story({
     await expect(await group('Branch')).toHaveAttribute('aria-expanded', 'true');
     await expect(await group('Worktree')).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(await canvas.findByTitle(/Switch branch$/));
-    await waitFor(() => expect(canvas.queryAllByRole('option').map((row) => row.title)).toEqual(['main']));
+    await waitFor(() => expect(within(document.body).queryAllByRole('option').map((row) => row.title)).toEqual(['main']));
   },
 });
 

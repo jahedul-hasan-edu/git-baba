@@ -17,7 +17,7 @@ const LIMITS = {
   'repeated selectors': 229,
   'restyled shared parts': 29,
   'raw colours in markup': 34,
-  'inline styles': 240,
+  'inline styles': 239,
   'hand-written buttons': 650,
   'stories that depend on chance or the clock': 1,
 };

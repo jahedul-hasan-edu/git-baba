@@ -48,6 +48,9 @@ const IC = {
   folder: <path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2h8.4A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />,
 };
 
+/** Decided block by block. Otherwise one side is kept whole: Git writes it, so every letter stays as it was. */
+const byBlock = (c: ConflictFile) => c.hasMarkers && !c.binary && !c.notUtf8;
+
 const splitLines = (t: string) => (t === '' ? [] : t.replace(/\r?\n$/, '').split(/\r?\n/));
 
 interface Folder {
@@ -154,12 +157,12 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
     for (const [p, c] of Object.entries(contents)) m[p] = parseConflictMarkers(c.content).filter((s): s is ConflictSegment => s.type === 'conflict');
     return m;
   }, [contents]);
-  /** Blocks to decide in a file; a file without markers (deleted on one side, binary) is one whole-file decision. */
+  /** Blocks to decide in a file; a file without markers (deleted on one side, binary) or not in UTF-8 is one whole-file decision. */
   const blocksOf = (p: string) => {
     const c = contents[p];
     if (!c) return seenBlocks.current[p] ?? 1;
     const f = files.find((x) => x.path === p);
-    if (!c.hasMarkers || c.binary) return f?.changed ? 0 : 1;
+    if (!byBlock(c)) return f?.changed && !c.hasMarkers ? 0 : 1;
     return segsOf[p]?.length ?? 0;
   };
   for (const f of openFiles) if (contents[f.path]) seenBlocks.current[f.path] = Math.max(seenBlocks.current[f.path] ?? 0, blocksOf(f.path));
@@ -243,11 +246,11 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
         const c = contents[f.path];
         if (!c) continue;
         const ch = choices[f.path] ?? {};
-        if (c.hasMarkers && !c.binary) {
+        if (byBlock(c)) {
           const map: Record<number, ConflictChoice> = {};
           for (const [k, v] of Object.entries(ch)) map[Number(k)] = v;
           await call('conflict:write', { repoId, path: f.path, content: resolveConflicts(c.content, map) });
-        } else if (!f.changed && (ch[0] === 'ours' || ch[0] === 'theirs')) {
+        } else if ((!f.changed || c.hasMarkers) && (ch[0] === 'ours' || ch[0] === 'theirs')) {
           await call('conflict:takeSide', { repoId, path: f.path, side: ch[0] });
         }
         await call('conflict:markResolved', { repoId, path: f.path });
@@ -379,15 +382,15 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
         </div>
       </div>
     );
-  } else if (file && (!file.hasMarkers || file.binary)) {
-    body = selInfo?.changed
+  } else if (file && !byBlock(file)) {
+    body = selInfo?.changed && !file.hasMarkers
       ? note('Edited', 'No conflict markers left: it is marked resolved on confirm.')
       : (
           <div className="mc-code-wrap">
             <div className="mc-code" ref={scroller}>
               <div className={`mc-bh ${choices[file.path]?.[0] ? 'done' : ''}`} data-block={0}>
                 <strong>Whole file</strong>
-                <span className="mc-l">{file.explanation}</span>
+                <span className="mc-l">{file.notUtf8 && file.hasMarkers ? 'Not UTF-8 text: keep one side, or resolve it in your editor and stage it.' : file.explanation}</span>
                 <span className="grow" />
                 <Seg value={choices[file.path]?.[0]} onPick={(x) => decide(file.path, 0, x)} both={false} />
               </div>
@@ -481,7 +484,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
 
   const blocksHere = selected && sel?.kind === 'conflict' ? blocksOf(selected) : 0;
   const unresolvedHere = sel?.kind === 'conflict' && !!selected && !fileDone(selected);
-  const showChips = !!file?.hasMarkers && !file.binary && editor === null && sel?.kind === 'conflict';
+  const showChips = !!file && byBlock(file) && editor === null && sel?.kind === 'conflict';
   const resolver = (
     <div className="rn-page mc-page">
       {sel ? (
@@ -517,9 +520,9 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
                   <Menu label="File actions" onClick={() => setMenu(null)}>
                     <MenuItem onClick={() => decideFile(file.path, 'ours')}>Current for this file</MenuItem>
                     <MenuItem onClick={() => decideFile(file.path, 'theirs')}>Incoming for this file</MenuItem>
-                    {file.hasMarkers && !file.binary && <MenuItem onClick={() => decideFile(file.path, 'both')}>Both for this file</MenuItem>}
+                    {byBlock(file) && <MenuItem onClick={() => decideFile(file.path, 'both')}>Both for this file</MenuItem>}
                     {decidedIn(file.path) > 0 && <MenuItem onClick={() => clearFile(file.path)}>Clear my choices</MenuItem>}
-                    {!file.binary && <MenuItem onClick={() => setEditor(file.content)}>Edit manually</MenuItem>}
+                    {!file.binary && !file.notUtf8 && <MenuItem onClick={() => setEditor(file.content)}>Edit manually</MenuItem>}
                     {selInfo?.canUndo && (
                       <MenuItem
                         onClick={() =>

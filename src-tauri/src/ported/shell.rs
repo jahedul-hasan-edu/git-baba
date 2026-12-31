@@ -12,6 +12,7 @@ use super::Env;
 use crate::git::history::{resolve_inside_repo, HistoryError};
 use crate::git::runner::RunOpts;
 use crate::git::service::GitService;
+use crate::git::staging::back_up;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -104,12 +105,22 @@ pub async fn clipboard_text(_payload: &Value, env: &Env) -> Outcome {
 
 // ------------------------------------------------------------------ app chrome
 
-pub async fn quit(_payload: &Value, env: &Env) -> Outcome {
+/// `app:quit`: ends the app, or starts it again, without asking about unsaved edits.
+pub async fn quit(payload: &Value, env: &Env) -> Outcome {
+    let restart = payload["restart"] == json!(true);
     let env = env.clone();
     tokio::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-        let _ = env.host_call("app.quit", &[]).await;
+        let _ = env.host_call("app.quit", &[json!(restart)]).await;
     });
+    Outcome::Done
+}
+
+/// `app:unsaved`: whether the interface holds edits that closing the app would lose.
+pub async fn unsaved(payload: &Value, env: &Env) -> Outcome {
+    let p = tri!(as_object(payload));
+    let on = tri!(as_boolean(p.get("unsaved"), "unsaved"));
+    tri!(host(env, "app:unsaved", "app.unsaved", &[json!(on)]).await);
     Outcome::Done
 }
 
@@ -204,7 +215,7 @@ pub async fn check_update(_payload: &Value, env: &Env) -> Outcome {
         }
         v
     };
-    let client = match reqwest::Client::builder()
+    let client = match crate::github::client::client_builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
     {
@@ -670,6 +681,18 @@ pub async fn write_file(payload: &Value, env: &Env) -> Outcome {
             vec![],
         ));
     }
+    // It was shown with its unreadable letters replaced: saving that text would replace them in the file.
+    if existing
+        .as_ref()
+        .is_some_and(|b| std::str::from_utf8(b).is_err())
+    {
+        return Outcome::Err(err(
+            "not-utf8",
+            "Not UTF-8 Text",
+            format!("{rel} is not UTF-8 text, so saving it here would damage it. Edit it in your editor instead."),
+            vec![],
+        ));
+    }
     // Keep Windows line endings when the file already used them.
     if existing
         .as_ref()
@@ -746,13 +769,21 @@ pub async fn delete_file(payload: &Value, env: &Env) -> Outcome {
             vec![],
         ));
     }
+    // Git can't bring back what was never committed.
+    let backup_dir = super::staging::backup_dir(env, &repo.id);
+    tri_h!(back_up(
+        Path::new(&repo.path),
+        &segs,
+        &backup_dir,
+        "deleted"
+    ));
     if let Err(e) = tokio::fs::remove_file(&full).await {
         return Outcome::Err(unexpected("code:deleteFile", &e.to_string()));
     }
     // Untracked files have nothing to stage.
     let _ = git.stage(&[segs.join("/")]).await;
     record_operation(env, &repo, "Delete file", "SUCCESS", rel);
-    Outcome::Done
+    Outcome::Ok(json!({ "backupDir": backup_dir.display().to_string() }))
 }
 
 /// `code:remoteImage`: an image a Markdown file links from the web; https only, images only,
@@ -767,7 +798,7 @@ pub async fn remote_image(payload: &Value, _env: &Env) -> Outcome {
     if u.scheme() != "https" || !u.username().is_empty() || u.password().is_some() {
         return Outcome::Ok(Value::Null);
     }
-    let Ok(client) = reqwest::Client::builder()
+    let Ok(client) = crate::github::client::client_builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
     else {

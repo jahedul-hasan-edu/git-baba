@@ -2,10 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AccountsHub } from './AccountsHub';
 import type { ProviderId } from '../../shared/providers';
 import { ACCOUNTS_HUB_EVENT } from '../services/accountsHub';
+import { tellUnsaved, unsavedFiles } from '../pages/code/drafts';
 import { call, onNotify } from '../services/api';
 import { useApp } from '../state/AppState';
 import { applyTheme, THEMES, type Theme } from '../services/theme';
 import { AboutDialog, EditionDialog, ShortcutsDialog } from './AppFooter';
+import { ConfirmDialog } from './ui/ConfirmDialog';
 import { Modal } from './ui/Modal';
 import { dialogOpen } from './ui/useTopLayer';
 import { SearchField } from './ui/SearchField';
@@ -24,6 +26,8 @@ export function AppMenus() {
   const { setView } = useApp();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [hubFocus, setHubFocus] = useState<ProviderId | undefined>(undefined);
+  /** The app is about to end, and these files have unsaved edits. */
+  const [ending, setEnding] = useState<{ restart: boolean; files: string[] } | null>(null);
 
   useEffect(
     () =>
@@ -34,6 +38,14 @@ export function AppMenus() {
           if (THEMES.some((x) => x.id === t)) applyTheme(t as Theme, true);
         } else if (e.id === 'token') setView('token');
         else if (e.id === 'help') setView('help');
+        else if (e.id === 'close' || e.id === 'restart') {
+          const restart = e.id === 'restart';
+          const files = unsavedFiles();
+          if (!files.length) return void call('app:quit', { restart }).catch(() => undefined);
+          // Says the question is on the screen, so the next try to close asks again.
+          tellUnsaved();
+          setEnding({ restart, files });
+        }
         else if ((MENU_DIALOGS as string[]).includes(e.id)) setDialog(e.id as Dialog);
       }),
     [setView],
@@ -71,6 +83,17 @@ export function AppMenus() {
   const close = () => setDialog(null);
   return (
     <>
+      {ending && (
+        <ConfirmDialog
+          title={ending.restart ? 'Restart Git Baba' : 'Close Git Baba'}
+          danger
+          affected={ending.files}
+          impact={ending.files.length > 1 ? 'Your unsaved edits to these files are lost.' : 'Your unsaved edits to this file are lost.'}
+          confirmLabel={ending.restart ? 'Discard and restart' : 'Discard and close'}
+          onCancel={() => setEnding(null)}
+          onConfirm={() => call('app:quit', { restart: ending.restart })}
+        />
+      )}
       {dialog === 'shortcuts' && <ShortcutsDialog onClose={close} />}
       {dialog === 'about' && <AboutDialog onClose={close} onEdition={() => setDialog('edition')} />}
       {dialog === 'edition' && <EditionDialog onClose={close} />}

@@ -735,6 +735,10 @@ async fn configured_auth(
             vec!["open-settings"],
         )
     };
+    // A folder or a network share asks for no sign-in.
+    if purpose != "pr" && parse(remote_url).is_some_and(|p| p.protocol == "local") {
+        return Ok(json!({ "method": "none" }));
+    }
     let si = &repo.settings["signIn"];
     if !truthy(Some(si)) {
         return Err(need(format!(

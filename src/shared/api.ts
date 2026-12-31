@@ -464,7 +464,10 @@ export interface ApiMap {
   'app:readClipboard': { req: void; res: { text: string } };
   /** All the text on the clipboard, for the code editor and the terminal. */
   'app:clipboardText': { req: void; res: { text: string } };
-  'app:quit': { req: void; res: void };
+  /** Ends the app, or starts it again, without asking about unsaved edits. */
+  'app:quit': { req: { restart: boolean }; res: void };
+  /** Whether there are edits closing the app would lose. Then the app doesn't end but sends the menu id `close` or `restart`. */
+  'app:unsaved': { req: { unsaved: boolean }; res: void };
   /** Opens a title-bar menu as a native pop-up at (x, y) in window coordinates; resolves when it closes. */
   /** Window buttons and dragging for the app's own title bar (Tauri: the native frame is off). */
   'app:window': { req: { action: 'minimize' | 'maximize' | 'close' | 'drag' }; res: void };
@@ -486,8 +489,8 @@ export interface ApiMap {
   'code:search': { req: R & { ref: string; query: string; local?: boolean }; res: { files: string[]; hits: CodeSearchHit[]; truncated: boolean } };
   /** Writes a file in the working copy (current branch only) and stages it. */
   'code:writeFile': { req: R & { path: string; content: string; create: boolean }; res: void };
-  /** Deletes a file from the working copy (current branch only) and stages the deletion. */
-  'code:deleteFile': { req: R & { path: string; confirmed: true }; res: void };
+  /** Deletes a file from the working copy (current branch only) and stages the deletion. A copy goes to `backupDir` first. */
+  'code:deleteFile': { req: R & { path: string; confirmed: true }; res: { backupDir: string } };
   'gh:repoOverview': { req: R; res: RepoOverview };
 
   // ---- GitHub account sessions (token in main-process memory only) ----
@@ -578,7 +581,8 @@ export interface ApiMap {
   'gh:dependabotPrs': { req: R; res: { number: number; title: string; state: string; url: string; package: string | null }[] };
   'gh:dependabotCommand': { req: R & { number: number; command: 'rebase' | 'recreate'; confirmed: true }; res: void };
   'gh:secSetting': { req: R & { setting: 'vulnerability-alerts' | 'automated-security-fixes'; enabled: boolean; confirmed: true }; res: SecurityOverview };
-  'gh:readLocalFile': { req: R & { path: string }; res: { path: string; content: string; truncated: boolean } };
+  /** `notUtf8`: some letters could not be read, so the text is only for showing; `code:writeFile` refuses it. */
+  'gh:readLocalFile': { req: R & { path: string }; res: { path: string; content: string; truncated: boolean; notUtf8?: true } };
 
   // ---- Actions ----
   'gh:workflows': { req: R; res: Workflow[] };

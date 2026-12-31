@@ -170,12 +170,8 @@ export function RepoSettingsPage({
                 </span>
                 <span className="gs-v mono ellipsis" title={r.pushUrl}>
                   {r.pushUrl}
-                  {r.hasEmbeddedCredentials && (
-                    <span className="badge danger" style={{ marginLeft: 8 }}>
-                      credentials in URL!
-                    </span>
-                  )}
                 </span>
+                {r.hasEmbeddedCredentials && <span className="badge danger nowrap">credentials in URL!</span>}
                 <button
                   className="gs-link"
                   onClick={() =>

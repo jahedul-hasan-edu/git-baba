@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import type { BranchInfo, RepoStatus, StashEntry } from '../../shared/types';
 import { setSettingsSection } from '../services/settingsNav';
 import { SwitchBranchDialog } from '../dialogs/BranchDialogs';
@@ -15,6 +16,7 @@ import { requestAddWorktree, useNavMode } from '../services/navMode';
 import type { WorktreeInfo } from '../../shared/types';
 import { readBranches, readWorktrees } from '../services/repoLists';
 import { prefGet, prefSet } from '../services/repoPrefs';
+import { useMenuFrom } from './menuFit';
 import { useTopLayer } from './ui/useTopLayer';
 import { LoadError } from './ui/LoadError';
 import { Loading } from './ui/Loading';
@@ -126,8 +128,9 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
   const [dropping, setDropping] = useState<StashEntry | null>(null);
   const [switching, setSwitching] = useState<{ target: string; kind: 'local' | 'remote' } | null>(null);
   const branchRef = useRef<HTMLDivElement>(null);
+  const branchPop = useRef<HTMLDivElement>(null);
   const syncRef = useRef<HTMLDivElement>(null);
-  useTopLayer(branchOpen, useCallback(() => setBranchOpen(false), []), branchRef);
+  useTopLayer(branchOpen, useCallback(() => setBranchOpen(false), []), [branchRef, branchPop]);
   useTopLayer(syncMenu, useCallback(() => setSyncMenu(false), []), syncRef);
 
   // Background, read-only check for commits on the remote that have not been fetched yet.
@@ -275,7 +278,9 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
             </svg>
           </span>
         </button>
-        {branchOpen && view === 'stashes' && (
+        {branchOpen && (
+        <BranchPop box={branchPop} from={branchRef}>
+        {view === 'stashes' ? (
           <StashPanel
             repoId={repoId}
             stashes={stashes ?? []}
@@ -288,8 +293,7 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
               void loadStashes();
             }}
           />
-        )}
-        {branchOpen && view === 'branches' && (
+        ) : (
           <BranchPickerPanel
             className="hb-pop pop-in"
             value={st?.branch ?? ''}
@@ -360,6 +364,8 @@ export function RepoSyncBar({ repoId, isGitHub, hasRemote, status: st, loading, 
               </MenuActions>
             }
           />
+        )}
+        </BranchPop>
         )}
       </div>
 
@@ -490,6 +496,17 @@ ${fetchedText}`}
 function splitStash(message: string): { on: string | null; text: string } {
   const m = /^(?:WIP on|On) ([^:]+):\s*(.*)$/.exec(message);
   return m ? { on: m[1], text: m[2] || '(no message)' } : { on: null, text: message };
+}
+
+/** Hangs under the branch button, but lies over the panels: the one on the right would cut it off in a small window. */
+function BranchPop({ box, from, children }: { box: RefObject<HTMLDivElement | null>; from: RefObject<HTMLElement | null>; children: ReactNode }) {
+  useMenuFrom(box, from, 'left');
+  return createPortal(
+    <div ref={box} className="hb-float">
+      {children}
+    </div>,
+    document.body,
+  );
 }
 
 /** The stash list behind the dropdown's Stash button: apply, pop or drop each one. */

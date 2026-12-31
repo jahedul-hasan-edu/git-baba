@@ -8,6 +8,7 @@ import { logError } from '../services/errorLog';
 function pushProblem(e: FriendlyError): string {
   const v = e.pushRules?.violations[0];
   if (v) return `GitHub didn't accept the push: ${v.title.replace(/\.$/, '').toLowerCase()}. See Logs for details.`;
+  if (e.code === 'push-rejected') return 'The remote has commits you don\'t have yet. Pull first, then push again.';
   return `Push didn't go through — ${e.title.replace(/\.$/, '')}. Check Security & access. See Logs for details.`;
 }
 

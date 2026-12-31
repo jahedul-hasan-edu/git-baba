@@ -2,8 +2,10 @@
 //! files and links, trash, window colour, the title-bar menus and quitting.
 
 use serde_json::{json, Value};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, LogicalPosition, Manager, Wry};
+use tauri::{AppHandle, Emitter, LogicalPosition, Manager, Wry};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -107,11 +109,45 @@ pub async fn call(app: &AppHandle, method: &str, args: &[Value]) -> R {
             Ok(Value::Null)
         }
         "app.quit" => {
+            if args.first() == Some(&json!(true)) {
+                app.restart();
+            }
             app.exit(0);
+            Ok(Value::Null)
+        }
+        "app.unsaved" => {
+            *UNSAVED.lock().unwrap() = match args.first() {
+                Some(Value::Bool(true)) => Unsaved::Edits,
+                _ => Unsaved::Nothing,
+            };
             Ok(Value::Null)
         }
         _ => Err(format!("unknown host call {method}")),
     }
+}
+
+enum Unsaved {
+    Nothing,
+    Edits,
+    /// The interface was asked to ask, at this time.
+    Asked(Instant),
+}
+static UNSAVED: Mutex<Unsaved> = Mutex::new(Unsaved::Nothing);
+
+/// True when the app may end now. With unsaved edits the interface asks first (`how`: "close" or
+/// "restart"). A second try goes through: an interface that doesn't answer must not keep the app open.
+pub fn may_end(app: &AppHandle, how: &str) -> bool {
+    let mut unsaved = UNSAVED.lock().unwrap();
+    match *unsaved {
+        Unsaved::Nothing => return true,
+        Unsaved::Asked(at) if at.elapsed() > Duration::from_secs(5) => return true,
+        _ => {}
+    }
+    if let Unsaved::Edits = *unsaved {
+        *unsaved = Unsaved::Asked(Instant::now());
+    }
+    let _ = app.emit("gg:notify", json!({ "type": "menu", "id": how }));
+    false
 }
 
 fn parse_hex(hex: &str) -> Option<tauri::window::Color> {

@@ -65,6 +65,14 @@ fn answer<T>(r: Result<T, HistoryError>) -> Result<T, Outcome> {
     }
 }
 
+/// Where the copies of the files one action removes go.
+pub fn backup_dir(env: &Env, repo_id: &str) -> std::path::PathBuf {
+    env.user_data
+        .join("discard-backups")
+        .join(repo_id)
+        .join(backup_stamp())
+}
+
 pub async fn discard(payload: &Value, env: &Env) -> Outcome {
     let p = try_out!(as_object(payload));
     try_out!(as_confirmed(p.get("confirmed")));
@@ -73,11 +81,7 @@ pub async fn discard(payload: &Value, env: &Env) -> Outcome {
     if paths.is_empty() {
         return Outcome::Err(Friendly::invalid("No files selected"));
     }
-    let backup_dir = env
-        .user_data
-        .join("discard-backups")
-        .join(&repo.id)
-        .join(backup_stamp());
+    let backup_dir = backup_dir(env, &repo.id);
     let backed_up = match answer(g.discard(&paths, &backup_dir).await) {
         Ok(n) => n,
         Err(o) => return o,

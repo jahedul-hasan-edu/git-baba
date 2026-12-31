@@ -65,6 +65,21 @@ export const AccountCannotChangeWorkflows = meta.story({
   },
 });
 
+/** Someone else pushed first: the way out is a pull, not another sign-in. */
+export const RemoteIsAhead = meta.story({
+  beforeEach: () =>
+    backend({
+      'push:prepare': review,
+      'push:execute': () => {
+        throw new ApiError({ code: 'push-rejected', title: 'Push Rejected — Remote Has New Commits', message: 'The remote branch contains commits you do not have locally.', reasons: [], actions: ['pull'] });
+      },
+    }),
+  play: async ({ args, canvas }) => {
+    await waitFor(() => expect(canvas.getByText(/Pull first, then push again/)).toBeVisible());
+    await expect(args.onClose).toHaveBeenCalledOnce();
+  },
+});
+
 export const NothingToPush = meta.story({
   beforeEach: () => backend({ 'push:prepare': { ...review, commits: [] } }),
   play: async ({ args, canvas }) => {

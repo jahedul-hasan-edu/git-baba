@@ -1,4 +1,4 @@
-import { expect, fn, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { backend, hoursAgo, inApp, pending, repo, status } from '../../../.storybook/backend';
 import preview from '../../../.storybook/preview';
 import { setNavMode } from '../services/navMode';
@@ -65,13 +65,13 @@ export const NotPublished = meta.story({ args: { status: { ...status, upstream: 
 
 /** Dropping a stash asks first, as it does in the repository rail. */
 export const DroppingStash = meta.story({
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: /login-form/ }));
-    await userEvent.click(await canvas.findByRole('button', { name: /Stash/ }));
-    const [drop] = await canvas.findAllByTitle('Drop this stash');
+  play: async ({ userEvent }) => {
+    await userEvent.click(await screen.findByRole('button', { name: /login-form/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Stash/ }));
+    const [drop] = await screen.findAllByTitle('Drop this stash');
     drop.focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', { name: 'Drop stash' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Drop stash' });
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     // The stash list stays open behind it and must not cover it.
     const { left, top, width } = dialog.getBoundingClientRect();
@@ -81,11 +81,11 @@ export const DroppingStash = meta.story({
 
 /** Apply, Pop and Drop show on hover, and also when the keyboard reaches them. */
 export const StashActionsByKeyboard = meta.story({
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: /login-form/ }));
-    await userEvent.click(await canvas.findByRole('button', { name: /Stash/ }));
-    const [apply] = await canvas.findAllByRole('button', { name: 'Apply' });
-    canvas.getByRole('button', { name: '←' }).focus();
+  play: async ({ userEvent }) => {
+    await userEvent.click(await screen.findByRole('button', { name: /login-form/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Stash/ }));
+    const [apply] = await screen.findAllByRole('button', { name: 'Apply' });
+    screen.getByRole('button', { name: '←' }).focus();
     while (document.activeElement !== apply) await userEvent.tab();
     await waitFor(() => expect(getComputedStyle(apply.parentElement!).opacity).toBe('1'));
   },
@@ -98,9 +98,9 @@ export const SwitchingMode = meta.story({
     setNavMode('branch');
     return () => setNavMode('branch');
   },
-  play: async ({ canvas, userEvent }) => {
-    const trigger = await canvas.findByRole('button', { name: /login-form/ });
-    const listed = () => canvas.queryAllByRole('option').map((row) => row.title);
+  play: async ({ userEvent }) => {
+    const trigger = await screen.findByRole('button', { name: /login-form/ });
+    const listed = () => screen.queryAllByRole('option').map((row) => row.title);
     await userEvent.click(trigger);
     await waitFor(() => expect(listed()).toEqual(['main', 'tray-icon']));
     await userEvent.click(trigger);
@@ -110,36 +110,36 @@ export const SwitchingMode = meta.story({
     setNavMode('worktree');
     await userEvent.click(trigger);
     await expect(listed()).toEqual(['feature/login-form', 'feature/search']);
-    await expect(canvas.getByRole('button', { name: 'Create worktree' })).toBeInTheDocument();
+    await expect(screen.getByRole('button', { name: 'Create worktree' })).toBeInTheDocument();
     await userEvent.click(trigger);
 
     setNavMode('branch');
     await userEvent.click(trigger);
     await expect(listed()).toEqual(['main', 'tray-icon']);
-    await expect(canvas.getByRole('button', { name: 'Create branch' })).toBeInTheDocument();
+    await expect(screen.getByRole('button', { name: 'Create branch' })).toBeInTheDocument();
   },
 });
 
 /** Opened before the first read is done: it says so, instead of "No branches". */
 export const ReadingBranches = meta.story({
   beforeEach: () => backend({ ...withWorktrees, 'git:branches': pending }),
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: /login-form/ }));
-    await expect(await canvas.findByText('Reading the branches')).toBeInTheDocument();
-    await expect(canvas.queryByText('No branches')).toBeNull();
+  play: async ({ userEvent }) => {
+    await userEvent.click(await screen.findByRole('button', { name: /login-form/ }));
+    await expect(await screen.findByText('Reading the branches')).toBeInTheDocument();
+    await expect(screen.queryByText('No branches')).toBeNull();
   },
 });
 
 export const BranchesNotRead = meta.story({
   beforeEach: () => backend({ ...withWorktrees, 'git:branches': () => Promise.reject(new Error('fatal: not a git repository')) }),
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: /login-form/ }));
-    const retry = await canvas.findByRole('button', { name: 'Try again' });
-    await expect(canvas.queryByText('No branches')).toBeNull();
+  play: async ({ userEvent }) => {
+    await userEvent.click(await screen.findByRole('button', { name: /login-form/ }));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    await expect(screen.queryByText('No branches')).toBeNull();
     backend(withWorktrees);
     await userEvent.click(retry);
-    const row = await canvas.findByRole('option', { name: /tray-icon/ });
+    const row = await screen.findByRole('option', { name: /tray-icon/ });
     await waitFor(() => expect(row).toBeVisible());
-    await expect(canvas.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   },
 });

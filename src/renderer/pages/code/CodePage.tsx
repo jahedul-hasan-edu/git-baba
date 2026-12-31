@@ -392,6 +392,10 @@ export function CodePage() {
         done();
         return toast('This file is larger than 1 MB — edit it in your editor instead.');
       }
+      if (local.notUtf8) {
+        done();
+        return toast('This file is not UTF-8 text — edit it in your editor instead.', 'info');
+      }
       const content = local.content.replace(/\r\n/g, '\n');
       setView({ kind: 'edit', path, create: false, original: content, content, start });
     } catch (err) {
@@ -570,6 +574,7 @@ export function CodePage() {
             repoId={repoId}
             viewRef={viewRef}
             local={local}
+            revision={revision}
             activePath={view.kind === 'file' || view.kind === 'edit' ? view.path : null}
             changes={changes}
             onOpen={(p) => openFile(p)}
@@ -714,12 +719,12 @@ export function CodePage() {
               {info.lastCommit && (
                 <div className="last-commit">
                   <Avatar name={info.lastCommit.author} size={28} />
-                  <strong>{info.lastCommit.author}</strong>
+                  <strong className="ellipsis" title={info.lastCommit.author}>{info.lastCommit.author}</strong>
                   <span className="grow ellipsis muted" title={info.lastCommit.subject}>
                     {info.lastCommit.subject}
                   </span>
                   <span className="mono small muted">{info.lastCommit.hash.slice(0, 7)}</span>
-                  <span className="small muted">· {relative(info.lastCommit.date)}</span>
+                  <span className="small muted nowrap">· {relative(info.lastCommit.date)}</span>
                   <button className="btn sm ghost" onClick={() => setRepoTab('graph')} title="Open Git history">
                     <Icon name="history" size={14} /> <strong>{info.commitCount.toLocaleString()}</strong> commits
                   </button>
@@ -873,17 +878,20 @@ export function CodePage() {
               Deletes <code>{dialog.path}</code> from your working copy on <strong>{info.current}</strong> and stages the deletion.
             </>
           }
-          impact="Nothing is committed yet — you can restore the file from the Changes tab until you commit."
+          impact="A backup copy is saved in the app's data folder first."
           confirmLabel="Delete file"
           working={`Deleting ${baseName(dialog.path)}`}
           onCancel={() => setDialog(null)}
           onConfirm={async () => {
             const path = dialog.path;
             try {
-              await call('code:deleteFile', { repoId, path, confirmed: true });
-              toast(`Deleted ${path}`);
+              const { backupDir } = await call('code:deleteFile', { repoId, path, confirmed: true });
+              toast(`Deleted ${path}. Backup: ${backupDir}`, 'info');
+              setDialog(null);
               goDir(parentOf(path));
-              await startCommit(`Delete ${baseName(path)}`, [path]);
+              // A file that was never committed leaves nothing to commit.
+              const { staged } = await call('git:status', { repoId });
+              if (staged.some((f) => f.path === path)) await startCommit(`Delete ${baseName(path)}`, [path]);
               bump();
             } catch (err) {
               setDialog(null);

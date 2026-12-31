@@ -1495,11 +1495,16 @@ pub async fn read_local_file(payload: &Value, env: &Env) -> Outcome {
         ));
     }
     let max = 1024 * 1024;
-    Outcome::Ok(json!({
+    let mut file = json!({
         "path": js_string(&p["path"]),
         "content": String::from_utf8_lossy(&buf[..buf.len().min(max)]),
         "truncated": buf.len() > max,
-    }))
+    });
+    // The text has lost letters: good enough to show, never to save.
+    if std::str::from_utf8(&buf).is_err() {
+        file["notUtf8"] = json!(true);
+    }
+    Outcome::Ok(file)
 }
 
 // ------------------------------------------------------------------ gh:dispatch

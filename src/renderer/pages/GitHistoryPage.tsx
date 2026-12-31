@@ -962,10 +962,11 @@ export function GitHistoryPage({ workspace }: Props = {}) {
           />
         )}
       </div>
-      {actions.undoBar}
       {studio && <CompareStudio repoId={repoId} initialSources={selected && !wip ? [selected] : []} initialTarget={refs?.current ?? null} onClose={() => setStudio(false)} />}
       <div className="split hist-split" ref={splitRef} style={{ gridTemplateColumns: showSide ? `minmax(${ws ? LEFT_MIN : '360px'}, ${100 - paneW}%) ${ws ? 0 : 6}px minmax(${ws ? 340 : 0}px, 1fr)` : '1fr' }}>
         <div className={ws ? 'ws-center' : 'left-wrap'}>
+        {/* In this column: the right panel rises past the toolbar, and would cover the end of a full-width bar. */}
+        {actions.undoBar}
         <div className={`left ${graphView === 'explorer' ? 'bx-host' : ''}`} ref={listRef}>
           {error && (
             <div style={{ padding: 12 }}>

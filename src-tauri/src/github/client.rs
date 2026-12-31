@@ -41,18 +41,23 @@ pub struct RequestOptions<'a> {
 static HTTP: Lazy<std::sync::Mutex<std::collections::HashMap<Option<String>, reqwest::Client>>> =
     Lazy::new(Default::default);
 
+/// Every HTTP client starts here: building one without a TLS provider ends the app.
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
+    // ring: aws-lc-rs (rustls' default, with post-quantum key exchange) needs cmake and nasm to build.
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder()
+}
+
 /// One HTTP client per trust setting. `ca`: tests only, the single CA to trust (the local
 /// stand-in); None: the system's trust store. Redirects are not followed (fetch `redirect: 'error'`)
 /// and no proxy is used (Node's fetch uses none either).
 pub(crate) fn http(ca: Option<&str>) -> Result<reqwest::Client, String> {
-    // ring: aws-lc-rs (rustls' default, with post-quantum key exchange) needs cmake and nasm to build.
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
     let mut cache = HTTP.lock().unwrap();
     if let Some(c) = cache.get(&ca.map(str::to_string)) {
         return Ok(c.clone());
     }
-    let mut b = reqwest::Client::builder()
+    let mut b = client_builder()
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
         .timeout(TIMEOUT);
@@ -70,12 +75,11 @@ fn download_http(ca: Option<&str>) -> Result<reqwest::Client, String> {
     static CLIENTS: Lazy<
         std::sync::Mutex<std::collections::HashMap<Option<String>, reqwest::Client>>,
     > = Lazy::new(Default::default);
-    http(ca)?; // installs the TLS provider
     let mut cache = CLIENTS.lock().unwrap();
     if let Some(c) = cache.get(&ca.map(str::to_string)) {
         return Ok(c.clone());
     }
-    let mut b = reqwest::Client::builder().no_proxy().timeout(TIMEOUT);
+    let mut b = client_builder().no_proxy().timeout(TIMEOUT);
     if let Some(pem) = ca {
         b = b.tls_certs_only([
             reqwest::Certificate::from_pem(pem.as_bytes()).map_err(|e| e.to_string())?
