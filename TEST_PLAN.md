@@ -10,7 +10,7 @@ For the next release of Git Baba (1.1.2 or later). Not v1.1.1: see B1.
 
 ## 1. Blockers
 
-B1 to B5 and B7 are fixed in the code but not released. They passed in the built app (1.1.2, Windows, 31 December 2026). B6, B8, B9 and B10 are open.
+B1 to B5 and B7 are fixed in 1.1.2. They passed in the built app (Windows, 31 December 2026). B8 and B11 are fixed in the code but not released. B6, B9, B10, B12 and B13 are open.
 
 | | What | Where | Seen by |
 | --- | --- | --- | --- |
@@ -21,9 +21,12 @@ B1 to B5 and B7 are fixed in the code but not released. They passed in the built
 | **B5** (fixed) | Deleting a file that was never committed cannot be undone, but the dialog says it can be restored from the Changes tab. | `src/renderer/pages/code/CodePage.tsx`, `src-tauri/src/ported/shell.rs` | Test on the v1.1.1 code: the file was gone, and Changes was empty |
 | **B6** | The release never runs the backend tests: `npm run gate` is not in the workflow. | `.github/workflows/release.yml` | Reading the workflow |
 | **B7** (fixed) | Resolving a conflict in a file that is not UTF-8 replaces its accented letters with `�`, as B3 did. | `src-tauri/src/git/conflicts.rs`, `conflict_file` and `write_resolution` | Test on the v1.1.1 code: `café` was saved as `caf�` |
-| **B8** | Saving a file in the Code tab writes over a change made to it in another program meanwhile, without a word. | `src-tauri/src/ported/shell.rs`, `write_file` | D11 in the built app |
+| **B8** (fixed) | Saving a file in the Code tab writes over a change made to it in another program meanwhile, without a word. | `src-tauri/src/ported/shell.rs`, `write_file` | D11 in the built app |
 | **B9** | The header hides the branch name: "not published" leaves one letter of it, and commits to push and to pull leave "m..". | `src/renderer/components/RepoSyncBar.tsx`, `--pick-w` in `src/renderer/styles.css` | Looking at the built app, at 1280 × 820 and 900 × 600 |
 | **B10** | In the smallest window (900 × 600) with the sidebar opened, the Actions list is squashed: run names are cut to a letter, the progress bar lies over the text, and Newer and Older are out of sight. | `.acx-row`, `.acx-prog` and `.acx-foot` in `src/renderer/styles.css` | Looking at the built app |
+| **B11** (fixed) | Saving a resolved conflict writes over a change made to the file in another program meanwhile, as B8 did. Also when that program resolved it and the page had shown so. | `src-tauri/src/ported/conflicts.rs`, `write` and `take_side`; `ConflictsPage.tsx`, `confirm` | E10 in the built app |
+| **B12** | A conflict resolved in another editor can't be kept from the Conflicts page: it offers only Current or Incoming. It has to be staged outside the app. | `ConflictsPage.tsx`, `blocksOf` | E10 in the built app |
+| **B13** | Accept incoming / Accept current (⋮ in the Changes panel) replaces every conflicted file without asking, also one resolved in another program. Restore conflict brings that text back. | `src-tauri/src/ported/conflicts.rs`, `take_side_all` | E10 in the built app |
 
 ## 2. Automated checks
 
@@ -68,7 +71,7 @@ What exists: 94 unit tests for the interface, 72 for the backend, and three back
 | | Test | Guards | |
 | --- | --- | --- | --- |
 | T9 | The update check, and a web image, as the app's very first request | B1 | P0 |
-| T10 | **Written:** `src-tauri/tests/file_safety.rs`. Discard without a possible backup, edit a Windows-1252 file, resolve a conflict in one, delete a new file | B2, B3, B5, B7 | P0 |
+| T10 | **Written:** `src-tauri/tests/file_safety.rs`. Discard without a possible backup, edit a Windows-1252 file, save over a change made in another program, resolve a conflict in one, resolve a conflict another program changed, delete a new file | B2, B3, B5, B7, B8, B11 | P0 |
 | T11 | Remove a repository: the folder stays, also when the Recycle Bin / Trash refuses it. Move and duplicate one | D9 | P0 |
 | T12 | Account: add, sign in, sign out, forget. Afterwards no token is left in the data folder | S1, S7, S8 | P0 |
 | T13 | GitHub App: make a token, use it, revoke it, let it expire | S5 | P1 |
@@ -147,7 +150,7 @@ After each step, compare with `git status` and `git log` in a terminal.
 | E7 | Pull with each strategy: fast-forward, merge, rebase | The review comes first, and cancelling changes nothing | ☐ | ☐ |
 | E8 | Pull a commit with a suspicious script in it | The scan flags it before it reaches the folder | ☐ | ☐ |
 | E9 | Create, rename, switch, merge and delete branches. Switch with uncommitted changes: carry, stash, stash and apply | Changes end up where the dialog said | ☐ | ☐ |
-| E10 | Resolve R3: accept current, incoming, both, edit by hand, undo a choice, then continue. Repeat and abort | Undo restores the conflict. Abort puts everything back | ☐ | ☐ |
+| E10 | Resolve R3: accept current, incoming, both, edit by hand, undo a choice, then continue. Repeat and abort. Repeat while another editor changes the files | Undo restores the conflict. Abort puts everything back. It asks before it writes over the other editor's text, and keeps a copy | ☐ | ☐ |
 | E11 | E9 and E10 with Git 2.30 | Works, or says the forecast is not available. No wrong forecast | ☐ | ☐ |
 
 ### Nothing gets lost: P0
@@ -164,7 +167,7 @@ After each step, compare with `git status` and `git log` in a terminal.
 | D8 | Drop a stash. Delete an unmerged branch. Delete a new file, an ignored one and a changed one in the Code tab (B5) | The dialog says what is lost for good. For the files: a copy is in `discard-backups`, and the dialog closes | ☐ | ☐ |
 | D9 | Remove a repository, with and without its folder | The folder stays, or goes to the Recycle Bin / Trash | ☐ | ☐ |
 | D10 | Kill the app during a commit, a pull and a clone. Open it again | It opens, the repository is usable, and an unfinished merge is shown | ☐ | ☐ |
-| D11 | Change files in another editor while the app is open | The app shows the new state and does not write over it | ☐ | ☐ |
+| D11 | Change files in another editor while the app is open | The app shows the new state. Saving an edit of that file asks before it writes over it, and keeps a copy | ☐ | ☐ |
 | D12 | Fill the disk, then commit and save settings | A clear error. The repository list survives | ☐ | ☐ |
 | D13 | Merge two branches that changed the same line of a Windows-1252 file (B7). Keep Current, then repeat and keep Incoming | No block choices and no Edit manually. The file is byte for byte the side you kept | ☐ | ☐ |
 
@@ -236,7 +239,7 @@ After each step, compare with `git status` and `git log` in a terminal.
 
 Launch when all of these are true:
 
-- [ ] B1 to B10 are fixed, or accepted in writing
+- [ ] B1 to B13 are fixed, or accepted in writing
 - [ ] A1 to A5 pass on the release commit
 - [ ] T1, T2, T9 to T12 and T19 are written, pass, and run in the release workflow
 - [ ] Every P0 passes on W1, W3, M1 and M2, with the release files

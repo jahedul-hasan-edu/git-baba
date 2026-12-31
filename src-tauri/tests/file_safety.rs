@@ -1,6 +1,7 @@
 //! Discarding, editing, deleting and resolving files never lose what Git cannot bring back. In v1.1.1
 //! discard went on without its backup, saving a file or a resolved conflict that is not UTF-8 replaced its
-//! accented letters, and a deleted file that was never committed was gone for good.
+//! accented letters, and a deleted file that was never committed was gone for good. Up to v1.1.2 saving a
+//! file wrote over what another program had changed in it meanwhile.
 
 mod support;
 
@@ -152,7 +153,7 @@ async fn a_file_that_is_not_utf8_is_not_saved_over() {
     let code = w
         .error(
             "code:writeFile",
-            json!({ "path": "old.txt", "content": text, "create": false }),
+            json!({ "path": "old.txt", "content": text, "create": false, "original": read["content"] }),
         )
         .await;
     assert_eq!(code, "not-utf8");
@@ -166,16 +167,93 @@ async fn editing_utf8_changes_only_what_was_typed() {
     let read = w.ok("gh:readLocalFile", json!({ "path": "bom.txt" })).await;
     assert!(read.get("notUtf8").is_none(), "{read}");
     // The editor works with \n.
-    let text = read["content"].as_str().unwrap().replace("\r\n", "\n") + "x\n";
+    let original = read["content"].as_str().unwrap().replace("\r\n", "\n");
+    let text = original.clone() + "x\n";
     w.ok(
         "code:writeFile",
-        json!({ "path": "bom.txt", "content": text, "create": false }),
+        json!({ "path": "bom.txt", "content": text, "create": false, "original": original }),
     )
     .await;
     assert_eq!(
         w.read("bom.txt"),
         "\u{feff}café\r\nnaïve\r\nx\r\n".as_bytes()
     );
+}
+
+/// Another program saved the file while it was edited here. Up to v1.1.2 its change was written over.
+#[tokio::test]
+async fn a_change_made_elsewhere_is_not_saved_over() {
+    let w = World::new("outside");
+    w.write("one.txt", "a\n");
+    let mut save =
+        json!({ "path": "one.txt", "content": "a\nmine\n", "create": false, "original": "a\n" });
+    w.write("one.txt", "a\ntheirs\n");
+    let staged = git(&w.dir, &["diff", "--cached", "--name-only"]);
+    let code = w.error("code:writeFile", save.clone()).await;
+    assert_eq!(code, "file-changed");
+    assert_eq!(w.read("one.txt"), b"a\ntheirs\n");
+    assert_eq!(
+        git(&w.dir, &["diff", "--cached", "--name-only"]),
+        staged,
+        "nothing is staged"
+    );
+    // Agreed to: their version is kept as a copy.
+    save["confirmed"] = json!(true);
+    let done = w.ok("code:writeFile", save).await;
+    assert_eq!(copy_in(&done, "one.txt"), b"a\ntheirs\n");
+    assert_eq!(w.read("one.txt"), b"a\nmine\n");
+}
+
+#[tokio::test]
+async fn overwriting_stops_without_its_backup() {
+    let w = World::new("outside-refused");
+    w.write("one.txt", "theirs\n");
+    w.without_backups();
+    let code = w
+        .error(
+            "code:writeFile",
+            json!({ "path": "one.txt", "content": "mine\n", "create": false, "original": "a\n", "confirmed": true }),
+        )
+        .await;
+    assert_eq!(code, "backup-failed");
+    assert_eq!(w.read("one.txt"), b"theirs\n");
+}
+
+/// Nothing of another program's is lost, so nothing is asked and no copy is made: a second save in a row,
+/// the same change made elsewhere, and other line endings, which are kept.
+#[tokio::test]
+async fn saving_asks_only_when_a_change_would_be_lost() {
+    let w = World::new("outside-same");
+    w.without_backups();
+    let save = |original: &str, content: &str| json!({ "path": "one.txt", "content": content, "create": false, "original": original });
+    w.write("one.txt", "a\n");
+    w.ok("code:writeFile", save("a\n", "a\nb\n")).await;
+    w.ok("code:writeFile", save("a\nb\n", "a\nb\nc\n")).await;
+    w.write("one.txt", "a\nb\nc\nd\n");
+    w.ok("code:writeFile", save("a\nb\nc\n", "a\nb\nc\nd\n"))
+        .await;
+    w.write("one.txt", "a\r\nb\r\n");
+    w.ok("code:writeFile", save("a\nb\n", "a\nb\nc\n")).await;
+    assert_eq!(w.read("one.txt"), b"a\r\nb\r\nc\r\n");
+}
+
+/// Every edit says which text it started from, so none can skip the check.
+#[tokio::test]
+async fn an_edit_without_its_original_is_refused() {
+    let w = World::new("outside-unknown");
+    let before = w.read("one.txt");
+    w.error(
+        "code:writeFile",
+        json!({ "path": "one.txt", "content": "mine\n", "create": false }),
+    )
+    .await;
+    assert_eq!(w.read("one.txt"), before);
+    w.ok(
+        "code:writeFile",
+        json!({ "path": "new.txt", "content": "new\n", "create": true }),
+    )
+    .await;
+    assert_eq!(w.read("new.txt"), b"new\n");
 }
 
 /// Only the first megabyte is read; it may end in the middle of a letter.
@@ -230,7 +308,12 @@ async fn delete_stops_without_its_backup() {
 
 /// Both branches changed the second line of a Windows-1252 file: a merge leaves it in conflict.
 fn conflict(w: &World) -> Vec<u8> {
-    let save = |line: &str| w.write("old.txt", [b"caf\xe9\n", line.as_bytes()].concat());
+    conflict_in(w, "old.txt", b"caf\xe9\n")
+}
+
+/// The same for any file: what it starts with is the same on both branches.
+fn conflict_in(w: &World, file: &str, start: &[u8]) -> Vec<u8> {
+    let save = |line: &str| w.write(file, [start, line.as_bytes()].concat());
     save("base\n");
     git(&w.dir, &["add", "."]);
     git(&w.dir, &["commit", "-qm", "base"]);
@@ -247,7 +330,7 @@ fn conflict(w: &World) -> Vec<u8> {
         .output()
         .expect("git");
     assert!(!merge.status.success(), "the merge should stop");
-    w.read("old.txt")
+    w.read(file)
 }
 
 #[tokio::test]
@@ -260,7 +343,7 @@ async fn a_conflict_that_is_not_utf8_is_not_saved_over() {
     let code = w
         .error(
             "conflict:write",
-            json!({ "path": "old.txt", "content": "caf\u{fffd}\nours\n" }),
+            json!({ "path": "old.txt", "content": "caf\u{fffd}\nours\n", "original": file["content"] }),
         )
         .await;
     assert_eq!(code, "not-utf8");
@@ -295,10 +378,133 @@ async fn a_utf8_conflict_is_still_saved() {
     assert!(file.get("notUtf8").is_none(), "{file}");
     w.ok(
         "conflict:write",
-        json!({ "path": "old.txt", "content": "café\nours\n" }),
+        json!({ "path": "old.txt", "content": "café\nours\n", "original": file["content"] }),
     )
     .await;
     assert_eq!(w.read("old.txt"), "café\nours\n".as_bytes());
+}
+
+/// Another program saved the file while its conflict was resolved here. Up to v1.1.2 that was written over.
+#[tokio::test]
+async fn a_conflict_changed_elsewhere_is_not_saved_over() {
+    let w = World::new("conflict-outside");
+    conflict_in(&w, "a.txt", b"start\n");
+    let shown = w.ok("conflict:get", json!({ "path": "a.txt" })).await;
+    let mut save =
+        json!({ "path": "a.txt", "content": "start\nmine\n", "original": shown["content"] });
+    w.write("a.txt", "start\nby hand\n");
+    assert_eq!(
+        w.error("conflict:write", save.clone()).await,
+        "file-changed"
+    );
+    assert_eq!(w.read("a.txt"), b"start\nby hand\n");
+    let files = w.ok("conflict:overview", json!({})).await["files"].clone();
+    assert_eq!(files[0]["canUndo"], false, "nothing was done: {files}");
+    // Agreed to: their version is kept as a copy.
+    save["confirmed"] = json!(true);
+    let done = w.ok("conflict:write", save).await;
+    assert_eq!(copy_in(&done, "a.txt"), b"start\nby hand\n");
+    assert_eq!(w.read("a.txt"), b"start\nmine\n");
+}
+
+/// One side replaces the whole file. A binary file isn't shown, so what is in neither side came from elsewhere.
+#[tokio::test]
+async fn a_side_does_not_replace_a_change_made_elsewhere() {
+    for (case, start) in [
+        ("text", &b"start\n"[..]),
+        ("latin1", &b"caf\xe9\n"[..]),
+        ("binary", &b"\x89PNG\0\0\n"[..]),
+    ] {
+        let w = World::new(&format!("side-outside-{case}"));
+        conflict_in(&w, "a.dat", start);
+        let shown = w.ok("conflict:get", json!({ "path": "a.dat" })).await;
+        assert_eq!(shown["binary"], case == "binary", "{shown}");
+        let by_hand = [start, b"by hand\n"].concat();
+        w.write("a.dat", &by_hand);
+        let mut take = json!({ "path": "a.dat", "side": "ours", "original": shown["content"] });
+        assert_eq!(
+            w.error("conflict:takeSide", take.clone()).await,
+            "file-changed",
+            "{case}"
+        );
+        assert_eq!(w.read("a.dat"), by_hand, "{case}");
+        take["confirmed"] = json!(true);
+        let done = w.ok("conflict:takeSide", take).await;
+        assert_eq!(copy_in(&done, "a.dat"), by_hand, "{case}");
+        assert_eq!(w.read("a.dat"), [start, b"ours\n"].concat(), "{case}");
+    }
+}
+
+/// Already resolved in another editor when the page read it. A whole side is taken without showing that text.
+#[tokio::test]
+async fn a_side_does_not_replace_what_was_resolved_elsewhere() {
+    let w = World::new("side-resolved");
+    conflict_in(&w, "a.txt", b"start\n");
+    w.write("a.txt", "start\nboth\n");
+    let shown = w.ok("conflict:get", json!({ "path": "a.txt" })).await;
+    let take = json!({ "path": "a.txt", "side": "ours", "original": shown["content"] });
+    assert_eq!(w.error("conflict:takeSide", take).await, "file-changed");
+    assert_eq!(w.read("a.txt"), b"start\nboth\n");
+    // Its text is shown before it is edited by hand, so saving that edit doesn't ask.
+    let save = json!({ "path": "a.txt", "content": "start\nmine\n", "original": shown["content"] });
+    w.ok("conflict:write", save).await;
+    assert_eq!(w.read("a.txt"), b"start\nmine\n");
+}
+
+#[tokio::test]
+async fn a_conflict_is_not_replaced_without_its_backup() {
+    let w = World::new("conflict-outside-refused");
+    conflict_in(&w, "a.txt", b"start\n");
+    w.write("a.txt", "by hand\n");
+    w.without_backups();
+    for (channel, mut req) in [
+        ("conflict:write", json!({ "content": "mine\n" })),
+        ("conflict:takeSide", json!({ "side": "theirs" })),
+    ] {
+        req["path"] = json!("a.txt");
+        req["original"] = json!("shown\n");
+        req["confirmed"] = json!(true);
+        assert_eq!(w.error(channel, req).await, "backup-failed", "{channel}");
+        assert_eq!(w.read("a.txt"), b"by hand\n", "{channel}");
+    }
+}
+
+/// Nothing of another program's is lost: an untouched conflict, a second save in a row, and the same change
+/// made elsewhere. No copy is made, so a missing backup folder is no trouble.
+#[tokio::test]
+async fn resolving_asks_only_when_a_change_would_be_lost() {
+    for (case, start) in [("text", &b"start\n"[..]), ("binary", &b"\0\n"[..])] {
+        let w = World::new(&format!("conflict-same-{case}"));
+        conflict_in(&w, "a.dat", start);
+        w.without_backups();
+        for side in ["ours", "theirs"] {
+            let shown = w.ok("conflict:get", json!({ "path": "a.dat" })).await;
+            w.ok(
+                "conflict:takeSide",
+                json!({ "path": "a.dat", "side": side, "original": shown["content"] }),
+            )
+            .await;
+            assert_eq!(
+                w.read("a.dat"),
+                [start, side.as_bytes(), b"\n"].concat(),
+                "{case}"
+            );
+        }
+    }
+    let w = World::new("conflict-same-saves");
+    conflict_in(&w, "a.txt", b"start\n");
+    w.without_backups();
+    let shown = w.ok("conflict:get", json!({ "path": "a.txt" })).await["content"].clone();
+    let save = |original: Value, content: &str| json!({ "path": "a.txt", "content": content, "original": original });
+    w.ok("conflict:write", save(shown, "one\n")).await;
+    w.ok("conflict:write", save(json!("one\n"), "one\ntwo\n"))
+        .await;
+    w.write("a.txt", "one\r\ntwo\r\nthree\r\n");
+    w.ok(
+        "conflict:write",
+        save(json!("one\ntwo\n"), "one\ntwo\nthree\n"),
+    )
+    .await;
 }
 
 /// "Undo reset" puts back everything the reset moved. In v1.1.1 it moved only the branch: after a mixed or

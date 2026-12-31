@@ -300,8 +300,12 @@ export interface ApiMap {
   'pull:cancel': { req: R & { reviewId: string }; res: void };
 
   'conflict:get': { req: R & { path: string }; res: ConflictFile };
-  'conflict:write': { req: R & { path: string; content: string }; res: void };
-  'conflict:takeSide': { req: R & { path: string; side: 'ours' | 'theirs' }; res: void };
+  /**
+   * `original` is the text the file was resolved from. When another program changed the file meanwhile, both fail
+   * with `file-changed`, unless `confirmed`: then their version is copied to `backupDir` first.
+   */
+  'conflict:write': { req: R & { path: string; content: string; original: string; confirmed?: true }; res: { backupDir: string } | undefined };
+  'conflict:takeSide': { req: R & { path: string; side: 'ours' | 'theirs'; original: string; confirmed?: true }; res: { backupDir: string } | undefined };
   'conflict:markResolved': { req: R & { path: string }; res: void };
   'conflict:prepareContinue': { req: R; res: CommitPreview };
   'conflict:continue': { req: R & { confirmationId: string; signing: SigningMethod }; res: void };
@@ -487,8 +491,12 @@ export interface ApiMap {
   /** A web image linked from a Markdown file, as data (https, images only, ≤ 5 MB). */
   'code:remoteImage': { req: { url: string }; res: { mime: string; base64: string } | null };
   'code:search': { req: R & { ref: string; query: string; local?: boolean }; res: { files: string[]; hits: CodeSearchHit[]; truncated: boolean } };
-  /** Writes a file in the working copy (current branch only) and stages it. */
-  'code:writeFile': { req: R & { path: string; content: string; create: boolean }; res: void };
+  /**
+   * Writes a file in the working copy (current branch only) and stages it. `original` is the text the edit
+   * started from: when the file has other text by now, it answers `file-changed`. `confirmed` replaces that
+   * text, and a copy of it goes to `backupDir` first.
+   */
+  'code:writeFile': { req: R & { path: string; content: string; create: boolean; original: string; confirmed?: true }; res: { backupDir: string } | undefined };
   /** Deletes a file from the working copy (current branch only) and stages the deletion. A copy goes to `backupDir` first. */
   'code:deleteFile': { req: R & { path: string; confirmed: true }; res: { backupDir: string } };
   'gh:repoOverview': { req: R; res: RepoOverview };

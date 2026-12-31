@@ -95,7 +95,7 @@ export function CodePage() {
   const [aboutOpen, setAboutOpen] = useState(false);
   /** File whose people (who changed it) are shown. */
   const [people, setPeople] = useState<{ path: string; ref: string | null } | null>(null);
-  const [dialog, setDialog] = useState<null | { kind: 'commit'; message: string } | { kind: 'push' } | { kind: 'switch'; target: string; remote: boolean } | { kind: 'delete'; path: string }>(null);
+  const [dialog, setDialog] = useState<null | { kind: 'commit'; message: string } | { kind: 'push' } | { kind: 'switch'; target: string; remote: boolean } | { kind: 'delete'; path: string } | { kind: 'overwrite'; path: string; andCommit: boolean }>(null);
   const [saving, setSaving] = useState(false);
   // The explorer tree beside the content (shown unless hidden; remembered).
   const [treeOpen, setTreeOpen] = useState(() => {
@@ -450,14 +450,16 @@ export function CodePage() {
     }
   };
 
-  const save = async (andCommit: boolean) => {
+  /** `confirmed`: the file changed on disk meanwhile, and the user agreed to replace it. */
+  const save = async (andCommit: boolean, confirmed?: true) => {
     if (view.kind !== 'edit') return;
     const path = view.path.trim().replace(/^\/+/, '');
     if (!path || path.endsWith('/')) return toast('Enter a file name.');
     setSaving(true);
     try {
-      await call('code:writeFile', { repoId, path, content: view.content, create: view.create });
-      toast(view.create ? `Created ${path}` : `Saved ${path}`);
+      const replaced = await call('code:writeFile', { repoId, path, content: view.content, create: view.create, original: view.original, confirmed });
+      if (replaced) toast(`Saved ${path}. Backup: ${replaced.backupDir}`, 'info');
+      else toast(view.create ? `Created ${path}` : `Saved ${path}`);
       const message = `${view.create ? 'Create' : 'Update'} ${baseName(path)}`;
       // The editor stays open, with its undo history and anything typed while it was saving.
       const saved = view.content;
@@ -466,7 +468,8 @@ export function CodePage() {
       bump();
       if (andCommit) await startCommit(message, [path]);
     } catch (err) {
-      showError(err);
+      if (toFriendly(err).code === 'file-changed') setDialog({ kind: 'overwrite', path, andCommit });
+      else showError(err);
     } finally {
       setSaving(false);
     }
@@ -866,6 +869,24 @@ export function CodePage() {
           onConfirm={() => {
             setLeaving(null);
             leaving();
+          }}
+        />
+      )}
+      {dialog?.kind === 'overwrite' && (
+        <ConfirmDialog
+          title="Overwrite File"
+          danger
+          explanation={
+            <>
+              <code>{dialog.path}</code> changed on disk while you edited it.
+            </>
+          }
+          impact="That change is replaced. A backup copy is saved in the app's data folder first."
+          confirmLabel="Overwrite"
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            setDialog(null);
+            void save(dialog.andCommit, true);
           }}
         />
       )}

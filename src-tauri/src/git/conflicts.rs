@@ -106,6 +106,13 @@ fn not_conflicted(what: &str) -> HistoryError {
     )
 }
 
+/// What a conflicted file is about to be replaced with.
+pub enum Resolution<'a> {
+    Text(&'a str),
+    /// "ours" or "theirs", as Git has it.
+    Side(&'a str),
+}
+
 impl GitService {
     fn full_path(&self, p: &str) -> R<std::path::PathBuf> {
         let parts = resolve_inside_repo(p)?;
@@ -156,6 +163,50 @@ impl GitService {
             file["notUtf8"] = json!(true);
         }
         Ok(file)
+    }
+
+    /// Whether `with` would replace a change another program made to a conflicted file, which was shown as
+    /// `original`. False when saving is refused anyway: the file is not conflicted, or not UTF-8.
+    pub async fn replaces_outside_change(
+        &self,
+        rel: &str,
+        original: &str,
+        with: Resolution<'_>,
+    ) -> R<bool> {
+        let p = sanitize_repo_path(rel)?;
+        let Ok(now) = tokio::fs::read(self.full_path(&p)?).await else {
+            return Ok(false);
+        };
+        let lines = |s: &str| s.replace("\r\n", "\n");
+        let text = lines(&String::from_utf8_lossy(&now));
+        let as_shown = text == lines(original);
+        let markers = has_conflict_markers(&text);
+        // Usually nothing changed, and Git isn't needed to see that.
+        let unchanged = match with {
+            Resolution::Text(new) => {
+                as_shown || text == lines(new) || std::str::from_utf8(&now).is_err()
+            }
+            Resolution::Side(_) => as_shown && markers,
+        };
+        if unchanged {
+            return Ok(false);
+        }
+        let stages = self.conflict_stages(&p).await?;
+        let Resolution::Side(side) = with else {
+            return Ok(!stages.is_empty());
+        };
+        // A whole side is taken without showing the text, so only what Git left there may go unasked: its
+        // markers or one of the sides. Anything else was written by another program, even before it was read.
+        let hash = self.out(&["hash-object", "--", &p]).await.ok();
+        let hash = hash.as_deref().map(crate::js::trim);
+        let is = |stage: i64| {
+            stages
+                .iter()
+                .any(|s| s["stage"] == stage && hash.is_some() && s["oid"].as_str() == hash)
+        };
+        let taken = if side == "ours" { 2 } else { 3 };
+        let from_git = is(2) || is(3) || markers;
+        Ok(!stages.is_empty() && !is(taken) && !(from_git && (as_shown || looks_binary(&now))))
     }
 
     /// Writes resolved content for a conflicted file. Never stages it. Refuses a file that is not UTF-8:
@@ -275,15 +326,10 @@ impl GitService {
             .map_err(|e| HistoryError::Git(super::runner::GitError::unexpected(e.to_string())))
     }
 
-    /// Saves a file's three index stages and its working copy (as objects) before the first change.
-    pub async fn snapshot_conflict(&self, rel: &str) -> R<()> {
-        let p = sanitize_repo_path(rel)?;
-        let mut snaps = self.read_conflict_snapshots().await;
-        if snaps.contains_key(&p) {
-            return Ok(());
-        }
-        let out = self.out(&["ls-files", "-u", "-z", "--", &p]).await?;
-        let stages: Vec<Value> = out
+    /// The versions of a conflicted file in the index: 1 before both, 2 ours, 3 theirs. None when it isn't.
+    async fn conflict_stages(&self, p: &str) -> R<Vec<Value>> {
+        let out = self.out(&["ls-files", "-u", "-z", "--", p]).await?;
+        Ok(out
             .split('\0')
             .filter(|l| !l.is_empty())
             .filter_map(|l| {
@@ -294,7 +340,17 @@ impl GitService {
                     json!({ "mode": m.first(), "oid": m.get(1), "stage": stage as i64 })
                 })
             })
-            .collect();
+            .collect())
+    }
+
+    /// Saves a file's three index stages and its working copy (as objects) before the first change.
+    pub async fn snapshot_conflict(&self, rel: &str) -> R<()> {
+        let p = sanitize_repo_path(rel)?;
+        let mut snaps = self.read_conflict_snapshots().await;
+        if snaps.contains_key(&p) {
+            return Ok(());
+        }
+        let stages = self.conflict_stages(&p).await?;
         if stages.is_empty() {
             return Ok(());
         }

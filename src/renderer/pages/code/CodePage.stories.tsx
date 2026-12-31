@@ -5,6 +5,7 @@ import { expectBusyAfter } from '../../../../.storybook/busy';
 import { PRESS_REPLACE } from '../../../../.storybook/keys';
 import preview from '../../../../.storybook/preview';
 import { withToasts } from '../../../../.storybook/toasts';
+import { ApiError } from '../../services/api';
 import { CodePage } from './CodePage';
 import { keepDraft } from './drafts';
 
@@ -67,6 +68,7 @@ const filesAnd = (more: Parameters<typeof backend>[0]) => {
     'code:writeFile': (req) => {
       written(req);
       saved = req.content;
+      return undefined;
     },
     'graph:blame': () => {
       throw new Error('No line history in this story');
@@ -103,7 +105,7 @@ export const EditInPlace = meta.story({
     await waitFor(() => expect(area).toHaveValue(`//${text}`));
     await userEvent.keyboard('{Control>}s{/Control}');
     await canvas.findByRole('button', { name: 'Done' });
-    await expect(written).toHaveBeenCalledWith(expect.objectContaining({ path: 'config.ts', content: `//${text}`, create: false }));
+    await expect(written).toHaveBeenCalledWith(expect.objectContaining({ path: 'config.ts', content: `//${text}`, create: false, original: text }));
     await userEvent.keyboard('{Control>}z{/Control}');
     await waitFor(() => expect(area).toHaveValue(text));
     await canvas.findByRole('button', { name: 'Cancel' });
@@ -130,6 +132,40 @@ export const UnsavedEdits = meta.story({
     await userEvent.click([...ask.querySelectorAll('button')].find((b) => b.textContent === 'Discard edits')!);
     await waitFor(() => expect(canvasElement.querySelector('.cv-tab')).toHaveTextContent('server.ts'));
     await expect(canvas.queryByRole('textbox', { name: /^Edit / })).toBeNull();
+  },
+});
+
+/** The file got other text on disk while it was edited: saving asks first, and keeps a copy of that text. */
+export const ChangedOnDisk = meta.story({
+  decorators: [withToasts],
+  beforeEach: () =>
+    filesAnd({
+      'code:writeFile': (req) => {
+        written(req);
+        if (!req.confirmed) throw new ApiError({ code: 'file-changed', title: 'File Changed', message: 'config.ts changed on disk after you opened it.', reasons: [], actions: [] });
+        return { backupDir: 'C:\\backups\\harbor' };
+      },
+    }),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click((await canvas.findAllByText('config.ts'))[0]);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit' }));
+    const area = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: 'Edit config.ts' });
+    await userEvent.type(area, 'x');
+    const typed = area.value;
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    const ask = within(await screen.findByRole('alertdialog', { name: 'Overwrite File' }));
+    await waitFor(() => expect(ask.getByText("That change is replaced. A backup copy is saved in the app's data folder first.")).toBeVisible());
+    await userEvent.click(ask.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await expect(area).toHaveValue(typed);
+    await expect(written).toHaveBeenCalledTimes(1);
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    const again = within(await screen.findByRole('alertdialog', { name: 'Overwrite File' }));
+    await userEvent.click(again.getByRole('button', { name: 'Overwrite' }));
+    await canvas.findByText('Saved config.ts. Backup: C:\\backups\\harbor');
+    await expect(written).toHaveBeenLastCalledWith(expect.objectContaining({ path: 'config.ts', content: typed, original: text, confirmed: true }));
+    await canvas.findByRole('button', { name: 'Done' });
   },
 });
 

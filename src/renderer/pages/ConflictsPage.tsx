@@ -6,7 +6,7 @@ import type { ConflictFile, ConflictOverview, RepoStatus, SwitchSession } from '
 import { Modal } from '../components/ui/Modal';
 import { CommitDialog } from '../dialogs/CommitDialog';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-import { call } from '../services/api';
+import { call, toFriendly } from '../services/api';
 import { useApp } from '../state/AppState';
 import { Button } from '../components/ui/Button';
 import { Segmented } from '../components/ui/Segmented';
@@ -24,8 +24,11 @@ interface TreeFile {
   kind: 'conflict' | 'resolved' | 'merged';
 }
 
+/** The blocks decided in a file, and the text (`on`) and merge they were decided on: both can change meanwhile. */
+type Decided = Record<string, { picks: Record<number, Pick3>; on: ConflictFile; merge: string | null }>;
+
 /** Block decisions are kept per repository until "Confirm merge" (they survive leaving the page). */
-const decisions = new Map<string, Choices>();
+const decisions = new Map<string, Decided>();
 
 const Svg = ({ d, size = 14 }: { d: ReactNode; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -97,10 +100,12 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
     const t = window.setTimeout(() => setSettled(true), 2000);
     return () => window.clearTimeout(t);
   }, []);
-  const [contents, setContents] = useState<Record<string, ConflictFile>>({});
+  const [onDisk, setOnDisk] = useState<Record<string, ConflictFile>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [editor, setEditor] = useState<string | null>(null);
+  const [editor, setEditor] = useState<{ original: string; text: string } | null>(null);
+  /** Another program changed this file: asked before it is replaced. */
+  const [overwrite, setOverwrite] = useState<{ path: string; from: 'confirm' | 'editor' } | null>(null);
   const [confirmAbort, setConfirmAbort] = useState(false);
   const [continueOpen, setContinueOpen] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
@@ -109,13 +114,25 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
   /** Blocks seen per file: a resolved file still counts its blocks in "x of y resolved". */
   const seenBlocks = useRef<Record<string, number>>({});
 
-  const [choices, setChoicesState] = useState<Choices>(() => decisions.get(repoId) ?? {});
-  const setChoices = (f: (c: Choices) => Choices) =>
-    setChoicesState((c) => {
-      const next = f(c);
+  const merge = overview && [overview.operation, overview.currentRef ?? overview.current, overview.incomingRef ?? overview.incoming].join(' ');
+  const [decided, setDecidedState] = useState<Decided>(() => decisions.get(repoId) ?? {});
+  const setDecided = (f: (d: Decided) => Decided) =>
+    setDecidedState((d) => {
+      const next = f(d);
       decisions.set(repoId, next);
       return next;
     });
+  // A file with decisions stays as it was when they were made. Decisions from another merge don't count.
+  const { choices, contents } = useMemo(() => {
+    const choices: Choices = {};
+    const contents = { ...onDisk };
+    for (const [p, d] of Object.entries(decided)) {
+      if (merge && d.merge && d.merge !== merge) continue;
+      choices[p] = d.picks;
+      contents[p] = d.on;
+    }
+    return { choices, contents };
+  }, [decided, onDisk, merge]);
 
   const conflicted = status?.conflicted ?? [];
   const op = status?.operation ?? null;
@@ -144,13 +161,13 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
       if (!live) return;
       const next: Record<string, ConflictFile> = {};
       for (const e of all) if (e) next[e[0]] = e[1];
-      setContents(next);
+      setOnDisk(next);
     });
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [repoId, openKey, reread]);
+  }, [repoId, openKey, merge, reread]);
 
   const segsOf = useMemo(() => {
     const m: Record<string, ConflictSegment[]> = {};
@@ -214,53 +231,81 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
   const selInfo = files.find((f) => f.path === selected) ?? null;
   const file = selected ? (contents[selected] ?? null) : null;
 
-  const decide = (p: string, i: number, v: Pick3) => setChoices((c) => ({ ...c, [p]: { ...(c[p] ?? {}), [i]: v } }));
+  const pick = (p: string, picks: Record<number, Pick3>) => setDecided((d) => ({ ...d, [p]: { picks, on: contents[p], merge } }));
+  const decide = (p: string, i: number, v: Pick3) => pick(p, { ...choices[p], [i]: v });
   const allOf = (p: string, v: Pick3) => Object.fromEntries(Array.from({ length: blocksOf(p) }, (_, i) => [i, v])) as Record<number, Pick3>;
-  const decideFile = (p: string, v: Pick3) => setChoices((c) => ({ ...c, [p]: allOf(p, v) }));
+  const decideFile = (p: string, v: Pick3) => pick(p, allOf(p, v));
   const clearFile = (p: string) =>
-    setChoices((c) => {
-      const next = { ...c };
+    setDecided((d) => {
+      const next = { ...d };
       delete next[p];
       return next;
     });
 
-  const run = async (fn: () => Promise<unknown>, success?: string) => {
+  /** `ask`: what to do when a file was changed by another program, once the page is up to date. */
+  const run = async (fn: () => Promise<unknown>, success?: string, ask?: () => void) => {
+    let changed = false;
     setBusy(true);
     try {
       await fn();
       if (success) toast(success);
     } catch (err) {
-      showError(err);
+      changed = !!ask && toFriendly(err).code === 'file-changed';
+      if (!changed) showError(err);
     } finally {
       setBusy(false);
       bump();
       setReread((n) => n + 1);
       await loadOverview();
+      if (changed) ask?.();
     }
   };
+  const tellBackup = (p: string, replaced: { backupDir: string } | undefined) => replaced && toast(`Saved ${p}. Backup: ${replaced.backupDir}`, 'info');
 
-  /** Writes every decision, marks the files resolved, then finishes the merge / rebase / switch. */
-  const confirm = () =>
-    run(async () => {
+  /**
+   * Writes every decision, marks the files resolved, then finishes the merge / rebase / switch. It stops to ask at
+   * a file another program changed; `agreed` is the one the user said may be replaced.
+   */
+  const confirm = (agreed?: string) => {
+    let path = '';
+    const all = async () => {
       for (const f of openFiles) {
         const c = contents[f.path];
         if (!c) continue;
-        const ch = choices[f.path] ?? {};
+        path = f.path;
+        const ch = choices[path] ?? {};
+        const file = { repoId, path, original: c.content, confirmed: path === agreed ? (true as const) : undefined };
         if (byBlock(c)) {
           const map: Record<number, ConflictChoice> = {};
           for (const [k, v] of Object.entries(ch)) map[Number(k)] = v;
-          await call('conflict:write', { repoId, path: f.path, content: resolveConflicts(c.content, map) });
+          tellBackup(path, await call('conflict:write', { ...file, content: resolveConflicts(c.content, map) }));
         } else if ((!f.changed || c.hasMarkers) && (ch[0] === 'ours' || ch[0] === 'theirs')) {
-          await call('conflict:takeSide', { repoId, path: f.path, side: ch[0] });
+          tellBackup(path, await call('conflict:takeSide', { ...file, side: ch[0] }));
         }
-        await call('conflict:markResolved', { repoId, path: f.path });
+        clearFile(path);
+        await call('conflict:markResolved', { repoId, path });
       }
       decisions.delete(repoId);
-      setChoicesState({});
+      setDecidedState({});
       if (op) setContinueOpen(true);
       else if (session) setFinishOpen(true);
       else toast('All conflicts resolved');
-    });
+    };
+    return run(all, undefined, () => setOverwrite({ path, from: 'confirm' }));
+  };
+
+  /** Saves the text edited by hand. */
+  const saveEdit = (path: string, confirmed?: true) => {
+    if (!editor) return;
+    const save = async () => {
+      const replaced = await call('conflict:write', { repoId, path, content: editor.text, original: editor.original, confirmed });
+      if (replaced) tellBackup(path, replaced);
+      else toast('Saved');
+      clearFile(path);
+      setEditor(null);
+    };
+    return run(save, undefined, () => setOverwrite({ path, from: 'editor' }));
+  };
 
   const scroller = useRef<HTMLDivElement>(null);
   const [pendingJump, setPendingJump] = useState<number | null>(null);
@@ -360,23 +405,13 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
   } else if (file && editor !== null) {
     body = (
       <div className="mc-editor">
-        <textarea className="code" value={editor} onChange={(e) => setEditor(e.target.value)} spellCheck={false} />
+        <textarea className="code" value={editor.text} onChange={(e) => setEditor({ ...editor, text: e.target.value })} spellCheck={false} />
         <div className="row">
           <span className="small muted grow">Remove every &lt;&lt;&lt;&lt;&lt;&lt;&lt; ======= &gt;&gt;&gt;&gt;&gt;&gt;&gt; line, then save.</span>
           <button className="btn cancel sm" onClick={() => setEditor(null)}>
             Cancel
           </button>
-          <button
-            className="btn primary sm"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await call('conflict:write', { repoId, path: file.path, content: editor });
-                clearFile(file.path);
-                setEditor(null);
-              }, 'Saved')
-            }
-          >
+          <button className="btn primary sm" disabled={busy} onClick={() => void saveEdit(file.path)}>
             Save
           </button>
         </div>
@@ -522,7 +557,7 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
                     <MenuItem onClick={() => decideFile(file.path, 'theirs')}>Incoming for this file</MenuItem>
                     {byBlock(file) && <MenuItem onClick={() => decideFile(file.path, 'both')}>Both for this file</MenuItem>}
                     {decidedIn(file.path) > 0 && <MenuItem onClick={() => clearFile(file.path)}>Clear my choices</MenuItem>}
-                    {!file.binary && !file.notUtf8 && <MenuItem onClick={() => setEditor(file.content)}>Edit manually</MenuItem>}
+                    {!file.binary && !file.notUtf8 && <MenuItem onClick={() => setEditor({ original: file.content, text: file.content })}>Edit manually</MenuItem>}
                     {selInfo?.canUndo && (
                       <MenuItem
                         onClick={() =>
@@ -601,6 +636,24 @@ export function ConflictsPage({ status, reload, switchSession = null, paneWidth 
             }
             setConfirmAbort(false);
             bump();
+          }}
+        />
+      )}
+      {overwrite && (
+        <ConfirmDialog
+          title="Overwrite File"
+          danger
+          explanation={
+            <>
+              <code>{overwrite.path}</code> was changed outside Git Baba.
+            </>
+          }
+          impact="That change is replaced. A backup copy is saved in the app's data folder first."
+          confirmLabel="Overwrite"
+          onCancel={() => setOverwrite(null)}
+          onConfirm={() => {
+            setOverwrite(null);
+            void (overwrite.from === 'editor' ? saveEdit(overwrite.path, true) : confirm(overwrite.path));
           }}
         />
       )}

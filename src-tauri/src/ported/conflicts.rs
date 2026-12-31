@@ -6,9 +6,12 @@ use super::common::{
     as_boolean, as_confirmed, as_enum, as_object, as_string, git_repo, record_operation, Friendly,
     Outcome, StrOpts,
 };
+use super::github::err;
 use super::Env;
-use crate::git::history::HistoryError;
+use crate::git::conflicts::Resolution;
+use crate::git::history::{resolve_inside_repo, HistoryError};
 use crate::git::service::GitService;
+use crate::git::staging::back_up;
 use serde_json::{json, Map, Value};
 
 macro_rules! try_out {
@@ -62,33 +65,79 @@ pub async fn get(payload: &Value, env: &Env) -> Outcome {
     Outcome::Ok(try_git!(g.conflict_file(&file).await))
 }
 
-pub async fn write(payload: &Value, env: &Env) -> Outcome {
-    let p = try_out!(as_object(payload));
-    let (_, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
-    let content = try_out!(as_string(
-        p.get("content"),
-        "content",
+fn whole_text(p: &Map<String, Value>, field: &str) -> Result<String, Friendly> {
+    as_string(
+        p.get(field),
+        field,
         StrOpts {
             min: 0,
             max: 20 * 1024 * 1024,
             trim: false,
             ..Default::default()
-        }
-    ));
+        },
+    )
+}
+
+/// Before a conflicted file is replaced: stops when another program changed it after it was shown as
+/// `original`, unless that was agreed to. Then their version is copied first, to the folder this returns.
+/// The page always sends `original`; the recorded answers are from before it existed.
+async fn keep_outside_change(
+    p: &Map<String, Value>,
+    env: &Env,
+    repo_id: &str,
+    g: &GitService,
+    file: &str,
+    with: Resolution<'_>,
+) -> Result<Option<std::path::PathBuf>, HistoryError> {
+    if p.get("original").is_none() {
+        return Ok(None);
+    }
+    let original = whole_text(p, "original").map_err(HistoryError::App)?;
+    if !g.replaces_outside_change(file, &original, with).await? {
+        return Ok(None);
+    }
+    if as_confirmed(p.get("confirmed")).is_err() {
+        return Err(HistoryError::App(err(
+            "file-changed",
+            "File Changed",
+            format!("{file} was changed outside Git Baba, so it was not saved."),
+            vec![],
+        )));
+    }
+    let dir = super::staging::backup_dir(env, repo_id);
+    back_up(g.root(), &resolve_inside_repo(file)?, &dir, "saved")?;
+    Ok(Some(dir))
+}
+
+fn saved(replaced: Option<std::path::PathBuf>) -> Outcome {
+    match replaced {
+        Some(dir) => Outcome::Ok(json!({ "backupDir": dir.display().to_string() })),
+        None => Outcome::Done,
+    }
+}
+
+pub async fn write(payload: &Value, env: &Env) -> Outcome {
+    let p = try_out!(as_object(payload));
+    let (repo, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
+    let content = try_out!(whole_text(p, "content"));
     let file = try_out!(file_path(p));
+    let with = Resolution::Text(&content);
+    let replaced = try_git!(keep_outside_change(p, env, &repo.id, &g, &file, with).await);
     try_git!(g.snapshot_conflict(&file).await);
     try_git!(g.write_resolution(&file, &content).await);
-    Outcome::Done
+    saved(replaced)
 }
 
 pub async fn take_side(payload: &Value, env: &Env) -> Outcome {
     let p = try_out!(as_object(payload));
-    let (_, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
+    let (repo, g) = try_out!(git_repo(&env.user_data, p.get("repoId")));
     let side = try_out!(as_enum(p.get("side"), "side", &SIDES));
     let file = try_out!(file_path(p));
+    let with = Resolution::Side(&side);
+    let replaced = try_git!(keep_outside_change(p, env, &repo.id, &g, &file, with).await);
     try_git!(g.snapshot_conflict(&file).await);
     try_git!(g.take_side(&file, &side).await);
-    Outcome::Done
+    saved(replaced)
 }
 
 pub async fn mark_resolved(payload: &Value, env: &Env) -> Outcome {

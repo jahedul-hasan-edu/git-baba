@@ -654,16 +654,19 @@ pub async fn write_file(payload: &Value, env: &Env) -> Outcome {
     let segs = tri_h!(resolve_inside_repo(&rel));
     let full = inside(&repo.path, &segs);
     let create = tri!(as_boolean(p.get("create"), "create"));
-    let mut content = tri!(as_string(
-        p.get("content"),
-        "content",
-        StrOpts {
-            min: 0,
-            max: 5 * 1024 * 1024,
-            trim: false,
-            ..Default::default()
-        }
-    ));
+    let text = || StrOpts {
+        min: 0,
+        max: 5 * 1024 * 1024,
+        trim: false,
+        ..Default::default()
+    };
+    let mut content = tri!(as_string(p.get("content"), "content", text()));
+    // The text the edit started from.
+    let original = if create {
+        None
+    } else {
+        Some(tri!(as_string(p.get("original"), "original", text())))
+    };
     let existing = tokio::fs::read(&full).await.ok();
     if create && existing.is_some() {
         return Outcome::Err(err(
@@ -692,6 +695,25 @@ pub async fn write_file(payload: &Value, env: &Env) -> Outcome {
             format!("{rel} is not UTF-8 text, so saving it here would damage it. Edit it in your editor instead."),
             vec![],
         ));
+    }
+    // Another program saved the file meanwhile, and its text is not what is being saved.
+    let mut replaced = None;
+    if let (Some(original), Some(now)) = (&original, &existing) {
+        let lines = |s: &str| s.replace("\r\n", "\n");
+        let now = lines(&String::from_utf8_lossy(now));
+        if now != lines(original) && now != lines(&content) {
+            if as_confirmed(p.get("confirmed")).is_err() {
+                return Outcome::Err(err(
+                    "file-changed",
+                    "File Changed",
+                    format!("{rel} changed on disk after you opened it, so it was not saved."),
+                    vec![],
+                ));
+            }
+            let dir = super::staging::backup_dir(env, &repo.id);
+            tri_h!(back_up(Path::new(&repo.path), &segs, &dir, "saved"));
+            replaced = Some(dir);
+        }
     }
     // Keep Windows line endings when the file already used them.
     if existing
@@ -735,7 +757,10 @@ pub async fn write_file(payload: &Value, env: &Env) -> Outcome {
         "SUCCESS",
         rel,
     );
-    Outcome::Done
+    match replaced {
+        Some(dir) => Outcome::Ok(json!({ "backupDir": dir.display().to_string() })),
+        None => Outcome::Done,
+    }
 }
 
 /// `git check-ignore -q` exited 0: the path is ignored.
