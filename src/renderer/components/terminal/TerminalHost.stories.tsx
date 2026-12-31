@@ -192,3 +192,23 @@ export const ClosePaneByKeyboard = meta.story({
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Close pane' })).toBeNull());
   },
 });
+
+/** Split: each close button sits beside the text, never on it, with its × in the middle. */
+export const SplitPanes = meta.story({
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Terminal' }));
+    await canvas.findByRole('button', { name: 'Close terminal' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Split' }));
+    const buttons = await canvas.findAllByRole('button', { name: 'Close pane' });
+    await expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      const cross = button.querySelector('svg')!.getBoundingClientRect();
+      await expect(Math.abs(cross.x + cross.width / 2 - (box.x + box.width / 2))).toBeLessThan(0.6);
+      await expect(Math.abs(cross.y + cross.height / 2 - (box.y + box.height / 2))).toBeLessThan(0.6);
+      await waitFor(() => expect(button.parentElement!.querySelector('.term-pane-body')!.getBoundingClientRect().right).toBeLessThanOrEqual(box.left));
+    }
+    await userEvent.hover(buttons[1]);
+    await expect(canvasElement.querySelectorAll('.term-pane')).toHaveLength(2);
+  },
+});
