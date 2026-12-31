@@ -19,8 +19,9 @@ const meta = preview.meta({
       <TerminalHost />
     </>
   ),
-  beforeEach: () => {
+  beforeEach: ({ parameters }) => {
     backend({
+      ...(parameters.path && { 'repo:list': [{ ...repo, path: parameters.path }] }),
       'term:busy': {},
       'term:shells': [
         { id: 'powershell', name: 'PowerShell', admin: true },
@@ -53,8 +54,14 @@ export const NewTerminal = meta.story({
     await userEvent.click(await canvas.findByRole('button', { name: 'Terminal' }));
     await canvas.findByRole('button', { name: 'Close terminal' });
     await userEvent.click(canvas.getByRole('button', { name: 'New terminal' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Git Bash' }));
+    const gitBash = await screen.findByRole('menuitem', { name: 'Git Bash' });
+    const drawing = gitBash.querySelector('.ui-menu-ico path')!.getAttribute('d');
+    await userEvent.click(gitBash);
     await waitFor(() => expect([...canvasElement.querySelectorAll('.term-tab-name')].map((t) => t.textContent)).toEqual(['PowerShell', 'Git Bash · 2']));
+    // A tab has the icon of its shell.
+    const [first, second] = [...canvasElement.querySelectorAll('.term-tab-ic path')].map((x) => x.getAttribute('d'));
+    await expect(second).toBe(drawing);
+    await expect(first).not.toBe(drawing);
 
     await userEvent.click(canvas.getByRole('button', { name: 'Expand' }));
     const dialog = within(await screen.findByRole('dialog', { name: /^Terminal/ }));
@@ -83,6 +90,19 @@ export const ThreeTerminals = meta.story({
     await openMany(canvasElement, userEvent, 3);
     await expect(canvasElement.querySelectorAll('.term-tab')).toHaveLength(3);
     await expect(canvas.queryByRole('button', { name: /^Terminal: / })).toBeNull();
+  },
+});
+
+/** Too narrow for the tabs and the whole path: the path is cut, never a tab. */
+export const LongPath = meta.story({
+  globals: { viewport: { value: 'tablet' } },
+  parameters: { path: 'C:/Projects/customers/northern-europe/quarterly-reports/harbor-inventory-service' },
+  play: async ({ canvasElement, userEvent }) => {
+    await openMany(canvasElement, userEvent, 3);
+    const tabs = canvasElement.querySelector('.term-tabs')!;
+    const path = canvasElement.querySelector('.term-cwd')!;
+    await waitFor(() => expect(path.scrollWidth).toBeGreaterThan(path.clientWidth));
+    await expect(tabs.scrollWidth).toBeLessThanOrEqual(tabs.clientWidth);
   },
 });
 

@@ -191,7 +191,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--selected-line)
 .ui-menu-item[aria-checked='true'], .ui-menu-item[aria-selected='true'] { background: var(--selected-bg); }
 .ui-menu-danger { color: var(--danger); }
 .ui-menu-danger:hover:not(:disabled), .ui-menu-danger:focus-visible, .ui-menu-danger.ui-menu-on { background: var(--danger-bg); }
-.ui-menu-ico { flex: none; width: 16px; text-align: center; color: var(--text-2); }
+.ui-menu-ico { flex: none; display: flex; justify-content: center; width: 16px; color: var(--text-2); }
 .ui-menu-danger .ui-menu-ico { color: inherit; }
 .ui-menu-text { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-menu-text > small { display: block; color: var(--text-3); font-size: var(--fs-xs); white-space: normal; }

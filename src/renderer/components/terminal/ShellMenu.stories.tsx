@@ -15,7 +15,11 @@ const windows: TermShell[] = [
 const mac: TermShell[] = [
   { id: 'zsh', name: 'zsh', admin: false },
   { id: 'bash', name: 'bash', admin: false },
+  { id: 'fish', name: 'fish', admin: false },
 ];
+
+/** The drawing before an item's name. */
+const icon = (name: string) => screen.getByRole('menuitem', { name }).querySelector('.ui-menu-ico path')!.getAttribute('d');
 
 const created = fn().mockName('term:create');
 const asAdmin = fn().mockName('term:admin');
@@ -77,6 +81,16 @@ export const Default = meta.story({
   },
 });
 
+/** Each shell has its own icon, the same one when it opens as administrator. "Default" has the terminal's. */
+export const OwnIcons = meta.story({
+  play: async () => {
+    await screen.findByRole('menuitem', { name: 'Git Bash' });
+    await expect(new Set(['Default PowerShell', 'PowerShell', 'Command Prompt', 'Git Bash'].map(icon)).size).toBe(4);
+    await expect(icon('PowerShell (Admin)')).toBe(icon('PowerShell'));
+    await expect(icon('Command Prompt (Admin)')).toBe(icon('Command Prompt'));
+  },
+});
+
 /** Opens in a window of its own, so no terminal opens here. */
 export const AsAdministrator = meta.story({
   play: async ({ userEvent }) => {
@@ -90,7 +104,17 @@ export const AsAdministrator = meta.story({
 export const OnMac = meta.story({
   beforeEach: () => start(mac),
   play: async () => {
-    await expect(await screen.findAllByRole('menuitem')).toHaveLength(3);
+    await expect(await screen.findAllByRole('menuitem')).toHaveLength(4);
     await expect(screen.queryByRole('menuitem', { name: /Admin/ })).toBeNull();
+    await expect(new Set(['Default zsh', 'zsh', 'bash', 'fish'].map(icon)).size).toBe(4);
+  },
+});
+
+/** A login shell the app doesn't know gets the general terminal icon. */
+export const OtherShell = meta.story({
+  beforeEach: () => start([{ id: 'shell', name: 'shell', admin: false }]),
+  play: async () => {
+    await screen.findByRole('menuitem', { name: 'shell' });
+    await expect(icon('shell')).toBe(icon('Default shell'));
   },
 });

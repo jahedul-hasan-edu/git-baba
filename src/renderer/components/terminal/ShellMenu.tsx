@@ -3,6 +3,7 @@ import { openAsAdmin, openShell, useTerminals } from '../../services/terminals';
 import { Icon } from '../ui/Icon';
 import { Menu, MenuItem, MenuSep } from '../ui/Menu';
 import { useTopLayer } from '../ui/useTopLayer';
+import { shellIcon } from './shellIcon';
 
 interface Props {
   repoId: string;
@@ -22,17 +23,17 @@ export function ShellMenu({ repoId, from, align, onClose }: Props) {
   const admin = shells.filter((x) => x.admin);
   return (
     <Menu ref={box} from={from} align={align} label="Shell" onClick={onClose}>
-      <MenuItem icon={<Icon name="terminal" size={14} />} hint={shells[0].name} onClick={() => openShell(repoId, 'default')}>
+      <MenuItem icon={<Icon name="terminal" />} hint={shells[0].name} onClick={() => openShell(repoId, 'default')}>
         Default
       </MenuItem>
       {shells.map((x) => (
-        <MenuItem key={x.id} icon={<Icon name="terminal" size={14} />} onClick={() => openShell(repoId, x.id)}>
+        <MenuItem key={x.id} icon={<Icon name={shellIcon(x.name)} />} onClick={() => openShell(repoId, x.id)}>
           {x.name}
         </MenuItem>
       ))}
       {admin.length > 0 && <MenuSep />}
       {admin.map((x) => (
-        <MenuItem key={x.id} icon={<Icon name="shield" size={14} />} onClick={() => openAsAdmin(repoId, x.id)}>
+        <MenuItem key={x.id} icon={<Icon name={shellIcon(x.name)} />} hint={<Icon name="shield" size={14} />} onClick={() => openAsAdmin(repoId, x.id)}>
           {x.name} (Admin)
         </MenuItem>
       ))}

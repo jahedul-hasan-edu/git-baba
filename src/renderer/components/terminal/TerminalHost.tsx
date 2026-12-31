@@ -27,6 +27,7 @@ import { Menu, MenuItem } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 import { Notice } from '../ui/Notice';
 import { useTopLayer } from '../ui/useTopLayer';
+import { shellIcon } from './shellIcon';
 import { ShellMenu } from './ShellMenu';
 
 const shortPath = (p: string) => p.replace(/^[A-Za-z]:\\Users\\[^\\]+|^\/(Users|home)\/[^/]+/, '~').replace(/\\/g, '/');
@@ -64,9 +65,9 @@ function Pane({ id, focused, onFocus, closable }: { id: string; focused: boolean
 const MAX_TABS = 3;
 
 const label = (t: TermTab) => (t.n === 1 ? t.name : `${t.name} · ${t.n}`);
-const TabIcon = ({ running }: { running: boolean }) => (
+const TabIcon = ({ shell, running }: { shell: string; running: boolean }) => (
   <span className={`term-tab-ic${running ? ' run' : ''}`}>
-    <Icon name="terminal" size={14} />
+    <Icon name={shellIcon(shell)} />
   </span>
 );
 
@@ -81,7 +82,7 @@ function TabPicker({ repoId, tabs, current }: { repoId: string; tabs: TermTab[];
   return (
     <>
       <button ref={button} className="term-tab term-pick on" title={`${tabs.length} terminals`} aria-label={`Terminal: ${label(current)}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <TabIcon running={running(current)} />
+        <TabIcon shell={current.name} running={running(current)} />
         <span className="term-tab-name">{label(current)}</span>
         {current.panes.length > 1 && <span className="term-tab-n">{current.panes.length}</span>}
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -93,7 +94,7 @@ function TabPicker({ repoId, tabs, current }: { repoId: string; tabs: TermTab[];
           {tabs.map((t) => (
             <MenuItem
               key={t.key}
-              icon={<TabIcon running={running(t)} />}
+              icon={<TabIcon shell={t.name} running={running(t)} />}
               hint={t.panes.length > 1 ? t.panes.length : undefined}
               checked={t === current}
               onClick={() => {
@@ -136,7 +137,7 @@ function Panel({ repoId, name, path, mode, box }: { repoId: string; name: string
           <div className="term-tabs" ref={tabs}>
             {r.tabs.map((t) => (
               <div key={t.key} className={`term-tab${t.key === r.active ? ' on' : ''}`} onClick={() => selectTab(repoId, t.key)} onAuxClick={(e) => e.button === 1 && closeTabKey(repoId, t.key)}>
-                <TabIcon running={t.panes.some((p) => s.busy[p])} />
+                <TabIcon shell={t.name} running={t.panes.some((p) => s.busy[p])} />
                 <span className="term-tab-name">{label(t)}</span>
                 {t.panes.length > 1 && <span className="term-tab-n">{t.panes.length}</span>}
                 <button

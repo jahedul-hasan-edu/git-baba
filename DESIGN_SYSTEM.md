@@ -305,7 +305,7 @@ Three levels replace eight ways to confirm (M2).
 | Panel | Side | Example |
 | --- | --- | --- |
 | Side panel | Right | Changes, file details |
-| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them. More than three terminals: the tabs become one dropdown |
+| Bottom panel | Bottom | Terminal, opened from its icon in the status bar, which stays selected while one is open. × asks, then ends every terminal in it; minimize only hides them. More than three terminals: the tabs become one dropdown. Each shell has its own icon, in the menu and on its tab |
 
 - Panels push content and never cover it. They don't trap focus.
 - Drag the edge to resize, double-click to reset. The edge can also be focused and moved with arrow keys.
